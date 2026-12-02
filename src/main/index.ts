@@ -1,0 +1,78 @@
+import { app, type BrowserWindow, powerMonitor } from 'electron'
+import { registerIpcHandlers } from './ipc/register'
+import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
+import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
+import { applyQuickShortcut, disposeQuickCapture, openQuickWindow } from './services/quick-capture'
+import { startReminders, stopReminders } from './services/reminders'
+import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
+import { scheduleUpdateChecks } from './services/updater'
+import { loadWindowStates } from './services/window-state-store'
+import { createTray } from './tray'
+import { createMainWindow } from './window'
+
+// Una sola istanza: due processi non devono scrivere gli stessi file.
+const gotLock = app.requestSingleInstanceLock()
+
+if (!gotLock) {
+  app.quit()
+} else {
+  let mainWindow: BrowserWindow | null = null
+
+  /** Mostra la finestra principale: la ricrea se non esiste più, altrimenti la riporta in primo piano. */
+  function showMainWindow(): BrowserWindow {
+    if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createMainWindow()
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+    return mainWindow
+  }
+
+  app.on('second-instance', () => void showMainWindow())
+
+  app.on('before-quit', (event) => {
+    if (isQuitting()) {
+      // Uscita confermata: i post-it chiusi ora non devono risultare chiusi dall'utente.
+      markAppQuitting()
+      return
+    }
+    event.preventDefault()
+    void askToQuit()
+  })
+
+  app.whenReady().then(async () => {
+    // Spegnimento o riavvio di Windows: lì non si può chiedere conferma, quindi si esce direttamente.
+    powerMonitor.on('shutdown', markSessionEnding)
+
+    await loadAppConfig()
+    await loadWindowStates()
+    registerIpcHandlers(showMainWindow)
+    mainWindow = createMainWindow()
+    createTray(showMainWindow, () => void askToQuit(), openQuickWindow)
+
+    // I post-it aperti all'uscita precedente tornano sul desktop (solo se la cartella dati è disponibile).
+    if (hasStorage()) {
+      const notes = await getStorage().listNotes()
+      restoreStickyWindows(notes.filter((n) => !n.deletedAt).map((n) => n.id))
+    }
+
+    // Promemoria nativi e scorciatoia globale (le impostazioni stanno nella cartella dati).
+    startReminders(showMainWindow)
+    if (hasStorage()) {
+      const { reminders } = await getStorage().readSettings()
+      applyQuickShortcut(reminders.quickCapture, reminders.quickShortcut)
+      scheduleUpdateChecks((await getStorage().readSettings()).autoUpdate)
+    }
+
+    app.on('activate', showMainWindow)
+  })
+
+  app.on('will-quit', () => {
+    scheduleUpdateChecks(false)
+    stopReminders()
+    disposeQuickCapture()
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}

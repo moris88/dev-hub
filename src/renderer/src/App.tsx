@@ -1,0 +1,241 @@
+import type { AppState } from '@shared/ipc'
+import { formatClock, isRunning } from '@shared/time'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import {
+  CalendarDays,
+  FolderKanban,
+  LayoutDashboard,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  Square,
+  StickyNote,
+  Trash2,
+} from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { GlobalSearch } from './components/GlobalSearch'
+import { btnPrimary, btnSecondary, Toaster } from './components/ui'
+import { useNow } from './lib/useNow'
+import { Dashboard } from './modules/dashboard/Dashboard'
+import { EstimatorView } from './modules/estimator/EstimatorView'
+import { NotesView } from './modules/notes/NotesView'
+import { PlannerView } from './modules/planner/PlannerView'
+import { SettingsView } from './modules/settings/SettingsView'
+import { TrashView, useTrashCount } from './modules/trash/TrashView'
+import { WorkView } from './modules/work/WorkView'
+import {
+  focusTaskAtom,
+  loadedAtom,
+  searchOpenAtom,
+  tasksAtom,
+  toastsAtom,
+  type View,
+  viewAtom,
+} from './store/atoms'
+import { DataSync } from './store/DataSync'
+import { useWork } from './store/work'
+
+const NAV: { id: View; label: string; icon: typeof Settings }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'estimates', label: 'Stime AI', icon: Sparkles },
+  { id: 'work', label: 'Progetti e task', icon: FolderKanban },
+  { id: 'planner', label: 'Calendario', icon: CalendarDays },
+  { id: 'notes', label: 'Note adesive', icon: StickyNote },
+  { id: 'settings', label: 'Impostazioni', icon: Settings },
+  { id: 'trash', label: 'Cestino', icon: Trash2 },
+]
+
+export function App() {
+  const [state, setState] = useState<AppState | null>(null)
+  const [error, setError] = useState('')
+
+  const refresh = useCallback(
+    () =>
+      window.desktop.app
+        .getState()
+        .then(setState)
+        .catch((e) => setError(String(e))),
+    [],
+  )
+  useEffect(() => {
+    void refresh()
+    return window.desktop.onDataDirChanged(() => void refresh())
+  }, [refresh])
+
+  const choose = async (dir: string | null) => {
+    try {
+      const target = dir ?? (await window.desktop.app.pickDirectory())
+      if (target) setState(await window.desktop.app.setDataDir(target))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  if (!state) return <div className="p-6 text-slate-400">{error || 'Caricamento…'}</div>
+
+  if (!state.dataDir || !state.dataDirOk) {
+    return (
+      <div className="drag-region flex h-full items-center justify-center p-6">
+        <div className="no-drag max-w-lg space-y-4">
+          <h1 className="font-semibold text-2xl text-white">Dove vuoi salvare i dati?</h1>
+          <p className="text-slate-400 text-sm">
+            {state.dataDir && !state.dataDirOk
+              ? `La cartella ${state.dataDir} non è più disponibile. Sceglierne un'altra (o ricollegare quella vecchia).`
+              : 'Dev Hub salva progetti, task, note e calendario come file JSON in una cartella a tua scelta.'}
+          </p>
+          {error && (
+            <p role="alert" className="text-red-300 text-sm">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btnPrimary} onClick={() => void choose(state.suggestedDir)}>
+              Usa {state.suggestedDir}
+            </button>
+            <button type="button" className={btnSecondary} onClick={() => void choose(null)}>
+              Scegli un'altra cartella…
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <DataSync>
+      <Shell dataDir={state.dataDir} />
+    </DataSync>
+  )
+}
+
+function Shell({ dataDir }: { dataDir: string }) {
+  const loaded = useAtomValue(loadedAtom)
+  const [view, setView] = useAtom(viewAtom)
+  const [toasts, setToasts] = useAtom(toastsAtom)
+  const setSearchOpen = useSetAtom(searchOpenAtom)
+  const trashCount = useTrashCount()
+  const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
+  const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), [setToasts])
+
+  // Dal post-it sul desktop: apri la conversione in task.
+  useEffect(
+    () =>
+      window.desktop.onConvertNote((id) => {
+        setView('notes')
+        setConvertNoteId(id)
+      }),
+    [setView],
+  )
+
+  return (
+    <div className="flex h-full">
+      <nav
+        aria-label="Sezioni"
+        className="flex w-52 shrink-0 flex-col border-slate-800 border-r bg-slate-950"
+      >
+        <div className="drag-region h-10 shrink-0" />
+        <div className="px-4 pb-2 font-semibold text-slate-100">Dev Hub</div>
+        <div className="mx-2 mb-3 flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap border border-slate-800 px-2.5 py-1.5 text-left text-slate-500 text-sm hover:border-slate-600 hover:text-slate-300"
+          >
+            <Search size={14} className="shrink-0" />
+            <span className="truncate">Cerca…</span>
+            <kbd className="ml-auto text-[10px] text-slate-600">Ctrl K</kbd>
+          </button>
+          <button
+            type="button"
+            title="Task o nota rapida (Ctrl+Alt+N)"
+            aria-label="Task o nota rapida"
+            onClick={() => void window.desktop.quick.open()}
+            className="grid w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
+          >
+            <Plus size={16} />
+          </button>
+        </div>
+        <ul className="flex-1 space-y-0.5 px-2">
+          {NAV.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                aria-current={view === n.id ? 'page' : undefined}
+                onClick={() => setView(n.id)}
+                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${view === n.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'}`}
+              >
+                <n.icon size={16} /> {n.label}
+                {n.id === 'trash' && trashCount > 0 && (
+                  <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <TimerWidget />
+      </nav>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="drag-region h-10 shrink-0" />
+        <div className="min-h-0 flex-1">
+          {!loaded ? (
+            <div className="p-6 text-slate-400">Caricamento dati…</div>
+          ) : view === 'dashboard' ? (
+            <Dashboard />
+          ) : view === 'estimates' ? (
+            <EstimatorView />
+          ) : view === 'work' ? (
+            <WorkView />
+          ) : view === 'planner' ? (
+            <PlannerView />
+          ) : view === 'notes' ? (
+            <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
+          ) : view === 'trash' ? (
+            <TrashView />
+          ) : (
+            <SettingsView dataDir={dataDir} />
+          )}
+        </div>
+      </main>
+      <GlobalSearch />
+      <Toaster toasts={toasts} dismiss={dismiss} />
+    </div>
+  )
+}
+
+/** Cronometro in corso: titolo del task, tempo trascorso e stop. */
+function TimerWidget() {
+  const tasks = useAtomValue(tasksAtom)
+  const work = useWork()
+  const setView = useSetAtom(viewAtom)
+  const setFocus = useSetAtom(focusTaskAtom)
+  const running = tasks.find((t) => !t.deletedAt && isRunning(t))
+  const now = useNow(1000, Boolean(running))
+  if (!running) return null
+  const start = Math.min(...running.timeEntries.filter((e) => !e.end).map((e) => new Date(e.start).getTime()))
+  return (
+    <div role="status" className="m-2 border border-emerald-500/40 bg-emerald-950/30 p-3 text-sm">
+      <button
+        type="button"
+        className="block w-full truncate text-left text-slate-200 hover:text-white"
+        title={running.title}
+        onClick={() => {
+          setFocus(running.id)
+          setView('work')
+        }}
+      >
+        {running.title}
+      </button>
+      <div className="mt-1 flex items-center justify-between">
+        <span className="font-mono text-emerald-300 tabular-nums">{formatClock(now.getTime() - start)}</span>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-slate-300 text-xs hover:text-white"
+          onClick={() => work.stopTimer()}
+        >
+          <Square size={12} /> Ferma
+        </button>
+      </div>
+    </div>
+  )
+}

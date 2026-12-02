@@ -1,0 +1,54 @@
+name: Release
+
+# Alla pubblicazione di una release su GitHub (o con un tag v*) compila l'app per Windows
+# e allega l'installer alla release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag della release a cui allegare i file (es. v0.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # La versione dell'app segue il tag della release (v1.2.3 → 1.2.3).
+      - name: Imposta la versione dal tag
+        shell: bash
+        run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+      - name: Build dell'installer
+        run: pnpm exec electron-vite build && pnpm exec electron-builder --win nsis --publish never
+
+      - name: Allega i file alla release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$RELEASE_TAG" release/*.exe release/*.exe.blockmap release/latest.yml \
+            --clobber --repo "$GITHUB_REPOSITORY"

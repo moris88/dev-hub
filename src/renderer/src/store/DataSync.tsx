@@ -1,0 +1,170 @@
+import type { CollectionMap, CollectionName, PlannerData, WeekPlannerData } from '@shared/types'
+import { type PrimitiveAtom, useAtom, useSetAtom } from 'jotai'
+import { useEffect, useRef } from 'react'
+import {
+  estimatesAtom,
+  loadedAtom,
+  notesAtom,
+  plannerDataAtom,
+  projectsAtom,
+  settingsAtom,
+  sprintsAtom,
+  tasksAtom,
+  toastsAtom,
+} from './atoms'
+
+const DEBOUNCE_MS = 250
+
+type Baselines = {
+  projects?: CollectionMap['projects'][]
+  sprints?: CollectionMap['sprints'][]
+  tasks?: CollectionMap['tasks'][]
+  estimates?: CollectionMap['estimates'][]
+  plannerSettings?: PlannerData
+  weeks?: Record<string, WeekPlannerData>
+}
+
+/** Salva la collezione quando cambia, con un breve ritardo per raggruppare le modifiche. */
+function usePersistCollection<K extends CollectionName>(
+  name: K,
+  atom: PrimitiveAtom<CollectionMap[K][]>,
+  ready: boolean,
+  baselines: { current: Baselines },
+  onError: (e: unknown) => void,
+) {
+  const [items] = useAtom(atom)
+  useEffect(() => {
+    const saved = baselines.current[name] as CollectionMap[K][] | undefined
+    if (!ready || saved === undefined || Object.is(items, saved)) return
+    const timer = setTimeout(() => {
+      ;(baselines.current as Record<string, unknown>)[name] = items
+      window.desktop.data.writeCollection(name, items).catch(onError)
+    }, DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [items, ready, name, baselines, onError])
+}
+
+/**
+ * Carica tutti i dati all'avvio e li salva su disco a ogni modifica (con un breve ritardo).
+ * Le note sono gestite a parte: un file per nota, salvato direttamente dalle azioni.
+ */
+export function DataSync({ children }: { children: React.ReactNode }) {
+  const [loaded, setLoaded] = useAtom(loadedAtom)
+  const setProjects = useSetAtom(projectsAtom)
+  const setSprints = useSetAtom(sprintsAtom)
+  const setTasks = useSetAtom(tasksAtom)
+  const setEstimates = useSetAtom(estimatesAtom)
+  const setNotes = useSetAtom(notesAtom)
+  const setSettings = useSetAtom(settingsAtom)
+  const setPlanner = useSetAtom(plannerDataAtom)
+  const setToasts = useSetAtom(toastsAtom)
+  const [planner] = useAtom(plannerDataAtom)
+
+  const baselines = useRef<Baselines>({})
+
+  const reportError = useRef((e: unknown) => {
+    const text = e instanceof Error ? e.message : 'Salvataggio non riuscito.'
+    setToasts((t) => [
+      ...t,
+      { id: crypto.randomUUID(), kind: 'error', text: `Salvataggio non riuscito: ${text}` },
+    ])
+  }).current
+
+  // Caricamento iniziale (e ricaricamento se cambia la cartella dati).
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      const data = await window.desktop.data.loadAll()
+      if (cancelled) return
+      baselines.current = {
+        projects: data.projects,
+        sprints: data.sprints,
+        tasks: data.tasks,
+        estimates: data.estimates,
+        weeks: data.weeks,
+      }
+      const plannerData: PlannerData = {
+        settings: data.settings.planner,
+        weeks: data.weeks,
+        retrospectiveAlertWeek: data.settings.retrospectiveAlertWeek,
+      }
+      baselines.current.plannerSettings = plannerData
+      setProjects(data.projects)
+      setSprints(data.sprints)
+      setTasks(data.tasks)
+      setEstimates(data.estimates)
+      setNotes(data.notes)
+      setSettings(data.settings)
+      setPlanner(plannerData)
+      setLoaded(true)
+    }
+    void load().catch(reportError)
+    const off = window.desktop.onDataDirChanged(() => {
+      setLoaded(false)
+      void load().catch(reportError)
+    })
+    return () => {
+      cancelled = true
+      off()
+    }
+  }, [
+    setProjects,
+    setSprints,
+    setTasks,
+    setEstimates,
+    setNotes,
+    setSettings,
+    setPlanner,
+    setLoaded,
+    reportError,
+  ])
+
+  // Le note cambiano anche dai post-it sul desktop.
+  useEffect(
+    () => window.desktop.onNotesChanged(() => void window.desktop.notes.list().then(setNotes)),
+    [setNotes],
+  )
+
+  usePersistCollection('projects', projectsAtom, loaded, baselines, reportError)
+  usePersistCollection('sprints', sprintsAtom, loaded, baselines, reportError)
+  usePersistCollection('tasks', tasksAtom, loaded, baselines, reportError)
+  usePersistCollection('estimates', estimatesAtom, loaded, baselines, reportError)
+
+  // Planner: impostazioni + promemoria in settings.json, ogni settimana nel proprio file.
+  useEffect(() => {
+    if (!loaded) return
+    const base = baselines.current.plannerSettings
+    if (!base || Object.is(base, planner)) return
+    const timer = setTimeout(() => {
+      const previous = baselines.current.plannerSettings
+      baselines.current.plannerSettings = planner
+      const tasks: Promise<unknown>[] = []
+      if (
+        !previous ||
+        previous.settings !== planner.settings ||
+        previous.retrospectiveAlertWeek !== planner.retrospectiveAlertWeek
+      ) {
+        tasks.push(
+          window.desktop.data.saveSettings({
+            planner: planner.settings,
+            retrospectiveAlertWeek: planner.retrospectiveAlertWeek,
+          }),
+        )
+      }
+      const saved = baselines.current.weeks ?? {}
+      for (const [key, week] of Object.entries(planner.weeks)) {
+        if (saved[key] !== week) tasks.push(window.desktop.data.saveWeek(key, week))
+      }
+      for (const key of Object.keys(saved)) {
+        if (!(key in planner.weeks)) tasks.push(window.desktop.data.deleteWeek(key))
+      }
+      baselines.current.weeks = planner.weeks
+      Promise.all(tasks).catch(reportError)
+    }, DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [planner, loaded, reportError])
+
+  if (!loaded)
+    return <div className="grid h-full place-items-center text-slate-400 text-sm">Caricamento dati…</div>
+  return <>{children}</>
+}

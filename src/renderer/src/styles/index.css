@@ -1,0 +1,578 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  /* Colori delle note adesive */
+  --color-note-sand: #fff09b;
+  --color-note-mint: #d6f2dc;
+  --color-note-sky: #c9e5f8;
+  --color-note-rose: #f8d0d8;
+  --color-note-lavender: #e4d9f7;
+  --color-ink: #292921;
+}
+
+/* Tema scuro unico: la classe `dark` è fissa su <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #080d12;
+  color: #f8fafc;
+  font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+
+/* Barra del titolo nascosta: la zona in alto è trascinabile, i controlli restano cliccabili. */
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #080d12;
+}
+::-webkit-scrollbar-thumb {
+  background: #33424b;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #51636d;
+}
+
+.schedule-nav-button,
+.schedule-today-button {
+  display: grid;
+  height: 34px;
+  min-width: 34px;
+  place-items: center;
+  border: 1px solid #34434c;
+  background: #142029;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.schedule-today-button {
+  display: inline-flex;
+  padding: 0 11px;
+}
+
+.schedule-nav-button:hover,
+.schedule-today-button:hover {
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.schedule-grid {
+  display: grid;
+  min-width: 774px;
+  grid-auto-rows: 48px auto;
+  color: #dce5e8;
+  padding-bottom: 10px;
+}
+
+.schedule-corner,
+.schedule-day-heading {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid #34434c;
+  background: #101a21;
+}
+
+.schedule-corner {
+  left: 0;
+  z-index: 6;
+}
+
+.schedule-day-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 0 8px;
+  border-left: 1px solid #26343d;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.schedule-day-heading time {
+  color: #84949c;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.schedule-day-heading--today {
+  background: #12352d;
+  color: #a7f3d0;
+}
+
+.schedule-time-axis {
+  position: relative;
+  background: #0c1319;
+  margin-top: 8px;
+}
+
+.schedule-time-axis span {
+  position: absolute;
+  right: 8px;
+  color: #82919a;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-day-column {
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid #26343d;
+  background-color: #0c1319;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 29px,
+    #202d35 29px,
+    #202d35 30px
+  );
+}
+
+.schedule-cell {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.schedule-cell--hour {
+  border-top-color: #34434c;
+}
+
+.schedule-cell:hover:not(:disabled) {
+  background: rgb(52 211 153 / 9%);
+}
+
+.schedule-cell:disabled {
+  cursor: default;
+}
+
+.schedule-cell-plus {
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  color: #6ee7b7;
+  opacity: 0;
+}
+
+.schedule-cell:hover .schedule-cell-plus {
+  opacity: 1;
+}
+
+.schedule-event {
+  position: absolute;
+  right: 3px;
+  left: 3px;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 5px;
+  border-left: 3px solid;
+  color: #f8fafc;
+  font-size: 10px;
+  line-height: 1.15;
+}
+
+.schedule-event--movable {
+  cursor: grab;
+}
+
+.schedule-event--movable:active {
+  cursor: grabbing;
+}
+
+.schedule-event--complete {
+  filter: saturate(0.38);
+  opacity: 0.55;
+}
+
+.schedule-event--background {
+  right: 0;
+  left: 0;
+  justify-content: center;
+  padding: 0 5px;
+  border: 0;
+  pointer-events: none;
+  font-size: 9px;
+}
+
+.schedule-event-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  color: rgb(255 255 255 / 75%);
+}
+
+.schedule-event-time {
+  overflow: hidden;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-event-title {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-event-badge {
+  position: absolute;
+  top: 3px;
+  right: 22px;
+  padding: 1px 3px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  background: rgb(0 0 0 / 19%);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.schedule-background-label {
+  overflow: hidden;
+  color: rgb(203 213 225 / 56%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-event--meeting {
+  border-color: #3b82f6;
+  background: #173b66;
+}
+
+.schedule-event--review {
+  border-color: #22d3c5;
+  background: #124b4b;
+}
+
+.schedule-event--focus {
+  background: rgb(30 41 59 / 60%);
+}
+
+.schedule-event--break {
+  background: rgb(49 68 78 / 62%);
+}
+
+.schedule-event--gap {
+  background: repeating-linear-gradient(135deg, rgb(71 85 105 / 30%) 0 4px, rgb(15 23 42 / 25%) 4px 8px);
+}
+
+.schedule-event--p1 {
+  border-color: #fb7185;
+  background: #662a3a;
+}
+
+.schedule-event--p2 {
+  border-color: #fbbf24;
+  background: #624518;
+}
+
+.schedule-event--p3 {
+  border-color: #34d399;
+  background: #135342;
+}
+
+.schedule-event--custom {
+  border-color: #38bdf8;
+  background: #16465c;
+}
+
+.schedule-event--buffer,
+.schedule-event--emergency-slot {
+  border-color: #f97316;
+  background: #6e271a;
+  color: #fff7ed;
+}
+
+.schedule-event--emergency {
+  border-color: #f43f5e;
+  background: #7f1d2d;
+  color: #fff1f2;
+}
+
+.schedule-event--urgent-blink {
+  animation: emergency-pulse 1.2s ease-in-out infinite;
+}
+
+.event-color-p1 {
+  background: #fb7185;
+}
+.event-color-p2 {
+  background: #fbbf24;
+}
+.event-color-p3 {
+  background: #34d399;
+}
+.event-color-meeting {
+  background: #3b82f6;
+}
+.event-color-emergency {
+  background: #f43f5e;
+}
+.event-color-vacation {
+  background: #c084fc;
+}
+.event-color-leave {
+  background: #e879f9;
+}
+.event-color-fixed {
+  background: #94a3b8;
+}
+.event-color-custom {
+  background: #38bdf8;
+}
+.event-color-break {
+  background: #475569;
+}
+
+.schedule-event--vacation {
+  border-color: #c084fc;
+  background: repeating-linear-gradient(135deg, rgb(88 28 135 / 85%) 0 10px, rgb(59 7 100 / 85%) 10px 20px);
+  color: #faf5ff;
+}
+
+.schedule-event--leave {
+  border-color: #e879f9;
+  background: #5b1e63;
+  color: #fdf4ff;
+  outline: 1px dashed rgb(232 121 249 / 70%);
+  outline-offset: -2px;
+}
+
+.schedule-event--fixed {
+  border-color: #94a3b8;
+  background: #334155;
+}
+
+.schedule-event--holiday {
+  background: repeating-linear-gradient(135deg, rgb(127 29 29 / 30%) 0 6px, rgb(15 23 42 / 30%) 6px 12px);
+}
+
+.schedule-day-column--holiday {
+  opacity: 0.8;
+}
+
+.schedule-cell--closed {
+  background: rgb(15 23 42 / 70%);
+}
+
+.schedule-event--past {
+  filter: saturate(0.35) brightness(0.7);
+  opacity: 0.6;
+}
+
+.schedule-event--in-progress {
+  box-shadow:
+    0 0 0 1px #34d399,
+    0 0 10px rgb(52 211 153 / 35%);
+}
+
+.schedule-event--in-progress .schedule-event-badge {
+  border-color: #34d399;
+  background: #065f46;
+  color: #d1fae5;
+}
+
+.schedule-event--declined {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.schedule-event--conflict {
+  box-shadow: 0 0 0 2px #ef4444;
+}
+
+.schedule-now-line {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: #ef4444;
+  pointer-events: none;
+}
+
+.schedule-now-line::before {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #ef4444;
+  content: "";
+}
+
+/* ───────── Markdown renderizzato (task, stime, note) ───────── */
+.md {
+  color: #dbe4ea;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.md h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 1.2em 0 0.5em;
+  color: #f8fafc;
+}
+.md h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 1.1em 0 0.4em;
+  color: #f1f5f9;
+  border-bottom: 1px solid #1e2b34;
+  padding-bottom: 0.25em;
+}
+.md h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 1em 0 0.3em;
+  color: #f1f5f9;
+}
+.md p {
+  margin: 0.5em 0;
+}
+.md ul {
+  list-style: disc;
+  margin: 0.4em 0 0.4em 1.3em;
+}
+.md ol {
+  list-style: decimal;
+  margin: 0.4em 0 0.4em 1.3em;
+}
+.md li {
+  margin: 0.15em 0;
+}
+.md a {
+  color: #6ee7b7;
+  text-decoration: underline;
+}
+.md code {
+  background: rgba(148, 163, 184, 0.15);
+  padding: 0 0.3em;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85em;
+}
+.md pre {
+  background: #0a1016;
+  border: 1px solid #1e2b34;
+  padding: 0.75em;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+.md pre code {
+  background: transparent;
+  padding: 0;
+}
+.md table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.7em 0;
+  font-size: 0.8rem;
+}
+.md th,
+.md td {
+  border: 1px solid #243540;
+  padding: 0.35em 0.6em;
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background: #101a22;
+  color: #f1f5f9;
+}
+.md blockquote {
+  border-left: 3px solid #34d399;
+  padding-left: 0.8em;
+  color: #9fb0bb;
+  margin: 0.6em 0;
+}
+.md hr {
+  border-color: #1e2b34;
+  margin: 1em 0;
+}
+/* Note adesive (testo scuro su carta colorata) */
+.md-note {
+  color: #292921;
+}
+.md-note h1,
+.md-note h2,
+.md-note h3 {
+  color: #292921;
+  border-color: rgba(0, 0, 0, 0.15);
+}
+.md-note code,
+.md-note pre {
+  background: rgba(0, 0, 0, 0.1);
+  border-color: transparent;
+}
+.md-note a {
+  color: #1d4ed8;
+}
+.md-note th {
+  background: rgba(0, 0, 0, 0.08);
+  color: #292921;
+}
+.md-note th,
+.md-note td {
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+/* Versione "stampa" per l'export PDF: sfondo bianco, testo scuro. */
+.md-print {
+  background: #fff;
+  color: #111827;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.md-print h1,
+.md-print h2,
+.md-print h3 {
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+.md-print th {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.md-print th,
+.md-print td {
+  border-color: #cbd5e1;
+}
+.md-print code,
+.md-print pre {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+.md-print a {
+  color: #047857;
+}

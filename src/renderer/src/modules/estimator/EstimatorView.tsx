@@ -1,0 +1,717 @@
+import { addDaysToKey, localDateKey, mondayKeyOf } from '@shared/dates'
+import { estimateToMarkdown, planFromEstimate } from '@shared/estimate'
+import { newId, newProject, nowIso } from '@shared/factories'
+import type { Estimate, EstimateInput, ExperienceLevel, Scope } from '@shared/types'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import {
+  ArrowRight,
+  Download,
+  FileText,
+  ListChecks,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  Undo2,
+  Wand2,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Badge,
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  Confirm,
+  Empty,
+  field,
+  Label,
+  Markdown,
+  Modal,
+  PageHeader,
+  useToast,
+} from '../../components/ui'
+import { formatHours } from '../../lib/labels'
+import { focusEstimateAtom, settingsAtom, viewAtom } from '../../store/atoms'
+import { useWork } from '../../store/work'
+import { TechStackSelector } from './TechStackSelector'
+
+const DEFAULT_INPUT: EstimateInput = {
+  techStack: '',
+  scope: 'Frontend',
+  projectType: 'new',
+  experienceLevel: 'intermediate',
+  testingPercentage: 15,
+  bufferPercentage: 20,
+  changeRequestPercentage: 10,
+  requirements: '',
+  notes: '',
+  existingContext: '',
+  previousEstimates: '',
+}
+
+export function EstimatorView() {
+  const work = useWork()
+  const [selectedId, setSelectedId] = useState<string | 'new' | null>(null)
+  const [focusEstimate, setFocusEstimate] = useAtom(focusEstimateAtom)
+  useEffect(() => {
+    if (!focusEstimate) return
+    setSelectedId(focusEstimate)
+    setFocusEstimate(null)
+  }, [focusEstimate, setFocusEstimate])
+  const estimates = work.estimates
+    .filter((e) => !e.deletedAt)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const current = estimates.find((e) => e.id === selectedId)
+  const mode: 'new' | 'detail' = selectedId === 'new' || !current ? 'new' : 'detail'
+
+  return (
+    <div className="flex h-full min-h-0">
+      <aside className="flex w-72 shrink-0 flex-col border-slate-800 border-r bg-[#0c1319]">
+        <div className="border-slate-800 border-b p-3">
+          <button type="button" className={`${btnPrimary} w-full`} onClick={() => setSelectedId('new')}>
+            <Plus size={16} /> Nuova stima
+          </button>
+        </div>
+        <ul className="min-h-0 flex-1 overflow-y-auto">
+          {estimates.length === 0 && <li className="p-4 text-slate-500 text-sm">Nessuna stima salvata.</li>}
+          {estimates.map((e) => (
+            <li key={e.id}>
+              <button
+                type="button"
+                onClick={() => setSelectedId(e.id)}
+                className={`w-full border-slate-800 border-b px-4 py-3 text-left hover:bg-slate-900 ${mode === 'detail' && current?.id === e.id ? 'bg-slate-900' : ''}`}
+              >
+                <p className="truncate font-medium text-sm">{e.name}</p>
+                <p className="mt-0.5 text-slate-500 text-xs">
+                  {e.result.totalHours} h · {new Date(e.createdAt).toLocaleDateString('it-IT')}
+                  {e.appliedSprintIds.length > 0 && ' · applicata'}
+                </p>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+      <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+        {mode === 'new' ? (
+          <NewEstimate onCreated={(id) => setSelectedId(id)} />
+        ) : (
+          current && (
+            <EstimateDetail key={current.id} estimate={current} onDeleted={() => setSelectedId(null)} />
+          )
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ───────────────────────── Nuova stima ───────────────────────── */
+
+function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
+  const work = useWork()
+  const hasKey = useAtomValue(settingsAtom).ai.hasKey
+  const setView = useSetAtom(viewAtom)
+  const toast = useToast()
+  const [name, setName] = useState('')
+  const [input, setInput] = useState<EstimateInput>(DEFAULT_INPUT)
+  const [references, setReferences] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = <K extends keyof EstimateInput>(k: K, v: EstimateInput[K]) =>
+    setInput((i) => ({ ...i, [k]: v }))
+  const previous = work.estimates.filter((e) => !e.deletedAt)
+
+  const valid =
+    input.techStack.trim() &&
+    input.requirements.trim() &&
+    (input.projectType === 'new' || input.existingContext.trim())
+
+  const generate = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const refText = previous
+        .filter((e) => references.includes(e.id))
+        .map((e) => `### ${e.name}\n${estimateToMarkdown(e.name, e.result)}`)
+        .join('\n\n')
+      const payload = { ...input, previousEstimates: refText }
+      const { result, model } = await window.desktop.ai.estimate(payload)
+      const at = nowIso()
+      const estimate: Estimate = {
+        id: newId(),
+        name:
+          name.trim() ||
+          `${input.techStack.split(',')[0]?.trim() || 'Stima'} · ${new Date().toLocaleDateString('it-IT')}`,
+        projectId: null,
+        input: payload,
+        result,
+        model,
+        createdAt: at,
+        updatedAt: at,
+        appliedSprintIds: [],
+        deletedAt: null,
+      }
+      work.saveEstimate(estimate)
+      toast('success', `Stima generata: ${result.totalHours} h in ${result.sprints.length} sprint.`)
+      onCreated(estimate.id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Errore durante la generazione.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="max-w-3xl space-y-5">
+      <PageHeader
+        title="Nuova stima"
+        text="L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali."
+      />
+      {!hasKey && (
+        <div className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm">
+          Manca la chiave API Anthropic.{' '}
+          <button type="button" className="underline" onClick={() => setView('settings')}>
+            Inseriscila nelle Impostazioni
+          </button>
+          .
+        </div>
+      )}
+      <Label text="Nome della stima (facoltativo)">
+        <input
+          className={field}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="es. Widget ordini Zoho Desk"
+        />
+      </Label>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Label text="Ambito">
+          <select
+            className={field}
+            value={input.scope}
+            onChange={(e) => set('scope', e.target.value as Scope)}
+          >
+            <option>Frontend</option>
+            <option>Backend</option>
+            <option>Full-stack</option>
+          </select>
+        </Label>
+        <Label text="Tipo di progetto">
+          <select
+            className={field}
+            value={input.projectType}
+            onChange={(e) => set('projectType', e.target.value as EstimateInput['projectType'])}
+          >
+            <option value="new">Nuovo (greenfield)</option>
+            <option value="existing">Evolutivo su codice esistente</option>
+          </select>
+        </Label>
+        <Label text="Esperienza del team">
+          <select
+            className={field}
+            value={input.experienceLevel}
+            onChange={(e) => set('experienceLevel', e.target.value as ExperienceLevel)}
+          >
+            <option value="beginner">Junior (+20%)</option>
+            <option value="intermediate">Intermedio</option>
+            <option value="experienced">Senior (−10%)</option>
+          </select>
+        </Label>
+      </div>
+      <TechStackSelector scope={input.scope} value={input.techStack} onChange={(v) => set('techStack', v)} />
+      {input.projectType === 'existing' && (
+        <Label text="Contesto del progetto esistente (architettura, stack, vincoli)">
+          <textarea
+            className={`${field} resize-y`}
+            rows={3}
+            value={input.existingContext}
+            onChange={(e) => set('existingContext', e.target.value)}
+          />
+        </Label>
+      )}
+      <Label text="Requisiti funzionali e tecnici">
+        <textarea
+          className={`${field} resize-y`}
+          rows={9}
+          value={input.requirements}
+          onChange={(e) => set('requirements', e.target.value)}
+          placeholder="Descrivi cosa va realizzato, le integrazioni, i vincoli…"
+        />
+      </Label>
+      <Label text="Note aggiuntive">
+        <textarea
+          className={`${field} resize-y`}
+          rows={2}
+          value={input.notes}
+          onChange={(e) => set('notes', e.target.value)}
+        />
+      </Label>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {(
+          [
+            ['testingPercentage', 'Testing (max % ore)'],
+            ['bufferPercentage', 'Buffer imprevisti %'],
+            ['changeRequestPercentage', 'Richieste di modifica %'],
+          ] as const
+        ).map(([key, label]) => (
+          <Label key={key} text={label}>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              className={field}
+              value={input[key]}
+              onChange={(e) => set(key, Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+            />
+          </Label>
+        ))}
+      </div>
+      {previous.length > 0 && (
+        <fieldset className="border border-slate-800 p-3">
+          <legend className="px-1 font-medium text-slate-400 text-xs">
+            Stime precedenti da usare come riferimento
+          </legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {previous.map((e) => (
+              <label key={e.id} className="flex items-center gap-2 text-slate-300 text-sm">
+                <input
+                  type="checkbox"
+                  checked={references.includes(e.id)}
+                  onChange={() =>
+                    setReferences((r) => (r.includes(e.id) ? r.filter((x) => x !== e.id) : [...r, e.id]))
+                  }
+                />
+                {e.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {error && (
+        <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-4 py-3 text-red-200 text-sm">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        className={btnPrimary}
+        disabled={!valid || busy || !hasKey}
+        onClick={() => void generate()}
+      >
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+        {busy ? 'Sto stimando… (può richiedere un minuto)' : 'Genera stima'}
+      </button>
+    </div>
+  )
+}
+
+/* ───────────────────────── Dettaglio stima ───────────────────────── */
+
+function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted: () => void }) {
+  const work = useWork()
+  const toast = useToast()
+  const setView = useSetAtom(viewAtom)
+  const [tab, setTab] = useState<'doc' | 'tasks'>('doc')
+  const [applying, setApplying] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const printRef = useRef<HTMLDivElement>(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const markdown = useMemo(() => estimateToMarkdown(estimate.name, estimate.result), [estimate])
+  const r = estimate.result
+  const byId = new Map(r.tasks.map((t) => [t.id, t]))
+
+  const exportPdf = async () => {
+    if (!printRef.current) return
+    setPdfBusy(true)
+    try {
+      const { default: html2pdf } = await import('html2pdf.js')
+      await html2pdf()
+        .set({
+          filename: `${estimate.name.replace(/[^\w\- ]+/g, '').trim() || 'stima'}.pdf`,
+          margin: [8, 8, 8, 8],
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { backgroundColor: '#ffffff', scale: 2, windowWidth: 794 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        })
+        .from(printRef.current)
+        .save()
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Esportazione PDF non riuscita.')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={estimate.name}
+        text={`${new Date(estimate.createdAt).toLocaleString('it-IT')} · modello ${estimate.model}`}
+      >
+        <button type="button" className={btnPrimary} onClick={() => setApplying(true)}>
+          <ListChecks size={16} />{' '}
+          {estimate.appliedSprintIds.length ? 'Applica di nuovo' : 'Crea sprint e task'}
+        </button>
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() =>
+            void window.desktop.files
+              .saveText(`${estimate.name}.md`, markdown, 'Markdown', 'md')
+              .then((ok) => ok && toast('success', 'Markdown esportato.'))
+          }
+        >
+          <FileText size={15} /> Markdown
+        </button>
+        <button type="button" className={btnSecondary} disabled={pdfBusy} onClick={() => void exportPdf()}>
+          {pdfBusy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} PDF
+        </button>
+        <button
+          type="button"
+          className={btnDanger}
+          onClick={() => setDeleting(true)}
+          aria-label="Elimina stima"
+        >
+          <Trash2 size={15} />
+        </button>
+      </PageHeader>
+      <div className="grid grid-cols-2 gap-px bg-slate-800 sm:grid-cols-4">
+        {[
+          ['Totale', `${r.totalHours} h`],
+          ['Giornate', `${r.totalDays} gg`],
+          ['Task', String(r.tasks.length)],
+          ['Sprint', String(r.sprints.length)],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-[#0b1218] px-4 py-3">
+            <p className="font-semibold text-[11px] text-slate-500 uppercase">{label}</p>
+            <p className="mt-1 font-bold text-lg tabular-nums">{value}</p>
+          </div>
+        ))}
+      </div>
+      {estimate.appliedSprintIds.length > 0 && (
+        <p className="flex items-center gap-2 text-emerald-300 text-sm">
+          <ArrowRight size={14} /> Applicata: {estimate.appliedSprintIds.length} sprint creati.
+          <button type="button" className="underline" onClick={() => setView('work')}>
+            Vai a progetti e task
+          </button>
+        </p>
+      )}
+      <RefinePanel estimate={estimate} />
+      <nav className="flex gap-1 border-slate-800 border-b">
+        {(
+          [
+            ['doc', 'Documento'],
+            ['tasks', 'Task e sprint'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`border-b-2 px-3 py-2 text-sm ${tab === id ? 'border-emerald-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {tab === 'doc' ? (
+        <Markdown className="max-w-4xl">{markdown}</Markdown>
+      ) : (
+        <div className="max-w-4xl space-y-5">
+          {r.sprints.map((s, i) => (
+            <section key={`${s.name}-${i}`} className="border border-slate-800">
+              <header className="border-slate-800 border-b bg-[#0c1319] px-4 py-3">
+                <h3 className="font-semibold text-sm">
+                  Sprint {i + 1}: {s.name}
+                </h3>
+                <p className="mt-0.5 text-slate-400 text-xs">
+                  Settimana {s.weekNumber}
+                  {s.durationWeeks > 1 ? `–${s.weekNumber + s.durationWeeks - 1}` : ''} · {s.goal}
+                </p>
+              </header>
+              <ul className="divide-y divide-slate-800">
+                {s.taskIds.map((id) => {
+                  const t = byId.get(id)
+                  if (!t) return null
+                  return (
+                    <li key={id} className="flex items-center gap-3 px-4 py-2 text-sm">
+                      <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                      {t.area && <Badge>{t.area}</Badge>}
+                      <span className="w-14 text-right text-slate-400 tabular-nums">{t.hours} h</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+          {r.sprints.length === 0 && <Empty>Questa stima non ha sprint.</Empty>}
+        </div>
+      )}
+      {/* Contenuto fuori schermo usato solo per generare il PDF (sfondo bianco). */}
+      <div style={{ position: 'fixed', left: -10000, top: 0, width: 794 }} aria-hidden>
+        <div ref={printRef}>
+          <Markdown className="md-print">{markdown}</Markdown>
+        </div>
+      </div>
+      {applying && <ApplyEstimate estimate={estimate} onClose={() => setApplying(false)} />}
+      {deleting && (
+        <Confirm
+          danger
+          title="Elimina stima"
+          confirmLabel="Sposta nel cestino"
+          text={`«${estimate.name}» finirà nel cestino. Gli sprint e i task già creati non vengono toccati.`}
+          onConfirm={() => {
+            work.removeEstimate(estimate.id)
+            onDeleted()
+          }}
+          onClose={() => setDeleting(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Modifica della stima con un prompt: l'AI restituisce la stima aggiornata, annullabile. */
+function RefinePanel({ estimate }: { estimate: Estimate }) {
+  const work = useWork()
+  const toast = useToast()
+  const hasKey = useAtomValue(settingsAtom).ai.hasKey
+  const [instruction, setInstruction] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const examples = [
+    'Aggiungi un task per i test end-to-end',
+    'Riduci del 20% le ore del frontend',
+    'Dividi il lavoro in 3 sprint più bilanciati',
+    'Aggiungi i rischi legati alle API di terze parti',
+  ]
+
+  const apply = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const { result, model } = await window.desktop.ai.refineEstimate({
+        result: estimate.result,
+        instruction,
+        requirements: estimate.input.requirements,
+        techStack: estimate.input.techStack,
+      })
+      work.saveEstimate({
+        ...estimate,
+        result,
+        model,
+        previousResult: estimate.result,
+        revisions: [
+          ...(estimate.revisions ?? []),
+          { at: new Date().toISOString(), instruction: instruction.trim() },
+        ],
+      })
+      setInstruction('')
+      toast('success', "Stima aggiornata. Puoi annullare l'ultima modifica.")
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Modifica non riuscita.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const undo = () => {
+    if (!estimate.previousResult) return
+    work.saveEstimate({
+      ...estimate,
+      result: estimate.previousResult,
+      previousResult: null,
+      revisions: (estimate.revisions ?? []).slice(0, -1),
+    })
+    toast('info', 'Ultima modifica annullata.')
+  }
+
+  return (
+    <section aria-label="Modifica con AI" className="space-y-2 border border-slate-800 bg-[#0c1319] p-4">
+      <h3 className="flex items-center gap-2 font-semibold text-sm">
+        <Wand2 size={15} /> Modifica con AI
+      </h3>
+      <textarea
+        className={`${field} min-h-20 resize-y`}
+        value={instruction}
+        disabled={busy}
+        placeholder="Descrivi cosa cambiare: es. «aggiungi un task per le notifiche e porta il backend a 3 giorni»"
+        onChange={(e) => setInstruction(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && instruction.trim() && hasKey && !busy)
+            void apply()
+        }}
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {examples.map((example) => (
+          <button
+            key={example}
+            type="button"
+            disabled={busy}
+            onClick={() => setInstruction(example)}
+            className="border border-slate-700 px-2 py-0.5 text-slate-400 text-xs hover:border-slate-500 hover:text-white disabled:opacity-40"
+          >
+            {example}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={btnPrimary}
+          disabled={busy || !instruction.trim() || !hasKey}
+          title={hasKey ? 'Ctrl+Invio' : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
+          onClick={() => void apply()}
+        >
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+          {busy ? 'Aggiorno la stima…' : 'Applica la modifica'}
+        </button>
+        {estimate.previousResult && (
+          <button type="button" className={btnSecondary} disabled={busy} onClick={undo}>
+            <Undo2 size={15} /> Annulla l'ultima modifica
+          </button>
+        )}
+        <span className="text-slate-500 text-xs">
+          L'AI riscrive tutta la stima; le modifiche precedenti restano.
+        </span>
+      </div>
+      {estimate.appliedSprintIds.length > 0 && (
+        <p className="text-amber-300 text-xs">
+          Sprint e task già creati non cambiano: dopo la modifica usa «Applica di nuovo».
+        </p>
+      )}
+      {(estimate.revisions?.length ?? 0) > 0 && (
+        <details className="text-slate-400 text-xs">
+          <summary className="cursor-pointer select-none hover:text-slate-200">
+            Modifiche fatte ({estimate.revisions?.length})
+          </summary>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+            {estimate.revisions?.map((rev) => (
+              <li key={rev.at}>
+                {rev.instruction}{' '}
+                <span className="text-slate-600">· {new Date(rev.at).toLocaleString('it-IT')}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
+  )
+}
+
+/* ─────────────────── Stima → progetto, sprint e task ─────────────────── */
+
+function ApplyEstimate({ estimate, onClose }: { estimate: Estimate; onClose: () => void }) {
+  const work = useWork()
+  const toast = useToast()
+  const setView = useSetAtom(viewAtom)
+  const projects = work.projects.filter((p) => !p.deletedAt && p.status !== 'archived')
+  const [projectId, setProjectId] = useState<string>(estimate.projectId ?? 'new')
+  const [projectName, setProjectName] = useState(estimate.name)
+  const nextMonday = addDaysToKey(mondayKeyOf(localDateKey()), 7)
+  const [startDate, setStartDate] = useState(nextMonday)
+  const asMonday = mondayKeyOf(startDate)
+  const preview = useMemo(
+    () => planFromEstimate(estimate, { projectId: 'preview', startDate: asMonday }),
+    [estimate, asMonday],
+  )
+  const hours = preview.tasks.reduce((sum, t) => sum + (t.estimateMinutes ?? 0), 0)
+
+  const apply = () => {
+    let targetId = projectId
+    if (projectId === 'new') {
+      const project = newProject({
+        name: projectName.trim() || estimate.name,
+        description: estimate.result.objective,
+      })
+      work.saveProject(project)
+      targetId = project.id
+    }
+    const { sprints, tasks } = planFromEstimate(estimate, { projectId: targetId, startDate: asMonday })
+    work.addSprints(sprints)
+    work.addTasks(tasks)
+    work.saveEstimate({
+      ...estimate,
+      projectId: targetId,
+      appliedSprintIds: [...estimate.appliedSprintIds, ...sprints.map((s) => s.id)],
+    })
+    toast('success', `Creati ${sprints.length} sprint e ${tasks.length} task.`)
+    onClose()
+    setView('work')
+  }
+
+  return (
+    <Modal
+      title="Crea sprint e task dalla stima"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Annulla
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={projectId === 'new' && !projectName.trim()}
+            onClick={apply}
+          >
+            Crea
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Label text="Progetto">
+          <select className={field} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="new">Nuovo progetto…</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Label>
+        {projectId === 'new' && (
+          <Label text="Nome del nuovo progetto">
+            <input className={field} value={projectName} onChange={(e) => setProjectName(e.target.value)} />
+          </Label>
+        )}
+        <Label text="Inizio della prima settimana">
+          <input
+            type="date"
+            className={field}
+            value={startDate}
+            onChange={(e) => e.target.value && setStartDate(e.target.value)}
+          />
+          {asMonday !== startDate && (
+            <p className="mt-1 text-slate-500 text-xs">
+              Gli sprint partono dal lunedì: {new Date(`${asMonday}T00:00`).toLocaleDateString('it-IT')}.
+            </p>
+          )}
+        </Label>
+        <div className="border border-slate-800 bg-slate-950/50 p-3 text-sm">
+          <p>
+            Verranno creati <b>{preview.sprints.length} sprint</b> e <b>{preview.tasks.length} task</b> (
+            {formatHours(hours)}).
+          </p>
+          <ul className="mt-2 space-y-1 text-slate-400 text-xs">
+            {preview.sprints.map((s) => (
+              <li key={s.id}>
+                {s.name}: {new Date(`${s.startDate}T00:00`).toLocaleDateString('it-IT')} →{' '}
+                {new Date(`${s.dueDate}T00:00`).toLocaleDateString('it-IT')} ·{' '}
+                {preview.tasks.filter((t) => t.sprintId === s.id).length} task
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-slate-500 text-xs">
+            Il primo sprint nasce attivo (i suoi task entrano nel piano settimanale); gli altri in planning.
+          </p>
+        </div>
+      </div>
+    </Modal>
+  )
+}

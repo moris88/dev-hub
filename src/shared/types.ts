@@ -1,0 +1,307 @@
+import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
+
+export type { EventType, ProjectPriority as PlannerPriority } from './planner/scheduler'
+export type { CalendarEvent, PlannerProject, PlannerSettings }
+
+// ───────────── Task, progetti, sprint ─────────────
+
+export type Priority = 'low' | 'medium' | 'high' | 'urgent'
+export type Status =
+  | 'backlog'
+  | 'todo'
+  | 'progress'
+  | 'review'
+  | 'testing'
+  | 'blocked'
+  | 'paused'
+  | 'done'
+  | 'archived'
+export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived'
+export type SprintStatus = 'planning' | 'active' | 'completed' | 'cancelled'
+
+export interface SubTask {
+  id: string
+  title: string
+  completed: boolean
+  completedAt: string | null
+  priority?: Priority
+  status?: Status
+}
+
+export interface Comment {
+  id: string
+  text: string
+  createdAt: string
+}
+
+/** File allegato a un task; il contenuto sta in attachments/<idTask>/ nella cartella dati. */
+export interface Attachment {
+  id: string
+  name: string
+  mime: string
+  size: number
+  addedAt: string
+}
+
+/** Intervallo di lavoro registrato su un task; `end` null = cronometro in corso. */
+export interface TimeEntry {
+  id: string
+  start: string
+  end: string | null
+}
+
+export interface Recurrence {
+  every: 'daily' | 'weekly' | 'monthly'
+  /** Ogni quanti giorni/settimane/mesi (>= 1). */
+  interval: number
+  /** Solo per 'daily': salta sabato e domenica. */
+  workdaysOnly?: boolean
+}
+
+export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
+
+export const isImageAttachment = (a: Pick<Attachment, 'mime' | 'name'>): boolean =>
+  /^image\/(png|jpe?g|gif|webp|bmp|avif)$/.test(a.mime) || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(a.name)
+
+export interface Task {
+  id: string
+  title: string
+  /** Markdown */
+  description: string
+  completed: boolean
+  createdAt: string
+  updatedAt: string | null
+  completedAt: string | null
+  dueDate: string | null
+  notify: boolean
+  priority: Priority
+  status: Status
+  subtasks: SubTask[]
+  tags: string[]
+  comments: Comment[]
+  attachments: Attachment[]
+  timeEntries: TimeEntry[]
+  recurrence: Recurrence | null
+  projectId: string | null
+  sprintId: string | null
+  /** Ore stimate (in minuti): alimentano il piano settimanale. */
+  estimateMinutes: number | null
+  /** Nota da cui il task è nato. */
+  noteId: string | null
+  /** Stima AI da cui il task è nato. */
+  estimateId: string | null
+  deletedAt: string | null
+}
+
+export interface Project {
+  id: string
+  name: string
+  description: string
+  color: string
+  status: ProjectStatus
+  tags: string[]
+  createdAt: string
+  updatedAt: string | null
+  deletedAt: string | null
+}
+
+export interface Sprint {
+  id: string
+  name: string
+  color: string
+  description: string
+  startDate: string | null
+  dueDate: string | null
+  status: SprintStatus
+  projectId: string
+  estimateId: string | null
+  createdAt: string
+  updatedAt: string | null
+  deletedAt: string | null
+}
+
+// ───────────── Note adesive ─────────────
+
+export const NOTE_COLORS = ['sand', 'mint', 'sky', 'rose', 'lavender'] as const
+export type NoteColor = (typeof NOTE_COLORS)[number]
+
+export interface Note {
+  id: string
+  title: string
+  /** Markdown */
+  content: string
+  color: NoteColor
+  tags: string[]
+  /** 'YYYY-MM-DD' */
+  dueDate: string | null
+  pinned: boolean
+  /** Task creato a partire dalla nota. */
+  taskId: string | null
+  /** File allegati: il contenuto sta in attachments/<idNota>/ nella cartella dati. */
+  attachments: Attachment[]
+  createdAt: string
+  updatedAt: string
+  /** Nel cestino finché non viene eliminata definitivamente. */
+  deletedAt: string | null
+}
+
+// ───────────── Stime AI ─────────────
+
+export type Scope = 'Frontend' | 'Backend' | 'Full-stack'
+export type ProjectType = 'new' | 'existing'
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'experienced'
+
+export interface EstimateInput {
+  techStack: string
+  scope: Scope
+  projectType: ProjectType
+  experienceLevel: ExperienceLevel
+  testingPercentage: number
+  bufferPercentage: number
+  changeRequestPercentage: number
+  requirements: string
+  notes: string
+  existingContext: string
+  /** Testo di stime precedenti da tenere come riferimento. */
+  previousEstimates: string
+}
+
+export interface EstimateTask {
+  id: string
+  title: string
+  description: string
+  hours: number
+  area: string
+}
+
+export interface EstimateSprint {
+  name: string
+  goal: string
+  outcome: string
+  /** 1 = prima settimana */
+  weekNumber: number
+  durationWeeks: number
+  taskIds: string[]
+}
+
+export interface EstimateResult {
+  objective: string
+  classification: string
+  complexity: string
+  features: string[]
+  tasks: EstimateTask[]
+  bufferHours: number
+  changeRequestHours: number
+  totalHours: number
+  totalDays: number
+  assumptions: string[]
+  risks: string[]
+  sprints: EstimateSprint[]
+}
+
+export interface Estimate {
+  id: string
+  name: string
+  projectId: string | null
+  input: EstimateInput
+  result: EstimateResult
+  model: string
+  createdAt: string
+  updatedAt: string
+  /** Sprint creati da questa stima (vuoto se non ancora applicata). */
+  appliedSprintIds: string[]
+  /** Versione precedente all'ultima modifica con AI (per annullarla). */
+  previousResult?: EstimateResult | null
+  /** Richieste di modifica fatte all'AI, dalla più vecchia. */
+  revisions?: { at: string; instruction: string }[]
+  deletedAt: string | null
+}
+
+// ───────────── Calendario ─────────────
+
+export interface WeekPlannerData {
+  /** Progetti attivi in questa settimana con budget/durata (id = id del Project). */
+  projects: PlannerProject[]
+  events: CalendarEvent[]
+  declinedFixed: string[]
+  planAlerts: string[]
+  retrospective: { nextWeek: string }
+}
+
+export interface PlannerData {
+  settings: PlannerSettings
+  /** Chiave: lunedì della settimana ('YYYY-MM-DD'). */
+  weeks: Record<string, WeekPlannerData>
+  retrospectiveAlertWeek: string
+}
+
+// ───────────── Impostazioni ─────────────
+
+/** Promemoria nativi di Windows e cattura rapida con scorciatoia globale. */
+export interface ReminderSettings {
+  /** Notifiche per scadenze dei task (con «Avvisami»), delle note con scadenza e per le call. */
+  enabled: boolean
+  /** Quanti minuti prima di una call/meeting mandare l'avviso. */
+  meetingLeadMinutes: number
+  /** Ora (0-23) a cui avvisare le scadenze con solo la data. */
+  dueHour: number
+  quickCapture: boolean
+  /** Accelerator di Electron, es. «CommandOrControl+Alt+N». */
+  quickShortcut: string
+}
+
+export const DEFAULT_REMINDERS: ReminderSettings = {
+  enabled: true,
+  meetingLeadMinutes: 5,
+  dueHour: 9,
+  quickCapture: true,
+  quickShortcut: 'CommandOrControl+Alt+N',
+}
+
+export interface AppSettings {
+  schemaVersion: 1
+  ai: { apiKey: string; model: string }
+  planner: PlannerSettings
+  reminders: ReminderSettings
+  /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
+  autoUpdate: boolean
+  retrospectiveAlertWeek: string
+}
+
+/** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
+export interface PublicSettings {
+  ai: { hasKey: boolean; model: string }
+  planner: PlannerSettings
+  reminders: ReminderSettings
+  autoUpdate: boolean
+  retrospectiveAlertWeek: string
+}
+
+export interface SettingsPatch {
+  aiApiKey?: string
+  aiModel?: string
+  planner?: PlannerSettings
+  reminders?: ReminderSettings
+  autoUpdate?: boolean
+  retrospectiveAlertWeek?: string
+}
+
+/** Tutto ciò che il renderer carica all'avvio. */
+export interface DataSnapshot {
+  settings: PublicSettings
+  projects: Project[]
+  sprints: Sprint[]
+  tasks: Task[]
+  estimates: Estimate[]
+  notes: Note[]
+  weeks: Record<string, WeekPlannerData>
+}
+
+export interface CollectionMap {
+  projects: Project
+  sprints: Sprint
+  tasks: Task
+  estimates: Estimate
+}
+export type CollectionName = keyof CollectionMap
+export const COLLECTIONS: CollectionName[] = ['projects', 'sprints', 'tasks', 'estimates']

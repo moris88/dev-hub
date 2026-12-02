@@ -1,0 +1,210 @@
+import { useSetAtom } from 'jotai'
+import { X } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { type Toast, toastsAtom } from '../store/atoms'
+
+export const field =
+  'w-full border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-40'
+/** Come `field` ma senza larghezza piena: da usare con una larghezza fissa (w-36, w-48…). */
+export const fieldFixed = field.replace('w-full ', '')
+export const btnPrimary =
+  'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-40'
+export const btnSecondary =
+  'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-40'
+export const btnDanger =
+  'inline-flex items-center justify-center gap-2 border border-red-900 px-3 py-2 text-sm text-red-300 hover:bg-red-950/50 disabled:opacity-40'
+export const iconBtn = 'rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40'
+
+export function Markdown({ children, className = '' }: { children: string; className?: string }) {
+  return (
+    <div className={`md ${className}`}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+    </div>
+  )
+}
+
+export function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+  wide = false,
+  xl = false,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+  wide?: boolean
+  /** Finestra quasi a tutto schermo (per i campi di testo ingranditi). */
+  xl?: boolean
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`flex max-h-[90vh] w-full flex-col border border-slate-700 bg-slate-900 shadow-2xl ${xl ? 'h-[90vh] max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-lg'}`}
+      >
+        <div className="flex items-center justify-between border-slate-800 border-b px-5 py-3">
+          <h2 className="font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Chiudi" className={iconBtn}>
+            <X size={18} />
+          </button>
+        </div>
+        <div
+          className={`min-h-0 flex-1 px-5 py-4 ${xl ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}
+        >
+          {children}
+        </div>
+        {footer && <div className="flex justify-end gap-2 border-slate-800 border-t px-5 py-3">{footer}</div>}
+      </section>
+    </div>
+  )
+}
+
+export function Confirm({
+  title,
+  text,
+  confirmLabel = 'Conferma',
+  danger = false,
+  onConfirm,
+  onClose,
+}: {
+  title: string
+  text: ReactNode
+  confirmLabel?: string
+  danger?: boolean
+  onConfirm: () => void
+  onClose: () => void
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Annulla
+          </button>
+          <button
+            type="button"
+            className={danger ? btnDanger : btnPrimary}
+            onClick={() => {
+              onConfirm()
+              onClose()
+            }}
+          >
+            {confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <div className="text-slate-300 text-sm">{text}</div>
+    </Modal>
+  )
+}
+
+export function Label({
+  text,
+  children,
+  className = '',
+}: {
+  text: string
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <label className={`block font-medium text-slate-400 text-xs ${className}`}>
+      {text}
+      <div className="mt-1.5 font-normal">{children}</div>
+    </label>
+  )
+}
+
+export function Badge({ children, color }: { children: ReactNode; color?: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-medium text-[11px] text-slate-300"
+      style={color ? { borderColor: `${color}88`, color } : { borderColor: '#334155' }}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <p className="border border-slate-800 border-dashed px-4 py-8 text-center text-slate-500 text-sm">
+      {children}
+    </p>
+  )
+}
+
+export function PageHeader({
+  title,
+  text,
+  children,
+}: {
+  title: string
+  text?: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3 border-slate-800 border-b pb-4">
+      <div>
+        <h1 className="font-semibold text-xl">{title}</h1>
+        {text && <p className="mt-1 text-slate-400 text-sm">{text}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  )
+}
+
+/** Mostra un avviso temporaneo in basso a destra. */
+export function useToast() {
+  const setToasts = useSetAtom(toastsAtom)
+  return useCallback(
+    (kind: Toast['kind'], text: string) =>
+      setToasts((all) => [...all, { id: crypto.randomUUID(), kind, text }]),
+    [setToasts],
+  )
+}
+
+const TOAST_TONE: Record<Toast['kind'], string> = {
+  info: 'border-sky-400 bg-sky-950/90 text-sky-100',
+  success: 'border-emerald-400 bg-emerald-950/90 text-emerald-100',
+  error: 'border-red-400 bg-red-950/90 text-red-100',
+}
+
+export function Toaster({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: string) => void }) {
+  useEffect(() => {
+    if (!toasts.length) return
+    const timers = toasts.map((t) => setTimeout(() => dismiss(t.id), t.kind === 'error' ? 9000 : 4500))
+    return () => timers.forEach(clearTimeout)
+  }, [toasts, dismiss])
+  return (
+    <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-96 max-w-[90vw] flex-col gap-2">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          role="status"
+          className={`pointer-events-auto flex items-start gap-3 border-l-2 px-4 py-3 text-sm shadow-xl ${TOAST_TONE[t.kind]}`}
+        >
+          <span className="flex-1">{t.text}</span>
+          <button type="button" aria-label="Chiudi avviso" onClick={() => dismiss(t.id)}>
+            <X size={14} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
