@@ -731,3 +731,68 @@ html.light {
   border: 1px solid color-mix(in srgb, var(--tag-ink) 55%, transparent);
   background: color-mix(in srgb, var(--tag-ink) 10%, white);
 }
+
+/* Tabellone a pannelli: ogni cifra si ribalta quando cambia. */
+.flap {
+  perspective: 300px;
+}
+.flap-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.flap-top {
+  top: 0;
+  background: linear-gradient(to bottom, #262626, #171717);
+}
+.flap-bottom {
+  bottom: 0;
+  background: linear-gradient(to bottom, #0a0a0a, #171717);
+}
+.flap-half > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flap-bottom > span {
+  top: -100%;
+}
+.flap-fall-top {
+  transform-origin: bottom;
+  z-index: 2;
+  animation: flap-fall 0.3s ease-in forwards;
+}
+.flap-rise-bottom {
+  transform-origin: top;
+  z-index: 2;
+  animation: flap-rise 0.3s 0.3s ease-out both;
+}
+@keyframes flap-fall {
+  from {
+    transform: rotateX(0);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes flap-rise {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap-fall-top,
+  .flap-rise-bottom {
+    animation: none;
+  }
+}

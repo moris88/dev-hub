@@ -15,6 +15,36 @@ import { Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger, useToast } from '../../components/ui'
 
+/** Una cifra a pannello: al cambio la metà alta cade e quella nuova si alza, come sui tabelloni a palette. */
+function Flap({ ch, color }: { ch: string; color: string }) {
+  const [shown, setShown] = useState(ch)
+  const animating = ch !== shown
+  useEffect(() => {
+    if (ch === shown) return
+    const id = setTimeout(() => setShown(ch), 620)
+    return () => clearTimeout(id)
+  }, [ch, shown])
+  const half = (cls: string, digit: string, real = false) => (
+    <div className={`flap-half ${cls}`} aria-hidden="true">
+      <span data-d={digit} className="before:content-[attr(data-d)]">
+        {real ? digit : null}
+      </span>
+    </div>
+  )
+  return (
+    <span
+      aria-hidden="true"
+      className={`flap relative inline-block h-14 w-10 border border-neutral-800 font-bold text-4xl tabular-nums ${color}`}
+    >
+      {half('flap-top', ch, !animating)}
+      {half('flap-bottom', animating ? shown : ch)}
+      {animating && half('flap-top flap-fall-top', shown)}
+      {animating && half('flap-bottom flap-rise-bottom', ch)}
+      <span className="absolute inset-x-0 top-1/2 z-10 h-px bg-black" />
+    </span>
+  )
+}
+
 /** Cifre a pannelli come il tabellone di una stazione: fondo scuro, ambra, linea di cerniera al centro. */
 function Board({ clock, state }: { clock: string; state: 'run' | 'pause' | 'done' }) {
   const color = state === 'done' ? 'text-red-400' : state === 'pause' ? 'text-amber-200/50' : 'text-amber-300'
@@ -31,15 +61,8 @@ function Board({ clock, state }: { clock: string; state: 'run' | 'pause' | 'done
             :
           </span>
         ) : (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: posizione fissa nel display
-            key={i}
-            aria-hidden="true"
-            className={`relative inline-flex h-14 w-10 items-center justify-center border border-neutral-800 bg-gradient-to-b from-neutral-800 to-neutral-950 font-bold text-4xl tabular-nums ${color}`}
-          >
-            {ch}
-            <span className="absolute inset-x-0 top-1/2 h-px bg-black" />
-          </span>
+          // biome-ignore lint/suspicious/noArrayIndexKey: posizione fissa nel display
+          <Flap key={i} ch={ch} color={color} />
         ),
       )}
     </div>

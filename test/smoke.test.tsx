@@ -2226,7 +2226,7 @@ describe('sezione Allarmi', () => {
     })
     expect(calls).toContain('timer:600:running:')
     const card = screen.getByRole('article', { name: /Countdown 10 min/ })
-    expect(card.textContent).toMatch(/(9:5\d|10:0\d)/)
+    expect(within(card).getByRole('timer').getAttribute('aria-label')).toMatch(/(9:5\d|10:0\d)/)
     await act(async () => {
       fireEvent.click(within(card).getByRole('button', { name: /Pausa/ }))
     })
