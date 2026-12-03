@@ -89,6 +89,11 @@ const api: DesktopApi = {
       }
     },
   },
+  timers: {
+    list: () => invoke(IPC.timers.list),
+    save: (timer) => invoke(IPC.timers.save, timer),
+    remove: (id) => invoke(IPC.timers.remove, id),
+  },
   alarms: {
     list: () => invoke(IPC.alarms.list),
     save: (alarm) => invoke(IPC.alarms.save, alarm),

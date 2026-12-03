@@ -21,6 +21,7 @@ import {
   type SqlCsvFile,
   type SqlQuery,
 } from '@shared/sql'
+import type { CountdownTimer } from '@shared/timers'
 import type { ApiRequest, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
@@ -60,6 +61,7 @@ import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
+import { refreshTimers } from '../services/timers'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -377,6 +379,16 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (question) openMain({ view: 'chat', text: question.slice(0, 20_000) })
   })
   // ───── Allarmi (sveglie con notifica) ─────
+  ipcMain.handle(IPC.timers.list, () => getStorage().listTimers())
+  ipcMain.handle(IPC.timers.save, async (_event, timer: CountdownTimer) => {
+    const saved = await getStorage().saveTimer(timer)
+    await refreshTimers()
+    return saved
+  })
+  ipcMain.handle(IPC.timers.remove, async (_event, id: string) => {
+    await getStorage().removeTimer(String(id ?? ''))
+    await refreshTimers()
+  })
   ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
   ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
     // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.

@@ -12,6 +12,7 @@ import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
+import type { CountdownTimer } from './timers'
 import type {
   ApiRequest,
   Attachment,
@@ -114,6 +115,7 @@ export const IPC = {
     remove: 'alarms:remove',
     test: 'alarms:test',
   },
+  timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
   documents: {
     list: 'documents:list',
@@ -404,6 +406,11 @@ export interface DesktopApi {
     run(sourceId: string, sql: string, allowWrite: boolean): Promise<SqlResult>
     schema(sourceId: string): Promise<SqlSchemaTable[]>
     test(connection: SqlConnection): Promise<void>
+  }
+  timers: {
+    list(): Promise<CountdownTimer[]>
+    save(timer: CountdownTimer): Promise<CountdownTimer>
+    remove(id: string): Promise<void>
   }
   alarms: {
     list(): Promise<Alarm[]>

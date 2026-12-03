@@ -27,6 +27,7 @@ import {
   PageHeader,
   useToast,
 } from '../../components/ui'
+import { CountdownSection } from './CountdownSection'
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -443,7 +444,7 @@ export function AlarmsView() {
     <div className="h-full space-y-5 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Allarmi"
-        text="Sveglie con notifica di Windows, singole o ricorrenti. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica."
+        text="Sveglie e countdown con notifica di Windows, singole o ricorrenti. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica."
       >
         <button type="button" className={btnPrimary} onClick={startNew}>
           <Plus size={15} /> Nuova sveglia
@@ -451,6 +452,10 @@ export function AlarmsView() {
       </PageHeader>
 
       <Hero now={now} next={next} />
+
+      <CountdownSection now={now} />
+
+      <h2 className="font-semibold text-slate-200">Sveglie</h2>
 
       {alarms && alarms.length === 0 ? (
         <Empty>

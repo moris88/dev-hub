@@ -24,6 +24,7 @@ import {
   type SqlQuery,
 } from '@shared/sql'
 import { normalizeSystemPrompt } from '@shared/system-prompt'
+import { type CountdownTimer, normalizeTimer } from '@shared/timers'
 import {
   type ApiRequest,
   type AppSettings,
@@ -93,6 +94,7 @@ export class DataStorage {
     await fs.mkdir(this.file('sqlcsv'), { recursive: true })
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
     await fs.mkdir(this.file('alarms'), { recursive: true })
+    await fs.mkdir(this.file('timers'), { recursive: true })
     await fs.mkdir(this.file('calendar'), { recursive: true })
     await fs.mkdir(this.file('backups'), { recursive: true })
     const probe = this.file('.write-test')
@@ -449,6 +451,10 @@ export class DataStorage {
   listAlarms = (): Promise<Alarm[]> => this.listDir('alarms', normalizeAlarm)
   saveAlarm = (alarm: Alarm): Promise<Alarm> => this.saveInDir('alarms', alarm, normalizeAlarm)
   removeAlarm = (id: string): Promise<void> => this.removeFromDir('alarms', id)
+
+  listTimers = (): Promise<CountdownTimer[]> => this.listDir('timers', normalizeTimer)
+  saveTimer = (t: CountdownTimer): Promise<CountdownTimer> => this.saveInDir('timers', t, normalizeTimer)
+  removeTimer = (id: string): Promise<void> => this.removeFromDir('timers', id)
 
   listSnippets = (): Promise<Snippet[]> => this.listDir('snippets', normalizeSnippet)
   saveSnippet = (snippet: Snippet): Promise<Snippet> => this.saveInDir('snippets', snippet, normalizeSnippet)

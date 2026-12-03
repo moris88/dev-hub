@@ -8,6 +8,7 @@ import { startReminders, stopReminders } from './services/reminders'
 import { stopAllSnippets } from './services/snippets-run'
 import { closeSqlDatabases } from './services/sql'
 import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
+import { startTimers, stopTimers } from './services/timers'
 import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray } from './tray'
@@ -63,6 +64,7 @@ if (!gotLock) {
     // Promemoria nativi e scorciatoia globale (le impostazioni stanno nella cartella dati).
     startReminders(showMainWindow)
     startAlarms(showMainWindow)
+    startTimers()
     if (hasStorage()) {
       const { reminders } = await getStorage().readSettings()
       applyQuickShortcut(reminders.quickCapture, reminders.quickShortcut)
@@ -76,6 +78,7 @@ if (!gotLock) {
     scheduleUpdateChecks(false)
     stopReminders()
     stopAlarms()
+    stopTimers()
     disposeQuickCapture()
     stopAllSnippets()
     closeSqlDatabases()

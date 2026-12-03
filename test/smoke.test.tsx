@@ -2094,13 +2094,32 @@ describe('cattura rapida', () => {
 
 describe('sezione Allarmi', () => {
   const stored: Record<string, unknown>[] = []
+  const timerStore: Record<string, unknown>[] = []
   const calls: string[] = []
   async function openAlarms(list: Record<string, unknown>[] = []) {
+    timerStore.length = 0
     stored.length = 0
     stored.push(...list)
     calls.length = 0
     snap = snapshot
     const d = desktop() as unknown as Record<string, unknown>
+    d.timers = {
+      list: async () => [...timerStore],
+      save: async (t: Record<string, unknown>) => {
+        calls.push(`timer:${t.durationSec}:${t.state}:${t.label}`)
+        const i = timerStore.findIndex((x) => x.id === t.id)
+        if (i >= 0) timerStore[i] = t
+        else timerStore.push(t)
+        return t
+      },
+      remove: async (id: string) => {
+        calls.push(`timer-remove:${id}`)
+        timerStore.splice(
+          timerStore.findIndex((x) => x.id === id),
+          1,
+        )
+      },
+    }
     d.alarms = {
       list: async () => [...stored],
       save: async (a: Record<string, unknown>) => {
@@ -2195,5 +2214,44 @@ describe('sezione Allarmi', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
     })
     expect(calls).toContain('save:06:45:true:12345:')
+  })
+
+  it('avvia un countdown dai tempi pronti e lo mette in pausa', async () => {
+    await openAlarms([])
+    const presets = screen.getByRole('group', { name: 'Tempi pronti' })
+    for (const label of ['5 min', '10 min', '15 min', '30 min', '60 min'])
+      expect(within(presets).getByRole('button', { name: label })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(within(presets).getByRole('button', { name: /10 min/ }))
+    })
+    expect(calls).toContain('timer:600:running:')
+    const card = screen.getByRole('article', { name: /Countdown 10 min/ })
+    expect(card.textContent).toMatch(/(9:5\d|10:0\d)/)
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: /Pausa/ }))
+    })
+    expect(calls).toContain('timer:600:paused:')
+    expect(
+      within(screen.getByRole('article', { name: /Countdown 10 min/ })).getByText('In pausa'),
+    ).toBeTruthy()
+  })
+
+  it('avvia un countdown personalizzato con nome e lo elimina', async () => {
+    await openAlarms([])
+    const start = screen.getByRole('button', { name: /Avvia/ }) as HTMLButtonElement
+    expect(start.disabled).toBe(true)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Minuti'), { target: { value: '2' } })
+      fireEvent.change(screen.getByLabelText('Secondi'), { target: { value: '30' } })
+      fireEvent.change(screen.getByLabelText('Nome del countdown'), { target: { value: 'Pizza' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Avvia/ }))
+    })
+    expect(calls).toContain('timer:150:running:Pizza')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina il countdown' }))
+    })
+    expect(calls.some((c) => c.startsWith('timer-remove:'))).toBe(true)
   })
 })
