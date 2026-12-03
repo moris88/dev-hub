@@ -105,6 +105,7 @@ const api: DesktopApi = {
     repos: {
       list: () => invoke(IPC.git.reposList),
       add: () => invoke(IPC.git.reposAdd),
+      clone: (request) => invoke(IPC.git.reposClone, request),
       relink: (id) => invoke(IPC.git.reposRelink, id),
       update: (repo) => invoke(IPC.git.reposUpdate, repo),
       remove: (id) => invoke(IPC.git.reposRemove, id),

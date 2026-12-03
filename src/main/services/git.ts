@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
+  type CloneRequest,
   type CommitDetail,
   type CommitInput,
   type CommitOutcome,
@@ -25,6 +26,8 @@ import {
   newGitRepo,
   normalizeHooks,
   pathKey,
+  validateCloneUrl,
+  validateFolderName,
 } from '@shared/git'
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import {
@@ -40,7 +43,7 @@ import {
   parseStatus,
 } from '@shared/git-parse'
 import { getStorage } from './app-config'
-import { runHooks } from './git-hooks'
+import { emitOutput, runHooks } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
 
 let infoCache: GitInfo | null = null
@@ -114,6 +117,37 @@ export async function addRepo(dir: string): Promise<GitRepo> {
   const existing = (await listRepos()).find((r) => pathKey(r.path) === pathKey(root))
   if (existing) return existing
   return getStorage().saveGitRepo(newGitRepo(root, new Date()))
+}
+
+/** Clona `url` in `parentDir/name` e salva la repo. Se il clone fallisce, la cartella creata viene tolta. */
+export async function cloneRepo(req: CloneRequest): Promise<GitRepo> {
+  const urlError = validateCloneUrl(String(req.url ?? ''))
+  if (urlError) throw new Error(urlError)
+  const nameError = validateFolderName(String(req.name ?? ''))
+  if (nameError) throw new Error(nameError)
+  const parent = String(req.parentDir ?? '')
+  if (!parent || !path.isAbsolute(parent)) throw new Error('Scegli la cartella in cui clonare.')
+  const stat = await fs.stat(parent).catch(() => null)
+  if (!stat?.isDirectory()) throw new Error(`La cartella «${parent}» non esiste.`)
+  const dest = path.join(parent, req.name)
+  const existing = await fs.readdir(dest).catch(() => null)
+  if (existing && existing.length > 0) throw new Error(`La cartella «${req.name}» esiste già e non è vuota.`)
+  const emit = (text: string) =>
+    emitOutput({ repoId: '', runId: String(req.runId ?? ''), hookId: 'clone', stream: 'stderr', text })
+  const result = await runGit(
+    parent,
+    ['-c', 'protocol.ext.allow=never', 'clone', '--progress', '--', req.url.trim(), req.name],
+    { timeoutMs: 30 * 60_000, onStderr: emit },
+  )
+  if (result.timedOut || result.code !== 0) {
+    if (!existing) await fs.rm(dest, { recursive: true, force: true }).catch(() => undefined)
+    throw new Error(
+      result.timedOut
+        ? 'Il clone ha impiegato troppo tempo ed è stato interrotto.'
+        : explainGitError(result.stderr),
+    )
+  }
+  return addRepo(dest)
 }
 
 /** Cambia la cartella di una repo salvata (spostata o ricreata altrove). */

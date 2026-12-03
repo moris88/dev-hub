@@ -1,7 +1,8 @@
 import type { GitRepo, GitSettings } from '@shared/git'
 import { useAtom } from 'jotai'
+import { FolderOpen, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { SectionTitle, useToast } from '../../components/ui'
+import { btnSecondary, iconBtn, SectionTitle, useToast } from '../../components/ui'
 import { settingsAtom } from '../../store/atoms'
 
 const cleanError = (e: unknown) =>
@@ -46,6 +47,44 @@ export function GitSettingsPanel() {
 
   return (
     <>
+      <section className="space-y-3" aria-label="Clonazione">
+        <SectionTitle>Clonazione</SectionTitle>
+        <p className="text-slate-400 text-sm">
+          Cartella in cui «Clona» crea le nuove repo: se la imposti, non ti viene chiesta ogni volta (la puoi
+          sempre cambiare nella finestra di clonazione).
+        </p>
+        <div className="flex items-center gap-2">
+          <input
+            aria-label="Cartella predefinita per i cloni"
+            readOnly
+            className="w-full max-w-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-slate-100 text-sm"
+            placeholder="Nessuna: la scelgo ogni volta"
+            value={settings.git.cloneDir}
+          />
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() =>
+              void window.desktop.archive.pickFolder('Cartella predefinita per i cloni').then((dir) => {
+                if (dir) void save({ ...settings.git, cloneDir: dir })
+              })
+            }
+          >
+            <FolderOpen size={14} /> Scegli…
+          </button>
+          {settings.git.cloneDir && (
+            <button
+              type="button"
+              className={iconBtn}
+              title="Togli la cartella predefinita"
+              aria-label="Togli la cartella predefinita"
+              onClick={() => void save({ ...settings.git, cloneDir: '' })}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      </section>
       <section className="space-y-3" aria-label="Messaggi di commit">
         <SectionTitle>Messaggi di commit</SectionTitle>
         <label className="flex items-center gap-3 text-slate-300 text-sm">

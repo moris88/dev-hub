@@ -99,10 +99,15 @@ describe('git: hook e impostazioni', () => {
   })
 
   it('impostazioni Git: italiano e verifica attive di default', () => {
-    expect(normalizeGitSettings(undefined)).toEqual({ commitLanguage: 'it', verifyConventional: true })
+    expect(normalizeGitSettings(undefined)).toEqual({
+      commitLanguage: 'it',
+      verifyConventional: true,
+      cloneDir: '',
+    })
     expect(normalizeGitSettings({ commitLanguage: 'en', verifyConventional: false })).toEqual({
       commitLanguage: 'en',
       verifyConventional: false,
+      cloneDir: '',
     })
     expect(normalizeGitSettings({ commitLanguage: 'fr' as never }).commitLanguage).toBe('it')
   })

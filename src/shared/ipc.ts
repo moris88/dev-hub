@@ -12,6 +12,7 @@ import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
 import type {
+  CloneRequest,
   CommitDetail,
   CommitInput,
   CommitOutcome,
@@ -106,6 +107,7 @@ export const IPC = {
     info: 'git:info',
     reposList: 'git:repos-list',
     reposAdd: 'git:repos-add',
+    reposClone: 'git:repos-clone',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
     reposRemove: 'git:repos-remove',
@@ -427,6 +429,8 @@ export interface DesktopApi {
       list(): Promise<GitRepo[]>
       /** Apre la scelta della cartella; null se annullata. */
       add(): Promise<GitRepo | null>
+      /** Clona da un indirizzo in `parentDir/name` e salva la repo; l'avanzamento arriva da `onGitOutput`. */
+      clone(request: CloneRequest): Promise<GitRepo>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
       remove(id: string): Promise<void>

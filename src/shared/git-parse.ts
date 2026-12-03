@@ -221,6 +221,22 @@ export function explainGitError(raw: string): string {
       'Git non conosce la tua identità: dal terminale imposta git config --global user.name "Nome" e git config --global user.email "email".',
     ],
     [/pathspec '(.*)' did not match any files/i, (m) => `Nessun file corrisponde a «${m[1]}».`],
+    [
+      /Repository not found|repository '.*' not found|does not appear to be a git repository/i,
+      'Repo non trovata: controlla l’indirizzo e di avere accesso.',
+    ],
+    [
+      /Could not resolve host|unable to access.*(resolve|connect)|Failed to connect/i,
+      'Server non raggiungibile: controlla l’indirizzo e la connessione.',
+    ],
+    [
+      /Permission denied \(publickey\)|Host key verification failed/i,
+      'Accesso SSH rifiutato: controlla la chiave SSH o usa l’indirizzo https.',
+    ],
+    [
+      /destination path '(.*)' already exists and is not an empty directory/i,
+      (m) => `La cartella «${m[1]}» esiste già e non è vuota.`,
+    ],
     [/does not have any commits yet|bad default revision 'HEAD'/i, 'La repo non ha ancora commit.'],
     [/unknown revision or path|bad revision/i, 'Riferimento non trovato (ramo, tag o commit inesistente).'],
   ]

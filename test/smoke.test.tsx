@@ -2545,6 +2545,34 @@ describe('sezione Git', () => {
     expect(calls).toContain('stage:nuovo.txt')
   })
 
+  it('clona da un indirizzo nella cartella predefinita', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    ;(d.git.repos as Record<string, unknown>).clone = async (r: Record<string, unknown>) => {
+      calls.push(`clone:${r.url}:${r.parentDir}:${r.name}`)
+      return repo('r9', String(r.name))
+    }
+    await click(screen.getByRole('button', { name: /Clona/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Clona una repo' })
+    const go = within(dialog).getByRole('button', { name: 'Clona' }) as HTMLButtonElement
+    expect(go.disabled).toBe(true)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'https://github.com/u/progetto.git' },
+        }),
+    )
+    expect((within(dialog).getByLabelText('Nome della cartella') as HTMLInputElement).value).toBe('progetto')
+    expect(go.disabled).toBe(true)
+    d.archive = { pickFolder: async () => 'C:/progetti' }
+    await click(within(dialog).getByRole('button', { name: /Scegli/ }))
+    expect(go.disabled).toBe(false)
+    await click(go)
+    await tick()
+    expect(calls).toContain('clone:https://github.com/u/progetto.git:C:/progetti:progetto')
+    expect(screen.queryByRole('dialog', { name: 'Clona una repo' })).toBeNull()
+  })
+
   it('scartare le modifiche chiede conferma', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Scarta le modifiche: src/a.ts' }))

@@ -8,6 +8,8 @@ export interface RunOptions {
   maxOutput?: number
   /** Le operazioni che scrivono nella repo si mettono in coda una alla volta (evita index.lock). */
   exclusive?: boolean
+  /** Riceve in diretta ciò che git scrive su stderr (avanzamento di clone, fetch…). */
+  onStderr?: (text: string) => void
 }
 
 export interface RunResult {
@@ -88,6 +90,7 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
       } else out.push(chunk)
     })
     child.stderr.on('data', (chunk: Buffer) => {
+      options.onStderr?.(chunk.toString('utf-8'))
       if (err.reduce((n, b) => n + b.length, 0) < 64 * 1024) err.push(chunk)
     })
     child.on('error', (e) => {
