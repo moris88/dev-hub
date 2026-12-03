@@ -376,11 +376,12 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
 
   return (
     <section aria-label="Commit" className="space-y-3 border border-slate-800 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-slate-300 text-sm">Messaggio del commit</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <span className="whitespace-nowrap font-medium text-slate-300 text-sm">Messaggio del commit</span>
         <button
           type="button"
-          className={btnSecondary}
+          aria-busy={aiBusy}
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1.5 font-medium text-emerald-200 text-xs hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-transparent disabled:text-slate-500"
           disabled={busy || aiBusy || stagedCount === 0 || repo.aiBlocked}
           title={
             repo.aiBlocked
@@ -391,7 +392,8 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           }
           onClick={() => void startSuggestion()}
         >
-          <Sparkles size={14} /> {aiBusy ? 'Un momento…' : 'Suggerisci con AI'}
+          <Sparkles size={13} className={aiBusy ? 'animate-pulse' : ''} />
+          {aiBusy ? 'Analizzo il diff…' : 'Suggerisci con AI'}
         </button>
       </div>
       <label className="block font-medium text-slate-300 text-sm">
