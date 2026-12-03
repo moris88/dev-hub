@@ -8,11 +8,8 @@ import type {
   EstimateResult,
   Note,
   Priority,
-  Project,
   PublicSettings,
   SettingsPatch,
-  Sprint,
-  Task,
   WeekPlannerData,
 } from './types'
 

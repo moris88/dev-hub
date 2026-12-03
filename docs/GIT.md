@@ -43,14 +43,14 @@ Conflitti: aprire i file con `<<<<<<<`, scegliere il risultato, `git add`, poi `
 
 ## Annullare le cose
 
-| Voglio… | Comando |
-| --- | --- |
-| scartare le modifiche a un file | `git restore file` |
-| togliere un file dallo stage | `git restore --staged file` |
-| correggere l'ultimo commit | `git commit --amend` (solo se non pubblicato) |
-| annullare un commit già pubblicato | `git revert <sha>` (crea un commit inverso) |
-| spostare il ramo indietro, tenendo le modifiche | `git reset --soft HEAD~1` |
-| spostare il ramo indietro, scartando tutto | `git reset --hard <sha>` (**distruttivo**) |
+| Voglio…                                         | Comando                                       |
+| ----------------------------------------------- | --------------------------------------------- |
+| scartare le modifiche a un file                 | `git restore file`                            |
+| togliere un file dallo stage                    | `git restore --staged file`                   |
+| correggere l'ultimo commit                      | `git commit --amend` (solo se non pubblicato) |
+| annullare un commit già pubblicato              | `git revert <sha>` (crea un commit inverso)   |
+| spostare il ramo indietro, tenendo le modifiche | `git reset --soft HEAD~1`                     |
+| spostare il ramo indietro, scartando tutto      | `git reset --hard <sha>` (**distruttivo**)    |
 
 ## Mettere da parte il lavoro
 

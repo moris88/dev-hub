@@ -475,7 +475,7 @@ Una sola formattazione automatica elimina le discussioni di stile.
 - **Prettier**: formatter opinionated per JS/TS/CSS/MD/JSON.
 - **Biome**: formatter e linter in un unico binario molto veloce, compatibile in larga parte con Prettier.
 - **EditorConfig** (`.editorconfig`): indentazione, fine riga e charset uguali in ogni editor.
-- Regola: il formatter **scrive**, non si discute; in CI si usa la modalità *check*.
+- Regola: il formatter **scrive**, non si discute; in CI si usa la modalità _check_.
 
 ### Linting
 
@@ -485,7 +485,7 @@ Il linter trova errori e cattive pratiche con analisi statica.
 - **typescript-eslint**: regole che usano i tipi (es. promise non attese).
 - **Biome**: alternativa tutto-in-uno.
 - **Stylelint** per CSS, **markdownlint** per i `.md`.
-- Politica: gli *errori* bloccano la CI, i *warning* si riducono nel tempo; ogni `// eslint-disable` richiede un motivo.
+- Politica: gli _errori_ bloccano la CI, i _warning_ si riducono nel tempo; ogni `// eslint-disable` richiede un motivo.
 
 ### Controllo dei tipi
 
@@ -538,7 +538,7 @@ Il campo `packageManager` nel `package.json` (es. `"packageManager": "pnpm@10.x"
 
 ### Qualità e manutenibilità del codice
 
-- **SonarQube/SonarCloud**: bug, vulnerabilità, *code smell*, duplicazioni, debito tecnico, quality gate.
+- **SonarQube/SonarCloud**: bug, vulnerabilità, _code smell_, duplicazioni, debito tecnico, quality gate.
 - **Complessità ciclomatica** e funzioni lunghe: segnali per il refactoring.
 - **knip** / **ts-prune**: trovare file, export e dipendenze inutilizzati.
 - **madge** / **dependency-cruiser**: cicli e dipendenze non volute tra moduli.

@@ -150,27 +150,27 @@ Un task è realmente "Done" solo se anche la documentazione è aggiornata.
 
 #### Ruoli
 
-| Ruolo | Responsabilità |
-| --- | --- |
-| **Product Owner** | decide *cosa* costruire e in che ordine; possiede il Product Backlog |
-| **Scrum Master** | cura il processo, rimuove impedimenti, protegge il team |
-| **Developers** | decidono *come* costruire e si impegnano sullo sprint |
+| Ruolo             | Responsabilità                                                       |
+| ----------------- | -------------------------------------------------------------------- |
+| **Product Owner** | decide _cosa_ costruire e in che ordine; possiede il Product Backlog |
+| **Scrum Master**  | cura il processo, rimuove impedimenti, protegge il team              |
+| **Developers**    | decidono _come_ costruire e si impegnano sullo sprint                |
 
 #### Eventi
 
-| Evento | Durata tipica (sprint di 2 settimane) | Scopo |
-| --- | --- | --- |
-| **Sprint** | 1-4 settimane (fissa) | contenitore di tutto il lavoro |
-| **Sprint Planning** | fino a 4 h | scegliere l'obiettivo e gli elementi dello sprint |
-| **Daily Scrum** | 15 min | sincronizzarsi sul piano delle 24 ore successive |
-| **Sprint Review** | fino a 2 h | mostrare l'incremento e raccogliere feedback |
-| **Retrospective** | fino a 1,5 h | migliorare il modo di lavorare |
+| Evento              | Durata tipica (sprint di 2 settimane) | Scopo                                             |
+| ------------------- | ------------------------------------- | ------------------------------------------------- |
+| **Sprint**          | 1-4 settimane (fissa)                 | contenitore di tutto il lavoro                    |
+| **Sprint Planning** | fino a 4 h                            | scegliere l'obiettivo e gli elementi dello sprint |
+| **Daily Scrum**     | 15 min                                | sincronizzarsi sul piano delle 24 ore successive  |
+| **Sprint Review**   | fino a 2 h                            | mostrare l'incremento e raccogliere feedback      |
+| **Retrospective**   | fino a 1,5 h                          | migliorare il modo di lavorare                    |
 
 #### Artefatti e impegni
 
-- **Product Backlog** → impegno: *Product Goal*.
-- **Sprint Backlog** → impegno: *Sprint Goal*.
-- **Incremento** → impegno: *Definition of Done*.
+- **Product Backlog** → impegno: _Product Goal_.
+- **Sprint Backlog** → impegno: _Sprint Goal_.
+- **Incremento** → impegno: _Definition of Done_.
 
 ### User story e criteri di accettazione
 
@@ -219,19 +219,19 @@ Una buona storia rispetta **INVEST**: Independent, Negotiable, Valuable, Estimab
 
 ### Scrum vs Kanban
 
-| | Scrum | Kanban |
-| --- | --- | --- |
-| Cadenza | sprint a durata fissa | flusso continuo |
-| Ruoli | prescritti | nessuno obbligatorio |
-| Cambi in corso d'opera | di norma dopo lo sprint | in qualsiasi momento |
-| Misura | velocity | lead/cycle time |
-| Ideale per | prodotto con obiettivi a iterazioni | manutenzione, supporto, flusso imprevedibile |
+|                        | Scrum                               | Kanban                                       |
+| ---------------------- | ----------------------------------- | -------------------------------------------- |
+| Cadenza                | sprint a durata fissa               | flusso continuo                              |
+| Ruoli                  | prescritti                          | nessuno obbligatorio                         |
+| Cambi in corso d'opera | di norma dopo lo sprint             | in qualsiasi momento                         |
+| Misura                 | velocity                            | lead/cycle time                              |
+| Ideale per             | prodotto con obiettivi a iterazioni | manutenzione, supporto, flusso imprevedibile |
 
 Molti team usano un ibrido («Scrumban»): sprint con lavagna Kanban e limiti WIP.
 
 ### Retrospettive efficaci
 
-- Formati: *Start/Stop/Continue*, *Mad/Sad/Glad*, *4L* (Liked, Learned, Lacked, Longed for).
+- Formati: _Start/Stop/Continue_, _Mad/Sad/Glad_, _4L_ (Liked, Learned, Lacked, Longed for).
 - Si esce con **al massimo 1-3 azioni**, con un responsabile e verificabili alla retro successiva.
 - Clima sicuro: si parla di processi, non di colpe.
 
@@ -249,27 +249,27 @@ Molti team usano un ibrido («Scrumban»): sprint con lavagna Kanban e limiti WI
 
 ### Strategie di branching
 
-| Strategia | Idea | Adatta a |
-| --- | --- | --- |
-| **GitHub Flow** | `main` sempre rilasciabile; ogni modifica su un ramo breve + PR | web app, deploy continuo |
-| **Trunk-based** | rami cortissimi (ore), integrazione quotidiana, *feature flag* per il non finito | team maturi con buona CI |
-| **Git Flow** | `main`, `develop`, `feature/*`, `release/*`, `hotfix/*` | software con versioni multiple e rilasci pianificati |
+| Strategia       | Idea                                                                             | Adatta a                                             |
+| --------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **GitHub Flow** | `main` sempre rilasciabile; ogni modifica su un ramo breve + PR                  | web app, deploy continuo                             |
+| **Trunk-based** | rami cortissimi (ore), integrazione quotidiana, _feature flag_ per il non finito | team maturi con buona CI                             |
+| **Git Flow**    | `main`, `develop`, `feature/*`, `release/*`, `hotfix/*`                          | software con versioni multiple e rilasci pianificati |
 
 Per la maggior parte dei team **GitHub Flow** è il punto di partenza giusto: poche regole, nessuna sovrastruttura.
 
 ### Strategie di merge
 
-| Strategia | Risultato | Quando |
-| --- | --- | --- |
-| **Merge commit** | storia fedele, con commit di merge | storia dettagliata importante |
-| **Squash and merge** | un solo commit per PR | storia lineare e pulita; i commit intermedi sono rumore |
-| **Rebase and merge** | commit riapplicati in linea retta | storia lineare conservando i commit |
+| Strategia            | Risultato                          | Quando                                                  |
+| -------------------- | ---------------------------------- | ------------------------------------------------------- |
+| **Merge commit**     | storia fedele, con commit di merge | storia dettagliata importante                           |
+| **Squash and merge** | un solo commit per PR              | storia lineare e pulita; i commit intermedi sono rumore |
+| **Rebase and merge** | commit riapplicati in linea retta  | storia lineare conservando i commit                     |
 
 Regola: **non riscrivere mai la storia di un ramo condiviso** (`git push --force` sul principale è vietato; sul proprio ramo usare `--force-with-lease`).
 
 ### Protezione dei rami
 
-Da *Settings → Branches* (o *Rulesets*) sul ramo principale:
+Da _Settings → Branches_ (o _Rulesets_) sul ramo principale:
 
 - richiedere una **pull request** prima del merge;
 - richiedere **N approvazioni** e invalidarle a ogni nuovo push;
@@ -313,10 +313,10 @@ jobs:
 Buone pratiche:
 
 - **permessi minimi**: `permissions: contents: read` e aggiungere solo ciò che serve;
-- **segreti** in *Settings → Secrets*, mai nel codice; non stamparli nei log;
+- **segreti** in _Settings → Secrets_, mai nel codice; non stamparli nei log;
 - fissare le action a una versione (meglio con lo **SHA** del commit per quelle di terze parti);
 - **cache** delle dipendenze e `concurrency` per non sprecare minuti;
-- *matrix* per testare più versioni di Node/OS;
+- _matrix_ per testare più versioni di Node/OS;
 - **environments** con approvazione manuale per la produzione.
 
 ### Automazioni utili

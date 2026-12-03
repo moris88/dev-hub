@@ -17,25 +17,25 @@ Principi:
 
 ## Ambienti
 
-| Ambiente | Scopo |
-| --- | --- |
-| **Locale** | sviluppo |
-| **Preview** (per PR) | provare ogni modifica su un URL temporaneo |
-| **Staging** | copia realistica della produzione per la verifica finale |
-| **Produzione** | utenti reali |
+| Ambiente             | Scopo                                                    |
+| -------------------- | -------------------------------------------------------- |
+| **Locale**           | sviluppo                                                 |
+| **Preview** (per PR) | provare ogni modifica su un URL temporaneo               |
+| **Staging**          | copia realistica della produzione per la verifica finale |
+| **Produzione**       | utenti reali                                             |
 
-Configurazione tramite **variabili d'ambiente** (principio *twelve-factor*), mai valori cablati nel codice; segreti in un gestore dedicato (secret manager, segreti della CI).
+Configurazione tramite **variabili d'ambiente** (principio _twelve-factor_), mai valori cablati nel codice; segreti in un gestore dedicato (secret manager, segreti della CI).
 
 ## Strategie di rilascio
 
-| Strategia | Come funziona | Vantaggio |
-| --- | --- | --- |
-| **Rolling** | si sostituiscono le istanze poco alla volta | semplice |
-| **Blue/Green** | due ambienti identici, si commuta il traffico | rollback istantaneo |
-| **Canary** | nuova versione a una piccola % di utenti, poi si estende | rischio limitato, metriche reali |
-| **Feature flag** | il codice è in produzione ma la funzione è spenta/accesa per gruppi | separa *deploy* da *release* |
+| Strategia        | Come funziona                                                       | Vantaggio                        |
+| ---------------- | ------------------------------------------------------------------- | -------------------------------- |
+| **Rolling**      | si sostituiscono le istanze poco alla volta                         | semplice                         |
+| **Blue/Green**   | due ambienti identici, si commuta il traffico                       | rollback istantaneo              |
+| **Canary**       | nuova versione a una piccola % di utenti, poi si estende            | rischio limitato, metriche reali |
+| **Feature flag** | il codice è in produzione ma la funzione è spenta/accesa per gruppi | separa _deploy_ da _release_     |
 
-Un rilascio sicuro ha sempre un **piano di rollback**: tornare alla versione precedente deve essere un'azione di minuti, non un'emergenza. Le **migrazioni di database** vanno rese retrocompatibili (*expand/contract*: aggiungi, migra, poi rimuovi in un rilascio successivo).
+Un rilascio sicuro ha sempre un **piano di rollback**: tornare alla versione precedente deve essere un'azione di minuti, non un'emergenza. Le **migrazioni di database** vanno rese retrocompatibili (_expand/contract_: aggiungi, migra, poi rimuovi in un rilascio successivo).
 
 ## Rilascio di un'applicazione
 
@@ -49,19 +49,19 @@ Un rilascio sicuro ha sempre un **piano di rollback**: tornare alla versione pre
 
 - `files` o `.npmignore` per includere solo ciò che serve; `npm pack --dry-run` per controllare.
 - Pubblicazione con **provenance** dalla CI e token a permessi minimi (Trusted Publishing/OIDC dove disponibile).
-- Pre-release su un *dist-tag* (`next`, `beta`) e `latest` solo per le versioni stabili.
+- Pre-release su un _dist-tag_ (`next`, `beta`) e `latest` solo per le versioni stabili.
 - Una versione pubblicata **non si modifica**: se è sbagliata, se ne pubblica una nuova (e si depreca la vecchia).
 
 ## Metriche DORA
 
 Quattro misure di salute del processo di consegna:
 
-| Metrica | Cosa dice |
-| --- | --- |
-| **Deployment frequency** | quanto spesso rilasci |
-| **Lead time for changes** | dal commit alla produzione |
-| **Change failure rate** | % di rilasci che causano problemi |
-| **Time to restore** | quanto ci metti a ripristinare |
+| Metrica                   | Cosa dice                         |
+| ------------------------- | --------------------------------- |
+| **Deployment frequency**  | quanto spesso rilasci             |
+| **Lead time for changes** | dal commit alla produzione        |
+| **Change failure rate**   | % di rilasci che causano problemi |
+| **Time to restore**       | quanto ci metti a ripristinare    |
 
 I team migliori rilasciano spesso, in piccoli passi, **e** ripristinano in fretta: velocità e stabilità non sono in conflitto.
 

@@ -119,16 +119,16 @@ Il `!` dopo tipo/ambito e il footer `BREAKING CHANGE:` indicano che serve una ve
 
 ### Errori comuni
 
-| Evitare | Preferire |
-| --- | --- |
-| `fix stuff`, `wip`, `update` | `fix(auth): evita il logout al refresh del token` |
-| un solo commit gigante «sistemato tutto» | commit piccoli e separati per ambito |
-| messaggio che ripete il diff | messaggio che spiega l'intento |
-| `feat` per un refactor | `refactor` |
+| Evitare                                  | Preferire                                         |
+| ---------------------------------------- | ------------------------------------------------- |
+| `fix stuff`, `wip`, `update`             | `fix(auth): evita il logout al refresh del token` |
+| un solo commit gigante «sistemato tutto» | commit piccoli e separati per ambito              |
+| messaggio che ripete il diff             | messaggio che spiega l'intento                    |
+| `feat` per un refactor                   | `refactor`                                        |
 
 ### Con le squash merge
 
-Se il team fa *squash and merge*, ciò che conta è il **titolo della PR**: diventa il messaggio del commit sul ramo principale. Applicare la convenzione al titolo, e controllarla in CI, dà gli stessi benefici anche con commit intermedi disordinati.
+Se il team fa _squash and merge_, ciò che conta è il **titolo della PR**: diventa il messaggio del commit sul ramo principale. Applicare la convenzione al titolo, e controllarla in CI, dà gli stessi benefici anche con commit intermedi disordinati.
 
 ---
 
@@ -144,26 +144,26 @@ Sotto `1.0.0` tutto può cambiare in qualsiasi momento. Per convenzione diffusa 
 
 ### Pre-release
 
-`1.0.0-alpha.1 < 1.0.0-beta.1 < 1.0.0-rc.1 < 1.0.0`. Si usano per far provare una versione prima del rilascio. Si pubblicano su un canale a parte (in npm con un *dist-tag*, es. `next`), così `npm install` non le installa per errore.
+`1.0.0-alpha.1 < 1.0.0-beta.1 < 1.0.0-rc.1 < 1.0.0`. Si usano per far provare una versione prima del rilascio. Si pubblicano su un canale a parte (in npm con un _dist-tag_, es. `next`), così `npm install` non le installa per errore.
 
 ### Relazione con i commit
 
 Con i Conventional Commits la versione si deduce:
 
-| Commit | Incremento |
-| --- | --- |
-| `fix:` | PATCH |
-| `feat:` | MINOR |
-| `!` o `BREAKING CHANGE:` | MAJOR |
+| Commit                   | Incremento |
+| ------------------------ | ---------- |
+| `fix:`                   | PATCH      |
+| `feat:`                  | MINOR      |
+| `!` o `BREAKING CHANGE:` | MAJOR      |
 
 ### Intervalli di dipendenze (npm)
 
-| Scrittura | Significa |
-| --- | --- |
-| `1.2.3` | esattamente quella |
-| `^1.2.3` | compatibile: `>=1.2.3 <2.0.0` |
-| `~1.2.3` | solo patch: `>=1.2.3 <1.3.0` |
-| `>=1.2.0 <2` | intervallo esplicito |
+| Scrittura    | Significa                     |
+| ------------ | ----------------------------- |
+| `1.2.3`      | esattamente quella            |
+| `^1.2.3`     | compatibile: `>=1.2.3 <2.0.0` |
+| `~1.2.3`     | solo patch: `>=1.2.3 <1.3.0`  |
+| `>=1.2.0 <2` | intervallo esplicito          |
 
 Il **lockfile** (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) fissa le versioni effettive: va sempre committato, e in CI si installa con `--frozen-lockfile` o `npm ci` per avere build riproducibili.
 
@@ -179,5 +179,5 @@ Il **lockfile** (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) fissa le ve
 
 - Considerare «solo un fix» un cambiamento che altera un comportamento su cui altri contano: è un breaking change.
 - Riusare un numero di versione già pubblicato: una versione pubblicata è **immutabile**.
-- Saltare il changelog: la versione dice *quanto* è cambiato, il changelog dice *cosa*.
+- Saltare il changelog: la versione dice _quanto_ è cambiato, il changelog dice _cosa_.
 - Rimuovere una funzione senza prima **deprecarla** in una MINOR con un avviso.

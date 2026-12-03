@@ -101,11 +101,11 @@ Come si legge il report di coverage:
     /--------\      Unit: tanti, veloci, logica isolata
 ```
 
-| Livello | Cosa verifica | Velocità | Costo di manutenzione |
-| --- | --- | --- | --- |
-| **Unit** | una funzione/classe/componente isolata | millisecondi | basso |
-| **Integrazione** | più parti che collaborano (componente + store, API + DB) | secondi | medio |
-| **End-to-end (E2E)** | l'intera app come la usa una persona, nel browser | decine di secondi | alto |
+| Livello              | Cosa verifica                                            | Velocità          | Costo di manutenzione |
+| -------------------- | -------------------------------------------------------- | ----------------- | --------------------- |
+| **Unit**             | una funzione/classe/componente isolata                   | millisecondi      | basso                 |
+| **Integrazione**     | più parti che collaborano (componente + store, API + DB) | secondi           | medio                 |
+| **End-to-end (E2E)** | l'intera app come la usa una persona, nel browser        | decine di secondi | alto                  |
 
 Variante moderna per il frontend, il **«trofeo dei test»**: poca analisi statica e pochi unit, **molta integrazione**, pochi E2E. Si testa più vicino a come l'utente usa l'interfaccia.
 
@@ -133,13 +133,13 @@ describe('applyDiscount', () => {
 
 ### Doppioni di test (test double)
 
-| Tipo | Cos'è |
-| --- | --- |
-| **Dummy** | oggetto passato ma mai usato |
-| **Stub** | restituisce risposte preconfezionate |
-| **Spy** | registra come è stato chiamato |
-| **Mock** | stub con aspettative sulle chiamate |
-| **Fake** | implementazione semplificata funzionante (DB in memoria) |
+| Tipo      | Cos'è                                                    |
+| --------- | -------------------------------------------------------- |
+| **Dummy** | oggetto passato ma mai usato                             |
+| **Stub**  | restituisce risposte preconfezionate                     |
+| **Spy**   | registra come è stato chiamato                           |
+| **Mock**  | stub con aspettative sulle chiamate                      |
+| **Fake**  | implementazione semplificata funzionante (DB in memoria) |
 
 Regole: simulare solo i **confini** (rete, disco, orologio, casualità), non la propria logica. Troppi mock = test che verificano l'implementazione e si rompono a ogni refactor.
 
@@ -200,7 +200,7 @@ Buone pratiche E2E:
 ### TDD e BDD
 
 - **TDD**: Red (scrivo un test che fallisce) → Green (il minimo per farlo passare) → Refactor. Ottimo per logica di dominio e per correggere bug (prima il test che lo riproduce).
-- **BDD**: scenari in linguaggio di business (Gherkin: *Given/When/Then*) condivisi tra sviluppo, QA e prodotto.
+- **BDD**: scenari in linguaggio di business (Gherkin: _Given/When/Then_) condivisi tra sviluppo, QA e prodotto.
 
 ### Flaky test
 
