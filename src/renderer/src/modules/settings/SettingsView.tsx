@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Database,
   FolderOpen,
+  GitBranch,
   Loader2,
   Mail,
   Palette,
@@ -28,14 +29,16 @@ import { plannerDataAtom, settingsAtom } from '../../store/atoms'
 import { CalendarSettings } from '../planner/ManagementViews'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
+import { GitSettingsPanel } from './GitSettings'
 
-type Category = 'appearance' | 'general' | 'ai' | 'email' | 'data' | 'notifications' | 'calendar'
+type Category = 'appearance' | 'general' | 'ai' | 'email' | 'git' | 'data' | 'notifications' | 'calendar'
 
 const CATEGORIES: { id: Category; label: string; icon: typeof Palette }[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
   { id: 'ai', label: 'Intelligenza artificiale', icon: Sparkles },
   { id: 'email', label: 'Email', icon: Mail },
+  { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'data', label: 'Dati e backup', icon: Database },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
   { id: 'calendar', label: 'Calendario', icon: CalendarDays },
@@ -136,6 +139,7 @@ export function SettingsView({ dataDir }: { dataDir: string | null }) {
         <div className="min-h-0 max-w-3xl divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
           {category === 'appearance' && <AppearanceSettings />}
           {category === 'email' && <EmailSettings />}
+          {category === 'git' && <GitSettingsPanel />}
           {category === 'general' && (
             <>
               <section className="space-y-3" aria-label="Cartella dati">

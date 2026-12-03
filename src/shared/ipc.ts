@@ -11,7 +11,22 @@ import type {
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
-import type { CommitDetail, GitInfo, GitLogPage, GitRepo, GitStatus, LogQuery } from './git'
+import type {
+  CommitDetail,
+  CommitInput,
+  CommitOutcome,
+  FileDiff,
+  FileDiffRequest,
+  GitHooks,
+  GitInfo,
+  GitLogPage,
+  GitOutputEvent,
+  GitRepo,
+  GitStatus,
+  HookRun,
+  HookStage,
+  LogQuery,
+} from './git'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -100,6 +115,14 @@ export const IPC = {
     log: 'git:log',
     show: 'git:show',
     branches: 'git:branches',
+    fileDiff: 'git:file-diff',
+    stage: 'git:stage',
+    unstage: 'git:unstage',
+    discard: 'git:discard',
+    commit: 'git:commit',
+    hooksSave: 'git:hooks-save',
+    hooksTrust: 'git:hooks-trust',
+    hooksTest: 'git:hooks-test',
   },
   sql: {
     connectionsList: 'sql:connections-list',
@@ -171,6 +194,7 @@ export const IPC = {
   events: {
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
+    gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
     convertNote: 'events:convert-note',
@@ -415,6 +439,20 @@ export interface DesktopApi {
     log(id: string, query: LogQuery): Promise<GitLogPage>
     show(id: string, hash: string): Promise<CommitDetail>
     branches(id: string): Promise<string[]>
+    fileDiff(id: string, request: FileDiffRequest): Promise<FileDiff>
+    /** Mette in stage i file indicati; `null` = tutti. */
+    stage(id: string, paths: string[] | null): Promise<void>
+    /** Toglie dallo stage i file indicati; `null` = tutti. */
+    unstage(id: string, paths: string[] | null): Promise<void>
+    /** Scarta le modifiche non in stage (elimina i file non tracciati): irreversibile. */
+    discard(id: string, paths: string[]): Promise<void>
+    commit(id: string, input: CommitInput): Promise<CommitOutcome>
+    hooks: {
+      save(id: string, hooks: GitHooks): Promise<GitRepo>
+      /** Approva i comandi attuali degli hook. */
+      trust(id: string): Promise<GitRepo>
+      test(id: string, stage: HookStage, runId: string): Promise<HookRun>
+    }
   }
   sql: {
     connections: {
@@ -532,6 +570,8 @@ export interface DesktopApi {
   onDataDirChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
+  /** Output in diretta dei comandi degli hook. */
+  onGitOutput(listener: (event: GitOutputEvent) => void): () => void
   onQuickOpen(listener: (target: QuickOpenTarget) => void): () => void
 }
 

@@ -1,0 +1,217 @@
+import {
+  type GitHooks,
+  type GitRepo,
+  HOOK_DEFAULT_TIMEOUT,
+  HOOK_STAGES,
+  type HookCommand,
+  type HookRun,
+  type HookStage,
+  MAX_HOOK_COMMANDS,
+} from '@shared/git'
+import { Play, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { btnPrimary, btnSecondary, field, iconBtnDanger, Modal, useToast } from '../../components/ui'
+import { HookLive, HookResults, useHookOutput } from './HookOutput'
+
+const cleanError = (e: unknown) =>
+  (e instanceof Error ? e.message : String(e)).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    '',
+  )
+
+const blank = (): HookCommand => ({
+  id: crypto.randomUUID(),
+  label: '',
+  command: '',
+  enabled: true,
+  blocking: true,
+  timeoutSec: HOOK_DEFAULT_TIMEOUT,
+})
+
+const clone = (hooks: GitHooks): GitHooks => structuredClone(hooks)
+
+/** Comandi che Dev Hub esegue prima di committare o pushare, per questa repo. */
+export function HooksModal({
+  repo,
+  onClose,
+  onSaved,
+}: {
+  repo: GitRepo
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const toast = useToast()
+  const [draft, setDraft] = useState<GitHooks>(() => clone(repo.hooks))
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState<HookStage | null>(null)
+  const [runs, setRuns] = useState<Partial<Record<HookStage, HookRun>>>({})
+  const { live, begin } = useHookOutput()
+  const dirty = JSON.stringify(draft) !== JSON.stringify(repo.hooks)
+
+  const update = (stage: HookStage, id: string, patch: Partial<HookCommand>) =>
+    setDraft((d) => ({ ...d, [stage]: d[stage].map((h) => (h.id === id ? { ...h, ...patch } : h)) }))
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await window.desktop.git.hooks.save(repo.id, draft)
+      toast('success', 'Hook salvati.')
+      onSaved()
+      onClose()
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const test = async (stage: HookStage) => {
+    setTesting(stage)
+    setRuns((r) => ({ ...r, [stage]: undefined }))
+    try {
+      const run = await window.desktop.git.hooks.test(repo.id, stage, begin())
+      setRuns((r) => ({ ...r, [stage]: run }))
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setTesting(null)
+    }
+  }
+
+  return (
+    <Modal
+      title={`Hook di ${repo.name}`}
+      wide
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Annulla
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={saving || !dirty}
+            onClick={() => void save()}
+          >
+            Salva
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-6">
+        <p className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm">
+          I comandi girano in una shell nella cartella della repo, con i tuoi stessi permessi, solo quando
+          committi o pushi da Dev Hub (non dal terminale). Inserisci soltanto comandi di cui ti fidi: l’AI non
+          li scrive né li modifica mai.
+        </p>
+        {HOOK_STAGES.map((stage) => (
+          <section key={stage.id} aria-label={stage.label} className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h3 className="font-semibold font-mono">{stage.label}</h3>
+                <p className="text-slate-400 text-xs">{stage.text}</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  disabled={draft[stage.id].length >= MAX_HOOK_COMMANDS}
+                  onClick={() => setDraft((d) => ({ ...d, [stage.id]: [...d[stage.id], blank()] }))}
+                >
+                  <Plus size={14} /> Aggiungi comando
+                </button>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  disabled={dirty || testing !== null || !repo.hooks[stage.id].some((h) => h.enabled)}
+                  title={dirty ? 'Salva prima di provare' : 'Esegue i comandi senza creare commit'}
+                  onClick={() => void test(stage.id)}
+                >
+                  <Play size={14} /> Prova
+                </button>
+              </div>
+            </div>
+            {draft[stage.id].length === 0 && <p className="text-slate-500 text-sm">Nessun comando.</p>}
+            <ul className="space-y-2">
+              {draft[stage.id].map((h, i) => (
+                <li key={h.id} className="space-y-2 border border-slate-800 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      aria-label={`Nome del comando ${i + 1} di ${stage.label}`}
+                      placeholder="Nome (es. Lint)"
+                      className={`${field} min-w-32 flex-1`}
+                      maxLength={60}
+                      value={h.label}
+                      onChange={(e) => update(stage.id, h.id, { label: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className={iconBtnDanger}
+                      title="Elimina il comando"
+                      aria-label={`Elimina il comando ${i + 1} di ${stage.label}`}
+                      onClick={() =>
+                        setDraft((d) => ({ ...d, [stage.id]: d[stage.id].filter((x) => x.id !== h.id) }))
+                      }
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  <input
+                    aria-label={`Comando ${i + 1} di ${stage.label}`}
+                    placeholder={
+                      stage.id === 'commitMsg'
+                        ? 'es. node scripts/check-msg.js {msgFile}'
+                        : 'es. pnpm biome check'
+                    }
+                    className={`${field} font-mono`}
+                    spellCheck={false}
+                    value={h.command}
+                    onChange={(e) => update(stage.id, h.id, { command: e.target.value })}
+                  />
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-300 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={h.enabled}
+                        onChange={(e) => update(stage.id, h.id, { enabled: e.target.checked })}
+                      />
+                      Attivo
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={h.blocking}
+                        onChange={(e) => update(stage.id, h.id, { blocking: e.target.checked })}
+                      />
+                      Se fallisce, ferma l’operazione
+                    </label>
+                    <label className="flex items-center gap-2">
+                      Tempo massimo (s)
+                      <input
+                        type="number"
+                        min={1}
+                        max={1800}
+                        className={`${field} !w-24`}
+                        value={h.timeoutSec}
+                        onChange={(e) =>
+                          update(stage.id, h.id, {
+                            timeoutSec: Number(e.target.value) || HOOK_DEFAULT_TIMEOUT,
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {testing === stage.id && (
+              <HookLive items={repo.hooks[stage.id].filter((h) => h.enabled)} live={live} />
+            )}
+            {runs[stage.id] && <HookResults results={runs[stage.id]?.results ?? []} />}
+          </section>
+        ))}
+      </div>
+    </Modal>
+  )
+}

@@ -12,7 +12,7 @@ import {
 } from '@shared/chat'
 import { normalizeAttachments } from '@shared/chat-attachments'
 import { newEmail, newId } from '@shared/factories'
-import { type GitRepo, normalizeGitRepo } from '@shared/git'
+import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { DEFAULT_MODEL } from '@shared/models'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import { normalizeSnippet } from '@shared/snippets'
@@ -57,6 +57,7 @@ const todayKey = (): string => new Date().toISOString().slice(0, 10)
 export const defaultSettings = (): AppSettings => ({
   schemaVersion: SCHEMA_VERSION,
   ai: { apiKey: '', model: DEFAULT_MODEL, systemPrompt: '' },
+  git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
   reminders: { ...DEFAULT_REMINDERS },
   autoUpdate: true,
@@ -65,6 +66,7 @@ export const defaultSettings = (): AppSettings => ({
 
 export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   ai: { hasKey: s.ai.apiKey.length > 0, model: s.ai.model, systemPrompt: s.ai.systemPrompt },
+  git: s.git,
   planner: s.planner,
   reminders: s.reminders,
   autoUpdate: s.autoUpdate,
@@ -206,6 +208,7 @@ export class DataStorage {
     return {
       schemaVersion: SCHEMA_VERSION,
       ai: { ...base.ai, ...stored?.ai, systemPrompt: normalizeSystemPrompt(stored?.ai?.systemPrompt) },
+      git: normalizeGitSettings(stored?.git),
       planner: { ...base.planner, ...stored?.planner },
       reminders: { ...base.reminders, ...stored?.reminders },
       autoUpdate: stored?.autoUpdate ?? true,
@@ -225,6 +228,7 @@ export class DataStorage {
             ? normalizeSystemPrompt(patch.aiSystemPrompt)
             : current.ai.systemPrompt,
       },
+      git: patch.git ? normalizeGitSettings(patch.git) : current.git,
       planner: patch.planner ?? current.planner,
       reminders: patch.reminders ?? current.reminders,
       autoUpdate: patch.autoUpdate ?? current.autoUpdate,

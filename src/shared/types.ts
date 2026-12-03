@@ -1,3 +1,4 @@
+import type { GitSettings } from './git'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
 
 export type { EventType, ProjectPriority as PlannerPriority } from './planner/scheduler'
@@ -318,6 +319,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 export interface AppSettings {
   schemaVersion: 1
   ai: { apiKey: string; model: string; systemPrompt: string }
+  git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
   /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
@@ -328,6 +330,7 @@ export interface AppSettings {
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
 export interface PublicSettings {
   ai: { hasKey: boolean; model: string; systemPrompt: string }
+  git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
   autoUpdate: boolean
@@ -339,6 +342,7 @@ export interface SettingsPatch {
   aiModel?: string
   /** Istruzioni di sistema inviate a ogni richiesta AI (stringa vuota = nessuna). */
   aiSystemPrompt?: string
+  git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings
   autoUpdate?: boolean

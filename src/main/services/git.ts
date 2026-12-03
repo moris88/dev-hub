@@ -1,19 +1,32 @@
+import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {
   type CommitDetail,
+  type CommitInput,
+  type CommitOutcome,
+  type FileDiff,
+  type FileDiffRequest,
+  type GitHooks,
   type GitInfo,
   type GitLogPage,
   type GitOperation,
   type GitRepo,
   type GitStatus,
+  type HookRun,
+  type HookStage,
+  hooksHash,
+  hooksNeedTrust,
   LOG_MAX_PAGE,
   LOG_PAGE_SIZE,
   type LogQuery,
   MAX_PATCH_BYTES,
   newGitRepo,
+  normalizeHooks,
   pathKey,
 } from '@shared/git'
+import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import {
   explainGitError,
   isSupportedGit,
@@ -27,6 +40,7 @@ import {
   parseStatus,
 } from '@shared/git-parse'
 import { getStorage } from './app-config'
+import { runHooks } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
 
 let infoCache: GitInfo | null = null
@@ -233,4 +247,200 @@ export async function show(id: string, hash: string): Promise<CommitDetail> {
     patch: patch.stdout,
     truncated: patch.truncated,
   }
+}
+
+// ───────── Diff di un file ─────────
+
+/** Percorso relativo alla repo, senza `..` né percorsi assoluti: quello che arriva dal renderer non è mai fidato. */
+export function safeRelativePath(p: unknown): string {
+  if (typeof p !== 'string' || !p || p.includes('\0')) throw new Error('Percorso non valido.')
+  if (path.isAbsolute(p) || /^[a-zA-Z]:/.test(p)) throw new Error('Percorso non valido.')
+  const normalized = path.posix.normalize(p.replace(/\\/g, '/'))
+  if (normalized === '..' || normalized.startsWith('../') || normalized === '.')
+    throw new Error('Percorso non valido.')
+  return normalized
+}
+
+export async function fileDiff(id: string, request: FileDiffRequest): Promise<FileDiff> {
+  const cwd = await repoPath(id)
+  const file = safeRelativePath(request.path)
+  const options = { maxOutput: MAX_PATCH_BYTES, timeoutMs: 60_000 }
+  let args: string[]
+  if (request.kind === 'staged') args = ['diff', '--cached', '--no-color', '--find-renames', '--', file]
+  else if (request.kind === 'worktree') args = ['diff', '--no-color', '--', file]
+  else args = ['diff', '--no-color', '--no-index', '--', os.devNull, file]
+  const result = await runGit(cwd, args, options)
+  // `diff --no-index` esce con 1 quando ci sono differenze: non è un errore.
+  const okCode = result.code === 0 || (request.kind === 'untracked' && result.code === 1)
+  if (!okCode && !result.truncated) throw new Error(explainGitError(result.stderr || result.stdout))
+  return {
+    patch: result.stdout,
+    truncated: result.truncated,
+    binary: /^Binary files .* differ$/m.test(result.stdout) || /^GIT binary patch$/m.test(result.stdout),
+  }
+}
+
+// ───────── Stage, unstage, scarta ─────────
+
+function safePaths(paths: unknown): string[] {
+  if (!Array.isArray(paths) || paths.length === 0 || paths.length > 5000)
+    throw new Error('Nessun file indicato.')
+  return paths.map(safeRelativePath)
+}
+
+/** Mette in stage i file indicati; `null` = tutto. */
+export async function stage(id: string, paths: string[] | null): Promise<void> {
+  const cwd = await repoPath(id)
+  await runGitOk(cwd, paths ? ['add', '--', ...safePaths(paths)] : ['add', '--all'], {
+    exclusive: true,
+    timeoutMs: 120_000,
+  })
+}
+
+async function hasCommits(cwd: string): Promise<boolean> {
+  return (await runGit(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD'])).code === 0
+}
+
+/** Toglie dallo stage i file indicati (restano modificati); `null` = tutto. */
+export async function unstage(id: string, paths: string[] | null): Promise<void> {
+  const cwd = await repoPath(id)
+  const targets = paths ? ['--', ...safePaths(paths)] : ['--', '.']
+  const args = (await hasCommits(cwd))
+    ? ['restore', '--staged', ...targets]
+    : ['rm', '--cached', '-r', '-q', ...targets] // repo senza commit: non c'è HEAD da cui ripristinare
+  await runGitOk(cwd, args, { exclusive: true, timeoutMs: 120_000 })
+}
+
+/**
+ * Scarta le modifiche non in stage: i file tracciati tornano all'ultima versione in stage/commit,
+ * i non tracciati vengono eliminati. Operazione irreversibile: la conferma sta nell'interfaccia.
+ */
+export async function discard(id: string, paths: string[]): Promise<void> {
+  const cwd = await repoPath(id)
+  const wanted = new Set(safePaths(paths))
+  const current = await status(id)
+  const tracked: string[] = []
+  const untracked: string[] = []
+  for (const f of current.files) {
+    if (!wanted.has(f.path) || f.conflict) continue
+    if (f.worktree === 'untracked') untracked.push(f.path)
+    else if (f.worktree) tracked.push(f.path)
+  }
+  if (!tracked.length && !untracked.length) throw new Error('Nessuna modifica da scartare nei file indicati.')
+  if (tracked.length)
+    await runGitOk(cwd, ['restore', '--', ...tracked], { exclusive: true, timeoutMs: 120_000 })
+  if (untracked.length)
+    await runGitOk(cwd, ['clean', '-f', '-q', '--', ...untracked], { exclusive: true, timeoutMs: 120_000 })
+}
+
+// ───────── Hook ─────────
+
+export async function saveHooks(id: string, hooks: GitHooks): Promise<GitRepo> {
+  const repo = await findRepo(id)
+  const clean = normalizeHooks(hooks)
+  // Salvare dall'interfaccia equivale ad approvare i comandi appena visti dall'utente.
+  return getStorage().saveGitRepo({ ...repo, hooks: clean, hooksTrust: hooksHash(clean) })
+}
+
+export async function trustHooks(id: string): Promise<GitRepo> {
+  const repo = await findRepo(id)
+  return getStorage().saveGitRepo({ ...repo, hooksTrust: hooksHash(repo.hooks) })
+}
+
+/** Prova i comandi di una fase senza committare (per controllare che funzionino). */
+export async function testHooks(id: string, stage: HookStage, runId: string): Promise<HookRun> {
+  const repo = await findRepo(id)
+  const cwd = await repoPath(id)
+  if (hooksNeedTrust(repo)) throw new Error('I comandi sono cambiati: salvali di nuovo per approvarli.')
+  const file = path.join(os.tmpdir(), `devhub-msg-${randomBytes(6).toString('hex')}.txt`)
+  await fs.writeFile(file, 'chore: prova degli hook\n', 'utf-8')
+  try {
+    return await runHooks(cwd, stage, repo.hooks[stage], { msgFile: file }, { repoId: id, runId })
+  } finally {
+    await fs.rm(file, { force: true })
+  }
+}
+
+// ───────── Commit ─────────
+
+const fail = (
+  reason: Extract<CommitOutcome, { ok: false }>['reason'],
+  message: string,
+  extra: Partial<Extract<CommitOutcome, { ok: false }>> = {},
+): CommitOutcome => ({ ok: false, reason, message, problems: [], hooks: [], ...extra })
+
+/** Crea il commit dai file in stage: verifica del messaggio, hook `pre-commit` e `commit-msg`, poi `git commit`. */
+export async function commit(id: string, input: CommitInput): Promise<CommitOutcome> {
+  const repo = await findRepo(id)
+  const cwd = await repoPath(id)
+  const message = cleanMessage(String(input.message ?? ''))
+  if (!message.trim()) return fail('empty', 'Scrivi il messaggio di commit.')
+  const staged = await runGit(cwd, ['diff', '--cached', '--quiet'])
+  if (staged.code === 0)
+    return fail('nothing-staged', 'Nessun file in stage: scegli cosa includere nel commit.')
+  if (staged.code !== 1) throw new Error(explainGitError(staged.stderr))
+
+  const settings = await getStorage().readSettings()
+  if (settings.git.verifyConventional) {
+    const check = validateConventional(message)
+    if (!check.ok)
+      return fail('validation', 'Il messaggio non rispetta le Conventional Commits.', {
+        problems: check.problems,
+      })
+  }
+
+  const skip = input.skipHooks === true
+  const hooks: HookRun['results'] = []
+  const context = { repoId: id, runId: String(input.runId ?? '') }
+  if (!skip && hooksNeedTrust(repo))
+    return fail('untrusted', 'I comandi degli hook sono cambiati: riapri «Hook» e salvali per approvarli.')
+
+  if (!skip && repo.hooks.preCommit.some((h) => h.enabled)) {
+    const run = await runHooks(cwd, 'preCommit', repo.hooks.preCommit, {}, context)
+    hooks.push(...run.results)
+    if (!run.ok)
+      return fail('hook', 'Un controllo pre-commit è fallito: il commit non è stato creato.', {
+        hooks,
+        stage: 'preCommit',
+      })
+  }
+
+  const file = path.join(os.tmpdir(), `devhub-msg-${randomBytes(6).toString('hex')}.txt`)
+  try {
+    await fs.writeFile(file, message, 'utf-8')
+    if (!skip && repo.hooks.commitMsg.some((h) => h.enabled)) {
+      const run = await runHooks(cwd, 'commitMsg', repo.hooks.commitMsg, { msgFile: file }, context)
+      hooks.push(...run.results)
+      if (!run.ok)
+        return fail('hook', 'Un controllo commit-msg è fallito: il commit non è stato creato.', {
+          hooks,
+          stage: 'commitMsg',
+        })
+    }
+    // Un hook commit-msg può aver corretto il messaggio, come fanno quelli nativi.
+    const final = cleanMessage(await fs.readFile(file, 'utf-8'))
+    if (!final.trim()) return fail('empty', 'Un hook ha lasciato il messaggio vuoto.', { hooks })
+    await fs.writeFile(file, final, 'utf-8')
+    const args = ['commit', '-F', file, ...(skip ? ['--no-verify'] : [])]
+    const result = await runGit(cwd, args, { exclusive: true, timeoutMs: 300_000 })
+    if (result.code !== 0) return fail('git', explainCommitError(result.stderr || result.stdout), { hooks })
+    const head = await runGitOk(cwd, ['rev-parse', 'HEAD'])
+    return { ok: true, hash: head.stdout.trim(), subject: splitMessage(final).subject, hooks }
+  } finally {
+    await fs.rm(file, { force: true })
+  }
+}
+
+function explainCommitError(raw: string): string {
+  const explained = explainGitError(raw)
+  // Gli hook nativi (.git/hooks) scrivono il loro errore: meglio mostrarlo per intero.
+  return explained ===
+    (
+      raw
+        .trim()
+        .split('\n')
+        .find((l) => l.trim()) ?? ''
+    ).replace(/^(fatal|error): /i, '')
+    ? raw.trim().slice(-4000)
+    : explained
 }

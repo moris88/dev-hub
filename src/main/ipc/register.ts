@@ -6,7 +6,7 @@ import { METHODS } from '@shared/api'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
-import type { GitRepo, LogQuery } from '@shared/git'
+import type { CommitInput, FileDiffRequest, GitHooks, GitRepo, HookStage, LogQuery } from '@shared/git'
 import {
   type BackupResult,
   type EmailAiRequest,
@@ -58,6 +58,7 @@ import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
 import { gitInfo } from '../services/git'
+import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -88,6 +89,10 @@ async function pickDirectory(event: Electron.IpcMainInvokeEvent, title: string):
 
 /** Collega i canali IPC ai servizi. Il main è l'unico punto di accesso al filesystem. */
 export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
+  setGitOutputSink((event) => {
+    for (const win of BrowserWindow.getAllWindows())
+      if (!win.isDestroyed()) win.webContents.send(IPC.events.gitOutput, event)
+  })
   // ───── App / cartella dati ─────
   ipcMain.handle(IPC.emails.list, () => getStorage().listEmails())
   ipcMain.handle(IPC.emails.save, (_event, email: EmailDraft) => getStorage().saveEmail(email))
@@ -187,6 +192,34 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     git.show(String(id ?? ''), String(hash ?? '')),
   )
   ipcMain.handle(IPC.git.branches, (_event, id: string) => git.branches(String(id ?? '')))
+  ipcMain.handle(IPC.git.fileDiff, (_event, id: string, request: FileDiffRequest) =>
+    git.fileDiff(String(id ?? ''), { path: String(request?.path ?? ''), kind: request?.kind }),
+  )
+  ipcMain.handle(IPC.git.stage, (_event, id: string, paths: string[] | null) =>
+    git.stage(String(id ?? ''), paths === null ? null : [...paths].map(String)),
+  )
+  ipcMain.handle(IPC.git.unstage, (_event, id: string, paths: string[] | null) =>
+    git.unstage(String(id ?? ''), paths === null ? null : [...paths].map(String)),
+  )
+  ipcMain.handle(IPC.git.discard, (_event, id: string, paths: string[]) =>
+    git.discard(String(id ?? ''), [...paths].map(String)),
+  )
+  ipcMain.handle(IPC.git.commit, (_event, id: string, input: CommitInput) =>
+    git.commit(String(id ?? ''), {
+      message: String(input?.message ?? ''),
+      skipHooks: input?.skipHooks === true,
+      runId: String(input?.runId ?? ''),
+    }),
+  )
+  ipcMain.handle(IPC.git.hooksSave, (_event, id: string, hooks: GitHooks) =>
+    git.saveHooks(String(id ?? ''), hooks),
+  )
+  ipcMain.handle(IPC.git.hooksTrust, (_event, id: string) => git.trustHooks(String(id ?? '')))
+  ipcMain.handle(IPC.git.hooksTest, (_event, id: string, stage: HookStage, runId: string) => {
+    if (stage !== 'preCommit' && stage !== 'commitMsg' && stage !== 'prePush')
+      throw new Error('Fase non valida.')
+    return git.testHooks(String(id ?? ''), stage, String(runId ?? ''))
+  })
   ipcMain.handle(IPC.sql.connectionsList, () => getStorage().listSqlConnections())
   ipcMain.handle(IPC.sql.connectionsSave, (_event, c: SqlConnection) => getStorage().saveSqlConnection(c))
   ipcMain.handle(IPC.sql.connectionsRemove, (_event, id: string) =>

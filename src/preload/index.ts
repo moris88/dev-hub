@@ -115,6 +115,16 @@ const api: DesktopApi = {
     log: (id, query) => invoke(IPC.git.log, id, query),
     show: (id, hash) => invoke(IPC.git.show, id, hash),
     branches: (id) => invoke(IPC.git.branches, id),
+    fileDiff: (id, request) => invoke(IPC.git.fileDiff, id, request),
+    stage: (id, paths) => invoke(IPC.git.stage, id, paths),
+    unstage: (id, paths) => invoke(IPC.git.unstage, id, paths),
+    discard: (id, paths) => invoke(IPC.git.discard, id, paths),
+    commit: (id, input) => invoke(IPC.git.commit, id, input),
+    hooks: {
+      save: (id, hooks) => invoke(IPC.git.hooksSave, id, hooks),
+      trust: (id) => invoke(IPC.git.hooksTrust, id),
+      test: (id, stage, runId) => invoke(IPC.git.hooksTest, id, stage, runId),
+    },
   },
   sql: {
     connections: {
@@ -204,6 +214,23 @@ const api: DesktopApi = {
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
+  onGitOutput: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+      const o = payload as Record<string, unknown> | null
+      if (
+        typeof o?.repoId === 'string' &&
+        typeof o.runId === 'string' &&
+        typeof o.hookId === 'string' &&
+        typeof o.text === 'string' &&
+        (o.stream === 'stdout' || o.stream === 'stderr')
+      )
+        listener({ repoId: o.repoId, runId: o.runId, hookId: o.hookId, stream: o.stream, text: o.text })
+    }
+    ipcRenderer.on(IPC.events.gitOutput, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.events.gitOutput, handler)
+    }
+  },
   onQuickOpen: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
       const t = target as { view?: unknown; id?: unknown; text?: unknown } | null
