@@ -268,7 +268,7 @@ export async function fileDiff(id: string, request: FileDiffRequest): Promise<Fi
   let args: string[]
   if (request.kind === 'staged') args = ['diff', '--cached', '--no-color', '--find-renames', '--', file]
   else if (request.kind === 'worktree') args = ['diff', '--no-color', '--', file]
-  else args = ['diff', '--no-color', '--no-index', '--', os.devNull, file]
+  else args = ['diff', '--no-color', '--no-index', '--', '/dev/null', file]
   const result = await runGit(cwd, args, options)
   // `diff --no-index` esce con 1 quando ci sono differenze: non è un errore.
   const okCode = result.code === 0 || (request.kind === 'untracked' && result.code === 1)

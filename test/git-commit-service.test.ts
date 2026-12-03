@@ -51,7 +51,10 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
       hooksTrust: trust ? hooksHash(normalized) : '',
     })
   }
-  const hook = (command: string, extra: Partial<HookCommand> = {}) => ({ command, ...extra })
+  const hook = (command: string, extra: Partial<HookCommand> = {}) => ({
+    command,
+    ...extra,
+  })
 
   beforeAll(async () => {
     tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'devhub-git2-')))
@@ -60,6 +63,8 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     sh(root, 'init', '-q', '-b', 'main')
     sh(root, 'config', 'user.name', 'Test')
     sh(root, 'config', 'user.email', 't@test.it')
+    // Ignora `core.autocrlf` globale: su Windows riscriverebbe i fine riga.
+    sh(root, 'config', 'core.autocrlf', 'false')
     await fs.writeFile(path.join(root, 'a.txt'), 'uno\n')
     await fs.writeFile(path.join(tmp, 'fail.js'), 'console.log("controllo fallito"); process.exit(3)')
     await fs.writeFile(path.join(tmp, 'ok.js'), 'console.log("tutto bene")')
@@ -84,7 +89,10 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
 
   it('mette in stage e toglie dallo stage, anche in una repo senza commit', async () => {
     await git.stage(repo.id, ['a.txt'])
-    expect((await git.status(repo.id)).files[0]).toMatchObject({ path: 'a.txt', index: 'added' })
+    expect((await git.status(repo.id)).files[0]).toMatchObject({
+      path: 'a.txt',
+      index: 'added',
+    })
     await git.unstage(repo.id, ['a.txt'])
     expect((await git.status(repo.id)).files[0]).toMatchObject({
       path: 'a.txt',
@@ -106,7 +114,10 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
   })
 
   it('mostra il diff di file in stage, modificati e non tracciati', async () => {
-    const untracked = await git.fileDiff(repo.id, { path: 'a.txt', kind: 'untracked' })
+    const untracked = await git.fileDiff(repo.id, {
+      path: 'a.txt',
+      kind: 'untracked',
+    })
     expect(untracked.patch).toContain('+uno')
     expect(untracked.binary).toBe(false)
     await git.stage(repo.id, ['a.txt'])
@@ -116,16 +127,32 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
   })
 
   it('non committa senza messaggio, senza file in stage o con messaggio fuori standard', async () => {
-    expect(await git.commit(repo.id, { message: '  ', skipHooks: false, runId: 'r' })).toMatchObject({
+    expect(
+      await git.commit(repo.id, {
+        message: '  ',
+        skipHooks: false,
+        runId: 'r',
+      }),
+    ).toMatchObject({
       ok: false,
       reason: 'empty',
     })
-    expect(await git.commit(repo.id, { message: 'feat: uno', skipHooks: false, runId: 'r' })).toMatchObject({
+    expect(
+      await git.commit(repo.id, {
+        message: 'feat: uno',
+        skipHooks: false,
+        runId: 'r',
+      }),
+    ).toMatchObject({
       ok: false,
       reason: 'nothing-staged',
     })
     await git.stage(repo.id, ['a.txt'])
-    const bad = await git.commit(repo.id, { message: 'fatto cose', skipHooks: false, runId: 'r' })
+    const bad = await git.commit(repo.id, {
+      message: 'fatto cose',
+      skipHooks: false,
+      runId: 'r',
+    })
     expect(bad).toMatchObject({ ok: false, reason: 'validation' })
     if (!bad.ok) expect(bad.problems.length).toBeGreaterThan(0)
     await expect(git.log(repo.id, { limit: 5, skip: 0 })).resolves.toMatchObject({ commits: [] })
@@ -133,7 +160,11 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
 
   it('con la verifica disattivata accetta qualsiasi messaggio', async () => {
     store.settings.git.verifyConventional = false
-    const out = await git.commit(repo.id, { message: 'primo commit libero', skipHooks: false, runId: 'r' })
+    const out = await git.commit(repo.id, {
+      message: 'primo commit libero',
+      skipHooks: false,
+      runId: 'r',
+    })
     expect(out).toMatchObject({ ok: true, subject: 'primo commit libero' })
     expect((await git.log(repo.id, { limit: 5, skip: 0 })).commits).toHaveLength(1)
   })
@@ -153,8 +184,16 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     await setHooks({
       preCommit: [hook(okScript, { label: 'Ok' }), hook(failScript, { label: 'Lint' }), hook(okScript)],
     })
-    const out = await git.commit(repo.id, { message: 'feat: due', skipHooks: false, runId: 'r' })
-    expect(out).toMatchObject({ ok: false, reason: 'hook', stage: 'preCommit' })
+    const out = await git.commit(repo.id, {
+      message: 'feat: due',
+      skipHooks: false,
+      runId: 'r',
+    })
+    expect(out).toMatchObject({
+      ok: false,
+      reason: 'hook',
+      stage: 'preCommit',
+    })
     if (out.ok) throw new Error('atteso fallimento')
     expect(out.hooks.map((h) => h.status)).toEqual(['ok', 'failed', 'skipped'])
     expect(out.hooks[0]?.output).toContain('tutto bene')
@@ -164,8 +203,14 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
   })
 
   it('un hook non bloccante che fallisce è solo un avviso', async () => {
-    await setHooks({ preCommit: [hook(failScript, { label: 'Facoltativo', blocking: false })] })
-    const out = await git.commit(repo.id, { message: 'feat: due', skipHooks: false, runId: 'r' })
+    await setHooks({
+      preCommit: [hook(failScript, { label: 'Facoltativo', blocking: false })],
+    })
+    const out = await git.commit(repo.id, {
+      message: 'feat: due',
+      skipHooks: false,
+      runId: 'r',
+    })
     expect(out.ok).toBe(true)
     if (out.ok) expect(out.hooks[0]).toMatchObject({ status: 'failed', blocking: false })
   })
@@ -173,8 +218,14 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
   it('i comandi disattivati non girano e «salta gli hook» li esclude', async () => {
     await fs.writeFile(path.join(root, 'c.txt'), 'tre\n')
     await git.stage(repo.id, ['c.txt'])
-    await setHooks({ preCommit: [hook(failScript, { enabled: false }), hook(failScript)] })
-    const skipped = await git.commit(repo.id, { message: 'feat: tre', skipHooks: true, runId: 'r' })
+    await setHooks({
+      preCommit: [hook(failScript, { enabled: false }), hook(failScript)],
+    })
+    const skipped = await git.commit(repo.id, {
+      message: 'feat: tre',
+      skipHooks: true,
+      runId: 'r',
+    })
     expect(skipped).toMatchObject({ ok: true, hooks: [] })
   })
 
@@ -182,7 +233,11 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     await fs.writeFile(path.join(root, 'd.txt'), 'quattro\n')
     await git.stage(repo.id, ['d.txt'])
     await setHooks({ commitMsg: [hook(editMsgScript, { label: 'Ticket' })] })
-    const out = await git.commit(repo.id, { message: 'feat: quattro', skipHooks: false, runId: 'r' })
+    const out = await git.commit(repo.id, {
+      message: 'feat: quattro',
+      skipHooks: false,
+      runId: 'r',
+    })
     expect(out.ok).toBe(true)
     const body = sh(root, 'log', '-1', '--format=%B').trim()
     expect(body).toBe('feat: quattro\n\nRefs: #12')
@@ -193,15 +248,25 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     await git.stage(repo.id, ['e.txt'])
     await setHooks({ preCommit: [hook(okScript)] }, false)
     expect(
-      await git.commit(repo.id, { message: 'feat: cinque', skipHooks: false, runId: 'r' }),
+      await git.commit(repo.id, {
+        message: 'feat: cinque',
+        skipHooks: false,
+        runId: 'r',
+      }),
     ).toMatchObject({
       ok: false,
       reason: 'untrusted',
     })
     await git.trustHooks(repo.id)
-    expect((await git.commit(repo.id, { message: 'feat: cinque', skipHooks: false, runId: 'r' })).ok).toBe(
-      true,
-    )
+    expect(
+      (
+        await git.commit(repo.id, {
+          message: 'feat: cinque',
+          skipHooks: false,
+          runId: 'r',
+        })
+      ).ok,
+    ).toBe(true)
   })
 
   it('salvare i comandi dall’interfaccia li approva e l’output arriva in diretta', async () => {
@@ -230,7 +295,20 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     await fs.writeFile(path.join(other, 'x.txt'), 'x')
     const r = await git.addRepo(other)
     await git.stage(r.id, ['x.txt'])
-    const out = await git.commit(r.id, { message: 'feat: x', skipHooks: false, runId: 'r' })
-    expect(out).toMatchObject({ ok: false, reason: 'git' })
+    // Isola la configurazione globale e di sistema, che potrebbe contenere nome ed email.
+    const emptyConfig = path.join(tmp, 'empty.gitconfig')
+    await fs.writeFile(emptyConfig, '')
+    vi.stubEnv('GIT_CONFIG_GLOBAL', emptyConfig)
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+    try {
+      const out = await git.commit(r.id, {
+        message: 'feat: x',
+        skipHooks: false,
+        runId: 'r',
+      })
+      expect(out).toMatchObject({ ok: false, reason: 'git' })
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
