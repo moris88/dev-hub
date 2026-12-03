@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Database,
   FolderKanban,
+  GitBranch,
   Globe,
   LayoutDashboard,
   Mail,
@@ -36,6 +37,7 @@ import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
 import { EmailView } from './modules/email/EmailView'
 import { EstimatorView } from './modules/estimator/EstimatorView'
+import { GitView } from './modules/git/GitView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { SettingsView } from './modules/settings/SettingsView'
@@ -74,6 +76,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'code', label: 'Codice', icon: SquareTerminal },
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },
+  { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
@@ -263,6 +266,8 @@ function Shell({ dataDir }: { dataDir: string }) {
             <ApiView />
           ) : view === 'sql' ? (
             <SqlView />
+          ) : view === 'git' ? (
+            <GitView />
           ) : view === 'backup' ? (
             <BackupView />
           ) : view === 'trash' ? (

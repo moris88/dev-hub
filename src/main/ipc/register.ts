@@ -6,6 +6,7 @@ import { METHODS } from '@shared/api'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
+import type { GitRepo, LogQuery } from '@shared/git'
 import {
   type BackupResult,
   type EmailAiRequest,
@@ -55,6 +56,8 @@ import { overlayDone, overlayShot, pickScreenColor } from '../services/color-pic
 import { runDocAi } from '../services/doc-ai'
 import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
+import * as git from '../services/git'
+import { gitInfo } from '../services/git'
 import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -159,6 +162,31 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     ),
   )
   // ───── SQL (CSV, SQLite, PostgreSQL, MySQL, SQL Server) ─────
+  ipcMain.handle(IPC.git.info, () => gitInfo())
+  ipcMain.handle(IPC.git.reposList, () => git.listRepos())
+  ipcMain.handle(IPC.git.reposAdd, async (event) => {
+    const dir = await pickDirectory(event, 'Scegli la cartella della repo git')
+    return dir ? git.addRepo(dir) : null
+  })
+  ipcMain.handle(IPC.git.reposRelink, async (event, id: string) => {
+    const dir = await pickDirectory(event, 'Scegli la nuova cartella della repo')
+    return dir ? git.relinkRepo(String(id ?? ''), dir) : null
+  })
+  ipcMain.handle(IPC.git.reposUpdate, (_event, repo: GitRepo) => git.updateRepo(repo))
+  ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
+  ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
+  ipcMain.handle(IPC.git.reposReveal, async (_event, id: string) => {
+    const error = await shell.openPath(await git.repoFolder(String(id ?? '')))
+    if (error) throw new Error(error)
+  })
+  ipcMain.handle(IPC.git.status, (_event, id: string) => git.status(String(id ?? '')))
+  ipcMain.handle(IPC.git.log, (_event, id: string, query: LogQuery) =>
+    git.log(String(id ?? ''), { ...query }),
+  )
+  ipcMain.handle(IPC.git.show, (_event, id: string, hash: string) =>
+    git.show(String(id ?? ''), String(hash ?? '')),
+  )
+  ipcMain.handle(IPC.git.branches, (_event, id: string) => git.branches(String(id ?? '')))
   ipcMain.handle(IPC.sql.connectionsList, () => getStorage().listSqlConnections())
   ipcMain.handle(IPC.sql.connectionsSave, (_event, c: SqlConnection) => getStorage().saveSqlConnection(c))
   ipcMain.handle(IPC.sql.connectionsRemove, (_event, id: string) =>

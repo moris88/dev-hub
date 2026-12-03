@@ -11,6 +11,7 @@ import type {
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
+import type { CommitDetail, GitInfo, GitLogPage, GitRepo, GitStatus, LogQuery } from './git'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -85,6 +86,20 @@ export const IPC = {
     listFolder: 'archive:list-folder',
     compress: 'archive:compress',
     extract: 'archive:extract',
+  },
+  git: {
+    info: 'git:info',
+    reposList: 'git:repos-list',
+    reposAdd: 'git:repos-add',
+    reposRelink: 'git:repos-relink',
+    reposUpdate: 'git:repos-update',
+    reposRemove: 'git:repos-remove',
+    reposOpen: 'git:repos-open',
+    reposReveal: 'git:repos-reveal',
+    status: 'git:status',
+    log: 'git:log',
+    show: 'git:show',
+    branches: 'git:branches',
   },
   sql: {
     connectionsList: 'sql:connections-list',
@@ -381,6 +396,25 @@ export interface DesktopApi {
     compress(request: CompressRequest): Promise<CompressResult>
     extract(request: ExtractRequest): Promise<ExtractResult>
     onProgress(listener: (info: ArchiveProgress) => void): () => void
+  }
+  git: {
+    info(): Promise<GitInfo>
+    repos: {
+      list(): Promise<GitRepo[]>
+      /** Apre la scelta della cartella; null se annullata. */
+      add(): Promise<GitRepo | null>
+      relink(id: string): Promise<GitRepo | null>
+      update(repo: GitRepo): Promise<GitRepo>
+      remove(id: string): Promise<void>
+      /** Segna la repo come ultima usata. */
+      open(id: string): Promise<GitRepo>
+      /** Apre la cartella nell'Esplora risorse. */
+      reveal(id: string): Promise<void>
+    }
+    status(id: string): Promise<GitStatus>
+    log(id: string, query: LogQuery): Promise<GitLogPage>
+    show(id: string, hash: string): Promise<CommitDetail>
+    branches(id: string): Promise<string[]>
   }
   sql: {
     connections: {
