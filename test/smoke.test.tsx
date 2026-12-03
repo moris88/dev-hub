@@ -3,16 +3,18 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataStorage } from '../src/main/services/storage'
 import { App } from '../src/renderer/src/App'
+import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
+import { newTask } from '../src/shared/factories'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
 
 const snapshot = {
   settings: {
-    ai: { hasKey: true, model: 'm' },
+    ai: { hasKey: true, model: 'm', systemPrompt: '' },
     planner: DEFAULT_SETTINGS,
     reminders: DEFAULT_REMINDERS,
     retrospectiveAlertWeek: '',
@@ -26,6 +28,7 @@ const snapshot = {
 }
 
 let snap: unknown = snapshot
+let quickListener: ((t: { view: string; id?: string; text?: string }) => void) | null = null
 
 function desktop() {
   const noop = () => () => undefined
@@ -44,7 +47,12 @@ function desktop() {
       notes: { list: async () => [] },
       onNotesChanged: noop,
       onDataDirChanged: noop,
+      onAlarmsChanged: noop,
       onConvertNote: noop,
+      onQuickOpen: (l: typeof quickListener) => {
+        quickListener = l
+        return () => undefined
+      },
     },
     { get: (t, k) => (k in t ? (t as never)[k] : new Proxy({}, { get: () => async () => undefined })) },
   )
@@ -525,9 +533,125 @@ describe('strumenti', () => {
         fireEvent.click(screen.getByRole('button', { name }))
       })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('JSON'), { target: { value: '{"a":1}' } })
+      fireEvent.change(screen.getByLabelText('JSON'), { target: { value: '{"a":{"b":[1,2,777]},"c":"x"}' } })
     })
-    expect((screen.getByLabelText('Risultato') as HTMLTextAreaElement).value).toBe('{\n  "a": 1\n}')
+    // Di default c'è l'albero: i livelli profondi sono chiusi e si aprono a mano.
+    const tree = screen.getByRole('region', { name: 'Albero JSON' })
+    expect(tree.textContent).toContain('"c"')
+    expect(tree.textContent).not.toContain('777')
+    await act(async () => {
+      fireEvent.click(within(tree).getByRole('button', { name: 'Apri b' }))
+    })
+    expect(tree.textContent).toContain('777')
+    await act(async () => {
+      fireEvent.click(within(tree).getByRole('button', { name: 'Chiudi a' }))
+    })
+    expect(tree.textContent).not.toContain('"b"')
+    await act(async () => {
+      fireEvent.click(within(tree).getByRole('button', { name: 'Espandi tutto' }))
+    })
+    expect(tree.textContent).toContain('"b"')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Formatta' }))
+    })
+    expect(screen.queryByRole('region', { name: 'Albero JSON' })).toBeNull()
+    expect((screen.getByLabelText('Risultato') as HTMLTextAreaElement).value).toContain('"a": {')
+  })
+})
+
+describe('strumenti: validatori e generatore di testo', () => {
+  async function openTool(name: RegExp) {
+    snap = snapshot
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }))
+    })
+  }
+  const type = (label: string, value: string) =>
+    act(async () => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    })
+
+  it('validatore: YAML valido e non valido, XML, HTML', async () => {
+    await openTool(/^validatori/i)
+    await type('YAML', 'a: 1\nb: [1, 2\n')
+    expect(screen.getByText(/YAML non valido/)).toBeTruthy()
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0)
+    await type('YAML', 'a:   1\n')
+    expect(screen.getByText(/YAML valido/)).toBeTruthy()
+    expect((screen.getByLabelText('Versione formattata') as HTMLTextAreaElement).value).toBe('a: 1\n')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'XML' }))
+    })
+    await type('XML', '<a><b></a>')
+    expect(screen.getByText(/XML non valido/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    })
+    await type('HTML', '<div><p>ciao</div>')
+    expect(screen.getByText(/HTML valido/)).toBeTruthy()
+    await type('HTML', '<div><span>ciao</div>')
+    expect(screen.getByText(/HTML non valido/)).toBeTruthy()
+  })
+
+  it('validatore SQL con dialetto', async () => {
+    await openTool(/^validatori/i)
+    await act(async () => {
+      fireEvent.click(
+        screen
+          .getAllByRole('button', { name: 'SQL' })
+          .find((b) => b.hasAttribute('aria-pressed')) as HTMLElement,
+      )
+    })
+    await type('SQL', 'SELECT * FROM')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 900))
+    })
+    expect(screen.getByText(/SQL non valido/)).toBeTruthy()
+    await type('SQL', 'SELECT 1 FROM utenti')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 900))
+    })
+    expect(screen.getByText(/SQL valido/)).toBeTruthy()
+    expect(screen.getByText(/tabelle: utenti/)).toBeTruthy()
+  })
+
+  it('generatore: sceglie unità e quantità', async () => {
+    await openTool(/^generatore di testo/i)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Parole' }))
+    })
+    await type('Quantità', '12')
+    expect(screen.getByRole('status').textContent).toMatch(/^12 parole/)
+    const out = (screen.getByLabelText('Testo generato') as HTMLTextAreaElement).value
+    expect(out.startsWith('Lorem ipsum dolor sit amet')).toBe(true)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Paragrafi' }))
+    })
+    await type('Quantità', '2')
+    expect((screen.getByLabelText('Testo generato') as HTMLTextAreaElement).value.split('\n\n')).toHaveLength(
+      2,
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^HTML/ }))
+    })
+    expect((screen.getByLabelText('Testo generato') as HTMLTextAreaElement).value.startsWith('<p>')).toBe(
+      true,
+    )
   })
 })
 
@@ -607,22 +731,42 @@ describe('strumenti: contagocce colori', () => {
 })
 
 describe('sezione documenti', () => {
-  it("mostra l'elenco dei file md e l'anteprima", async () => {
-    snap = snapshot
-    const d = desktop() as unknown as { docs?: unknown }
-    d.docs = {
-      list: async () => [
-        { name: '01-a.md', content: '# Alfa\n\nTesto alfa' },
-        { name: '02-b.md', content: '# Beta\n\nTesto beta' },
-      ],
+  const store: Record<string, unknown>[] = []
+  const aiCalls: { kind: string; text: string; hint?: string }[] = []
+
+  async function openDocs(initial: Record<string, unknown>[] = []) {
+    store.length = 0
+    store.push(...initial)
+    aiCalls.length = 0
+    snap = { ...snapshot, documents: [...initial] }
+    const d = desktop() as unknown as Record<string, unknown>
+    d.documents = {
+      list: async () => [...store],
+      save: async (doc: Record<string, unknown>) => {
+        const saved = { ...doc, updatedAt: '2026-12-03T10:00:00.000Z' }
+        const at = store.findIndex((x) => x.id === doc.id)
+        if (at >= 0) store[at] = saved
+        else store.unshift(saved)
+        return saved
+      },
+      remove: async () => undefined,
+      pickFiles: async () => [{ name: 'guida.md', content: '# Guida import\n\ntesto' }],
+      exportToFolder: async () => null,
+      ai: async (req: { kind: string; text: string; hint?: string }) => {
+        aiCalls.push(req)
+        return {
+          text: req.kind === 'summarize' ? '- Sintesi dei punti' : 'Testo riscritto meglio',
+          redactions: { EMAIL: 1 },
+        }
+      },
     }
+    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
       addEventListener() {},
       removeEventListener() {},
     })) as never
-    Element.prototype.scrollIntoView ??= () => undefined
     await act(async () => {
       render(<App />)
     })
@@ -632,13 +776,1486 @@ describe('sezione documenti', () => {
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^documenti/i })[0] as HTMLElement)
     })
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20))
-    })
+  }
+
+  const doc = (id: string, title: string, content: string) => ({
+    id,
+    title,
+    content,
+    tags: ['guida'],
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+    deletedAt: null,
+  })
+
+  it('parte vuota e invita a creare il primo documento', async () => {
+    await openDocs()
+    expect(screen.getByText(/Nessun documento/)).toBeTruthy()
+  })
+
+  it('mostra i documenti, li cerca e li visualizza in Markdown', async () => {
+    await openDocs([doc('a', 'Alfa', '# Titolo alfa\n\nTesto alfa'), doc('b', 'Beta', 'Testo beta')])
     expect(screen.getByText('Testo alfa')).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Beta/ }))
     })
     expect(screen.getByText('Testo beta')).toBeTruthy()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Cerca nei documenti'), { target: { value: 'alfa' } })
+    })
+    expect(screen.queryByRole('button', { name: /Beta/ })).toBeNull()
+  })
+
+  it('filtra i documenti per tag', async () => {
+    const x = { ...doc('a', 'Alfa', 'uno'), tags: ['ops'] }
+    const y = { ...doc('b', 'Beta', 'due'), tags: ['frontend'] }
+    await openDocs([x, y])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'ops' }))
+    })
+    expect(screen.queryByRole('button', { name: /Beta/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Alfa/ })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'ops' }))
+    })
+    expect(screen.getByRole('button', { name: /Beta/ })).toBeTruthy()
+  })
+
+  it('riassume un documento e lo salva come nuovo', async () => {
+    await openDocs([doc('a', 'Alfa', 'Testo lungo da riassumere')])
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Indicazioni per l'AI"), { target: { value: 'max 3 punti' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /riassumi/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(aiCalls).toEqual([{ kind: 'summarize', text: 'Testo lungo da riassumere', hint: 'max 3 punti' }])
+    expect(screen.getByLabelText("Risultato dell'AI").textContent).toMatch(/Sintesi dei punti/)
+    expect(screen.getByLabelText("Risultato dell'AI").textContent).toMatch(/1 email/)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /salva come nuovo documento/i }))
+    })
+    expect(store[0]).toMatchObject({
+      title: 'Riassunto: Alfa',
+      content: '- Sintesi dei punti',
+      tags: ['guida'],
+    })
+    expect(store).toHaveLength(2)
+  })
+
+  it('in modifica riscrive solo la selezione e la sostituisce nella bozza', async () => {
+    await openDocs([doc('a', 'Alfa', 'Prima parte. Seconda parte da migliorare. Fine.')])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^modifica/i }))
+    })
+    const area = screen.getByLabelText('Contenuto Markdown') as HTMLTextAreaElement
+    area.setSelectionRange(13, 41)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /riscrivi meglio/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(aiCalls[0]).toMatchObject({ kind: 'rewrite', text: 'Seconda parte da migliorare.' })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /sostituisci la selezione/i }))
+    })
+    expect((screen.getByLabelText('Contenuto Markdown') as HTMLTextAreaElement).value).toBe(
+      'Prima parte. Testo riscritto meglio Fine.',
+    )
+    // La modifica vale solo dopo il salvataggio.
+    expect(store[0]?.content).toBe('Prima parte. Seconda parte da migliorare. Fine.')
+  })
+
+  it('crea un documento nuovo con anteprima', async () => {
+    await openDocs()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nuovo documento/i }))
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Titolo del documento'), { target: { value: 'Note riunione' } })
+      fireEvent.change(screen.getByLabelText('Tag del documento'), {
+        target: { value: 'team, riunione, team' },
+      })
+      fireEvent.change(screen.getByLabelText('Contenuto Markdown'), {
+        target: { value: '## Punti\n\n- uno' },
+      })
+    })
+    expect(screen.queryByLabelText('Anteprima')).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^salva/i }))
+    })
+    expect(store).toHaveLength(1)
+    expect(store[0]).toMatchObject({ title: 'Note riunione', tags: ['team', 'riunione'], deletedAt: null })
+    expect(screen.getByRole('heading', { name: 'Note riunione' })).toBeTruthy()
+  })
+
+  it('modifica e manda nel cestino', async () => {
+    await openDocs([doc('a', 'Alfa', 'Testo alfa')])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /modifica/i }))
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Contenuto Markdown'), { target: { value: 'Testo nuovo' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^salva/i }))
+    })
+    expect(store[0]?.content).toBe('Testo nuovo')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /elimina/i }))
+    })
+    expect(store[0]?.deletedAt).toBeTruthy()
+    expect(screen.getByText(/Nessun documento/)).toBeTruthy()
+  })
+
+  it('importa un file .md usando la prima intestazione come titolo', async () => {
+    await openDocs()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /importa \.md/i }))
+    })
+    expect(store[0]).toMatchObject({ title: 'Guida import', content: '# Guida import\n\ntesto' })
+  })
+})
+
+describe('sezione email', () => {
+  const store: Record<string, unknown>[] = []
+  const aiCalls: { kind: string; input: Record<string, string> }[] = []
+
+  async function openEmail(initial: Record<string, unknown>[] = [], hasKey = true) {
+    store.length = 0
+    store.push(...initial)
+    aiCalls.length = 0
+    snap = { ...snapshot, emails: [...initial] }
+    const d = desktop() as unknown as Record<string, unknown>
+    d.emails = {
+      list: async () => [...store],
+      save: async (e: Record<string, unknown>) => {
+        const saved = { ...e, updatedAt: '2026-12-03T10:00:00.000Z' }
+        const at = store.findIndex((x) => x.id === e.id)
+        if (at >= 0) store[at] = saved
+        else store.unshift(saved)
+        return saved
+      },
+      remove: async () => undefined,
+      ai: async (req: { kind: string; input: Record<string, string> }) => {
+        aiCalls.push(req)
+        if (req.kind === 'subject') return { text: 'Conferma riunione', redactions: {} }
+        if (req.kind === 'title') return { text: 'Titolo AI', redactions: {} }
+        if (req.kind === 'revise') return { text: 'Versione più breve', redactions: {} }
+        return { text: 'Buongiorno,\n\nconfermo la **riunione**.', redactions: { EMAIL: 1 } }
+      },
+    }
+    d.documents = { list: async () => [] }
+    d.ai = { status: async () => ({ hasKey, model: 'm' }) }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^email/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+  }
+
+  async function pick(title: string) {
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: new RegExp(title) })[0] as HTMLElement)
+    })
+  }
+
+  let emailSeq = 0
+  const email = (over: Record<string, unknown> = {}) => ({
+    id: `e${++emailSeq}`,
+    title: 'Risposta al cliente',
+    context: 'Puoi confermare?',
+    mode: 'refine',
+    draft: 'Confermo la riunione',
+    instructions: '',
+    persona: 'dev',
+    tone: 'friendly',
+    detail: 'balanced',
+    language: 'it',
+    structure: 'paragraphs',
+    keywords: '',
+    generateSubject: true,
+    subject: '',
+    result: '',
+    resultSource: null,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  })
+
+  it('parte vuota e crea una bozza nuova', async () => {
+    await openEmail()
+    expect(screen.getByText(/Nessuna email/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nuova email/i }))
+    })
+    expect(store).toHaveLength(1)
+    expect(screen.getByLabelText('Titolo della bozza')).toBeTruthy()
+  })
+
+  it("genera l'email, l'oggetto e mostra cosa è stato oscurato", async () => {
+    await openEmail([email()])
+    await pick('Risposta al cliente')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /genera email/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(aiCalls.map((c) => c.kind)).toEqual(['generate', 'subject'])
+    expect(aiCalls[0]?.input).toMatchObject({ mode: 'refine', draft: 'Confermo la riunione', language: 'it' })
+    expect(screen.getByText('riunione').tagName).toBe('STRONG')
+    expect((screen.getByLabelText('Oggetto') as HTMLInputElement).value).toBe('Conferma riunione')
+    expect(screen.getAllByRole('status').some((n) => /1 email/.test(n.textContent ?? ''))).toBe(true)
+  })
+
+  it('senza chiave API non si può generare', async () => {
+    await openEmail([email()], false)
+    await pick('Risposta al cliente')
+    expect((screen.getByRole('button', { name: /genera email/i }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('modifica con istruzioni, annulla e controlla localmente', async () => {
+    await openEmail([email({ result: 'Testo originale', subject: 'Oggetto', resultSource: 'refine' })])
+    await pick('Risposta al cliente')
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Istruzioni di modifica'), { target: { value: 'più breve' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /applica/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(screen.getByText('Versione più breve')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /annulla modifica/i }))
+    })
+    expect(screen.getByText('Testo originale')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^controlla/i }))
+    })
+    expect(screen.getByRole('list', { name: 'Esito dei controlli' })).toBeTruthy()
+  })
+
+  it('salva da sola le modifiche e manda nel cestino', async () => {
+    await openEmail([email()])
+    await pick('Risposta al cliente')
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Bozza'), { target: { value: 'Testo nuovo della bozza' } })
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 800))
+    })
+    expect(store[0]?.draft).toBe('Testo nuovo della bozza')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^elimina/i }))
+    })
+    expect(store[0]?.deletedAt).toBeTruthy()
+  })
+})
+
+describe('impostazioni per categorie e tema', () => {
+  async function openSettings() {
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    window.localStorage.clear()
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^impostazioni/i })[0] as HTMLElement)
+    })
+  }
+
+  it('mostra le categorie e cambia contenuto', async () => {
+    await openSettings()
+    const nav = screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })
+    expect(nav.querySelectorAll('button')).toHaveLength(7)
+    expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))
+    })
+    expect(screen.getByLabelText('Chiave API Anthropic')).toBeTruthy()
+    expect(screen.getByLabelText('Testo delle istruzioni di sistema')).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Modalità del tema' })).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /dati e backup/i }))
+    })
+    expect(screen.getByRole('button', { name: /esporta zip/i })).toBeTruthy()
+  })
+
+  it('in Generale mostra l’autore con il link al sito', async () => {
+    await openSettings()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^generale/i }))
+    })
+    const link = screen.getByRole('link', { name: 'mauriziotolomeo.it' })
+    expect(link.getAttribute('href')).toBe('https://mauriziotolomeo.it')
+    expect(link.parentElement?.textContent).toContain('Sviluppato da Maurizio')
+  })
+
+  it('applica tema chiaro e colore primario e li ricorda', async () => {
+    await openSettings()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Chiaro' }))
+    })
+    expect(document.documentElement.classList.contains('light')).toBe(true)
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Rosa' }))
+    })
+    expect(document.documentElement.style.getPropertyValue('--accent')).not.toBe('')
+    const saved = JSON.parse(window.localStorage.getItem('devhub.theme') ?? '{}')
+    expect(saved).toMatchObject({ mode: 'light', accent: '#fb7185' })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Scuro' }))
+    })
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+})
+
+describe('assistente AI', () => {
+  const baseUsage = {
+    dataTokens: 1000,
+    conversationTokens: 50,
+    totalTokens: 1050,
+    contextWindow: 200000,
+    ratio: 0.005,
+    level: 'ok' as const,
+  }
+  const state = (over: Record<string, unknown> = {}) => ({
+    schemaVersion: 1,
+    id: 'c1',
+    title: '',
+    createdAt: '',
+    summary: '',
+    messages: [],
+    updatedAt: '',
+    usage: baseUsage,
+    ...over,
+  })
+
+  async function openChat(
+    chat: Record<string, (...a: never[]) => Promise<unknown>>,
+    hasKey = true,
+    extra: Record<string, unknown> = {},
+  ) {
+    snap = { ...snapshot, ...extra }
+    const d = desktop() as unknown as Record<string, unknown>
+    d.chat = {
+      list: async () => [
+        { id: 'c1', title: 'Prima', updatedAt: '2026-12-03T10:00:00.000Z', messageCount: 0 },
+        { id: 'c2', title: 'Seconda', updatedAt: '2026-12-02T10:00:00.000Z', messageCount: 2 },
+      ],
+      create: async () => state({ id: 'c3' }),
+      remove: async () => undefined,
+      ...chat,
+    }
+    d.documents = { list: async () => [] } // la vista corrente può restare 'docs' dal test precedente
+    d.ai = { status: async () => ({ hasKey, model: 'm' }) }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^assistente ai/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+  }
+
+  it('invia una domanda e mostra la risposta', async () => {
+    const sent: string[] = []
+    await openChat({
+      load: async () => state(),
+      send: async (_id, t) => {
+        sent.push(t)
+        return state({
+          messages: [
+            { id: '1', role: 'user', content: t, createdAt: '' },
+            { id: '2', role: 'assistant', content: 'Hai 3 task aperti', createdAt: '' },
+          ],
+        })
+      },
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Messaggio'), { target: { value: 'Quanti task ho?' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+    })
+    expect(sent).toEqual(['Quanti task ho?'])
+    expect(screen.getByText('Hai 3 task aperti')).toBeTruthy()
+  })
+
+  it('sceglie singoli elementi e gruppi di elementi nel contesto', async () => {
+    const calls: { sources: unknown; picks: Record<string, string[]> }[] = []
+    const t1 = { ...newTask({ title: 'Scrivere API', tags: ['ops'] }), id: 'tk1' }
+    const t2 = { ...newTask({ title: 'Fare grafica', tags: ['ui'] }), id: 'tk2' }
+    const t3 = { ...newTask({ title: 'Deploy', tags: ['ops'] }), id: 'tk3' }
+    await openChat(
+      {
+        load: async () => state(),
+        setSources: async (_id: never, s: never, p: never) => {
+          calls.push({ sources: s, picks: p })
+          return state({ sources: s, picks: p } as never)
+        },
+      },
+      true,
+      { tasks: [t1, t2, t3] },
+    )
+    expect(screen.getByText('tutti (3)')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /scegli gli elementi: task/i }))
+    })
+    // Togliendo un task restano solo gli altri due.
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText(/Fare grafica/))
+    })
+    expect(calls.at(-1)?.picks).toEqual({ tasks: ['tk1', 'tk3'] })
+    expect(screen.getByText('2 di 3')).toBeTruthy()
+    // Il gruppo «tag: ui» rimette dentro quel task: essendo di nuovo tutti, la selezione sparisce.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /tag: ui/ }))
+    })
+    expect(calls.at(-1)?.picks).toEqual({})
+    // «Nessuno» + gruppo «tag: ops» = solo i due task ops.
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Nessuno' })[0] as HTMLElement)
+    })
+    expect(calls.at(-1)?.picks).toEqual({ tasks: [] })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /tag: ops/ }))
+    })
+    expect(calls.at(-1)?.picks).toEqual({ tasks: ['tk1', 'tk3'] })
+  })
+
+  it("passa da una conversazione all'altra, ne crea una nuova e ne elimina una", async () => {
+    const loaded: string[] = []
+    const removed: string[] = []
+    await openChat({
+      load: async (id) => {
+        loaded.push(id)
+        return state({
+          id,
+          messages: [{ id: 'm', role: 'assistant', content: `Contenuto di ${id}`, createdAt: '' }],
+        })
+      },
+      remove: async (id) => {
+        removed.push(id)
+      },
+    })
+    expect(screen.getByText('Contenuto di c1')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Seconda/ }))
+    })
+    expect(loaded.at(-1)).toBe('c2')
+    expect(screen.getByText('Contenuto di c2')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nuova conversazione/i }))
+    })
+    expect(screen.queryByText('Contenuto di c2')).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Elimina la conversazione Seconda/ }))
+    })
+    expect(removed).toEqual([])
+    const dialog = screen.getByRole('dialog', { name: 'Elimina conversazione' })
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }))
+    })
+    expect(removed).toEqual(['c2'])
+  })
+
+  it('suggerisce i comandi scrivendo /', async () => {
+    await openChat({ load: async () => state(), send: async () => state() })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Messaggio'), { target: { value: '/co' } })
+    })
+    expect(screen.getByText('/compact')).toBeTruthy()
+    expect(screen.queryByText('/clear')).toBeNull()
+  })
+
+  it('avvisa quando il contesto è grande e propone di compattare', async () => {
+    const sent: string[] = []
+    await openChat({
+      load: async () =>
+        state({
+          messages: [{ id: '1', role: 'user', content: 'x', createdAt: '' }],
+          usage: {
+            ...baseUsage,
+            conversationTokens: 100000,
+            totalTokens: 130000,
+            ratio: 0.65,
+            level: 'large',
+          },
+        }),
+      send: async (_id, t) => {
+        sent.push(t)
+        return state()
+      },
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/molto grande/)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /compatta ora/i }))
+    })
+    expect(sent).toEqual(['/compact'])
+  })
+
+  it('invia in una nuova conversazione la domanda arrivata dalla cattura rapida', async () => {
+    const calls: string[] = []
+    await openChat({
+      load: async () => state(),
+      create: async () => {
+        calls.push('create')
+        return state({ id: 'c9' })
+      },
+      send: async (id: never, t: never) => {
+        calls.push(`send:${id}:${t}`)
+        return state({ id: 'c9' })
+      },
+    })
+    await act(async () => {
+      quickListener?.({ view: 'chat', text: 'Che task ho oggi?' })
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(calls).toEqual(['create', 'send:c9:Che task ho oggi?'])
+  })
+
+  it('allega un PDF, lo mostra come chip e lo rimuove', async () => {
+    const att = {
+      id: 'att-1',
+      name: 'specifiche.pdf',
+      kind: 'pdf' as const,
+      text: 'testo',
+      chars: 5,
+      truncated: false,
+      pages: 4,
+      addedAt: '',
+    }
+    const calls: string[] = []
+    await openChat({
+      load: async () => state(),
+      attach: async (id: never) => {
+        calls.push(`attach:${id}`)
+        return state({ attachments: [att] })
+      },
+      detach: async (_id: never, aid: never) => {
+        calls.push(`detach:${aid}`)
+        return state()
+      },
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Allega PDF o Markdown' }))
+    })
+    expect(calls[0]).toMatch(/^attach:/)
+    const list = screen.getByRole('list', { name: 'Allegati' })
+    expect(list.textContent).toContain('specifiche.pdf')
+    expect(list.textContent).toContain('4 pag.')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Rimuovi allegato specifiche.pdf' }))
+    })
+    expect(calls[1]).toBe('detach:att-1')
+    expect(screen.queryByRole('list', { name: 'Allegati' })).toBeNull()
+  })
+
+  it('senza chiave API invita a configurarla', async () => {
+    await openChat({ load: async () => state(), send: async () => state() }, false)
+    expect(screen.getByText(/Manca la chiave API/)).toBeTruthy()
+  })
+})
+
+describe('sezioni Codice e API', () => {
+  const snippetStore: Record<string, unknown>[] = []
+  const requestStore: Record<string, unknown>[] = []
+  const calls: { run: string[]; send: Record<string, unknown>[]; stop: number } = {
+    run: [],
+    send: [],
+    stop: 0,
+  }
+  let outputListener: ((e: { runId: string; stream: 'stdout' | 'stderr'; text: string }) => void) | null =
+    null
+
+  async function openSection(
+    label: RegExp,
+    snippets: Record<string, unknown>[] = [],
+    requests: Record<string, unknown>[] = [],
+  ) {
+    snippetStore.length = 0
+    snippetStore.push(...snippets)
+    requestStore.length = 0
+    requestStore.push(...requests)
+    calls.run = []
+    calls.send = []
+    calls.stop = 0
+    outputListener = null
+    snap = { ...snapshot, snippets: [...snippets], requests: [...requests] }
+    const d = desktop() as unknown as Record<string, unknown>
+    const crud = (store: Record<string, unknown>[]) => ({
+      list: async () => [...store],
+      save: async (e: Record<string, unknown>) => {
+        const saved = { ...e, updatedAt: '2026-12-03T10:00:00.000Z' }
+        const at = store.findIndex((x) => x.id === e.id)
+        if (at >= 0) store[at] = saved
+        else store.unshift(saved)
+        return saved
+      },
+      remove: async () => undefined,
+    })
+    d.snippets = {
+      ...crud(snippetStore),
+      run: async (runId: string, code: string) => {
+        calls.run.push(code)
+        outputListener?.({ runId, stream: 'stdout', text: 'ciao dal nodo\n' })
+        return { exitCode: 0, timedOut: false, stopped: false, truncated: false, durationMs: 12 }
+      },
+      stop: async () => {
+        calls.stop++
+      },
+      onOutput: (l: typeof outputListener) => {
+        outputListener = l
+        return () => {
+          outputListener = null
+        }
+      },
+    }
+    d.requests = {
+      ...crud(requestStore),
+      send: async (_id: string, r: Record<string, unknown>) => {
+        calls.send.push(r)
+        return {
+          status: 201,
+          statusText: 'Created',
+          durationMs: 42,
+          sizeBytes: 17,
+          headers: [['content-type', 'application/json']],
+          body: '{"ok":true,"n":1}',
+          isText: true,
+          truncated: false,
+          url: 'https://api.test/x',
+        }
+      },
+      cancel: async () => undefined,
+    }
+    d.documents = { list: async () => [] }
+    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: label })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+  }
+
+  const wait = (ms = 30) =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, ms))
+    })
+
+  const snippet = (over: Record<string, unknown> = {}) => ({
+    id: 'sn1',
+    title: 'Prova',
+    code: 'console.log(1)',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  })
+
+  const apiReq = (over: Record<string, unknown> = {}) => ({
+    id: 'rq1',
+    title: 'Crea utente',
+    method: 'POST',
+    url: 'https://api.test/x',
+    params: [],
+    pathVars: [],
+    headers: [],
+    bodyType: 'json',
+    body: '{"a":1}',
+    form: [],
+    auth: { type: 'none', token: '', username: '', password: '' },
+    timeoutSec: 30,
+    followRedirects: true,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  })
+
+  it('Codice: parte vuoto e crea uno snippet', async () => {
+    await openSection(/^codice/i)
+    expect(screen.getByText(/Nessuno snippet/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nuovo snippet/i }))
+    })
+    expect(snippetStore).toHaveLength(1)
+    expect(screen.getByLabelText('Codice')).toBeTruthy()
+  })
+
+  it('Codice: esegue e mostra output e stato', async () => {
+    await openSection(/^codice/i, [snippet()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
+    })
+    await wait()
+    expect(calls.run).toEqual(['console.log(1)'])
+    expect(screen.getByRole('log', { name: 'Output' }).textContent).toContain('ciao dal nodo')
+    const toggle = screen.getByRole('button', { name: /chiudi l'output/i })
+    await act(async () => {
+      fireEvent.click(toggle)
+    })
+    expect(screen.getByRole('button', { name: /apri l'output/i }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('log', { name: 'Output' })).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /apri l'output/i }))
+    })
+    expect(screen.getByRole('log', { name: 'Output' }).textContent).toContain('ciao dal nodo')
+  })
+
+  it('Codice: elimina lo snippet mandandolo nel cestino', async () => {
+    await openSection(/^codice/i, [snippet()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^elimina/i }))
+    })
+    await wait()
+    expect(snippetStore[0]).toMatchObject({ id: 'sn1' })
+    expect(snippetStore[0]?.deletedAt).toBeTruthy()
+  })
+
+  it('API: parte vuota e crea una richiesta', async () => {
+    await openSection(/^api/i)
+    expect(screen.getByText(/Nessuna richiesta/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nuova richiesta/i }))
+    })
+    expect(requestStore).toHaveLength(1)
+    expect(screen.getByLabelText('URL')).toBeTruthy()
+  })
+
+  it('API: invia la richiesta e mostra stato, corpo formattato e header', async () => {
+    await openSection(/^api/i, [], [apiReq()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^invia/i }))
+    })
+    await wait()
+    expect(calls.send[0]).toMatchObject({ method: 'POST', url: 'https://api.test/x', body: '{"a":1}' })
+    expect(screen.getByText(/201 Created/)).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Corpo della risposta' }).textContent).toContain('"ok": true')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /header \(1\)/i }))
+    })
+    expect(screen.getByText('content-type')).toBeTruthy()
+  })
+
+  it('API: aggiunge un parametro e lo salva', async () => {
+    await openSection(/^api/i, [], [apiReq()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /aggiungi riga/i }))
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Parametri: chiave 1'), { target: { value: 'page' } })
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 800))
+    })
+    const params = requestStore[0]?.params as { key: string }[]
+    expect(params[0]?.key).toBe('page')
+  })
+
+  it("API: variabili di percorso (:id) dall'URL, con valore usato nell'invio", async () => {
+    await openSection(
+      /^api/i,
+      [],
+      [
+        apiReq({
+          id: 'rq-path',
+          title: 'Post per id',
+          method: 'GET',
+          bodyType: 'none',
+          url: 'https://api.test/posts/:id',
+        }),
+      ],
+    )
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Valore di :id'), { target: { value: '9' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^invia/i }))
+    })
+    await wait()
+    const sent = calls.send[0] as { pathVars: { key: string; value: string }[] }
+    expect(sent.pathVars[0]).toMatchObject({ key: 'id', value: '9' })
+  })
+
+  it('API: elimina la richiesta mandandola nel cestino', async () => {
+    await openSection(/^api/i, [], [apiReq()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^elimina/i }))
+    })
+    await wait()
+    expect(requestStore[0]?.deletedAt).toBeTruthy()
+  })
+})
+
+describe('sezione SQL', () => {
+  const queries: Record<string, unknown>[] = []
+  const csvFiles: Record<string, unknown>[] = []
+  const conns: Record<string, unknown>[] = []
+  const runs: { source: string; sql: string; allowWrite: boolean }[] = []
+
+  async function openSql(
+    initialQueries: Record<string, unknown>[] = [],
+    csv: Record<string, unknown>[] = [],
+  ) {
+    queries.length = 0
+    queries.push(...initialQueries)
+    csvFiles.length = 0
+    csvFiles.push(...csv)
+    conns.length = 0
+    runs.length = 0
+    snap = { ...snapshot }
+    const d = desktop() as unknown as Record<string, unknown>
+    d.sql = {
+      queries: {
+        list: async () => [...queries],
+        save: async (q: Record<string, unknown>) => {
+          const saved = { ...q, updatedAt: '2026-12-03T10:00:00.000Z' }
+          const at = queries.findIndex((x) => x.id === q.id)
+          if (at >= 0) queries[at] = saved
+          else queries.unshift(saved)
+          return saved
+        },
+        remove: async (id: string) => {
+          const at = queries.findIndex((x) => x.id === id)
+          if (at >= 0) queries.splice(at, 1)
+        },
+      },
+      csv: {
+        list: async () => [...csvFiles],
+        add: async () => {
+          const f = {
+            id: 'csv-new',
+            path: 'C:/dati/vendite.csv',
+            table: 'vendite',
+            delimiter: '',
+            header: true,
+            createdAt: '',
+            updatedAt: '',
+          }
+          csvFiles.push(f)
+          return [f]
+        },
+        save: async (f: Record<string, unknown>) => f,
+        remove: async () => undefined,
+      },
+      connections: {
+        list: async () => [...conns],
+        save: async (c: unknown) => c,
+        remove: async () => undefined,
+      },
+      schema: async () => [
+        {
+          name: 'vendite',
+          columns: [
+            { name: 'id', type: 'INTEGER' },
+            { name: 'cliente', type: 'TEXT' },
+          ],
+        },
+      ],
+      run: async (source: string, sql: string, allowWrite: boolean) => {
+        runs.push({ source, sql, allowWrite })
+        if (/delete/i.test(sql))
+          return {
+            columns: [],
+            rows: [],
+            rowCount: 0,
+            truncated: false,
+            affected: 2,
+            durationMs: 3,
+            kind: 'write',
+          }
+        return {
+          columns: ['id', 'cliente'],
+          rows: [
+            [1, 'Anna'],
+            [2, null],
+          ],
+          rowCount: 2,
+          truncated: false,
+          affected: null,
+          durationMs: 5,
+          kind: 'read',
+        }
+      },
+      test: async () => undefined,
+      pickDbFile: async () => null,
+    }
+    d.documents = { list: async () => [] }
+    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^sql/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+  }
+
+  const query = (over: Record<string, unknown> = {}) => ({
+    id: 'q1',
+    title: 'Vendite per cliente',
+    sql: 'SELECT * FROM vendite',
+    source: 'csv',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+    deletedAt: null,
+    ...over,
+  })
+
+  const wait = (ms = 30) =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, ms))
+    })
+
+  it('parte vuota e crea una query', async () => {
+    await openSql()
+    expect(screen.getByText(/Nessuna query/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /nuova query/i }))
+    })
+    await wait()
+    expect(queries).toHaveLength(1)
+    expect(screen.getByLabelText('Query SQL')).toBeTruthy()
+  })
+
+  it('esegue una SELECT, mostra la tabella e NULL', async () => {
+    await openSql([query()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
+    })
+    await wait()
+    expect(runs).toEqual([{ source: 'csv', sql: 'SELECT * FROM vendite', allowWrite: false }])
+    const table = screen.getByRole('table', { name: 'Risultati' })
+    expect(table.textContent).toContain('Anna')
+    expect(table.textContent).toContain('NULL')
+    expect(screen.getByText(/2 righe/)).toBeTruthy()
+  })
+
+  it('una DELETE chiede conferma prima di partire', async () => {
+    await openSql([query({ id: 'q-del', sql: 'DELETE FROM vendite' })])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
+    })
+    expect(runs).toHaveLength(0)
+    expect(screen.getByRole('dialog', { name: /modificare i dati/i })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^annulla/i }))
+    })
+    expect(runs).toHaveLength(0)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^esegui/i }))
+    })
+    await wait()
+    expect(runs).toEqual([{ source: 'csv', sql: 'DELETE FROM vendite', allowWrite: true }])
+    expect(screen.getByText(/2 righe interessate/)).toBeTruthy()
+  })
+
+  it('i risultati si chiudono e riaprono; la tabella dello schema inserisce un SELECT', async () => {
+    await openSql([query({ id: 'q-schema', sql: '' })])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
+    })
+    await wait()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'vendite' }))
+    })
+    expect((screen.getByLabelText('Query SQL') as HTMLTextAreaElement).value).toBe(
+      'SELECT * FROM vendite LIMIT 100;',
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /chiudi i risultati/i }))
+    })
+    expect(screen.getByRole('button', { name: /apri i risultati/i }).getAttribute('aria-expanded')).toBe(
+      'false',
+    )
+  })
+
+  it('«Carica CSV» aggiunge il file come tabella', async () => {
+    await openSql([query({ id: 'q-csv' })])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /carica csv/i }))
+    })
+    await wait()
+    expect(csvFiles).toHaveLength(1)
+    expect(screen.getByText(/ora sono tabelle/)).toBeTruthy()
+  })
+
+  it('elimina la query dopo conferma', async () => {
+    await openSql([query({ id: 'q-rm' })])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^elimina/i }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^elimina/i }))
+    })
+    await wait()
+    expect(queries).toHaveLength(0)
+  })
+})
+
+describe('sezione Backup', () => {
+  const calls: { compress: Record<string, unknown>[]; extract: Record<string, unknown>[] } = {
+    compress: [],
+    extract: [],
+  }
+
+  async function openBackup(extractError?: string) {
+    calls.compress = []
+    calls.extract = []
+    snap = { ...snapshot }
+    const d = desktop() as unknown as Record<string, unknown>
+    d.archive = {
+      pickFolder: async (title: string) => (/destinazione/i.test(title) ? 'C:/dest' : 'C:/progetti/app'),
+      pickZip: async () => 'C:/backup/app.zip',
+      pickSaveZip: async (name: string) => `C:/backup/${name}`,
+      listFolder: async () => [
+        { name: 'src', isDirectory: true },
+        { name: '.env', isDirectory: false },
+        { name: 'README.md', isDirectory: false },
+      ],
+      compress: async (req: Record<string, unknown>) => {
+        calls.compress.push(req)
+        return { outputPath: req.outputPath, password: 'Pa55!word#xyz12', sizeBytes: 2048, fileCount: 3 }
+      },
+      extract: async (req: Record<string, unknown>) => {
+        calls.extract.push(req)
+        if (extractError)
+          throw new Error(`Error invoking remote method 'archive:extract': Error: ${extractError}`)
+        return { extractedTo: 'C:/dest/extracted_app_1', fileCount: 3 }
+      },
+      onProgress: () => () => undefined,
+    }
+    // la vista aperta dal test precedente (atomo globale) potrebbe essere SQL: serve almeno uno stub
+    d.sql = {
+      queries: { list: async () => [] },
+      csv: { list: async () => [] },
+      connections: { list: async () => [] },
+      schema: async () => [],
+    }
+    d.documents = { list: async () => [] }
+    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^backup/i })[0] as HTMLElement)
+    })
+  }
+
+  const wait = (ms = 30) =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, ms))
+    })
+
+  it('comprime: sceglie la cartella, seleziona, crea e mostra la password una volta sola', async () => {
+    await openBackup()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /seleziona cartella/i }))
+    })
+    await wait()
+    expect(
+      within(screen.getByRole('region', { name: 'Elementi da archiviare' })).getByRole('status').textContent,
+    ).toBe('0 di 3 selezionati')
+    expect((screen.getByRole('button', { name: /crea backup/i }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /seleziona tutto/i }))
+    })
+    expect(screen.getByText('3 di 3 selezionati')).toBeTruthy()
+    // opzioni per sviluppatori: 6 su 11 incluse di default
+    expect(screen.getByText('6/11 incluse')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /crea backup/i }))
+    })
+    await wait()
+    expect(calls.compress[0]).toMatchObject({
+      sourceDir: 'C:/progetti/app',
+      items: ['src', '.env', 'README.md'],
+      outputPath: expect.stringMatching(/^C:\/backup\/backup_\d{4}-\d{2}-\d{2}\.zip$/),
+    })
+    expect((calls.compress[0] as { excludedFilters: string[] }).excludedFilters.sort()).toEqual([
+      'build',
+      'git',
+      'logs',
+      'next',
+      'nodeModules',
+    ])
+    const dialog = screen.getByRole('dialog', { name: /backup completato/i })
+    expect(dialog.textContent).toContain('Pa55!word#xyz12')
+    const close = within(dialog)
+      .getAllByRole('button', { name: /^chiudi/i })
+      .at(-1) as HTMLButtonElement
+    expect(close.disabled).toBe(true)
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: /ho salvato la password/i }))
+    })
+    await act(async () => {
+      fireEvent.click(close)
+    })
+    expect(screen.queryByRole('dialog', { name: /backup completato/i })).toBeNull()
+  })
+
+  it('estrae con la password e mostra la cartella creata', async () => {
+    await openBackup()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Estrai' }))
+    })
+    const go = () => screen.getByRole('button', { name: /decomprimi/i }) as HTMLButtonElement
+    expect(go().disabled).toBe(true)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /scegli zip/i }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /scegli cartella/i }))
+    })
+    await wait()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'segreta' } })
+    })
+    await act(async () => {
+      fireEvent.click(go())
+    })
+    await wait()
+    expect(calls.extract[0]).toEqual({
+      zipPath: 'C:/backup/app.zip',
+      destinationDir: 'C:/dest',
+      password: 'segreta',
+    })
+    expect(screen.getByText(/Estrazione completata \(3 file\) in: C:\/dest\/extracted_app_1/)).toBeTruthy()
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
+  })
+
+  it('password errata: mostra l’errore senza il prefisso tecnico', async () => {
+    await openBackup('Estrazione fallita (password errata?): Incorrect password')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Estrai' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /scegli zip/i }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /scegli cartella/i }))
+    })
+    await wait()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'no' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /decomprimi/i }))
+    })
+    await wait()
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Estrazione fallita (password errata?): Incorrect password',
+    )
+  })
+})
+
+describe('cattura rapida', () => {
+  const setup = () => {
+    const calls: [string, unknown][] = []
+    const rec =
+      (name: string) =>
+      async (...a: unknown[]) => {
+        calls.push([name, a.length > 1 ? a : a[0]])
+      }
+    ;(window as unknown as { desktop: unknown }).desktop = {
+      quick: {
+        saveNote: rec('note'),
+        saveTask: rec('task'),
+        create: rec('create'),
+        ask: rec('ask'),
+        close: rec('close'),
+      },
+    }
+    render(<QuickCapture />)
+    return calls
+  }
+  const type = (text: string) => fireEvent.change(screen.getByLabelText('Testo'), { target: { value: text } })
+  const enter = () => fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Enter' })
+
+  it('offre sette tipi e Tab li scorre', () => {
+    setup()
+    const kinds = ['Nota', 'Task', 'Documento', 'Codice', 'API', 'Email', 'AI']
+    for (const k of kinds) expect(screen.getByRole('button', { name: new RegExp(k) })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Nota/ }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab' })
+    expect(screen.getByRole('button', { name: /Task/ }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab', shiftKey: true })
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab', shiftKey: true })
+    expect(screen.getByRole('button', { name: /AI/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('salva codice, richiesta API, email e domanda', async () => {
+    const run = async (kind: RegExp, text: string, method?: string) => {
+      cleanup() // la finestra vera si chiude dopo il salvataggio: ne apro una nuova per ogni caso
+      const calls = setup()
+      fireEvent.click(screen.getByRole('button', { name: kind }))
+      if (method) fireEvent.change(screen.getByLabelText('Metodo HTTP'), { target: { value: method } })
+      type(text)
+      await act(async () => enter())
+      return calls[0]
+    }
+    expect(await run(/Documento/, '# Titolo')).toEqual(['create', { kind: 'doc', text: '# Titolo' }])
+    expect(await run(/Codice/, 'console.log(1)')).toEqual([
+      'create',
+      { kind: 'code', text: 'console.log(1)' },
+    ])
+    expect(await run(/API/, 'https://api.test/x', 'POST')).toEqual([
+      'create',
+      { kind: 'api', text: 'https://api.test/x', method: 'POST' },
+    ])
+    expect(await run(/Email/, 'Ciao Mario,')).toEqual(['create', { kind: 'email', text: 'Ciao Mario,' }])
+    expect(await run(/AI/, 'Che giorno è?')).toEqual(['ask', 'Che giorno è?'])
+  })
+
+  it('non salva testo vuoto e Esc chiude', async () => {
+    const calls = setup()
+    await act(async () => enter())
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Escape' })
+    expect(calls).toEqual([['close', undefined]])
+  })
+})
+
+describe('sezione Allarmi', () => {
+  const stored: Record<string, unknown>[] = []
+  const timerStore: Record<string, unknown>[] = []
+  const calls: string[] = []
+  async function openAlarms(list: Record<string, unknown>[] = []) {
+    timerStore.length = 0
+    stored.length = 0
+    stored.push(...list)
+    calls.length = 0
+    snap = snapshot
+    const d = desktop() as unknown as Record<string, unknown>
+    d.timers = {
+      list: async () => [...timerStore],
+      save: async (t: Record<string, unknown>) => {
+        calls.push(`timer:${t.durationSec}:${t.state}:${t.label}`)
+        const i = timerStore.findIndex((x) => x.id === t.id)
+        if (i >= 0) timerStore[i] = t
+        else timerStore.push(t)
+        return t
+      },
+      remove: async (id: string) => {
+        calls.push(`timer-remove:${id}`)
+        timerStore.splice(
+          timerStore.findIndex((x) => x.id === id),
+          1,
+        )
+      },
+    }
+    d.alarms = {
+      list: async () => [...stored],
+      save: async (a: Record<string, unknown>) => {
+        calls.push(`save:${a.time}:${a.enabled}:${(a.days as number[]).join('')}:${a.date ?? ''}`)
+        const i = stored.findIndex((x) => x.id === a.id)
+        if (i >= 0) stored[i] = a
+        else stored.push(a)
+        return a
+      },
+      remove: async (id: string) => {
+        calls.push(`remove:${id}`)
+        stored.splice(
+          stored.findIndex((x) => x.id === id),
+          1,
+        )
+      },
+      test: async (a: Record<string, unknown>) => {
+        calls.push(`test:${a.time}`)
+      },
+    }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^allarmi/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+  }
+  const alarm = (over: Record<string, unknown> = {}) => ({
+    id: 'al-1',
+    label: 'Standup',
+    time: '09:30',
+    days: [1, 2, 3, 4, 5],
+    date: null,
+    enabled: true,
+    sound: true,
+    lastFiredAt: null,
+    createdAt: '',
+    updatedAt: '',
+    ...over,
+  })
+
+  it('mostra le sveglie, la prossima e la ripetizione', async () => {
+    await openAlarms([alarm()])
+    expect(screen.getByRole('heading', { name: 'Allarmi' })).toBeTruthy()
+    expect(screen.getByText('Standup')).toBeTruthy()
+    expect(screen.getByText('Lun–Ven')).toBeTruthy()
+    expect(screen.getByText('Prossima sveglia')).toBeTruthy()
+  })
+
+  it('attiva e disattiva, prova ed elimina', async () => {
+    await openAlarms([alarm()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: /disattiva la sveglia 09:30/i }))
+    })
+    expect(calls).toContain('save:09:30:false:12345:')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Prova la notifica' }))
+    })
+    expect(calls).toContain('test:09:30')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina la sveglia' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+    })
+    expect(calls).toContain('remove:al-1')
+  })
+
+  it('crea una sveglia ricorrente dai giorni scelti', async () => {
+    await openAlarms([])
+    expect(screen.getByText(/Premi «Nuova sveglia»/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /nuova sveglia/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Orario'), { target: { value: '06:45' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Lun–Ven' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    })
+    expect(calls).toContain('save:06:45:true:12345:')
+  })
+
+  it('avvia un countdown dai tempi pronti e lo mette in pausa', async () => {
+    await openAlarms([])
+    const presets = screen.getByRole('group', { name: 'Tempi pronti' })
+    for (const label of ['5 min', '10 min', '15 min', '30 min', '60 min'])
+      expect(within(presets).getByRole('button', { name: label })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(within(presets).getByRole('button', { name: /10 min/ }))
+    })
+    expect(calls).toContain('timer:600:running:')
+    const card = screen.getByRole('article', { name: /Countdown 10 min/ })
+    expect(within(card).getByRole('timer').getAttribute('aria-label')).toMatch(/(9:5\d|10:0\d)/)
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: /Pausa/ }))
+    })
+    expect(calls).toContain('timer:600:paused:')
+    expect(
+      within(screen.getByRole('article', { name: /Countdown 10 min/ })).getByText(/In pausa/),
+    ).toBeTruthy()
+  })
+
+  it('avvia un countdown personalizzato con nome e lo elimina', async () => {
+    await openAlarms([])
+    const start = screen.getByRole('button', { name: /Avvia/ }) as HTMLButtonElement
+    expect(start.disabled).toBe(true)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Minuti'), { target: { value: '2' } })
+      fireEvent.change(screen.getByLabelText('Secondi'), { target: { value: '30' } })
+      fireEvent.change(screen.getByLabelText('Nome del countdown'), { target: { value: 'Pizza' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Avvia/ }))
+    })
+    expect(calls).toContain('timer:150:running:Pizza')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina il countdown' }))
+    })
+    expect(calls.some((c) => c.startsWith('timer-remove:'))).toBe(true)
   })
 })

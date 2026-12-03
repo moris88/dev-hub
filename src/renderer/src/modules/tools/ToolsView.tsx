@@ -19,6 +19,17 @@ import {
   timestampToDate,
   urlDecode,
 } from '@shared/devtools'
+import { countWords, generateText, LOREM_LIMITS, type LoremLanguage, type LoremUnit } from '@shared/lorem'
+import {
+  type Issue,
+  SQL_DIALECTS,
+  type SqlDialect,
+  type Validation,
+  validateHtml,
+  validateSql,
+  validateXml,
+  validateYaml,
+} from '@shared/validators'
 import {
   Binary,
   Braces,
@@ -31,12 +42,15 @@ import {
   KeyRound,
   Link2,
   Palette,
+  Pilcrow,
   Pipette,
   Regex,
+  ShieldCheck,
   Type,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+import { JsonTree } from '../../components/JsonTree'
+import { btnSecondary, chip, field, navItem, PageHeader, useToast } from '../../components/ui'
 
 const mono = `${field} font-mono`
 
@@ -117,7 +131,7 @@ function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`border px-3 py-1.5 text-sm ${value === o.id ? 'border-emerald-400 bg-emerald-400/10 text-emerald-200' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+          className={chip(value === o.id)}
         >
           {o.label}
         </button>
@@ -130,14 +144,26 @@ function Segmented<T extends string>({
 
 function JsonTool() {
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<'format' | 'minify' | 'sort'>('format')
-  const out = useMemo(() => (text.trim() ? jsonTransform(text, mode) : null), [text, mode])
+  const [mode, setMode] = useState<'tree' | 'format' | 'minify' | 'sort'>('tree')
+  const out = useMemo(
+    () => (text.trim() ? jsonTransform(text, mode === 'tree' ? 'format' : mode) : null),
+    [text, mode],
+  )
+  const parsed = useMemo(() => {
+    if (mode !== 'tree' || !out?.ok) return undefined
+    try {
+      return { value: JSON.parse(out.value) as unknown }
+    } catch {
+      return undefined
+    }
+  }, [mode, out])
   return (
     <div className="space-y-3">
       <Segmented
         value={mode}
         onChange={setMode}
         options={[
+          { id: 'tree', label: 'Albero' },
           { id: 'format', label: 'Formatta' },
           { id: 'minify', label: 'Minifica' },
           { id: 'sort', label: 'Ordina chiavi' },
@@ -145,7 +171,8 @@ function JsonTool() {
       />
       <Area label="JSON" value={text} onChange={setText} placeholder='{"nome": "Dev Hub", "versione": 1}' />
       {out && !out.ok && <ErrorBox message={`JSON non valido: ${out.error}`} />}
-      {out?.ok && <Area label="Risultato" value={out.value} readOnly />}
+      {parsed && <JsonTree value={parsed.value} />}
+      {out?.ok && mode !== 'tree' && <Area label="Risultato" value={out.value} readOnly />}
     </div>
   )
 }
@@ -668,12 +695,7 @@ function AwsScheduleTool() {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-1.5">
         {AWS_PRESETS.map(([label, value]) => (
-          <button
-            key={value}
-            type="button"
-            className="border border-slate-700 px-2.5 py-1 text-slate-300 text-xs hover:border-emerald-400"
-            onClick={() => setExpr(value)}
-          >
+          <button key={value} type="button" className={chip(false, true)} onClick={() => setExpr(value)}>
             {label}
           </button>
         ))}
@@ -750,6 +772,228 @@ function AwsScheduleTool() {
       {info && runs.length === 0 && schedule.ok && (
         <p className="text-slate-500 text-sm">Nessuna esecuzione futura per questa schedulazione.</p>
       )}
+    </div>
+  )
+}
+
+type ValidatorKind = 'yaml' | 'xml' | 'html' | 'sql'
+
+const VALIDATOR_SAMPLE: Record<ValidatorKind, string> = {
+  yaml: 'nome: Dev Hub\nversione: 1\nlista:\n  - uno\n  - due',
+  xml: '<?xml version="1.0"?>\n<radice>\n  <voce id="1">testo</voce>\n</radice>',
+  html: '<!DOCTYPE html>\n<html>\n<head><title>Prova</title></head>\n<body><p>Ciao</p></body>\n</html>',
+  sql: 'SELECT id, nome FROM utenti WHERE attivo = 1 ORDER BY nome;',
+}
+
+function IssueList({ issues }: { issues: Issue[] }) {
+  return (
+    <ul aria-label="Problemi trovati" className="space-y-1.5">
+      {issues.map((i, n) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: elenco statico, ricalcolato a ogni modifica
+          key={n}
+          role={i.severity === 'error' ? 'alert' : undefined}
+          className={`border-l-2 px-3 py-1.5 text-sm ${
+            i.severity === 'error'
+              ? 'border-red-500 bg-red-950/30 text-red-200'
+              : 'border-amber-500 bg-amber-950/20 text-amber-200'
+          }`}
+        >
+          <span className="mr-2 font-mono text-xs opacity-80">
+            {i.line ? `riga ${i.line}${i.column ? `:${i.column}` : ''}` : '—'}
+          </span>
+          {i.severity === 'warning' && <span className="mr-1 font-medium">Avviso:</span>}
+          {i.message}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ValidatorTool() {
+  const [kind, setKind] = useState<ValidatorKind>('yaml')
+  const [dialect, setDialect] = useState<SqlDialect>('mysql')
+  const [text, setText] = useState('')
+  const [asyncResult, setAsyncResult] = useState<{ key: string; v: Validation } | null>(null)
+
+  const key = `${kind}|${dialect}|${text}`
+  const sync = useMemo<Validation | null>(() => {
+    if (!text.trim()) return null
+    if (kind === 'yaml') return validateYaml(text)
+    if (kind === 'xml') return validateXml(text)
+    if (kind === 'html') return validateHtml(text)
+    return null
+  }, [kind, text])
+
+  useEffect(() => {
+    if (kind !== 'sql' || !text.trim()) return
+    let alive = true
+    const t = setTimeout(() => {
+      void validateSql(text, dialect).then((v) => alive && setAsyncResult({ key, v }))
+    }, 250)
+    return () => {
+      alive = false
+      clearTimeout(t)
+    }
+  }, [kind, dialect, text, key])
+
+  const out = kind === 'sql' ? (asyncResult?.key === key ? asyncResult.v : null) : sync
+  const checking = kind === 'sql' && !!text.trim() && !out
+
+  return (
+    <div className="space-y-3">
+      <Segmented
+        value={kind}
+        onChange={setKind}
+        options={[
+          { id: 'yaml', label: 'YAML' },
+          { id: 'xml', label: 'XML' },
+          { id: 'html', label: 'HTML' },
+          { id: 'sql', label: 'SQL' },
+        ]}
+      />
+      {kind === 'sql' && (
+        <Segmented
+          value={dialect}
+          onChange={setDialect}
+          options={SQL_DIALECTS.map((d) => ({ id: d.id, label: d.label }))}
+        />
+      )}
+      <div>
+        <Area
+          label={kind.toUpperCase()}
+          value={text}
+          onChange={setText}
+          rows={12}
+          placeholder={VALIDATOR_SAMPLE[kind]}
+        />
+        <button
+          type="button"
+          className="mt-1 text-emerald-400 text-xs hover:underline"
+          onClick={() => setText(VALIDATOR_SAMPLE[kind])}
+        >
+          Inserisci un esempio
+        </button>
+      </div>
+      {checking && (
+        <p role="status" className="text-slate-400 text-sm">
+          Controllo in corso…
+        </p>
+      )}
+      {out && (
+        <p
+          role="status"
+          className={`border-l-2 px-3 py-2 text-sm ${
+            out.valid
+              ? 'border-emerald-500 bg-emerald-950/30 text-emerald-200'
+              : 'border-red-500 bg-red-950/30 text-red-200'
+          }`}
+        >
+          {out.valid ? `${kind.toUpperCase()} valido` : `${kind.toUpperCase()} non valido`}
+          {out.info ? ` · ${out.info}` : ''}
+        </p>
+      )}
+      {out && out.issues.length > 0 && <IssueList issues={out.issues} />}
+      {out?.formatted !== undefined && (
+        <Area label="Versione formattata" value={out.formatted} readOnly rows={10} />
+      )}
+    </div>
+  )
+}
+
+function LoremTool() {
+  const [unit, setUnit] = useState<LoremUnit>('paragraphs')
+  const [count, setCount] = useState(3)
+  const [language, setLanguage] = useState<LoremLanguage>('latin')
+  const [classic, setClassic] = useState(true)
+  const [format, setFormat] = useState<'text' | 'html'>('text')
+  const [version, setVersion] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` forza una nuova generazione con gli stessi parametri
+  const text = useMemo(
+    () =>
+      generateText({
+        unit,
+        count,
+        language,
+        classicStart: classic,
+        format: unit === 'paragraphs' ? format : 'text',
+      }),
+    [unit, count, language, classic, format, version],
+  )
+  const max = LOREM_LIMITS[unit]
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <div>
+          <p className="mb-1.5 font-medium text-slate-400 text-xs">Cosa generare</p>
+          <Segmented
+            value={unit}
+            onChange={(u) => {
+              setUnit(u)
+              setCount((c) => Math.min(c, LOREM_LIMITS[u]))
+            }}
+            options={[
+              { id: 'words', label: 'Parole' },
+              { id: 'sentences', label: 'Frasi' },
+              { id: 'paragraphs', label: 'Paragrafi' },
+            ]}
+          />
+        </div>
+        <label className="block font-medium text-slate-400 text-xs">
+          Quantità (1-{max})
+          <input
+            type="number"
+            min={1}
+            max={max}
+            aria-label="Quantità"
+            className={`${field} mt-1.5 block w-28 font-normal`}
+            value={count}
+            onChange={(e) => setCount(Math.min(max, Math.max(1, Math.floor(Number(e.target.value)) || 1)))}
+          />
+        </label>
+        <div>
+          <p className="mb-1.5 font-medium text-slate-400 text-xs">Lingua</p>
+          <Segmented
+            value={language}
+            onChange={setLanguage}
+            options={[
+              { id: 'latin', label: 'Latino (Lorem ipsum)' },
+              { id: 'italian', label: 'Italiano' },
+            ]}
+          />
+        </div>
+        {unit === 'paragraphs' && (
+          <div>
+            <p className="mb-1.5 font-medium text-slate-400 text-xs">Formato</p>
+            <Segmented
+              value={format}
+              onChange={setFormat}
+              options={[
+                { id: 'text', label: 'Testo' },
+                { id: 'html', label: 'HTML <p>' },
+              ]}
+            />
+          </div>
+        )}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="accent-emerald-600"
+          checked={classic}
+          onChange={(e) => setClassic(e.target.checked)}
+        />
+        {language === 'latin' ? 'Comincia con «Lorem ipsum dolor sit amet…»' : "Comincia con l'incipit fisso"}
+      </label>
+      <div className="flex items-center gap-3">
+        <button type="button" className={btnSecondary} onClick={() => setVersion((v) => v + 1)}>
+          Genera di nuovo
+        </button>
+        <span className="text-slate-500 text-sm" role="status">
+          {countWords(text)} parole · {text.length} caratteri
+        </span>
+      </div>
+      <Area label="Testo generato" value={text} readOnly rows={14} />
     </div>
   )
 }
@@ -839,6 +1083,20 @@ const TOOLS: { id: string; label: string; icon: typeof Braces; text: string; ren
     text: 'Differenze riga per riga tra due testi.',
     render: () => <DiffTool />,
   },
+  {
+    id: 'validate',
+    label: 'Validatori',
+    icon: ShieldCheck,
+    text: 'Controlla la sintassi di YAML, XML, HTML e SQL (MySQL, MariaDB, PostgreSQL, SQLite, SQL Server) con riga e colonna degli errori.',
+    render: () => <ValidatorTool />,
+  },
+  {
+    id: 'lorem',
+    label: 'Generatore di testo',
+    icon: Pilcrow,
+    text: 'Testo segnaposto: scegli quante parole, frasi o paragrafi.',
+    render: () => <LoremTool />,
+  },
 ]
 
 /** Strumenti per sviluppatori: tutto avviene in locale, nessun dato lascia il computer. */
@@ -849,7 +1107,7 @@ export function ToolsView() {
     <div className="flex h-full min-h-0">
       <nav
         aria-label="Strumenti"
-        className="w-52 shrink-0 overflow-y-auto border-slate-800 border-r bg-[#0c1319] py-2"
+        className="w-52 shrink-0 space-y-1 overflow-y-auto border-slate-800 border-r bg-panel p-2"
       >
         {TOOLS.map(({ id, label, icon: Icon }) => (
           <button
@@ -857,7 +1115,7 @@ export function ToolsView() {
             type="button"
             aria-current={active === id ? 'page' : undefined}
             onClick={() => setActive(id)}
-            className={`flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm ${active === id ? 'bg-slate-900 text-white' : 'text-slate-400 hover:bg-slate-900/60 hover:text-white'}`}
+            className={navItem(active === id)}
           >
             <Icon size={16} /> {label}
           </button>

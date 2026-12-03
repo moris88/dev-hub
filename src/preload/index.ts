@@ -18,6 +18,7 @@ const api: DesktopApi = {
     pickDirectory: () => invoke(IPC.app.pickDirectory),
     setDataDir: (dir) => invoke(IPC.app.setDataDir, dir),
     openDataDir: () => invoke(IPC.app.openDataDir),
+    setTitleBar: (color, symbols) => invoke(IPC.app.setTitleBar, color, symbols),
   },
   data: {
     loadAll: () => invoke(IPC.data.loadAll),
@@ -63,8 +64,110 @@ const api: DesktopApi = {
     isCollapsed: () => invoke(IPC.sticky.isCollapsed),
     convertToTask: (id) => invoke(IPC.sticky.convertToTask, id),
   },
-  docs: {
-    list: () => invoke(IPC.docs.list),
+  emails: {
+    list: () => invoke(IPC.emails.list),
+    save: (email) => invoke(IPC.emails.save, email),
+    remove: (id) => invoke(IPC.emails.remove, id),
+    ai: (request) => invoke(IPC.emails.ai, request),
+  },
+  archive: {
+    pickFolder: (title) => invoke(IPC.archive.pickFolder, title),
+    pickZip: () => invoke(IPC.archive.pickZip),
+    pickSaveZip: (defaultName, folder) => invoke(IPC.archive.pickSaveZip, defaultName, folder),
+    listFolder: (dir) => invoke(IPC.archive.listFolder, dir),
+    compress: (request) => invoke(IPC.archive.compress, request),
+    extract: (request) => invoke(IPC.archive.extract, request),
+    onProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, info: unknown) => {
+        const p = info as { processedBytes?: unknown; totalBytes?: unknown }
+        if (typeof p?.processedBytes === 'number' && typeof p.totalBytes === 'number')
+          listener({ processedBytes: p.processedBytes, totalBytes: p.totalBytes })
+      }
+      ipcRenderer.on(IPC.events.archiveProgress, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.archiveProgress, handler)
+      }
+    },
+  },
+  timers: {
+    list: () => invoke(IPC.timers.list),
+    save: (timer) => invoke(IPC.timers.save, timer),
+    remove: (id) => invoke(IPC.timers.remove, id),
+  },
+  alarms: {
+    list: () => invoke(IPC.alarms.list),
+    save: (alarm) => invoke(IPC.alarms.save, alarm),
+    remove: (id) => invoke(IPC.alarms.remove, id),
+    test: (alarm) => invoke(IPC.alarms.test, alarm),
+  },
+  sql: {
+    connections: {
+      list: () => invoke(IPC.sql.connectionsList),
+      save: (c) => invoke(IPC.sql.connectionsSave, c),
+      remove: (id) => invoke(IPC.sql.connectionsRemove, id),
+    },
+    queries: {
+      list: () => invoke(IPC.sql.queriesList),
+      save: (q) => invoke(IPC.sql.queriesSave, q),
+      remove: (id) => invoke(IPC.sql.queriesRemove, id),
+    },
+    csv: {
+      list: () => invoke(IPC.sql.csvList),
+      add: () => invoke(IPC.sql.csvAdd),
+      save: (f) => invoke(IPC.sql.csvSave, f),
+      remove: (id) => invoke(IPC.sql.csvRemove, id),
+    },
+    pickDbFile: () => invoke(IPC.sql.pickDbFile),
+    run: (sourceId, sql, allowWrite) => invoke(IPC.sql.run, sourceId, sql, allowWrite),
+    schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
+    test: (connection) => invoke(IPC.sql.test, connection),
+  },
+  snippets: {
+    list: () => invoke(IPC.snippets.list),
+    save: (snippet) => invoke(IPC.snippets.save, snippet),
+    remove: (id) => invoke(IPC.snippets.remove, id),
+    run: (runId, code) => invoke(IPC.snippets.run, runId, code),
+    stop: (runId) => invoke(IPC.snippets.stop, runId),
+    onOutput: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, out: unknown) => {
+        const o = out as { runId?: unknown; stream?: unknown; text?: unknown }
+        if (
+          typeof o?.runId === 'string' &&
+          typeof o.text === 'string' &&
+          (o.stream === 'stdout' || o.stream === 'stderr')
+        )
+          listener({ runId: o.runId, stream: o.stream, text: o.text })
+      }
+      ipcRenderer.on(IPC.events.snippetOutput, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.snippetOutput, handler)
+      }
+    },
+  },
+  requests: {
+    list: () => invoke(IPC.requests.list),
+    save: (request) => invoke(IPC.requests.save, request),
+    remove: (id) => invoke(IPC.requests.remove, id),
+    send: (runId, request) => invoke(IPC.requests.send, runId, request),
+    cancel: (runId) => invoke(IPC.requests.cancel, runId),
+  },
+  documents: {
+    ai: (request) => invoke(IPC.documents.ai, request),
+    list: () => invoke(IPC.documents.list),
+    save: (doc) => invoke(IPC.documents.save, doc),
+    remove: (id) => invoke(IPC.documents.remove, id),
+    pickFiles: () => invoke(IPC.documents.pickFiles),
+    exportToFolder: () => invoke(IPC.documents.exportToFolder),
+  },
+  chat: {
+    list: () => invoke(IPC.chat.list),
+    load: (id) => invoke(IPC.chat.load, id),
+    create: () => invoke(IPC.chat.create),
+    send: (id, text) => invoke(IPC.chat.send, id, text),
+    remove: (id) => invoke(IPC.chat.remove, id),
+    setSources: (id, sources, picks) => invoke(IPC.chat.setSources, id, sources, picks),
+    attach: (id) => invoke(IPC.chat.attach, id),
+    detach: (id, attachmentId) => invoke(IPC.chat.detach, id, attachmentId),
   },
   colorPicker: {
     pick: () => invoke(IPC.colorPicker.pick),
@@ -77,11 +180,37 @@ const api: DesktopApi = {
   quick: {
     saveNote: (text) => invoke(IPC.quick.saveNote, text),
     saveTask: (title) => invoke(IPC.quick.saveTask, title),
+    create: (input) => invoke(IPC.quick.create, input),
+    ask: (text) => invoke(IPC.quick.ask, text),
     close: () => invoke(IPC.quick.close),
     open: () => invoke(IPC.quick.open),
   },
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
+  onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
+  onQuickOpen: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
+      const t = target as { view?: unknown; id?: unknown; text?: unknown } | null
+      if (
+        t &&
+        (t.view === 'code' ||
+          t.view === 'api' ||
+          t.view === 'email' ||
+          t.view === 'docs' ||
+          t.view === 'alarms' ||
+          t.view === 'chat')
+      )
+        listener({
+          view: t.view,
+          ...(typeof t.id === 'string' ? { id: t.id } : {}),
+          ...(typeof t.text === 'string' ? { text: t.text } : {}),
+        })
+    }
+    ipcRenderer.on(IPC.events.quickOpen, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.events.quickOpen, handler)
+    }
+  },
   onConvertNote: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, id: unknown) => {
       if (typeof id === 'string') listener(id)

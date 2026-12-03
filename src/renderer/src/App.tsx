@@ -2,15 +2,22 @@ import type { AppState } from '@shared/ipc'
 import { formatClock, isRunning } from '@shared/time'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
+  AlarmClock,
+  Archive,
   BookOpen,
+  Bot,
   CalendarDays,
+  Database,
   FolderKanban,
+  Globe,
   LayoutDashboard,
+  Mail,
   Plus,
   Search,
   Settings,
   Sparkles,
   Square,
+  SquareTerminal,
   StickyNote,
   Trash2,
   Wrench,
@@ -18,20 +25,32 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
-import { btnPrimary, btnSecondary, Toaster } from './components/ui'
+import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
+import { AlarmsView } from './modules/alarms/AlarmsView'
+import { ApiView } from './modules/api/ApiView'
+import { BackupView } from './modules/backup/BackupView'
+import { ChatView } from './modules/chat/ChatView'
+import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
+import { EmailView } from './modules/email/EmailView'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { SettingsView } from './modules/settings/SettingsView'
+import { SqlView } from './modules/sql/SqlView'
 import { ToolsView } from './modules/tools/ToolsView'
 import { TrashView, useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
+  focusDocAtom,
+  focusEmailAtom,
+  focusRequestAtom,
+  focusSnippetAtom,
   focusTaskAtom,
   loadedAtom,
+  pendingAskAtom,
   searchOpenAtom,
   tasksAtom,
   toastsAtom,
@@ -46,9 +65,16 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'estimates', label: 'Stime AI', icon: Sparkles },
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
+  { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
+  { id: 'chat', label: 'Assistente AI', icon: Bot },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
+  { id: 'email', label: 'Email', icon: Mail },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
+  { id: 'code', label: 'Codice', icon: SquareTerminal },
+  { id: 'api', label: 'API', icon: Globe },
+  { id: 'sql', label: 'SQL', icon: Database },
+  { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
 ]
@@ -123,7 +149,28 @@ function Shell({ dataDir }: { dataDir: string }) {
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
+  const setFocusSnippet = useSetAtom(focusSnippetAtom)
+  const setFocusRequest = useSetAtom(focusRequestAtom)
+  const setFocusEmail = useSetAtom(focusEmailAtom)
+  const setFocusDoc = useSetAtom(focusDocAtom)
+  const setPendingAsk = useSetAtom(pendingAskAtom)
   const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), [setToasts])
+
+  // Dalla cattura rapida: apre la sezione sul nuovo elemento, o l'assistente con la domanda.
+  useEffect(
+    () =>
+      window.desktop.onQuickOpen((t) => {
+        if (t.id) {
+          if (t.view === 'code') setFocusSnippet(t.id)
+          else if (t.view === 'api') setFocusRequest(t.id)
+          else if (t.view === 'email') setFocusEmail(t.id)
+          else if (t.view === 'docs') setFocusDoc(t.id)
+        }
+        if (t.view === 'chat' && t.text) setPendingAsk(t.text)
+        setView(t.view)
+      }),
+    [setView, setFocusSnippet, setFocusRequest, setFocusEmail, setFocusDoc, setPendingAsk],
+  )
 
   // Dal post-it sul desktop: apri la conversione in task.
   useEffect(
@@ -158,8 +205,8 @@ function Shell({ dataDir }: { dataDir: string }) {
           </button>
           <button
             type="button"
-            title="Task o nota rapida (Ctrl+Alt+N)"
-            aria-label="Task o nota rapida"
+            title="Aggiunta rapida: nota, task, documento, codice, API, email o domanda all'AI (Ctrl+Alt+N)"
+            aria-label="Aggiunta rapida"
             onClick={() => void window.desktop.quick.open()}
             className="grid w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
           >
@@ -173,7 +220,7 @@ function Shell({ dataDir }: { dataDir: string }) {
                 type="button"
                 aria-current={view === n.id ? 'page' : undefined}
                 onClick={() => setView(n.id)}
-                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${view === n.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'}`}
+                className={navItem(view === n.id)}
               >
                 <n.icon size={16} /> {n.label}
                 {n.id === 'trash' && trashCount > 0 && (
@@ -198,12 +245,26 @@ function Shell({ dataDir }: { dataDir: string }) {
             <WorkView />
           ) : view === 'planner' ? (
             <PlannerView />
+          ) : view === 'alarms' ? (
+            <AlarmsView />
           ) : view === 'notes' ? (
             <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
+          ) : view === 'chat' ? (
+            <ChatView />
           ) : view === 'tools' ? (
             <ToolsView />
+          ) : view === 'email' ? (
+            <EmailView />
           ) : view === 'docs' ? (
             <DocsView />
+          ) : view === 'code' ? (
+            <CodeView />
+          ) : view === 'api' ? (
+            <ApiView />
+          ) : view === 'sql' ? (
+            <SqlView />
+          ) : view === 'backup' ? (
+            <BackupView />
           ) : view === 'trash' ? (
             <TrashView />
           ) : (
@@ -213,6 +274,7 @@ function Shell({ dataDir }: { dataDir: string }) {
       </main>
       <GlobalSearch />
       <Toaster toasts={toasts} dismiss={dismiss} />
+      <DialogHost />
     </div>
   )
 }

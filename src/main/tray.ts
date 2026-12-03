@@ -11,7 +11,7 @@ export function createTray(onOpen: () => void, onQuit: () => void, onQuick: () =
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Apri dashboard', click: onOpen },
-      { label: 'Nota o task rapido', click: onQuick },
+      { label: 'Aggiunta rapida (nota, task, documento, codice, API, email, domanda AI)', click: onQuick },
       { type: 'separator' },
       { label: 'Esci', click: onQuit },
     ]),

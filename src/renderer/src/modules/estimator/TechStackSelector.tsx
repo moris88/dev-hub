@@ -2,7 +2,7 @@ import { techStacks } from '@shared/techStacks'
 import type { Scope } from '@shared/types'
 import { Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { field, Label } from '../../components/ui'
+import { chip, field, Label } from '../../components/ui'
 
 /** Selezione dello stack: elenco proposto in base all'ambito, più voci libere. */
 export function TechStackSelector({
@@ -92,7 +92,7 @@ export function TechStackSelector({
               type="button"
               title={t.description}
               onClick={() => add(t.value)}
-              className="border border-slate-700 px-2 py-1 text-slate-300 text-xs hover:border-emerald-400"
+              className={chip(false, true)}
             >
               + {t.name}
             </button>

@@ -8,6 +8,7 @@ import type {
   RefineEstimateInput,
   RetrospectiveInput,
 } from '@shared/ipc'
+import { mergeSystem } from '@shared/system-prompt'
 import type { EstimateInput, EstimateResult, Priority } from '@shared/types'
 import { getStorage } from './app-config'
 import { readAttachment } from './attachments'
@@ -101,14 +102,18 @@ const NOTE_TOOL = {
   },
 }
 
-async function client(): Promise<{ anthropic: Anthropic; model: string }> {
+export async function client(): Promise<{ anthropic: Anthropic; model: string; userSystem: string }> {
   const settings = await getStorage().readSettings()
   if (!settings.ai.apiKey) throw new Error('Chiave API Anthropic mancante: inseriscila in Impostazioni → AI.')
-  return { anthropic: new Anthropic({ apiKey: settings.ai.apiKey }), model: settings.ai.model }
+  return {
+    anthropic: new Anthropic({ apiKey: settings.ai.apiKey }),
+    model: settings.ai.model,
+    userSystem: settings.ai.systemPrompt,
+  }
 }
 
 /** Traduce gli errori dell'SDK in messaggi comprensibili. */
-function explain(error: unknown): Error {
+export function explain(error: unknown): Error {
   if (error instanceof Anthropic.AuthenticationError) return new Error('Chiave API non valida o revocata.')
   if (error instanceof Anthropic.RateLimitError)
     return new Error('Limite di richieste raggiunto: riprova tra poco.')
@@ -132,20 +137,21 @@ async function callTool(
   },
   maxTokens: number,
 ): Promise<{ input: unknown; model: string }> {
-  const { anthropic, model } = await client()
+  const { anthropic, model, userSystem } = await client()
+  const fullSystem = mergeSystem(userSystem, system)
   try {
     const message = await anthropic.messages
       .stream({
         model,
         max_tokens: maxTokens,
-        ...(system ? { system } : {}),
+        ...(fullSystem ? { system: fullSystem } : {}),
         tools: [tool],
         tool_choice: { type: 'tool', name: tool.name },
         messages: [{ role: 'user', content: prompt }],
       })
       .finalMessage()
     const block = message.content.find((b) => b.type === 'tool_use')
-    if (block?.type !== 'tool_use')
+    if (!block || block.type !== 'tool_use')
       throw new Error("L'AI non ha restituito un risultato strutturato: riprova.")
     if (message.stop_reason === 'max_tokens')
       throw new Error('Risposta troncata: riduci i requisiti o scegli un modello più capiente.')
@@ -266,7 +272,7 @@ ${projects}`
 }
 
 export async function retrospective(input: RetrospectiveInput): Promise<string> {
-  const { anthropic, model } = await client()
+  const { anthropic, model, userSystem } = await client()
   const lines = input.events
     .map(
       (e) =>
@@ -288,6 +294,7 @@ ${input.notes || '(nessuna)'}`
     const message = await anthropic.messages.create({
       model,
       max_tokens: 1_200,
+      ...(userSystem ? { system: userSystem } : {}),
       messages: [{ role: 'user', content: prompt }],
     })
     return message.content

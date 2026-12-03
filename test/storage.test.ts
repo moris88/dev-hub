@@ -59,7 +59,7 @@ describe('DataStorage', () => {
     const { storage } = await setup()
     await storage.patchSettings({ aiApiKey: 'sk-ant-segreta', aiModel: 'claude-haiku-5-5' })
     const snapshot = await storage.loadAll()
-    expect(snapshot.settings.ai).toEqual({ hasKey: true, model: 'claude-haiku-5-5' })
+    expect(snapshot.settings.ai).toEqual({ hasKey: true, model: 'claude-haiku-5-5', systemPrompt: '' })
     expect(JSON.stringify(snapshot)).not.toContain('sk-ant-segreta')
   })
 

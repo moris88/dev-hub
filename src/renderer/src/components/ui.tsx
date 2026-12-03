@@ -1,6 +1,6 @@
 import { useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect } from 'react'
+import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { type Toast, toastsAtom } from '../store/atoms'
@@ -10,12 +10,37 @@ export const field =
 /** Come `field` ma senza larghezza piena: da usare con una larghezza fissa (w-36, w-48…). */
 export const fieldFixed = field.replace('w-full ', '')
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-40'
+  'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40'
 export const btnSecondary =
-  'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-40'
+  'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-emerald-400 hover:text-white disabled:opacity-40'
 export const btnDanger =
   'inline-flex items-center justify-center gap-2 border border-red-900 px-3 py-2 text-sm text-red-300 hover:bg-red-950/50 disabled:opacity-40'
-export const iconBtn = 'rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40'
+export const iconBtn = 'p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40'
+export const iconBtnDanger = 'p-1.5 text-slate-500 hover:bg-red-950/40 hover:text-red-300 disabled:opacity-40'
+
+/** Voce di un menu verticale (barra laterale, categorie delle impostazioni, strumenti). */
+export const navItem = (active: boolean): string =>
+  `flex w-full items-center gap-2.5 border-l-2 px-3 py-2 text-left text-sm ${
+    active
+      ? 'border-emerald-400 bg-slate-800 text-white'
+      : 'border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-100'
+  }`
+
+/** Riquadro selezionabile di un elenco (documenti, conversazioni…). */
+export const listItem = (active: boolean): string =>
+  `border ${
+    active
+      ? 'border-emerald-700 bg-emerald-950/40 text-white'
+      : 'border-slate-800 text-slate-300 hover:border-slate-600'
+  }`
+
+/** Pulsante a scelta (filtri, modalità): evidenziato quando è attivo. */
+export const chip = (active: boolean, small = false): string =>
+  `border ${small ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
+    active
+      ? 'border-emerald-400 bg-emerald-400/10 text-white'
+      : 'border-slate-700 text-slate-300 hover:border-emerald-400'
+  }`
 
 export function Markdown({ children, className = '' }: { children: string; className?: string }) {
   return (
@@ -133,11 +158,73 @@ export function Label({
 export function Badge({ children, color }: { children: ReactNode; color?: string }) {
   return (
     <span
-      className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-medium text-[11px] text-slate-300"
-      style={color ? { borderColor: `${color}88`, color } : { borderColor: '#334155' }}
+      className="inline-flex items-center gap-1 border border-slate-700 px-1.5 py-0.5 font-medium text-[11px] text-slate-300"
+      style={color ? { borderColor: `${color}88`, color } : undefined}
     >
       {children}
     </span>
+  )
+}
+
+/** Tag (#etichetta): colore derivato dal primario ma spostato di tonalità, per distinguersi dai bottoni. */
+export function Tag({ children, onNote = false }: { children: ReactNode; onNote?: boolean }) {
+  return (
+    <span
+      className={`${onNote ? 'tag-on-note' : 'tag'} inline-flex items-center px-1.5 py-0.5 font-medium text-[11px]`}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="font-semibold text-slate-200">{children}</h2>
+}
+
+export interface TabItem<T extends string> {
+  id: T
+  label: string
+  icon?: ComponentType<{ size?: number }>
+  badge?: ReactNode
+}
+
+/** Schede orizzontali: stesso aspetto in Progetti e task, Planner e Stime. `inline` = dentro un contenuto. */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+  inline = false,
+}: {
+  tabs: TabItem<T>[]
+  value: T
+  onChange: (id: T) => void
+  label?: string
+  inline?: boolean
+}) {
+  return (
+    <nav
+      aria-label={label}
+      className={`flex gap-1 overflow-x-auto border-slate-800 border-b ${inline ? '' : 'bg-slate-900 px-6'}`}
+    >
+      {tabs.map(({ id, label: text, icon: Icon, badge }) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={value === id ? 'page' : undefined}
+          onClick={() => onChange(id)}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${
+            value === id
+              ? 'border-emerald-400 text-white'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {Icon && <Icon size={16} />}
+          {text}
+          {badge}
+        </button>
+      ))}
+    </nav>
   )
 }
 
@@ -206,5 +293,82 @@ export function Toaster({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: st
         </div>
       ))}
     </div>
+  )
+}
+
+interface DialogRequest {
+  title: string
+  text: ReactNode
+  confirmLabel?: string
+  danger?: boolean
+  /** Solo un pulsante «OK»: è un avviso, non una domanda. */
+  notice?: boolean
+  resolve: (ok: boolean) => void
+}
+let openDialog: ((request: DialogRequest) => void) | null = null
+
+/** Chiede conferma con lo stesso popup dell'app (al posto di window.confirm). */
+export function askConfirm(options: {
+  title: string
+  text: ReactNode
+  confirmLabel?: string
+  danger?: boolean
+}): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (openDialog) openDialog({ ...options, resolve })
+    else resolve(window.confirm(typeof options.text === 'string' ? options.text : options.title))
+  })
+}
+
+/** Mostra un avviso con lo stesso popup dell'app (al posto di window.alert). */
+export function showAlert(title: string, text: ReactNode): Promise<void> {
+  return new Promise((resolve) => {
+    if (openDialog) openDialog({ title, text, notice: true, confirmLabel: 'OK', resolve: () => resolve() })
+    else {
+      window.alert(typeof text === 'string' ? text : title)
+      resolve()
+    }
+  })
+}
+
+/** Va montato una volta per finestra: mostra i popup richiesti con askConfirm e showAlert. */
+export function DialogHost() {
+  const [queue, setQueue] = useState<DialogRequest[]>([])
+  useEffect(() => {
+    openDialog = (request) => setQueue((all) => [...all, request])
+    return () => {
+      openDialog = null
+    }
+  }, [])
+  const current = queue[0]
+  if (!current) return null
+  const finish = (ok: boolean) => {
+    current.resolve(ok)
+    setQueue((all) => all.slice(1))
+  }
+  return (
+    <Modal
+      key={queue.length}
+      title={current.title}
+      onClose={() => finish(false)}
+      footer={
+        <>
+          {!current.notice && (
+            <button type="button" className={btnSecondary} onClick={() => finish(false)}>
+              Annulla
+            </button>
+          )}
+          <button
+            type="button"
+            className={current.danger ? btnDanger : btnPrimary}
+            onClick={() => finish(true)}
+          >
+            {current.confirmLabel ?? 'Conferma'}
+          </button>
+        </>
+      }
+    >
+      <div className="text-slate-300 text-sm">{current.text}</div>
+    </Modal>
   )
 }

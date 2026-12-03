@@ -3,9 +3,10 @@ import { ChevronDown, ChevronUp, ListTodo, Pencil, Trash2, X } from 'lucide-reac
 import { useCallback, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { askConfirm, DialogHost, Tag } from '../../components/ui'
 import { displayTitle, NOTE_BG } from '../../store/notes'
 
-const btn = 'rounded p-1.5 hover:bg-black/10 disabled:opacity-40'
+const btn = 'p-1.5 hover:bg-black/10 disabled:opacity-40'
 
 /**
  * Post-it sul desktop: finestra senza bordi, sempre in primo piano, con barra del titolo
@@ -106,10 +107,17 @@ export function StickyWindow({ noteId }: { noteId: string }) {
             title="Sposta la nota nel cestino"
             aria-label="Sposta la nota nel cestino"
             onClick={() => {
-              if (window.confirm(`Spostare la nota "${displayTitle(note)}" nel cestino?`))
-                void window.desktop.notes
-                  .save({ ...note, deletedAt: new Date().toISOString() })
-                  .catch((e) => fail('Eliminazione', e))
+              void askConfirm({
+                title: 'Sposta nel cestino',
+                text: `Spostare la nota «${displayTitle(note)}» nel cestino?`,
+                confirmLabel: 'Sposta',
+                danger: true,
+              }).then((ok) => {
+                if (ok)
+                  void window.desktop.notes
+                    .save({ ...note, deletedAt: new Date().toISOString() })
+                    .catch((e) => fail('Eliminazione', e))
+              })
             }}
           >
             <Trash2 size={15} />
@@ -168,9 +176,9 @@ export function StickyWindow({ noteId }: { noteId: string }) {
           {note.tags.length > 0 && (
             <footer className="mt-2 flex shrink-0 flex-wrap gap-1 text-xs">
               {note.tags.map((t) => (
-                <span key={t} className="border border-[#292921] bg-white/50 px-1.5 py-0.5">
+                <Tag key={t} onNote>
                   #{t}
-                </span>
+                </Tag>
               ))}
             </footer>
           )}

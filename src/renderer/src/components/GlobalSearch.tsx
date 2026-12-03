@@ -1,16 +1,39 @@
+import { requestTitle } from '@shared/api'
+import { docTitle } from '@shared/documents'
+import { emailTitle } from '@shared/email/titles'
+import { snippetTitle } from '@shared/snippets'
 import { isImageAttachment } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { FolderKanban, ListTodo, Paperclip, Search, Sparkles, StickyNote } from 'lucide-react'
+import {
+  FileText,
+  FolderKanban,
+  Globe,
+  ListTodo,
+  Mail,
+  Paperclip,
+  Search,
+  Sparkles,
+  SquareTerminal,
+  StickyNote,
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  docsAtom,
+  emailsAtom,
   estimatesAtom,
+  focusDocAtom,
+  focusEmailAtom,
   focusEstimateAtom,
   focusNoteAtom,
   focusProjectAtom,
+  focusRequestAtom,
+  focusSnippetAtom,
   focusTaskAtom,
   notesAtom,
   projectsAtom,
+  requestsAtom,
   searchOpenAtom,
+  snippetsAtom,
   tasksAtom,
   viewAtom,
 } from '../store/atoms'
@@ -33,6 +56,14 @@ export function GlobalSearch() {
   const tasks = useAtomValue(tasksAtom)
   const projects = useAtomValue(projectsAtom)
   const notes = useAtomValue(notesAtom)
+  const docs = useAtomValue(docsAtom)
+  const emails = useAtomValue(emailsAtom)
+  const setFocusEmail = useSetAtom(focusEmailAtom)
+  const setFocusDoc = useSetAtom(focusDocAtom)
+  const snippets = useAtomValue(snippetsAtom)
+  const requests = useAtomValue(requestsAtom)
+  const setFocusSnippet = useSetAtom(focusSnippetAtom)
+  const setFocusRequest = useSetAtom(focusRequestAtom)
   const estimates = useAtomValue(estimatesAtom)
   const setView = useSetAtom(viewAtom)
   const setFocusTask = useSetAtom(focusTaskAtom)
@@ -128,6 +159,66 @@ export function GlobalSearch() {
         })
       }
     }
+    for (const d of docs) {
+      if (!d.deletedAt && match(d.title, d.content, d.tags.join(' '))) {
+        out.push({
+          key: `d-${d.id}`,
+          group: 'Documenti',
+          title: docTitle(d),
+          detail: d.content.slice(0, 80).replace(/\s+/g, ' '),
+          icon: FileText,
+          go: () => {
+            setFocusDoc(d.id)
+            setView('docs')
+          },
+        })
+      }
+    }
+    for (const m of emails) {
+      if (!m.deletedAt && match(m.title, m.subject, m.context, m.draft, m.result)) {
+        out.push({
+          key: `m-${m.id}`,
+          group: 'Email',
+          title: emailTitle(m),
+          detail: (m.subject || m.context).slice(0, 80).replace(/\s+/g, ' '),
+          icon: Mail,
+          go: () => {
+            setFocusEmail(m.id)
+            setView('email')
+          },
+        })
+      }
+    }
+    for (const s of snippets) {
+      if (!s.deletedAt && match(s.title, s.code)) {
+        out.push({
+          key: `c-${s.id}`,
+          group: 'Codice',
+          title: snippetTitle(s),
+          detail: s.code.slice(0, 80).replace(/\s+/g, ' '),
+          icon: SquareTerminal,
+          go: () => {
+            setFocusSnippet(s.id)
+            setView('code')
+          },
+        })
+      }
+    }
+    for (const r of requests) {
+      if (!r.deletedAt && match(r.title, r.url)) {
+        out.push({
+          key: `r-${r.id}`,
+          group: 'API',
+          title: requestTitle({ ...r, title: r.title || r.url }),
+          detail: `${r.method} ${r.url}`.slice(0, 80),
+          icon: Globe,
+          go: () => {
+            setFocusRequest(r.id)
+            setView('api')
+          },
+        })
+      }
+    }
     for (const e of estimates) {
       if (!e.deletedAt && match(e.name, e.result.objective, e.input.requirements)) {
         out.push({
@@ -149,7 +240,15 @@ export function GlobalSearch() {
     tasks,
     projects,
     notes,
+    docs,
+    emails,
+    snippets,
+    requests,
+    setFocusSnippet,
+    setFocusRequest,
+    setFocusEmail,
     estimates,
+    setFocusDoc,
     setFocusTask,
     setFocusNote,
     setFocusEstimate,

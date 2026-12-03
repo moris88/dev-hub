@@ -4,15 +4,15 @@ import { loadRenderer, SECURE_WEB_PREFERENCES } from '../window'
 let win: BrowserWindow | null = null
 let registered: string | null = null
 
-const WIDTH = 520
-const HEIGHT = 230
+const WIDTH = 640
+const HEIGHT = 240
 
 export function closeQuickWindow(): void {
   if (win && !win.isDestroyed()) win.close()
   win = null
 }
 
-/** Mini finestra sempre in primo piano per annotare al volo una nota o un task. */
+/** Mini finestra sempre in primo piano per aggiungere al volo nota, task, documento, codice, richiesta API, email o domanda all'AI. */
 export function openQuickWindow(): void {
   if (win && !win.isDestroyed()) {
     win.show()

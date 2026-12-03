@@ -37,6 +37,7 @@ import {
   Markdown,
   Modal,
   PageHeader,
+  Tabs,
   useToast,
 } from '../../components/ui'
 import { formatHours } from '../../lib/labels'
@@ -164,7 +165,7 @@ export function EstimatorView() {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-72 shrink-0 flex-col border-slate-800 border-r bg-[#0c1319]">
+      <aside className="flex w-72 shrink-0 flex-col border-slate-800 border-r bg-panel">
         <div className="border-slate-800 border-b p-3">
           <button type="button" className={`${btnPrimary} w-full`} onClick={() => setSelectedId('new')}>
             <Plus size={16} /> Nuova stima
@@ -556,7 +557,7 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
           ['Task', String(r.tasks.length)],
           ['Sprint', String(r.sprints.length)],
         ].map(([label, value]) => (
-          <div key={label} className="bg-[#0b1218] px-4 py-3">
+          <div key={label} className="bg-panel px-4 py-3">
             <p className="font-semibold text-[11px] text-slate-500 uppercase">{label}</p>
             <p className="mt-1 font-bold text-lg tabular-nums">{value}</p>
           </div>
@@ -571,30 +572,23 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
         </p>
       )}
       <RefinePanel estimate={estimate} />
-      <nav className="flex gap-1 border-slate-800 border-b">
-        {(
-          [
-            ['doc', 'Documento'],
-            ['tasks', 'Task e sprint'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`border-b-2 px-3 py-2 text-sm ${tab === id ? 'border-emerald-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        inline
+        label="Sezioni della stima"
+        tabs={[
+          { id: 'doc', label: 'Documento' },
+          { id: 'tasks', label: 'Task e sprint' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
       {tab === 'doc' ? (
         <Markdown className="max-w-4xl">{markdown}</Markdown>
       ) : (
         <div className="max-w-4xl space-y-5">
           {r.sprints.map((s, i) => (
             <section key={`${s.name}-${i}`} className="border border-slate-800">
-              <header className="border-slate-800 border-b bg-[#0c1319] px-4 py-3">
+              <header className="border-slate-800 border-b bg-panel px-4 py-3">
                 <h3 className="font-semibold text-sm">
                   Sprint {i + 1}: {s.name}
                 </h3>
@@ -701,7 +695,7 @@ function RefinePanel({ estimate }: { estimate: Estimate }) {
   }
 
   return (
-    <section aria-label="Modifica con AI" className="space-y-2 border border-slate-800 bg-[#0c1319] p-4">
+    <section aria-label="Modifica con AI" className="space-y-2 border border-slate-800 bg-panel p-4">
       <h3 className="flex items-center gap-2 font-semibold text-sm">
         <Wand2 size={15} /> Modifica con AI
       </h3>

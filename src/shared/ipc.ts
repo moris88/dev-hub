@@ -1,15 +1,37 @@
+import type { Alarm } from './alarms'
+import type { ApiResponse } from './api'
 import type {
+  ArchiveProgress,
+  CompressRequest,
+  CompressResult,
+  ExtractRequest,
+  ExtractResult,
+  FolderEntry,
+} from './archive'
+import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
+import type { DocAiRequest, DocAiResult } from './doc-ai'
+import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
+import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
+import type { CountdownTimer } from './timers'
+import type {
+  ApiRequest,
   Attachment,
   CollectionMap,
   CollectionName,
   DataSnapshot,
+  Doc,
+  EmailDraft,
   Estimate,
   EstimateInput,
   EstimateResult,
   Note,
   Priority,
+  Project,
   PublicSettings,
   SettingsPatch,
+  Snippet,
+  Sprint,
+  Task,
   WeekPlannerData,
 } from './types'
 
@@ -20,6 +42,7 @@ export const IPC = {
     pickDirectory: 'app:pick-directory',
     setDataDir: 'app:set-data-dir',
     openDataDir: 'app:open-data-dir',
+    setTitleBar: 'app:set-title-bar',
   },
   data: {
     loadAll: 'data:load-all',
@@ -48,7 +71,70 @@ export const IPC = {
     removeTask: 'attachments:remove-task',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
-  docs: { list: 'docs:list' },
+  snippets: {
+    list: 'snippets:list',
+    save: 'snippets:save',
+    remove: 'snippets:remove',
+    run: 'snippets:run',
+    stop: 'snippets:stop',
+  },
+  archive: {
+    pickFolder: 'archive:pick-folder',
+    pickZip: 'archive:pick-zip',
+    pickSaveZip: 'archive:pick-save-zip',
+    listFolder: 'archive:list-folder',
+    compress: 'archive:compress',
+    extract: 'archive:extract',
+  },
+  sql: {
+    connectionsList: 'sql:connections-list',
+    connectionsSave: 'sql:connections-save',
+    connectionsRemove: 'sql:connections-remove',
+    queriesList: 'sql:queries-list',
+    queriesSave: 'sql:queries-save',
+    queriesRemove: 'sql:queries-remove',
+    csvList: 'sql:csv-list',
+    csvAdd: 'sql:csv-add',
+    csvSave: 'sql:csv-save',
+    csvRemove: 'sql:csv-remove',
+    pickDbFile: 'sql:pick-db-file',
+    run: 'sql:run',
+    schema: 'sql:schema',
+    test: 'sql:test',
+  },
+  requests: {
+    list: 'requests:list',
+    save: 'requests:save',
+    remove: 'requests:remove',
+    send: 'requests:send',
+    cancel: 'requests:cancel',
+  },
+  alarms: {
+    list: 'alarms:list',
+    save: 'alarms:save',
+    remove: 'alarms:remove',
+    test: 'alarms:test',
+  },
+  timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
+  emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
+  documents: {
+    list: 'documents:list',
+    save: 'documents:save',
+    remove: 'documents:remove',
+    pickFiles: 'documents:pick-files',
+    exportToFolder: 'documents:export-to-folder',
+    ai: 'documents:ai',
+  },
+  chat: {
+    list: 'chat:list',
+    load: 'chat:load',
+    create: 'chat:create',
+    send: 'chat:send',
+    remove: 'chat:remove',
+    setSources: 'chat:set-sources',
+    attach: 'chat:attach',
+    detach: 'chat:detach',
+  },
   colorPicker: { pick: 'colorpicker:pick', shot: 'colorpicker:shot', done: 'colorpicker:done' },
   sticky: {
     open: 'sticky:open',
@@ -64,18 +150,46 @@ export const IPC = {
     saveTask: 'quick:save-task',
     close: 'quick:close',
     open: 'quick:open',
+    create: 'quick:create',
+    ask: 'quick:ask',
   },
   events: {
     notesChanged: 'events:notes-changed',
+    snippetOutput: 'events:snippet-output',
+    archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
     convertNote: 'events:convert-note',
+    quickOpen: 'events:quick-open',
+    alarmsChanged: 'events:alarms-changed',
   },
 } as const
 
-/** File Markdown della cartella docs. */
-export interface DocFile {
+/** Elemento creato dalla finestra di cattura rapida. */
+export interface QuickCreateInput {
+  kind: 'code' | 'api' | 'email' | 'doc'
+  text: string
+  /** Solo per `api`: metodo HTTP (il testo è l'URL). */
+  method?: string
+}
+
+/** Dove porta la cattura rapida nella finestra principale. */
+export interface QuickOpenTarget {
+  view: 'code' | 'api' | 'email' | 'docs' | 'chat' | 'alarms'
+  /** Id dell'elemento appena creato. */
+  id?: string
+  /** Domanda da inviare all'assistente (view = chat). */
+  text?: string
+}
+
+/** File Markdown scelto dall'utente per l'importazione. */
+export interface ImportedFile {
   name: string
   content: string
+}
+
+export interface DocumentsExportResult {
+  folder: string
+  count: number
 }
 
 export interface AppState {
@@ -162,6 +276,38 @@ export interface BackupResult {
   message: string
 }
 
+export type EmailAiRequest =
+  | { kind: 'generate'; input: GenerateInput }
+  | { kind: 'revise'; input: ReviseInput }
+  | { kind: 'subject'; input: SubjectInput }
+  | { kind: 'title'; input: TitleInput }
+  | { kind: 'review'; input: ReviewInput }
+
+export interface EmailAiResult {
+  text: string
+  /** Quanti dati personali sono stati oscurati prima dell'invio, per tipo (es. { EMAIL: 2 }). */
+  redactions: Record<string, number>
+}
+
+/** Un pezzo di output di uno snippet in esecuzione. */
+export interface SnippetOutputEvent {
+  runId: string
+  stream: 'stdout' | 'stderr'
+  text: string
+}
+
+export interface SnippetRunResult {
+  /** Codice di uscita di Node; null se è stato interrotto. */
+  exitCode: number | null
+  timedOut: boolean
+  stopped: boolean
+  /** L'output ha superato il limite e lo snippet è stato fermato. */
+  truncated: boolean
+  durationMs: number
+  /** Errore di avvio (Node non partito). */
+  error?: string
+}
+
 /** Contratto dell'API esposta al renderer come `window.desktop`. */
 export interface DesktopApi {
   app: {
@@ -169,6 +315,8 @@ export interface DesktopApi {
     pickDirectory(): Promise<string | null>
     setDataDir(dir: string): Promise<AppState>
     openDataDir(): Promise<void>
+    /** Colori della barra del titolo (tema chiaro/scuro). */
+    setTitleBar(color: string, symbols: string): Promise<void>
   }
   data: {
     loadAll(): Promise<DataSnapshot>
@@ -214,8 +362,108 @@ export interface DesktopApi {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
   }
-  docs: {
-    list(): Promise<DocFile[]>
+  snippets: {
+    list(): Promise<Snippet[]>
+    save(snippet: Snippet): Promise<Snippet>
+    /** Eliminazione definitiva (dal cestino). */
+    remove(id: string): Promise<void>
+    /** Esegue il codice con Node; l'output arriva in diretta da `onOutput`, il risultato alla fine. */
+    run(runId: string, code: string): Promise<SnippetRunResult>
+    stop(runId: string): Promise<void>
+    onOutput(listener: (event: SnippetOutputEvent) => void): () => void
+  }
+  archive: {
+    pickFolder(title: string): Promise<string | null>
+    pickZip(): Promise<string | null>
+    pickSaveZip(defaultName: string, folder?: string): Promise<string | null>
+    listFolder(dir: string): Promise<FolderEntry[]>
+    /** Crea lo ZIP cifrato; la password generata è restituita una sola volta. */
+    compress(request: CompressRequest): Promise<CompressResult>
+    extract(request: ExtractRequest): Promise<ExtractResult>
+    onProgress(listener: (info: ArchiveProgress) => void): () => void
+  }
+  sql: {
+    connections: {
+      list(): Promise<SqlConnection[]>
+      save(connection: SqlConnection): Promise<SqlConnection>
+      remove(id: string): Promise<void>
+    }
+    queries: {
+      list(): Promise<SqlQuery[]>
+      save(query: SqlQuery): Promise<SqlQuery>
+      remove(id: string): Promise<void>
+    }
+    csv: {
+      list(): Promise<SqlCsvFile[]>
+      /** Apre la scelta file e aggiunge i CSV scelti; restituisce quelli aggiunti. */
+      add(): Promise<SqlCsvFile[]>
+      save(file: SqlCsvFile): Promise<SqlCsvFile>
+      remove(id: string): Promise<void>
+    }
+    /** Scelta del file SQLite; null se annullata. */
+    pickDbFile(): Promise<string | null>
+    /** Esegue una sola istruzione su `csv` o su una connessione. Le scritture richiedono `allowWrite`. */
+    run(sourceId: string, sql: string, allowWrite: boolean): Promise<SqlResult>
+    schema(sourceId: string): Promise<SqlSchemaTable[]>
+    test(connection: SqlConnection): Promise<void>
+  }
+  timers: {
+    list(): Promise<CountdownTimer[]>
+    save(timer: CountdownTimer): Promise<CountdownTimer>
+    remove(id: string): Promise<void>
+  }
+  alarms: {
+    list(): Promise<Alarm[]>
+    save(alarm: Alarm): Promise<Alarm>
+    remove(id: string): Promise<void>
+    /** Mostra subito la notifica di questa sveglia (senza toccarne lo stato). */
+    test(alarm: Alarm): Promise<void>
+  }
+  requests: {
+    list(): Promise<ApiRequest[]>
+    save(request: ApiRequest): Promise<ApiRequest>
+    /** Eliminazione definitiva (dal cestino). */
+    remove(id: string): Promise<void>
+    /** Invia la richiesta dal processo principale (niente CORS) e restituisce la risposta. */
+    send(runId: string, request: ApiRequest): Promise<ApiResponse>
+    cancel(runId: string): Promise<void>
+  }
+  emails: {
+    list(): Promise<EmailDraft[]>
+    save(email: EmailDraft): Promise<EmailDraft>
+    /** Eliminazione definitiva (dal cestino). */
+    remove(id: string): Promise<void>
+    /** Operazione AI (genera, rivedi, oggetto, titolo) con oscuramento dei dati personali. */
+    ai(request: EmailAiRequest): Promise<EmailAiResult>
+  }
+  documents: {
+    /** Riscrive o riassume un testo con l'AI (dati personali oscurati prima dell'invio). */
+    ai(request: DocAiRequest): Promise<DocAiResult>
+    list(): Promise<Doc[]>
+    save(doc: Doc): Promise<Doc>
+    /** Eliminazione definitiva (dal cestino). */
+    remove(id: string): Promise<void>
+    /** Apre la scelta di uno o più file .md/.txt e ne restituisce il contenuto (max 2 MB ciascuno). */
+    pickFiles(): Promise<ImportedFile[]>
+    /** Chiede una cartella e vi scrive tutti i documenti (non cestinati) come file .md; null se annullato. */
+    exportToFolder(): Promise<DocumentsExportResult | null>
+  }
+  chat: {
+    /** Elenco delle conversazioni, dalla più recente. */
+    list(): Promise<ChatSummary[]>
+    /** Una conversazione (file in chats/) con la stima del contesto. */
+    load(id: string): Promise<ChatState>
+    /** Nuova conversazione; se l'ultima è ancora vuota viene riusata. */
+    create(): Promise<ChatState>
+    /** Invia una domanda (o un comando /clear, /compact, /help) nella conversazione e la restituisce aggiornata. */
+    send(id: string, text: string): Promise<ChatState>
+    /** Quali dati dell'app entrano nel contesto di questa conversazione. */
+    setSources(id: string, sources: ChatSources, picks: ChatPicks): Promise<ChatState>
+    /** Sceglie uno o più PDF/Markdown da allegare; null se l'utente annulla la scelta. */
+    attach(id: string): Promise<ChatState | null>
+    /** Toglie un allegato dalla conversazione. */
+    detach(id: string, attachmentId: string): Promise<ChatState>
+    remove(id: string): Promise<void>
   }
   colorPicker: {
     /** Contagocce a tutto schermo: colore `#rrggbb` scelto, o null se annullato. */
@@ -239,12 +487,18 @@ export interface DesktopApi {
   quick: {
     saveNote(text: string): Promise<void>
     saveTask(title: string): Promise<void>
+    /** Crea al volo uno snippet, una richiesta API, una bozza email o un documento e apre la sezione sul nuovo elemento. */
+    create(input: QuickCreateInput): Promise<void>
+    /** Apre l'assistente in una nuova conversazione e vi invia la domanda. */
+    ask(text: string): Promise<void>
     close(): Promise<void>
     open(): Promise<void>
   }
   onNotesChanged(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
+  onAlarmsChanged(listener: () => void): () => void
+  onQuickOpen(listener: (target: QuickOpenTarget) => void): () => void
 }
 
 export type { Estimate }

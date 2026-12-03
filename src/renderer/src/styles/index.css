@@ -11,7 +11,78 @@
   --color-ink: #292921;
 }
 
-/* Tema scuro unico: la classe `dark` è fissa su <html>. */
+/* Tema: <html> porta la classe `dark` o `light` (vedi lib/theme.ts). Le variabili --c-* sono i grigi
+   usati dai CSS scritti a mano; --accent* li imposta lib/theme.ts dal colore primario scelto. */
+:root {
+  --accent: #34d399;
+  --accent-soft: #6ee7b7;
+  --accent-fg: #020618;
+  --tag: #d3a4fb;
+  --tag-ink: #4d1f6e;
+  --c-bg: #080d12;
+  --c-panel: var(--color-slate-900);
+  --c-surface2: #142029;
+  --c-surface3: var(--color-slate-900);
+  --c-line: #34434c;
+  --c-line2: #26343d;
+  --c-grid: #202d35;
+  --c-thumb: #33424b;
+  --c-thumb-hover: #51636d;
+  --c-muted: #84949c;
+  --c-text: #dce5e8;
+  --c-soft: #cbd5e1;
+  --c-strong: #f8fafc;
+}
+
+/* Tema chiaro: la scala slate di Tailwind viene invertita, così tutte le classi bg-slate-*,
+   text-slate-* e border-slate-* dei componenti si adattano senza modifiche. */
+html.light {
+  --c-bg: #f1f5f9;
+  --c-panel: #ffffff;
+  --c-surface2: #e2e8f0;
+  --c-surface3: #f8fafc;
+  --c-line: #cbd5e1;
+  --c-line2: #e2e8f0;
+  --c-grid: #e2e8f0;
+  --c-thumb: #cbd5e1;
+  --c-thumb-hover: #94a3b8;
+  --c-muted: #64748b;
+  --c-text: #1e293b;
+  --c-soft: #334155;
+  --c-strong: #0f172a;
+  --color-slate-50: #0f172a;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-slate-600: #94a3b8;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #ffffff;
+  --color-slate-950: #f1f5f9;
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+  --color-amber-400: #b45309;
+  --color-amber-300: #b45309;
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0284c7;
+}
+html.light .text-white,
+html.light .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+@utility bg-panel {
+  background-color: var(--c-panel);
+}
+@utility bg-canvas {
+  background-color: var(--c-bg);
+}
+
+@utility text-on-accent {
+  color: var(--accent-fg);
+}
 @custom-variant dark (&:where(.dark, .dark *));
 
 html,
@@ -22,8 +93,8 @@ body,
 
 body {
   margin: 0;
-  background-color: #080d12;
-  color: #f8fafc;
+  background-color: var(--c-bg);
+  color: var(--c-strong);
   font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   overflow: hidden;
 }
@@ -41,14 +112,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #080d12;
+  background: var(--c-bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: #33424b;
+  background: var(--c-thumb);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #51636d;
+  background: var(--c-thumb-hover);
 }
 
 .schedule-nav-button,
@@ -57,9 +128,9 @@ body {
   height: 34px;
   min-width: 34px;
   place-items: center;
-  border: 1px solid #34434c;
-  background: #142029;
-  color: #cbd5e1;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface2);
+  color: var(--c-soft);
   font-size: 12px;
 }
 
@@ -70,15 +141,15 @@ body {
 
 .schedule-nav-button:hover,
 .schedule-today-button:hover {
-  border-color: #34d399;
-  color: #a7f3d0;
+  border-color: var(--accent);
+  color: var(--accent-soft);
 }
 
 .schedule-grid {
   display: grid;
   min-width: 774px;
   grid-auto-rows: 48px auto;
-  color: #dce5e8;
+  color: var(--c-text);
   padding-bottom: 10px;
 }
 
@@ -87,8 +158,8 @@ body {
   position: sticky;
   top: 0;
   z-index: 5;
-  border-bottom: 1px solid #34434c;
-  background: #101a21;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-surface3);
 }
 
 .schedule-corner {
@@ -102,33 +173,33 @@ body {
   justify-content: space-between;
   gap: 5px;
   padding: 0 8px;
-  border-left: 1px solid #26343d;
+  border-left: 1px solid var(--c-line2);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .schedule-day-heading time {
-  color: #84949c;
+  color: var(--c-muted);
   font-size: 10px;
   font-weight: 500;
 }
 
 .schedule-day-heading--today {
-  background: #12352d;
-  color: #a7f3d0;
+  background: color-mix(in srgb, var(--accent) 22%, var(--c-bg));
+  color: var(--accent-soft);
 }
 
 .schedule-time-axis {
   position: relative;
-  background: #0c1319;
+  background: var(--c-panel);
   margin-top: 8px;
 }
 
 .schedule-time-axis span {
   position: absolute;
   right: 8px;
-  color: #82919a;
+  color: var(--c-muted);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -136,14 +207,14 @@ body {
 .schedule-day-column {
   position: relative;
   overflow: hidden;
-  border-left: 1px solid #26343d;
-  background-color: #0c1319;
+  border-left: 1px solid var(--c-line2);
+  background-color: var(--c-panel);
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
     transparent 29px,
-    #202d35 29px,
-    #202d35 30px
+    var(--c-grid) 29px,
+    var(--c-grid) 30px
   );
 }
 
@@ -159,22 +230,22 @@ body {
 }
 
 .schedule-cell--hour {
-  border-top-color: #34434c;
+  border-top-color: var(--c-line);
+}
+
+.schedule-cell:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .schedule-cell:disabled {
   cursor: default;
 }
 
-.schedule-cell:hover:not(:disabled) {
-  background: rgb(52 211 153 / 9%);
-}
-
 .schedule-cell-plus {
   position: absolute;
   top: 8px;
   right: 7px;
-  color: #6ee7b7;
+  color: var(--accent-soft);
   opacity: 0;
 }
 
@@ -432,7 +503,7 @@ body {
 
 /* ───────── Markdown renderizzato (task, stime, note) ───────── */
 .md {
-  color: #dbe4ea;
+  color: var(--c-text);
   font-size: 0.875rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -441,21 +512,21 @@ body {
   font-size: 1.35rem;
   font-weight: 700;
   margin: 1.2em 0 0.5em;
-  color: #f8fafc;
+  color: var(--c-strong);
 }
 .md h2 {
   font-size: 1.1rem;
   font-weight: 700;
   margin: 1.1em 0 0.4em;
-  color: #f1f5f9;
-  border-bottom: 1px solid #1e2b34;
+  color: var(--c-strong);
+  border-bottom: 1px solid var(--c-line2);
   padding-bottom: 0.25em;
 }
 .md h3 {
   font-size: 0.95rem;
   font-weight: 600;
   margin: 1em 0 0.3em;
-  color: #f1f5f9;
+  color: var(--c-strong);
 }
 .md p {
   margin: 0.5em 0;
@@ -472,7 +543,7 @@ body {
   margin: 0.15em 0;
 }
 .md a {
-  color: #6ee7b7;
+  color: var(--accent-soft);
   text-decoration: underline;
 }
 .md code {
@@ -482,8 +553,8 @@ body {
   font-size: 0.85em;
 }
 .md pre {
-  background: #0a1016;
-  border: 1px solid #1e2b34;
+  background: var(--c-panel);
+  border: 1px solid var(--c-line2);
   padding: 0.75em;
   overflow-x: auto;
   margin: 0.6em 0;
@@ -500,23 +571,23 @@ body {
 }
 .md th,
 .md td {
-  border: 1px solid #243540;
+  border: 1px solid var(--c-line);
   padding: 0.35em 0.6em;
   text-align: left;
   vertical-align: top;
 }
 .md th {
-  background: #101a22;
-  color: #f1f5f9;
+  background: var(--c-surface3);
+  color: var(--c-strong);
 }
 .md blockquote {
-  border-left: 3px solid #34d399;
+  border-left: 3px solid var(--accent);
   padding-left: 0.8em;
-  color: #9fb0bb;
+  color: var(--c-muted);
   margin: 0.6em 0;
 }
 .md hr {
-  border-color: #1e2b34;
+  border-color: var(--c-line2);
   margin: 1em 0;
 }
 /* Note adesive (testo scuro su carta colorata) */
@@ -529,7 +600,7 @@ body {
   color: #292921;
   border-color: rgba(0, 0, 0, 0.15);
 }
-.md-note :not(pre) > code,
+.md-note code,
 .md-note pre {
   background: rgba(0, 0, 0, 0.1);
   border-color: transparent;
@@ -567,7 +638,7 @@ body {
 .md-print td {
   border-color: #cbd5e1;
 }
-.md-print :not(pre) > code,
+.md-print code,
 .md-print pre {
   background: #f1f5f9;
   border-color: #e2e8f0;
@@ -575,4 +646,153 @@ body {
 }
 .md-print a {
   color: #047857;
+}
+
+/* Colori della sintassi (editor di codice e albero JSON), sul modello di VS Code Dark+ / Light+. */
+:root {
+  --tok-keyword: #569cd6;
+  --tok-control: #c586c0;
+  --tok-string: #ce9178;
+  --tok-number: #b5cea8;
+  --tok-constant: #569cd6;
+  --tok-comment: #6a9955;
+  --tok-function: #dcdcaa;
+  --tok-class: #4ec9b0;
+  --tok-variable: #9cdcfe;
+  --tok-property: #9cdcfe;
+  --tok-regex: #d16969;
+  --tok-operator: #d4d4d4;
+  --tok-punct: #a0a8ad;
+}
+html.light {
+  --tok-keyword: #0000ff;
+  --tok-control: #af00db;
+  --tok-string: #a31515;
+  --tok-number: #098658;
+  --tok-constant: #0000ff;
+  --tok-comment: #008000;
+  --tok-function: #795e26;
+  --tok-class: #267f99;
+  --tok-variable: #001080;
+  --tok-property: #001080;
+  --tok-regex: #811f3f;
+  --tok-operator: #333333;
+  --tok-punct: #555555;
+}
+.tok-keyword {
+  color: var(--tok-keyword);
+}
+.tok-control {
+  color: var(--tok-control);
+}
+.tok-string {
+  color: var(--tok-string);
+}
+.tok-number {
+  color: var(--tok-number);
+}
+.tok-constant {
+  color: var(--tok-constant);
+}
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+.tok-function {
+  color: var(--tok-function);
+}
+.tok-class {
+  color: var(--tok-class);
+}
+.tok-variable {
+  color: var(--tok-variable);
+}
+.tok-property {
+  color: var(--tok-property);
+}
+.tok-regex {
+  color: var(--tok-regex);
+}
+.tok-operator {
+  color: var(--tok-operator);
+}
+.tok-punct {
+  color: var(--tok-punct);
+}
+
+/* Tag: colore ricavato dal primario con la tonalità ruotata (vedi tagColors in shared/theme.ts). */
+.tag {
+  color: var(--tag);
+  border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent);
+  background: color-mix(in srgb, var(--tag) 13%, transparent);
+}
+.tag-on-note {
+  color: var(--tag-ink);
+  border: 1px solid color-mix(in srgb, var(--tag-ink) 55%, transparent);
+  background: color-mix(in srgb, var(--tag-ink) 10%, white);
+}
+
+/* Tabellone a pannelli: ogni cifra si ribalta quando cambia. */
+.flap {
+  perspective: 300px;
+}
+.flap-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.flap-top {
+  top: 0;
+  background: linear-gradient(to bottom, #262626, #171717);
+}
+.flap-bottom {
+  bottom: 0;
+  background: linear-gradient(to bottom, #0a0a0a, #171717);
+}
+.flap-half > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flap-bottom > span {
+  top: -100%;
+}
+.flap-fall-top {
+  transform-origin: bottom;
+  z-index: 2;
+  animation: flap-fall 0.3s ease-in forwards;
+}
+.flap-rise-bottom {
+  transform-origin: top;
+  z-index: 2;
+  animation: flap-rise 0.3s 0.3s ease-out both;
+}
+@keyframes flap-fall {
+  from {
+    transform: rotateX(0);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes flap-rise {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap-fall-top,
+  .flap-rise-bottom {
+    animation: none;
+  }
 }

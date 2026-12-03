@@ -1,11 +1,37 @@
+import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { newNote, newTask } from '@shared/factories'
-import { type BackupResult, IPC } from '@shared/ipc'
-import type { CollectionName, Note } from '@shared/types'
+import { type Alarm, normalizeAlarm } from '@shared/alarms'
+import { METHODS } from '@shared/api'
+import type { CompressRequest, ExtractRequest } from '@shared/archive'
+import { sanitizeName, tableNameFromFile } from '@shared/csv'
+import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
+import {
+  type BackupResult,
+  type EmailAiRequest,
+  IPC,
+  type QuickCreateInput,
+  type QuickOpenTarget,
+} from '@shared/ipc'
+import { SNIPPET_MAX_CODE } from '@shared/snippets'
+import {
+  CSV_SOURCE_ID,
+  normalizeConnection,
+  type SqlConnection,
+  type SqlCsvFile,
+  type SqlQuery,
+} from '@shared/sql'
+import type { CountdownTimer } from '@shared/timers'
+import type { ApiRequest, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
+import { testAlarm } from '../services/alarms'
 import { appState, getStorage, setDataDir } from '../services/app-config'
+import {
+  compress as compressArchive,
+  extract as extractArchive,
+  listFolder as listArchiveFolder,
+} from '../services/archive'
 import {
   addAttachment,
   addFromPaths,
@@ -15,11 +41,27 @@ import {
   removeTaskAttachments,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
+import {
+  attachFiles,
+  createChat,
+  detachFile,
+  listChats,
+  loadChatState,
+  removeChat,
+  sendChat,
+  setChatSources,
+} from '../services/chat'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
-import { listDocs } from '../services/docs'
+import { runDocAi } from '../services/doc-ai'
+import { exportDocuments, readMarkdownFiles } from '../services/documents'
+import { runEmailAi } from '../services/email'
+import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
+import { runSnippet, stopSnippet } from '../services/snippets-run'
+import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
+import { refreshTimers } from '../services/timers'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -44,7 +86,202 @@ async function pickDirectory(event: Electron.IpcMainInvokeEvent, title: string):
 /** Collega i canali IPC ai servizi. Il main è l'unico punto di accesso al filesystem. */
 export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   // ───── App / cartella dati ─────
-  ipcMain.handle(IPC.docs.list, () => listDocs())
+  ipcMain.handle(IPC.emails.list, () => getStorage().listEmails())
+  ipcMain.handle(IPC.emails.save, (_event, email: EmailDraft) => getStorage().saveEmail(email))
+  ipcMain.handle(IPC.emails.remove, (_event, id: string) => getStorage().removeEmail(id))
+  ipcMain.handle(IPC.emails.ai, (_event, request: EmailAiRequest) => runEmailAi(request))
+  // ───── Codice (snippet JavaScript) e API (richieste HTTP) ─────
+  ipcMain.handle(IPC.snippets.list, () => getStorage().listSnippets())
+  ipcMain.handle(IPC.snippets.save, (_event, snippet: Snippet) => getStorage().saveSnippet(snippet))
+  ipcMain.handle(IPC.snippets.remove, (_event, id: string) => getStorage().removeSnippet(String(id ?? '')))
+  ipcMain.handle(IPC.snippets.run, (event, runId: string, code: string) =>
+    runSnippet(String(runId ?? ''), String(code ?? ''), (out) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.events.snippetOutput, out)
+    }),
+  )
+  ipcMain.handle(IPC.snippets.stop, (_event, runId: string) => stopSnippet(String(runId ?? '')))
+  // ───── Backup: ZIP con password ─────
+  let archiveBusy = false
+  const exclusive = async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (archiveBusy) throw new Error('Un’altra operazione di backup è già in corso.')
+    archiveBusy = true
+    try {
+      return await fn()
+    } finally {
+      archiveBusy = false
+    }
+  }
+  const showOpen = (event: Electron.IpcMainInvokeEvent, options: Electron.OpenDialogOptions) => {
+    const win = parentOf(event)
+    return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options)
+  }
+  ipcMain.handle(IPC.archive.pickFolder, async (event, title: string) => {
+    const result = await showOpen(event, {
+      title: String(title ?? 'Scegli una cartella'),
+      properties: ['openDirectory'],
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC.archive.pickZip, async (event) => {
+    const result = await showOpen(event, {
+      title: 'Scegli l’archivio ZIP',
+      properties: ['openFile'],
+      filters: [{ name: 'Archivi ZIP', extensions: ['zip'] }],
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC.archive.pickSaveZip, async (event, defaultName: string, folder?: string) => {
+    const win = parentOf(event)
+    const options: Electron.SaveDialogOptions = {
+      title: 'Salva il backup',
+      defaultPath: path.join(
+        typeof folder === 'string' && folder ? folder : '',
+        String(defaultName ?? 'backup.zip'),
+      ),
+      filters: [{ name: 'Archivi ZIP', extensions: ['zip'] }],
+    }
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    return result.canceled ? null : (result.filePath ?? null)
+  })
+  ipcMain.handle(IPC.archive.listFolder, (_event, dir: string) => listArchiveFolder(String(dir ?? '')))
+  ipcMain.handle(IPC.archive.compress, (event, req: CompressRequest) =>
+    exclusive(() =>
+      compressArchive(req, (info) => {
+        if (!event.sender.isDestroyed()) event.sender.send(IPC.events.archiveProgress, info)
+      }),
+    ),
+  )
+  ipcMain.handle(IPC.archive.extract, (event, req: ExtractRequest) =>
+    exclusive(() =>
+      extractArchive(req, (info) => {
+        if (!event.sender.isDestroyed()) event.sender.send(IPC.events.archiveProgress, info)
+      }),
+    ),
+  )
+  // ───── SQL (CSV, SQLite, PostgreSQL, MySQL, SQL Server) ─────
+  ipcMain.handle(IPC.sql.connectionsList, () => getStorage().listSqlConnections())
+  ipcMain.handle(IPC.sql.connectionsSave, (_event, c: SqlConnection) => getStorage().saveSqlConnection(c))
+  ipcMain.handle(IPC.sql.connectionsRemove, (_event, id: string) =>
+    getStorage().removeSqlConnection(String(id ?? '')),
+  )
+  ipcMain.handle(IPC.sql.queriesList, () => getStorage().listSqlQueries())
+  ipcMain.handle(IPC.sql.queriesSave, (_event, q: SqlQuery) => getStorage().saveSqlQuery(q))
+  ipcMain.handle(IPC.sql.queriesRemove, (_event, id: string) => getStorage().removeSqlQuery(String(id ?? '')))
+  ipcMain.handle(IPC.sql.csvList, () => getStorage().listSqlCsv())
+  ipcMain.handle(IPC.sql.csvAdd, async (event) => {
+    const win = parentOf(event)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Carica file CSV',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'CSV', extensions: ['csv', 'tsv', 'txt'] }],
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (result.canceled) return []
+    const storage = getStorage()
+    const used = new Set((await storage.listSqlCsv()).map((f) => f.table))
+    const added: SqlCsvFile[] = []
+    for (const path of result.filePaths) {
+      const base = tableNameFromFile(path)
+      let table = base
+      for (let n = 2; used.has(table); n++) table = `${base}_${n}`
+      used.add(table)
+      const now = new Date().toISOString()
+      added.push(
+        await storage.saveSqlCsv({
+          id: randomUUID(),
+          path,
+          table,
+          delimiter: '',
+          header: true,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      )
+    }
+    return added
+  })
+  ipcMain.handle(IPC.sql.csvSave, async (_event, f: SqlCsvFile) => {
+    const storage = getStorage()
+    const others = new Set((await storage.listSqlCsv()).filter((x) => x.id !== f.id).map((x) => x.table))
+    const base = sanitizeName(String(f?.table ?? ''), 'dati')
+    let table = base
+    for (let n = 2; others.has(table); n++) table = `${base}_${n}`
+    return storage.saveSqlCsv({ ...f, table })
+  })
+  ipcMain.handle(IPC.sql.csvRemove, (_event, id: string) => getStorage().removeSqlCsv(String(id ?? '')))
+  ipcMain.handle(IPC.sql.pickDbFile, async (event) => {
+    const win = parentOf(event)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Scegli il database SQLite',
+      properties: ['openFile'],
+      filters: [
+        { name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3', 'db3'] },
+        { name: 'Tutti i file', extensions: ['*'] },
+      ],
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  const sqlTarget = async (sourceId: string): Promise<SqlTarget> => {
+    const storage = getStorage()
+    if (sourceId === CSV_SOURCE_ID) return { kind: 'csv', files: await storage.listSqlCsv() }
+    const conn = (await storage.listSqlConnections()).find((c) => c.id === sourceId)
+    if (!conn) throw new Error('Connessione non trovata.')
+    return { kind: 'conn', conn }
+  }
+  ipcMain.handle(IPC.sql.run, async (_event, sourceId: string, sql: string, allowWrite: boolean) =>
+    runSql(await sqlTarget(String(sourceId ?? '')), String(sql ?? ''), allowWrite === true),
+  )
+  ipcMain.handle(IPC.sql.schema, async (_event, sourceId: string) =>
+    loadSchema(await sqlTarget(String(sourceId ?? ''))),
+  )
+  ipcMain.handle(IPC.sql.test, (_event, c: SqlConnection) => testConnection(normalizeConnection(c)))
+  ipcMain.handle(IPC.requests.list, () => getStorage().listRequests())
+  ipcMain.handle(IPC.requests.save, (_event, request: ApiRequest) => getStorage().saveRequest(request))
+  ipcMain.handle(IPC.requests.remove, (_event, id: string) => getStorage().removeRequest(String(id ?? '')))
+  ipcMain.handle(IPC.requests.send, (_event, runId: string, request: ApiRequest) =>
+    sendRequest(String(runId ?? ''), request),
+  )
+  ipcMain.handle(IPC.requests.cancel, (_event, runId: string) => cancelRequest(String(runId ?? '')))
+  ipcMain.handle(IPC.documents.ai, (_event, request) => runDocAi(request))
+  ipcMain.handle(IPC.documents.list, () => getStorage().listDocuments())
+  ipcMain.handle(IPC.documents.save, (_event, doc: Doc) => getStorage().saveDocument(doc))
+  ipcMain.handle(IPC.documents.remove, (_event, id: string) => getStorage().removeDocument(id))
+  ipcMain.handle(IPC.documents.pickFiles, async (event) => {
+    const win = parentOf(event)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Importa documenti Markdown',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }],
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    return result.canceled ? [] : readMarkdownFiles(result.filePaths)
+  })
+  ipcMain.handle(IPC.documents.exportToFolder, async (event) => {
+    const dir = await pickDirectory(event, 'Scegli la cartella dove salvare il backup dei documenti')
+    return dir ? exportDocuments(dir, await getStorage().listDocuments()) : null
+  })
+  ipcMain.handle(IPC.chat.list, () => listChats())
+  ipcMain.handle(IPC.chat.load, (_event, id: string) => loadChatState(String(id ?? '')))
+  ipcMain.handle(IPC.chat.create, () => createChat())
+  ipcMain.handle(IPC.chat.send, (_event, id: string, text: string) =>
+    sendChat(String(id ?? ''), String(text ?? ''), () => broadcast(IPC.events.dataDirChanged)),
+  )
+  ipcMain.handle(IPC.chat.setSources, (_event, id: string, sources: unknown, picks: unknown) =>
+    setChatSources(String(id ?? ''), sources, picks),
+  )
+  ipcMain.handle(IPC.chat.attach, async (event, id: string) => {
+    const result = await showOpen(event, {
+      title: 'Allega PDF o Markdown',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'PDF e Markdown', extensions: ['pdf', 'md', 'markdown'] }],
+    })
+    return result.canceled ? null : attachFiles(String(id ?? ''), result.filePaths)
+  })
+  ipcMain.handle(IPC.chat.detach, (_event, id: string, attachmentId: string) =>
+    detachFile(String(id ?? ''), String(attachmentId ?? '')),
+  )
+  ipcMain.handle(IPC.chat.remove, (_event, id: string) => removeChat(String(id ?? '')))
   ipcMain.handle(IPC.colorPicker.pick, () => pickScreenColor())
   ipcMain.handle(IPC.colorPicker.shot, (event) => overlayShot(event.sender.id))
   ipcMain.handle(IPC.colorPicker.done, (event, hex: string | null) => overlayDone(event.sender.id, hex))
@@ -61,6 +298,21 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.app.openDataDir, async () => {
     const { dataDir } = appState()
     if (dataDir) await shell.openPath(dataDir)
+  })
+
+  ipcMain.handle(IPC.app.setTitleBar, (event, color: unknown, symbols: unknown) => {
+    const hex = /^#[0-9a-fA-F]{6}$/
+    if (typeof color !== 'string' || typeof symbols !== 'string' || !hex.test(color) || !hex.test(symbols))
+      return
+    const win = parentOf(event)
+    if (!win || win.isDestroyed()) return
+    win.setBackgroundColor(color)
+    // setTitleBarOverlay esiste solo su Windows/Linux e solo per finestre create con l'overlay.
+    try {
+      win.setTitleBarOverlay({ color, symbolColor: symbols })
+    } catch {
+      /* finestra senza overlay: niente da aggiornare */
+    }
   })
 
   // ───── Dati ─────
@@ -93,6 +345,65 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     broadcast(IPC.events.dataDirChanged)
     closeQuickWindow()
   })
+  const openMain = (target: QuickOpenTarget) => {
+    closeQuickWindow()
+    const win = showMainWindow()
+    win.webContents.send(IPC.events.quickOpen, target)
+  }
+  ipcMain.handle(IPC.quick.create, async (_event, input: QuickCreateInput) => {
+    const text = String(input?.text ?? '')
+    if (!text.trim()) return
+    const storage = getStorage()
+    if (input.kind === 'code') {
+      const saved = await storage.saveSnippet(newSnippet({ code: text.slice(0, SNIPPET_MAX_CODE) }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'code', id: saved.id })
+    } else if (input.kind === 'api') {
+      const method = METHODS.find((m) => m === input.method) ?? 'GET'
+      const url = (text.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 2000)
+      const saved = await storage.saveRequest(newApiRequest({ method, url }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'api', id: saved.id })
+    } else if (input.kind === 'doc') {
+      const saved = await storage.saveDocument(newDoc({ content: text.slice(0, 500_000) }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'docs', id: saved.id })
+    } else if (input.kind === 'email') {
+      const saved = await storage.saveEmail(newEmail({ draft: text.slice(0, 50_000) }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'email', id: saved.id })
+    }
+  })
+  ipcMain.handle(IPC.quick.ask, (_event, text: string) => {
+    const question = String(text ?? '').trim()
+    if (question) openMain({ view: 'chat', text: question.slice(0, 20_000) })
+  })
+  // ───── Allarmi (sveglie con notifica) ─────
+  ipcMain.handle(IPC.timers.list, () => getStorage().listTimers())
+  ipcMain.handle(IPC.timers.save, async (_event, timer: CountdownTimer) => {
+    const saved = await getStorage().saveTimer(timer)
+    await refreshTimers()
+    return saved
+  })
+  ipcMain.handle(IPC.timers.remove, async (_event, id: string) => {
+    await getStorage().removeTimer(String(id ?? ''))
+    await refreshTimers()
+  })
+  ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
+  ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
+    // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.
+    const storage = getStorage()
+    const previous = (await storage.listAlarms()).find((a) => a.id === alarm?.id)
+    const changed =
+      !previous ||
+      previous.time !== alarm.time ||
+      previous.date !== alarm.date ||
+      previous.days.join() !== alarm.days.join() ||
+      (!previous.enabled && alarm.enabled)
+    return storage.saveAlarm({ ...alarm, lastFiredAt: changed ? null : previous.lastFiredAt })
+  })
+  ipcMain.handle(IPC.alarms.remove, (_event, id: string) => getStorage().removeAlarm(String(id ?? '')))
+  ipcMain.handle(IPC.alarms.test, (_event, alarm: Alarm) => testAlarm(normalizeAlarm(alarm)))
   ipcMain.handle(IPC.updates.check, () => checkForUpdates(true))
   ipcMain.handle(IPC.quick.close, () => closeQuickWindow())
   ipcMain.handle(IPC.quick.open, () => openQuickWindow())

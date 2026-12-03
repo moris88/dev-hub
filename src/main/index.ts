@@ -1,10 +1,14 @@
 import { app, type BrowserWindow, powerMonitor } from 'electron'
 import { registerIpcHandlers } from './ipc/register'
+import { startAlarms, stopAlarms } from './services/alarms'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
 import { applyQuickShortcut, disposeQuickCapture, openQuickWindow } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
+import { stopAllSnippets } from './services/snippets-run'
+import { closeSqlDatabases } from './services/sql'
 import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
+import { startTimers, stopTimers } from './services/timers'
 import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray } from './tray'
@@ -59,6 +63,8 @@ if (!gotLock) {
 
     // Promemoria nativi e scorciatoia globale (le impostazioni stanno nella cartella dati).
     startReminders(showMainWindow)
+    startAlarms(showMainWindow)
+    startTimers()
     if (hasStorage()) {
       const { reminders } = await getStorage().readSettings()
       applyQuickShortcut(reminders.quickCapture, reminders.quickShortcut)
@@ -71,7 +77,11 @@ if (!gotLock) {
   app.on('will-quit', () => {
     scheduleUpdateChecks(false)
     stopReminders()
+    stopAlarms()
+    stopTimers()
     disposeQuickCapture()
+    stopAllSnippets()
+    closeSqlDatabases()
   })
 
   app.on('window-all-closed', () => {
