@@ -6,7 +6,15 @@ import { METHODS } from '@shared/api'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
-import type { CommitInput, FileDiffRequest, GitHooks, GitRepo, HookStage, LogQuery } from '@shared/git'
+import type {
+  CloneRequest,
+  CommitInput,
+  FileDiffRequest,
+  GitHooks,
+  GitRepo,
+  HookStage,
+  LogQuery,
+} from '@shared/git'
 import {
   type BackupResult,
   type EmailAiRequest,
@@ -173,6 +181,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     const dir = await pickDirectory(event, 'Scegli la cartella della repo git')
     return dir ? git.addRepo(dir) : null
   })
+  ipcMain.handle(IPC.git.reposClone, (_event, req: CloneRequest) => git.cloneRepo(req))
   ipcMain.handle(IPC.git.reposRelink, async (event, id: string) => {
     const dir = await pickDirectory(event, 'Scegli la nuova cartella della repo')
     return dir ? git.relinkRepo(String(id ?? ''), dir) : null

@@ -1,6 +1,16 @@
 import type { GitInfo, GitRepo, GitStatus } from '@shared/git'
 import { useAtomValue } from 'jotai'
-import { FolderOpen, GitBranch, Link2, Plus, RefreshCw, ShieldOff, Terminal, Trash2 } from 'lucide-react'
+import {
+  Download,
+  FolderOpen,
+  GitBranch,
+  Link2,
+  Plus,
+  RefreshCw,
+  ShieldOff,
+  Terminal,
+  Trash2,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -16,6 +26,7 @@ import {
 } from '../../components/ui'
 import { settingsAtom } from '../../store/atoms'
 import { ChangesTab } from './ChangesTab'
+import { CloneModal } from './CloneModal'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
 
@@ -41,6 +52,7 @@ export function GitView() {
   const settings = useAtomValue(settingsAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
+  const [cloneOpen, setCloneOpen] = useState(false)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(readLast)
@@ -186,13 +198,16 @@ export function GitView() {
   return (
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
       <PageHeader title="Git" text="Le tue repo locali: stato e cronologia dei commit.">
+        <button type="button" className={btnSecondary} onClick={() => setCloneOpen(true)}>
+          <Download size={15} /> Clona
+        </button>
         <button type="button" className={btnPrimary} onClick={() => void add()}>
           <Plus size={15} /> Aggiungi repo
         </button>
       </PageHeader>
       <div className="mt-4 grid min-h-0 flex-1 gap-5 md:grid-cols-[16rem_1fr]">
         <nav aria-label="Repo salvate" className="min-h-0 space-y-1 overflow-y-auto">
-          {repos?.length === 0 && <Empty>Aggiungi la prima repo con «Aggiungi repo».</Empty>}
+          {repos?.length === 0 && <Empty>Aggiungi la prima repo con «Aggiungi repo» o «Clona».</Empty>}
           {repos?.map((repo) => (
             <div
               key={repo.id}
@@ -330,6 +345,17 @@ export function GitView() {
           )}
         </section>
       </div>
+      {cloneOpen && (
+        <CloneModal
+          defaultDir={settings.git.cloneDir}
+          onClose={() => setCloneOpen(false)}
+          onCloned={async (repo) => {
+            await loadRepos()
+            select(repo.id)
+            await window.desktop.git.repos.open(repo.id)
+          }}
+        />
+      )}
       {hooksOpen && active && (
         <HooksModal repo={active} onClose={() => setHooksOpen(false)} onSaved={() => void loadRepos()} />
       )}

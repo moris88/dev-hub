@@ -54,15 +54,67 @@ export interface GitSettings {
   commitLanguage: 'it' | 'en'
   /** Controlla che i messaggi seguano le Conventional Commits. */
   verifyConventional: boolean
+  /** Cartella in cui «Clona» crea le nuove repo; vuota = chiedere ogni volta. */
+  cloneDir: string
 }
 
-export const DEFAULT_GIT_SETTINGS: GitSettings = { commitLanguage: 'it', verifyConventional: true }
+export const DEFAULT_GIT_SETTINGS: GitSettings = {
+  commitLanguage: 'it',
+  verifyConventional: true,
+  cloneDir: '',
+}
 
 export function normalizeGitSettings(raw: Partial<GitSettings> | undefined): GitSettings {
   return {
     commitLanguage: raw?.commitLanguage === 'en' ? 'en' : 'it',
     verifyConventional: raw?.verifyConventional !== false,
+    cloneDir: typeof raw?.cloneDir === 'string' ? raw.cloneDir.trim().slice(0, 500) : '',
   }
+}
+
+/** Richiesta di clonazione: la cartella finale è `parentDir/name`. */
+export interface CloneRequest {
+  url: string
+  parentDir: string
+  name: string
+  runId: string
+}
+
+/** Errore in italiano se l'indirizzo non è clonabile, altrimenti null. Niente `ext::`, `file:` o opzioni. */
+export function validateCloneUrl(raw: string): string | null {
+  const url = raw.trim()
+  if (!url) return 'Inserisci l’indirizzo della repo.'
+  if (/\s/.test(url)) return 'L’indirizzo non può contenere spazi.'
+  if (/^(https?|ssh|git):\/\/[^/\s@]*@?[^/\s]+\/.+/i.test(url)) return null
+  if (/^[\w.-]+@[\w.-]+:[^\s]+$/.test(url)) return null
+  if (/^file:\/\/\/?.+/i.test(url)) return null
+  return 'Indirizzo non valido: usa https://…, ssh://… oppure utente@host:percorso.'
+}
+
+/** Nome della cartella ricavato dall'indirizzo (`…/dev-hub.git` → `dev-hub`). */
+export function repoNameFromUrl(raw: string): string {
+  const last =
+    raw
+      .trim()
+      .replace(/[/\\]+$/, '')
+      .split(/[/:]/)
+      .pop() ?? ''
+  return last.replace(/\.git$/i, '')
+}
+
+/** Errore in italiano se il nome non è una cartella semplice (niente percorsi, niente caratteri vietati su Windows). */
+export function validateFolderName(name: string): string | null {
+  if (!name.trim()) return 'Indica il nome della cartella.'
+  if (
+    name === '.' ||
+    name === '..' ||
+    /[\\/:*?"<>|]/.test(name) ||
+    name !== name.trim() ||
+    /[. ]$/.test(name)
+  )
+    return 'Il nome della cartella contiene caratteri non validi.'
+  if (name.length > 100) return 'Il nome della cartella è troppo lungo.'
+  return null
 }
 
 export function emptyHooks(): GitHooks {

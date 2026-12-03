@@ -10,6 +10,11 @@ export function setOutputSink(next: Sink | null): void {
   sink = next
 }
 
+/** Inoltra un evento di output alle finestre (usato anche da clone). */
+export function emitOutput(event: GitOutputEvent): void {
+  sink?.(event)
+}
+
 const MAX_KEPT_OUTPUT = 100_000
 const MAX_STREAMED = 1_000_000
 
