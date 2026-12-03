@@ -142,7 +142,7 @@ async function callTool(
       })
       .finalMessage()
     const block = message.content.find((b) => b.type === 'tool_use')
-    if (!block || block.type !== 'tool_use')
+    if (block?.type !== 'tool_use')
       throw new Error("L'AI non ha restituito un risultato strutturato: riprova.")
     if (message.stop_reason === 'max_tokens')
       throw new Error('Risposta troncata: riduci i requisiti o scegli un modello più capiente.')

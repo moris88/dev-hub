@@ -162,12 +162,12 @@ body {
   border-top-color: #34434c;
 }
 
-.schedule-cell:hover:not(:disabled) {
-  background: rgb(52 211 153 / 9%);
-}
-
 .schedule-cell:disabled {
   cursor: default;
+}
+
+.schedule-cell:hover:not(:disabled) {
+  background: rgb(52 211 153 / 9%);
 }
 
 .schedule-cell-plus {
@@ -529,7 +529,7 @@ body {
   color: #292921;
   border-color: rgba(0, 0, 0, 0.15);
 }
-.md-note code,
+.md-note :not(pre) > code,
 .md-note pre {
   background: rgba(0, 0, 0, 0.1);
   border-color: transparent;
@@ -567,7 +567,7 @@ body {
 .md-print td {
   border-color: #cbd5e1;
 }
-.md-print code,
+.md-print :not(pre) > code,
 .md-print pre {
   background: #f1f5f9;
   border-color: #e2e8f0;
