@@ -100,6 +100,22 @@ const api: DesktopApi = {
     remove: (id) => invoke(IPC.alarms.remove, id),
     test: (alarm) => invoke(IPC.alarms.test, alarm),
   },
+  git: {
+    info: () => invoke(IPC.git.info),
+    repos: {
+      list: () => invoke(IPC.git.reposList),
+      add: () => invoke(IPC.git.reposAdd),
+      relink: (id) => invoke(IPC.git.reposRelink, id),
+      update: (repo) => invoke(IPC.git.reposUpdate, repo),
+      remove: (id) => invoke(IPC.git.reposRemove, id),
+      open: (id) => invoke(IPC.git.reposOpen, id),
+      reveal: (id) => invoke(IPC.git.reposReveal, id),
+    },
+    status: (id) => invoke(IPC.git.status, id),
+    log: (id, query) => invoke(IPC.git.log, id, query),
+    show: (id, hash) => invoke(IPC.git.show, id, hash),
+    branches: (id) => invoke(IPC.git.branches, id),
+  },
   sql: {
     connections: {
       list: () => invoke(IPC.sql.connectionsList),

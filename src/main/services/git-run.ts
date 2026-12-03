@@ -1,0 +1,114 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { explainGitError } from '@shared/git-parse'
+
+export interface RunOptions {
+  /** Millisecondi prima di interrompere il comando. */
+  timeoutMs?: number
+  /** Byte massimi di output: oltre, il comando viene fermato e `truncated` è vero. */
+  maxOutput?: number
+  /** Le operazioni che scrivono nella repo si mettono in coda una alla volta (evita index.lock). */
+  exclusive?: boolean
+}
+
+export interface RunResult {
+  stdout: string
+  stderr: string
+  code: number | null
+  truncated: boolean
+  timedOut: boolean
+}
+
+const DEFAULT_TIMEOUT = 30_000
+const DEFAULT_MAX_OUTPUT = 20 * 1024 * 1024
+
+let gitCommand = 'git'
+/** Permette di indicare un git.exe diverso da quello nel PATH. */
+export function setGitCommand(command: string): void {
+  gitCommand = command.trim() || 'git'
+}
+
+/** Opzioni sempre attive: nomi file leggibili, UTF-8, niente blocchi su prompt o lock facoltativi. */
+const BASE_ARGS = ['-c', 'core.quotepath=off', '-c', 'i18n.logOutputEncoding=UTF-8', '--no-optional-locks']
+
+function killTree(child: ChildProcess): void {
+  if (!child.pid) return
+  if (process.platform === 'win32')
+    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on(
+      'error',
+      () => undefined,
+    )
+  else child.kill('SIGKILL')
+}
+
+const queues = new Map<string, Promise<unknown>>()
+
+/** Esegue `fn` dopo le operazioni già in coda per la stessa repo. */
+function enqueue<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = queues.get(key) ?? Promise.resolve()
+  const next = previous.then(fn, fn)
+  const tail = next.catch(() => undefined)
+  queues.set(key, tail)
+  void tail.then(() => {
+    if (queues.get(key) === tail) queues.delete(key)
+  })
+  return next
+}
+
+function execute(cwd: string, args: string[], options: RunOptions): Promise<RunResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(gitCommand, [...BASE_ARGS, ...args], {
+      cwd,
+      windowsHide: true,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' },
+    })
+    const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT
+    const out: Buffer[] = []
+    const err: Buffer[] = []
+    let size = 0
+    let truncated = false
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      killTree(child)
+    }, options.timeoutMs ?? DEFAULT_TIMEOUT)
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (truncated) return
+      size += chunk.length
+      if (size > maxOutput) {
+        truncated = true
+        out.push(chunk.subarray(0, Math.max(0, chunk.length - (size - maxOutput))))
+        killTree(child)
+      } else out.push(chunk)
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (err.reduce((n, b) => n + b.length, 0) < 64 * 1024) err.push(chunk)
+    })
+    child.on('error', (e) => {
+      clearTimeout(timer)
+      reject(new Error(explainGitError(e.message)))
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve({
+        stdout: Buffer.concat(out).toString('utf-8'),
+        stderr: Buffer.concat(err).toString('utf-8'),
+        code,
+        truncated,
+        timedOut,
+      })
+    })
+  })
+}
+
+/** Esegue git senza lanciare errori per i codici di uscita diversi da zero. */
+export function runGit(cwd: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
+  return options.exclusive ? enqueue(cwd, () => execute(cwd, args, options)) : execute(cwd, args, options)
+}
+
+/** Come `runGit`, ma un errore di git diventa un'eccezione con un messaggio in italiano. */
+export async function runGitOk(cwd: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
+  const result = await runGit(cwd, args, options)
+  if (result.timedOut) throw new Error('Git ha impiegato troppo tempo ed è stato interrotto.')
+  if (result.code !== 0 && !result.truncated) throw new Error(explainGitError(result.stderr || result.stdout))
+  return result
+}

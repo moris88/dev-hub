@@ -1,0 +1,315 @@
+import type { GitInfo, GitRepo, GitStatus } from '@shared/git'
+import { FolderOpen, GitBranch, Link2, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  askConfirm,
+  Badge,
+  btnPrimary,
+  btnSecondary,
+  Empty,
+  iconBtn,
+  iconBtnDanger,
+  PageHeader,
+  Tabs,
+  useToast,
+} from '../../components/ui'
+import { ChangesTab } from './ChangesTab'
+import { HistoryTab } from './HistoryTab'
+
+const LAST_REPO_KEY = 'devhub.git.repo'
+type Tab = 'changes' | 'history'
+
+const cleanError = (e: unknown) =>
+  (e instanceof Error ? e.message : String(e)).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    '',
+  )
+
+function readLast(): string | null {
+  try {
+    return localStorage.getItem(LAST_REPO_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function GitView() {
+  const toast = useToast()
+  const [info, setInfo] = useState<GitInfo | null>(null)
+  const [repos, setRepos] = useState<GitRepo[] | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(readLast)
+  const [tab, setTab] = useState<Tab>('changes')
+  const [status, setStatus] = useState<GitStatus | null>(null)
+  const [branches, setBranches] = useState<string[]>([])
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const active = repos?.find((r) => r.id === activeId) ?? null
+
+  const loadRepos = useCallback(async () => {
+    try {
+      setRepos(await window.desktop.git.repos.list())
+    } catch (e) {
+      setRepos([])
+      toast('error', cleanError(e))
+    }
+  }, [toast])
+
+  useEffect(() => {
+    void window.desktop.git
+      .info()
+      .then(setInfo)
+      .catch(() => undefined)
+    void loadRepos()
+  }, [loadRepos])
+
+  const select = useCallback((id: string | null) => {
+    setActiveId(id)
+    try {
+      if (id) localStorage.setItem(LAST_REPO_KEY, id)
+    } catch {
+      // la repo ricordata è solo una comodità
+    }
+  }, [])
+
+  // Se la repo ricordata non esiste più si passa alla prima disponibile.
+  useEffect(() => {
+    if (repos && repos.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
+  }, [repos, activeId, select])
+
+  const refresh = useCallback(async () => {
+    if (!activeId || !repos?.some((r) => r.id === activeId)) return
+    setLoading(true)
+    setError('')
+    try {
+      const [s, b] = await Promise.all([
+        window.desktop.git.status(activeId),
+        window.desktop.git.branches(activeId),
+      ])
+      setStatus(s)
+      setBranches(b)
+    } catch (e) {
+      setStatus(null)
+      setBranches([])
+      setError(cleanError(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [activeId, repos])
+
+  useEffect(() => {
+    setStatus(null)
+    void refresh()
+  }, [refresh])
+
+  // Aggiorna tornando sull'app (si lavora spesso dal terminale o dall'editor).
+  useEffect(() => {
+    const onFocus = () => void refresh()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refresh])
+
+  const run = async (action: () => Promise<unknown>) => {
+    try {
+      await action()
+    } catch (e) {
+      toast('error', cleanError(e))
+    }
+  }
+
+  const add = () =>
+    run(async () => {
+      const repo = await window.desktop.git.repos.add()
+      if (!repo) return
+      await loadRepos()
+      select(repo.id)
+      await window.desktop.git.repos.open(repo.id)
+    })
+
+  const choose = (repo: GitRepo) => {
+    select(repo.id)
+    void run(async () => {
+      await window.desktop.git.repos.open(repo.id)
+      await loadRepos()
+    })
+  }
+
+  const remove = (repo: GitRepo) =>
+    void askConfirm({
+      title: 'Rimuovi repo',
+      text: `Togliere «${repo.name}» dall'elenco? La cartella e i suoi file non vengono toccati.`,
+      confirmLabel: 'Rimuovi',
+      danger: true,
+    }).then((ok) => {
+      if (ok)
+        void run(async () => {
+          await window.desktop.git.repos.remove(repo.id)
+          await loadRepos()
+        })
+    })
+
+  const relink = (repo: GitRepo) =>
+    run(async () => {
+      if (await window.desktop.git.repos.relink(repo.id)) {
+        await loadRepos()
+        await refresh()
+      }
+    })
+
+  const toggleBlock = (repo: GitRepo) =>
+    run(async () => {
+      await window.desktop.git.repos.update({ ...repo, aiBlocked: !repo.aiBlocked })
+      await loadRepos()
+    })
+
+  if (info && (!info.available || !info.supported))
+    return (
+      <div className="px-6 py-5">
+        <PageHeader title="Git" />
+        <div className="mt-6">
+          <Empty>{info.problem}</Empty>
+        </div>
+      </div>
+    )
+
+  const changes = status?.files.length ?? 0
+
+  return (
+    <div className="flex h-full min-h-0 flex-col px-6 py-5">
+      <PageHeader title="Git" text="Le tue repo locali: stato e cronologia dei commit.">
+        <button type="button" className={btnPrimary} onClick={() => void add()}>
+          <Plus size={15} /> Aggiungi repo
+        </button>
+      </PageHeader>
+      <div className="mt-4 grid min-h-0 flex-1 gap-5 md:grid-cols-[16rem_1fr]">
+        <nav aria-label="Repo salvate" className="min-h-0 space-y-1 overflow-y-auto">
+          {repos?.length === 0 && <Empty>Aggiungi la prima repo con «Aggiungi repo».</Empty>}
+          {repos?.map((repo) => (
+            <div
+              key={repo.id}
+              className={`group flex items-center gap-1 border ${repo.id === activeId ? 'border-emerald-400/60 bg-slate-800' : 'border-slate-800 hover:bg-slate-800/50'}`}
+            >
+              <button
+                type="button"
+                aria-current={repo.id === activeId ? 'true' : undefined}
+                onClick={() => choose(repo)}
+                className="min-w-0 flex-1 px-3 py-2 text-left"
+              >
+                <span className="flex items-center gap-2 text-sm">
+                  <span className="truncate font-medium">{repo.name}</span>
+                  {repo.aiBlocked && (
+                    <span title="Non inviata all'AI" role="img" aria-label="Non inviata all'AI">
+                      <ShieldOff size={13} className="text-amber-300" />
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate text-slate-500 text-xs" title={repo.path}>
+                  {repo.path}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={iconBtnDanger}
+                title="Rimuovi dall'elenco"
+                aria-label={`Rimuovi ${repo.name} dall'elenco`}
+                onClick={() => remove(repo)}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </nav>
+        <section aria-label="Repo attiva" className="flex min-h-0 min-w-0 flex-col gap-4">
+          {!active ? (
+            <Empty>Scegli una repo dall'elenco.</Empty>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="truncate font-semibold text-lg">{active.name}</h2>
+                  <p className="flex flex-wrap items-center gap-2 text-slate-400 text-sm">
+                    <GitBranch size={14} />
+                    <span className="font-mono">
+                      {status
+                        ? (status.branch ?? `HEAD staccato${status.head ? ` (${status.head})` : ''}`)
+                        : '…'}
+                    </span>
+                    {status?.upstream && (
+                      <Badge>
+                        {status.upstream}: ↑{status.ahead} ↓{status.behind}
+                      </Badge>
+                    )}
+                  </p>
+                </div>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    onClick={() => void toggleBlock(active)}
+                    title="Con questa opzione nessun dato della repo viene inviato all'AI"
+                    aria-pressed={active.aiBlocked}
+                  >
+                    <ShieldOff size={14} /> {active.aiBlocked ? 'AI bloccata' : 'Blocca AI'}
+                  </button>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title="Apri la cartella"
+                    aria-label="Apri la cartella"
+                    onClick={() => void run(() => window.desktop.git.repos.reveal(active.id))}
+                  >
+                    <FolderOpen size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title="Aggiorna"
+                    aria-label="Aggiorna"
+                    disabled={loading}
+                    onClick={() => void refresh()}
+                  >
+                    <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                  </button>
+                </div>
+              </div>
+              {error ? (
+                <div role="alert" className="space-y-3 border border-red-500/40 bg-red-950/20 p-4 text-sm">
+                  <p className="text-red-200">{error}</p>
+                  {/non esiste più/.test(error) && (
+                    <button type="button" className={btnSecondary} onClick={() => void relink(active)}>
+                      <Link2 size={14} /> Ricollega
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <Tabs
+                    inline
+                    label="Sezioni della repo"
+                    value={tab}
+                    onChange={setTab}
+                    tabs={[
+                      { id: 'changes', label: 'Modifiche', badge: changes || undefined },
+                      { id: 'history', label: 'Cronologia' },
+                    ]}
+                  />
+                  <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+                    {tab === 'changes' ? (
+                      status ? (
+                        <ChangesTab status={status} />
+                      ) : (
+                        <p className="text-slate-500 text-sm">Leggo lo stato…</p>
+                      )
+                    ) : (
+                      <HistoryTab key={active.id} repoId={active.id} branches={branches} />
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}

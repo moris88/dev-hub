@@ -12,6 +12,7 @@ import {
 } from '@shared/chat'
 import { normalizeAttachments } from '@shared/chat-attachments'
 import { newEmail, newId } from '@shared/factories'
+import { type GitRepo, normalizeGitRepo } from '@shared/git'
 import { DEFAULT_MODEL } from '@shared/models'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import { normalizeSnippet } from '@shared/snippets'
@@ -95,6 +96,7 @@ export class DataStorage {
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
     await fs.mkdir(this.file('alarms'), { recursive: true })
     await fs.mkdir(this.file('timers'), { recursive: true })
+    await fs.mkdir(this.file('gitrepos'), { recursive: true })
     await fs.mkdir(this.file('calendar'), { recursive: true })
     await fs.mkdir(this.file('backups'), { recursive: true })
     const probe = this.file('.write-test')
@@ -455,6 +457,10 @@ export class DataStorage {
   listTimers = (): Promise<CountdownTimer[]> => this.listDir('timers', normalizeTimer)
   saveTimer = (t: CountdownTimer): Promise<CountdownTimer> => this.saveInDir('timers', t, normalizeTimer)
   removeTimer = (id: string): Promise<void> => this.removeFromDir('timers', id)
+
+  listGitRepos = (): Promise<GitRepo[]> => this.listDir('gitrepos', normalizeGitRepo)
+  saveGitRepo = (r: GitRepo): Promise<GitRepo> => this.saveInDir('gitrepos', r, normalizeGitRepo)
+  removeGitRepo = (id: string): Promise<void> => this.removeFromDir('gitrepos', id)
 
   listSnippets = (): Promise<Snippet[]> => this.listDir('snippets', normalizeSnippet)
   saveSnippet = (snippet: Snippet): Promise<Snippet> => this.saveInDir('snippets', snippet, normalizeSnippet)

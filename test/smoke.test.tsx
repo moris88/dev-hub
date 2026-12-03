@@ -2259,3 +2259,226 @@ describe('sezione Allarmi', () => {
     expect(calls.some((c) => c.startsWith('timer-remove:'))).toBe(true)
   })
 })
+
+describe('sezione Git', () => {
+  const calls: string[] = []
+  const repo = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name,
+    path: `C:/repo/${name}`,
+    lastOpenedAt: null,
+    aiBlocked: false,
+    createdAt: '',
+    updatedAt: '',
+    ...over,
+  })
+  const commit = (n: number) => ({
+    hash: String(n).padStart(40, 'a'),
+    shortHash: String(n).padStart(7, 'a'),
+    parents: [],
+    author: 'Maurizio',
+    email: 'm@x.it',
+    date: '2026-12-03T10:00:00+01:00',
+    subject: `feat: commit ${n}`,
+    refs: n === 1 ? ['HEAD → main'] : [],
+  })
+  const baseStatus = {
+    branch: 'main',
+    head: 'abc1234',
+    upstream: 'origin/main',
+    ahead: 2,
+    behind: 0,
+    operation: null,
+    truncated: false,
+    files: [
+      { path: 'src/a.ts', index: null, worktree: 'modified', conflict: false },
+      { path: 'src/b.ts', index: 'added', worktree: null, conflict: false },
+      { path: 'nuovo.txt', index: null, worktree: 'untracked', conflict: false },
+    ],
+  }
+
+  async function openGit(
+    options: {
+      repos?: Record<string, unknown>[]
+      info?: Record<string, unknown>
+      status?: (id: string) => Promise<unknown>
+    } = {},
+  ) {
+    calls.length = 0
+    snap = snapshot
+    localStorage.clear()
+    const repos = options.repos ?? [repo('r1', 'dev-hub'), repo('r2', 'altro')]
+    const d = desktop() as unknown as Record<string, unknown>
+    // La vista aperta in precedenza (atomi condivisi tra i test) può essere Allarmi: servono i suoi dati.
+    d.timers = { list: async () => [], save: async (t: unknown) => t, remove: async () => undefined }
+    d.alarms = { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined }
+    d.git = {
+      info: async () => options.info ?? { available: true, version: '2.43.0', supported: true, problem: '' },
+      repos: {
+        list: async () => [...repos],
+        add: async () => {
+          calls.push('add')
+          return null
+        },
+        relink: async (id: string) => {
+          calls.push(`relink:${id}`)
+          return null
+        },
+        update: async (r: Record<string, unknown>) => {
+          calls.push(`update:${r.id}:${r.aiBlocked}`)
+          const i = repos.findIndex((x) => x.id === r.id)
+          repos[i] = r
+          return r
+        },
+        remove: async (id: string) => {
+          calls.push(`remove:${id}`)
+          repos.splice(
+            repos.findIndex((x) => x.id === id),
+            1,
+          )
+        },
+        open: async (id: string) => repos.find((r) => r.id === id),
+        reveal: async () => undefined,
+      },
+      status: options.status ?? (async (id: string) => (calls.push(`status:${id}`), baseStatus)),
+      branches: async () => ['main', 'feature/x'],
+      log: async (id: string, q: Record<string, unknown>) => {
+        calls.push(`log:${id}:${q.search ?? ''}:${q.ref ?? ''}`)
+        return { commits: [commit(1), commit(2)], hasMore: false }
+      },
+      show: async (_id: string, hash: string) => ({
+        ...commit(Number(hash.replace(/a/g, '')) || 1),
+        hash,
+        body: 'Corpo del commit',
+        files: [{ path: 'src/a.ts', status: 'M', additions: 3, deletions: 1 }],
+        patch: 'diff --git a/src/a.ts b/src/a.ts\n@@ -1 +1 @@\n-vecchio\n+nuovo',
+        truncated: false,
+      }),
+    }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^git/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+  }
+
+  it('senza repo invita ad aggiungerne una', async () => {
+    await openGit({ repos: [] })
+    expect(screen.getByText(/Aggiungi la prima repo/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Aggiungi repo/ }))
+    })
+    expect(calls).toContain('add')
+  })
+
+  it('mostra stato e file della repo attiva e ci si sposta tra le repo', async () => {
+    await openGit()
+    expect(screen.getByRole('heading', { name: 'dev-hub' })).toBeTruthy()
+    expect(screen.getByText('main')).toBeTruthy()
+    expect(screen.getByText(/origin\/main: ↑2 ↓0/)).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'In stage' })).getByText('src/b.ts')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Modificati' })).getByText('src/a.ts')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Non tracciati' })).getByText('nuovo.txt')).toBeTruthy()
+    expect(calls).toContain('status:r1')
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Repo salvate' })).getByText('altro'))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    expect(calls).toContain('status:r2')
+    expect(screen.getByRole('heading', { name: 'altro' })).toBeTruthy()
+  })
+
+  it('ricorda l’ultima repo scelta', async () => {
+    await openGit()
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Repo salvate' })).getByText('altro'))
+    })
+    expect(localStorage.getItem('devhub.git.repo')).toBe('r2')
+  })
+
+  it('mostra la cronologia, cerca e apre il dettaglio di un commit', async () => {
+    await openGit()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cronologia' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    const list = screen.getByRole('list', { name: 'Commit' })
+    expect(within(list).getByText('feat: commit 1')).toBeTruthy()
+    expect(within(list).getByText('HEAD → main')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(within(list).getByText('feat: commit 2'))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    const detail = screen.getByRole('article', { name: /Commit/ })
+    expect(within(detail).getByText('Corpo del commit')).toBeTruthy()
+    expect(within(detail).getByText('src/a.ts')).toBeTruthy()
+    expect(within(detail).getByText('+nuovo')).toBeTruthy()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Cerca nei messaggi'), { target: { value: 'fix' } })
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    expect(calls).toContain('log:r1:fix:')
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Ramo'), { target: { value: 'all' } })
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    expect(calls).toContain('log:r1:fix:all')
+  })
+
+  it('se la cartella non esiste più propone di ricollegarla', async () => {
+    await openGit({
+      status: async () => {
+        throw new Error('La cartella «C:/x» non esiste più: usa «Ricollega» per indicare la nuova posizione.')
+      },
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/non esiste più/)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Ricollega/ }))
+    })
+    expect(calls).toContain('relink:r1')
+  })
+
+  it('blocca l’AI per una repo e rimuove una repo dall’elenco con conferma', async () => {
+    await openGit()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Blocca AI/ }))
+    })
+    expect(calls).toContain('update:r1:true')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Rimuovi altro dall'elenco/ }))
+    })
+    expect(calls.some((c) => c.startsWith('remove:'))).toBe(false)
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: 'Rimuovi repo' })).getByRole('button', { name: 'Rimuovi' }),
+      )
+    })
+    expect(calls).toContain('remove:r2')
+  })
+
+  it('avvisa se git non è installato', async () => {
+    await openGit({
+      info: { available: false, version: '', supported: false, problem: 'Git non è installato.' },
+    })
+    expect(screen.getByText('Git non è installato.')).toBeTruthy()
+  })
+})
