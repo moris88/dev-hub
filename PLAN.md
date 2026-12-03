@@ -224,8 +224,8 @@ Ordine consigliato: 0 → 1 → 2 (già utile ogni giorno), poi 3, 4, 5, 6, 7. L
 
 ## 10. Domande aperte
 
-1. **Hook**: va bene che girino solo da Dev Hub (decisione 3), o vuoi anche l'installazione come hook nativi di git (valgono pure dal terminale ma vanno scritti nella repo)?
-2. **GitHub**: confermi solo GitHub.com con token personale (o serve anche GitHub Enterprise / altro host)?
-3. **Messaggi di commit**: lingua di default dei messaggi (italiano o inglese) e se applicare sempre Conventional Commits o solo quando la repo lo usa già (è il comportamento previsto).
-4. **Firma/co-autore**: aggiungere la riga `Co-Authored-By` quando il messaggio è scritto dall'AI? Previsto spento.
-5. **Privacy**: vuoi un elenco di repo "mai inviare all'AI" (per i progetti dei clienti)? Previsto come impostazione per repo.
+1. **Hook**: solo da Dev Hub.
+2. **GitHub**: solo GitHub.com con token personale
+3. **Messaggi di commit**: lingua di default dei messaggi italiano e applicare sempre le Conventional Commits. Aggiungere nelle impostazioni la lingua di default per i messaggi e abilitare la verifica dei messaggi secondo le Conventional Commits.
+4. **Firma/co-autore**: non aggiungere la riga `Co-Authored-By` quando il messaggio è scritto dall'AI
+5. **Privacy**: vuoi un elenco di repo "mai inviare all'AI" (per i progetti dei clienti)? Previsto come impostazione per repo. Si aggiungila magari nelle impostazioni del Dev Hub.
