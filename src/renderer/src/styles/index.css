@@ -645,3 +645,75 @@ body {
 .md-print a {
   color: #047857;
 }
+
+/* Colori della sintassi (editor di codice e albero JSON), sul modello di VS Code Dark+ / Light+. */
+:root {
+  --tok-keyword: #569cd6;
+  --tok-control: #c586c0;
+  --tok-string: #ce9178;
+  --tok-number: #b5cea8;
+  --tok-constant: #569cd6;
+  --tok-comment: #6a9955;
+  --tok-function: #dcdcaa;
+  --tok-class: #4ec9b0;
+  --tok-variable: #9cdcfe;
+  --tok-property: #9cdcfe;
+  --tok-regex: #d16969;
+  --tok-operator: #d4d4d4;
+  --tok-punct: #a0a8ad;
+}
+html.light {
+  --tok-keyword: #0000ff;
+  --tok-control: #af00db;
+  --tok-string: #a31515;
+  --tok-number: #098658;
+  --tok-constant: #0000ff;
+  --tok-comment: #008000;
+  --tok-function: #795e26;
+  --tok-class: #267f99;
+  --tok-variable: #001080;
+  --tok-property: #001080;
+  --tok-regex: #811f3f;
+  --tok-operator: #333333;
+  --tok-punct: #555555;
+}
+.tok-keyword {
+  color: var(--tok-keyword);
+}
+.tok-control {
+  color: var(--tok-control);
+}
+.tok-string {
+  color: var(--tok-string);
+}
+.tok-number {
+  color: var(--tok-number);
+}
+.tok-constant {
+  color: var(--tok-constant);
+}
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+.tok-function {
+  color: var(--tok-function);
+}
+.tok-class {
+  color: var(--tok-class);
+}
+.tok-variable {
+  color: var(--tok-variable);
+}
+.tok-property {
+  color: var(--tok-property);
+}
+.tok-regex {
+  color: var(--tok-regex);
+}
+.tok-operator {
+  color: var(--tok-operator);
+}
+.tok-punct {
+  color: var(--tok-punct);
+}

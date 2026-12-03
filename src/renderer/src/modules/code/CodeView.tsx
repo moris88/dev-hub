@@ -5,6 +5,7 @@ import { snippetTitle } from '@shared/snippets'
 import type { Snippet } from '@shared/types'
 import { useAtom } from 'jotai'
 import {
+  AlignLeft,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { CodeEditor } from '../../components/CodeEditor'
 import {
   btnPrimary,
   btnSecondary,
@@ -26,6 +28,7 @@ import {
   PageHeader,
   useToast,
 } from '../../components/ui'
+import { formatCode } from '../../lib/format-code'
 import { useAutosave } from '../../lib/useAutosave'
 import { focusSnippetAtom } from '../../store/atoms'
 import { useSnippets } from '../../store/codeApi'
@@ -150,7 +153,23 @@ function SnippetEditor({
     if (run?.running) void window.desktop.snippets.stop(run.runId)
   }
 
+  const format = async () => {
+    if (!local.code.trim()) return
+    const result = await formatCode(local.code)
+    if (!result.ok) {
+      toast('error', `Impossibile formattare: ${result.error}`)
+      return
+    }
+    if (result.code !== local.code) update({ code: result.code })
+    toast('success', 'Codice formattato.')
+  }
+
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.shiftKey && e.altKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      void format()
+      return
+    }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
       void execute()
@@ -199,19 +218,25 @@ function SnippetEditor({
             <Play size={14} /> Esegui
           </button>
         )}
+        <button
+          type="button"
+          className={btnSecondary}
+          title="Formatta il codice (Maiusc+Alt+F)"
+          disabled={!local.code.trim()}
+          onClick={() => void format()}
+        >
+          <AlignLeft size={14} /> Formatta
+        </button>
         <button type="button" className={btnSecondary} onClick={onDelete}>
           <Trash2 size={14} /> Elimina
         </button>
       </div>
-      <textarea
-        ref={area}
-        aria-label="Codice"
-        spellCheck={false}
-        className="min-h-0 flex-1 resize-none border-0 bg-transparent p-4 font-mono text-sm outline-none"
-        placeholder="Scrivi o incolla codice JavaScript (Node)…"
+      <CodeEditor
+        textareaRef={area}
         value={local.code}
-        onChange={(e) => update({ code: e.target.value })}
+        onChange={(code) => update({ code })}
         onKeyDown={onKey}
+        placeholder="Scrivi o incolla codice JavaScript (Node)…"
       />
       <section
         aria-label="Risultato"
