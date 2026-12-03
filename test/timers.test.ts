@@ -56,6 +56,10 @@ describe('countdown', () => {
     const t = startTimer(300, '', T0)
     expect(remainingSec(addTime(t, 60, at(100)), at(100))).toBe(260)
     expect(remainingSec(addTime(pauseTimer(t, at(100)), 60, at(500)), at(500))).toBe(260)
+    const extended = addTime(startTimer(60, '', T0), 60, at(10))
+    expect(remainingSec(extended, at(10))).toBe(110)
+    expect(extended.durationSec).toBe(110)
+    expect(remainingSec(extended, at(70))).toBe(50)
     const done = { ...t, state: 'finished' as const, endsAt: null, remainingSec: 0 }
     expect(addTime(done, 60, at(10))).toBe(done)
     const again = restartTimer(done, at(1000))

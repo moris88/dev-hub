@@ -100,9 +100,11 @@ export function resumeTimer(t: CountdownTimer, now: Date): CountdownTimer {
 export function addTime(t: CountdownTimer, sec: number, now: Date): CountdownTimer {
   if (t.state === 'finished') return t
   const next = Math.min(TIMER_MAX_SEC, Math.max(1, remainingSec(t, now) + sec))
+  // La durata cresce con il tempo aggiunto, così display e barra non restano fermi al massimo.
+  const durationSec = Math.max(t.durationSec, next)
   return t.state === 'running'
-    ? { ...t, endsAt: new Date(now.getTime() + next * 1000).toISOString(), remainingSec: next }
-    : { ...t, remainingSec: next }
+    ? { ...t, durationSec, endsAt: new Date(now.getTime() + next * 1000).toISOString(), remainingSec: next }
+    : { ...t, durationSec, remainingSec: next }
 }
 
 /** Fa ripartire da capo con la durata iniziale. */
