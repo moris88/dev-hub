@@ -49,6 +49,7 @@ import {
   Type,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { JsonTree } from '../../components/JsonTree'
 import { btnSecondary, chip, field, navItem, PageHeader, useToast } from '../../components/ui'
 
 const mono = `${field} font-mono`
@@ -143,14 +144,26 @@ function Segmented<T extends string>({
 
 function JsonTool() {
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<'format' | 'minify' | 'sort'>('format')
-  const out = useMemo(() => (text.trim() ? jsonTransform(text, mode) : null), [text, mode])
+  const [mode, setMode] = useState<'tree' | 'format' | 'minify' | 'sort'>('tree')
+  const out = useMemo(
+    () => (text.trim() ? jsonTransform(text, mode === 'tree' ? 'format' : mode) : null),
+    [text, mode],
+  )
+  const parsed = useMemo(() => {
+    if (mode !== 'tree' || !out?.ok) return undefined
+    try {
+      return { value: JSON.parse(out.value) as unknown }
+    } catch {
+      return undefined
+    }
+  }, [mode, out])
   return (
     <div className="space-y-3">
       <Segmented
         value={mode}
         onChange={setMode}
         options={[
+          { id: 'tree', label: 'Albero' },
           { id: 'format', label: 'Formatta' },
           { id: 'minify', label: 'Minifica' },
           { id: 'sort', label: 'Ordina chiavi' },
@@ -158,7 +171,8 @@ function JsonTool() {
       />
       <Area label="JSON" value={text} onChange={setText} placeholder='{"nome": "Dev Hub", "versione": 1}' />
       {out && !out.ok && <ErrorBox message={`JSON non valido: ${out.error}`} />}
-      {out?.ok && <Area label="Risultato" value={out.value} readOnly />}
+      {parsed && <JsonTree value={parsed.value} />}
+      {out?.ok && mode !== 'tree' && <Area label="Risultato" value={out.value} readOnly />}
     </div>
   )
 }
