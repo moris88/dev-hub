@@ -1,4 +1,3 @@
-
 ## [alta] Vulnerabilità high in `tar` tramite electron-builder
 
 - **Tipo:** report/notice
