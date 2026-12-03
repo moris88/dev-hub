@@ -121,7 +121,9 @@ describe.skipIf(!hasGit)('clone con una repo vera', () => {
     setOutputSink((e) => events.push(`${e.runId}:${e.hookId}`))
     const repo = await git.cloneRepo(req())
     expect(repo.name).toBe('copia')
-    expect(await fs.readFile(path.join(dest, 'copia', 'a.txt'), 'utf-8')).toBe('ciao\n')
+    // Con core.autocrlf=true (Windows) il checkout scrive CRLF: confronta il contenuto, non i fine riga.
+    const cloned = await fs.readFile(path.join(dest, 'copia', 'a.txt'), 'utf-8')
+    expect(cloned.replace(/\r\n/g, '\n')).toBe('ciao\n')
     expect([...store.repos.values()]).toHaveLength(1)
     expect(events.every((e) => e === 'run1:clone')).toBe(true)
     setOutputSink(null)
