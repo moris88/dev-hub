@@ -26,9 +26,7 @@ function Flap({ ch, color }: { ch: string; color: string }) {
   }, [ch, shown])
   const half = (cls: string, digit: string, real = false) => (
     <div className={`flap-half ${cls}`} aria-hidden="true">
-      <span data-d={digit} className="before:content-[attr(data-d)]">
-        {real ? digit : null}
-      </span>
+      {real ? <span>{digit}</span> : <span data-d={digit} className="before:content-[attr(data-d)]" />}
     </div>
   )
   return (
