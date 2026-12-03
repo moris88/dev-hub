@@ -219,7 +219,7 @@ export function CountdownSection({ now }: { now: Date }) {
         ))}
       </div>
       <form
-        className="flex flex-wrap items-center gap-2"
+        className="flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           if (!customValid) return
@@ -236,7 +236,7 @@ export function CountdownSection({ now }: { now: Date }) {
           inputMode="numeric"
           aria-label="Minuti"
           placeholder="min"
-          className={`${field} w-24`}
+          className={`${field} !w-24 shrink-0`}
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
         />
@@ -247,7 +247,7 @@ export function CountdownSection({ now }: { now: Date }) {
           inputMode="numeric"
           aria-label="Secondi"
           placeholder="sec"
-          className={`${field} w-24`}
+          className={`${field} !w-24 shrink-0`}
           value={seconds}
           onChange={(e) => setSeconds(e.target.value)}
         />
@@ -255,11 +255,11 @@ export function CountdownSection({ now }: { now: Date }) {
           aria-label="Nome del countdown"
           placeholder="Nome (facoltativo)"
           maxLength={100}
-          className={`${field} w-56`}
+          className={`${field} min-w-0 flex-1`}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
         />
-        <button type="submit" className={btnPrimary} disabled={!customValid}>
+        <button type="submit" className={`${btnPrimary} shrink-0`} disabled={!customValid}>
           <Plus size={14} /> Avvia
         </button>
       </form>
