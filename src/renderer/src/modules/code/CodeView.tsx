@@ -1,0 +1,373 @@
+import { formatDuration } from '@shared/api'
+import { newSnippet } from '@shared/factories'
+import type { SnippetRunResult } from '@shared/ipc'
+import { snippetTitle } from '@shared/snippets'
+import type { Snippet } from '@shared/types'
+import { useAtom } from 'jotai'
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Eraser,
+  Play,
+  Plus,
+  Square,
+  SquareTerminal,
+  Trash2,
+} from 'lucide-react'
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  btnPrimary,
+  btnSecondary,
+  Empty,
+  field,
+  iconBtn,
+  listItem,
+  PageHeader,
+  useToast,
+} from '../../components/ui'
+import { useAutosave } from '../../lib/useAutosave'
+import { focusSnippetAtom } from '../../store/atoms'
+import { useSnippets } from '../../store/codeApi'
+
+const fmtDate = (iso: string): string =>
+  new Date(iso).toLocaleDateString('it-IT', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+interface Segment {
+  stream: 'stdout' | 'stderr'
+  text: string
+}
+
+interface RunState {
+  runId: string
+  running: boolean
+  segments: Segment[]
+  result: SnippetRunResult | null
+}
+
+function statusText(run: RunState): string {
+  if (run.running) return 'In esecuzione…'
+  const r = run.result
+  if (!r) return ''
+  const time = formatDuration(r.durationMs)
+  if (r.error) return `Non avviato: ${r.error}`
+  if (r.timedOut) return `Fermato: tempo massimo superato (${time})`
+  if (r.stopped) return `Interrotto (${time})`
+  if (r.truncated) return `Fermato: troppo output (${time})`
+  return `Terminato con codice ${r.exitCode} · ${time}`
+}
+
+/** Editor di uno snippet con salvataggio automatico, esecuzione con Node e output in diretta. */
+function SnippetEditor({
+  snippet,
+  onSave,
+  onDelete,
+}: {
+  snippet: Snippet
+  onSave: (s: Snippet) => Promise<Snippet>
+  onDelete: () => void
+}) {
+  const toast = useToast()
+  const { local, update, flush } = useAutosave(snippet, onSave, () =>
+    toast('error', 'Salvataggio non riuscito.'),
+  )
+  const [run, setRun] = useState<RunState | null>(null)
+  const [outOpen, setOutOpen] = useState(true)
+  const runId = useRef('')
+  const area = useRef<HTMLTextAreaElement>(null)
+  const out = useRef<HTMLPreElement>(null)
+
+  // L'output arriva a pezzi mentre il codice gira.
+  useEffect(
+    () =>
+      window.desktop.snippets.onOutput((e) => {
+        if (e.runId !== runId.current) return
+        setRun((r) => {
+          if (!r) return r
+          const last = r.segments.at(-1)
+          const segments =
+            last && last.stream === e.stream
+              ? [...r.segments.slice(0, -1), { stream: e.stream, text: last.text + e.text }]
+              : [...r.segments, { stream: e.stream, text: e.text }]
+          return { ...r, segments }
+        })
+      }),
+    [],
+  )
+
+  // Chiudendo lo snippet (o la sezione) un'esecuzione in corso viene fermata: niente processi orfani.
+  useEffect(
+    () => () => {
+      if (runId.current) void window.desktop.snippets.stop(runId.current)
+    },
+    [],
+  )
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: l'output va in fondo a ogni nuovo pezzo
+  useEffect(() => {
+    const el = out.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [run?.segments])
+
+  const execute = async () => {
+    if (run?.running) return
+    if (!local.code.trim()) {
+      toast('error', 'Scrivi del codice da eseguire.')
+      return
+    }
+    await flush()
+    setOutOpen(true)
+    const id = crypto.randomUUID()
+    runId.current = id
+    setRun({ runId: id, running: true, segments: [], result: null })
+    try {
+      const result = await window.desktop.snippets.run(id, local.code)
+      setRun((r) => (r && r.runId === id ? { ...r, running: false, result } : r))
+    } catch (e) {
+      const message = (e instanceof Error ? e.message : String(e)).replace(
+        /^Error invoking remote method '[^']+': (Error: )?/,
+        '',
+      )
+      setRun((r) =>
+        r && r.runId === id
+          ? {
+              ...r,
+              running: false,
+              segments: [...r.segments, { stream: 'stderr', text: `${message}\n` }],
+              result: { exitCode: null, timedOut: false, stopped: false, truncated: false, durationMs: 0 },
+            }
+          : r,
+      )
+    }
+  }
+
+  const stop = () => {
+    if (run?.running) void window.desktop.snippets.stop(run.runId)
+  }
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault()
+      void execute()
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      void flush()
+    } else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+      // Il Tab inserisce due spazi invece di spostare il focus.
+      e.preventDefault()
+      const el = e.currentTarget
+      const { selectionStart: a, selectionEnd: b } = el
+      update({ code: `${local.code.slice(0, a)}  ${local.code.slice(b)}` })
+      requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2))
+    }
+  }
+
+  const copyOutput = async () => {
+    const text = run?.segments.map((s) => s.text).join('') ?? ''
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('success', 'Output copiato.')
+    } catch {
+      toast('error', 'Copia non riuscita.')
+    }
+  }
+
+  const status = run ? statusText(run) : ''
+  const failed = !!run && !run.running && !!run.result && (run.result.exitCode !== 0 || !!run.result.error)
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 border-slate-800 border-b p-3">
+        <input
+          aria-label="Titolo dello snippet"
+          className={`${field} min-w-0 flex-1`}
+          placeholder="Titolo (facoltativo)"
+          value={local.title}
+          onChange={(e) => update({ title: e.target.value })}
+        />
+        {run?.running ? (
+          <button type="button" className={btnSecondary} onClick={stop}>
+            <Square size={14} /> Interrompi
+          </button>
+        ) : (
+          <button type="button" className={btnPrimary} title="Ctrl+Invio" onClick={() => void execute()}>
+            <Play size={14} /> Esegui
+          </button>
+        )}
+        <button type="button" className={btnSecondary} onClick={onDelete}>
+          <Trash2 size={14} /> Elimina
+        </button>
+      </div>
+      <textarea
+        ref={area}
+        aria-label="Codice"
+        spellCheck={false}
+        className="min-h-0 flex-1 resize-none border-0 bg-transparent p-4 font-mono text-sm outline-none"
+        placeholder="Scrivi o incolla codice JavaScript (Node)…"
+        value={local.code}
+        onChange={(e) => update({ code: e.target.value })}
+        onKeyDown={onKey}
+      />
+      <section
+        aria-label="Risultato"
+        className={`flex flex-col border-slate-800 border-t ${outOpen ? 'h-2/5 min-h-32' : ''}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-slate-800 border-b px-3 py-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              className={iconBtn}
+              aria-expanded={outOpen}
+              aria-label={outOpen ? "Chiudi l'output" : "Apri l'output"}
+              title={outOpen ? "Chiudi l'output" : "Apri l'output"}
+              onClick={() => setOutOpen((o) => !o)}
+            >
+              {outOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            </button>
+            <p className={`text-sm ${failed ? 'text-red-300' : 'text-slate-400'}`} role="status">
+              {status || 'Output: premi Esegui (Ctrl+Invio).'}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={!run || run.segments.length === 0}
+              onClick={() => void copyOutput()}
+            >
+              <Copy size={14} /> Copia
+            </button>
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={!run || run.running}
+              onClick={() => setRun(null)}
+            >
+              <Eraser size={14} /> Pulisci
+            </button>
+          </div>
+        </div>
+        <pre
+          ref={out}
+          role="log"
+          aria-label="Output"
+          hidden={!outOpen}
+          className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-sm"
+        >
+          {run?.segments.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: i pezzi si aggiungono solo in fondo
+            <span key={i} className={s.stream === 'stderr' ? 'text-red-300' : undefined}>
+              {s.text}
+            </span>
+          ))}
+        </pre>
+      </section>
+    </>
+  )
+}
+
+/** Sezione Codice: snippet JavaScript che si incollano ed eseguono con Node, come da terminale. */
+export function CodeView() {
+  const { snippets, save, trash } = useSnippets()
+  const toast = useToast()
+  const [focus, setFocus] = useAtom(focusSnippetAtom)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    if (focus) {
+      setSelected(focus)
+      setFocus(null)
+    }
+  }, [focus, setFocus])
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return snippets.filter((s) => !q || s.title.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
+  }, [snippets, query])
+  const current = snippets.find((s) => s.id === selected) ?? visible[0]
+
+  const create = async () => {
+    try {
+      const created = await save(newSnippet())
+      setSelected(created.id)
+      setQuery('')
+    } catch {
+      toast('error', 'Impossibile creare lo snippet.')
+    }
+  }
+
+  const remove = async (s: Snippet) => {
+    try {
+      await trash(s)
+      setSelected(null)
+      toast('success', 'Snippet spostato nel cestino.')
+    } catch {
+      toast('error', 'Impossibile eliminare lo snippet.')
+    }
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
+      <PageHeader
+        title="Codice"
+        text="Scrivi o incolla JavaScript ed eseguilo con Node, come da terminale: require, async/await e import funzionano. Il codice gira sul tuo computer, con un limite di 30 secondi."
+      >
+        <button type="button" className={btnPrimary} onClick={() => void create()}>
+          <Plus size={14} /> Nuovo snippet
+        </button>
+      </PageHeader>
+
+      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[16rem_1fr]">
+        <div className="flex min-h-0 flex-col gap-2">
+          <input
+            aria-label="Cerca negli snippet"
+            placeholder="Cerca negli snippet…"
+            className={field}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <nav aria-label="Elenco snippet" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+            {visible.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelected(s.id)}
+                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(s.id === current?.id)}`}
+              >
+                <SquareTerminal size={14} className="shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate">{snippetTitle(s)}</span>
+                  <span className="block truncate text-slate-500 text-xs">{fmtDate(s.updatedAt)}</span>
+                </span>
+              </button>
+            ))}
+            {snippets.length > 0 && visible.length === 0 && (
+              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+            )}
+          </nav>
+        </div>
+
+        <article className="flex min-h-0 min-w-0 flex-col border border-slate-800">
+          {current ? (
+            <SnippetEditor
+              key={current.id}
+              snippet={current}
+              onSave={save}
+              onDelete={() => void remove(current)}
+            />
+          ) : (
+            <div className="p-5">
+              <Empty>Nessuno snippet: creane uno con «Nuovo snippet».</Empty>
+            </div>
+          )}
+        </article>
+      </div>
+    </div>
+  )
+}

@@ -3,9 +3,17 @@ import path from 'node:path'
 import { strFromU8, unzipSync, zipSync } from 'fflate'
 
 /** Solo questi file fanno parte dei dati dell'app: tutto il resto dello ZIP viene ignorato. */
-const ROOT_FILES = ['settings', 'projects', 'sprints', 'tasks', 'estimates'].map((n) => `${n}.json`)
+const ROOT_FILES = ['settings', 'projects', 'sprints', 'tasks', 'estimates', 'chat'].map((n) => `${n}.json`)
 const NESTED = [
   { dir: 'notes', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'documents', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'emails', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'snippets', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'requests', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'sqlconn', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'sqlcsv', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'sqlqueries', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'chats', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'calendar', pattern: /^\d{4}-\d{2}-\d{2}\.json$/ },
 ]
 const MAX_TOTAL_BYTES = 1024 * 1024 * 1024

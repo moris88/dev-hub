@@ -58,37 +58,37 @@ Applica rigorosamente una delle seguenti soglie minime (1 giornata = 8h).
 
 - Solo Frontend (per Deluge e Client Script per Zoho CRM):
   - Complessità Minima: Minimo 1h
-  - Complessità Molto Bassa: Minimo 3h
-  - Complessità Bassa: Minimo 1 giornata (8 ore)
-  - Complessità Media: Minimo 3 giornate (24 ore)
-  - Complessità Alta: Minimo 5 giornate (40 ore)
-  - Complessità Molto Alta: Minimo 8 giornate (64 ore)
+  - Complessità Molto Bassa: Minimo 2h
+  - Complessità Bassa: Minimo 1/2 giornata (4 ore)
+  - Complessità Media: Minimo 1 giornata (8 ore)
+  - Complessità Alta: Minimo 2 giornate (16 ore)
+  - Complessità Molto Alta: Minimo 3 giornate (24 ore)
 
 - Solo Frontend (web app/widget/interfacce grafiche):
-  - Complessità Molto Bassa: Minimo 1 giornata (8 ore)
-  - Complessità Bassa: Minimo 6 giornate (48 ore)
-  - Complessità Media: Minimo 12 giornate (96 ore)
-  - Complessità Alta: Minimo 22 giornate (176 ore)
-  - Complessità Molto Alta: Minimo 30 giornate (240 ore)
-  - Complessità Estrema: Minimo 40 giornate (320 ore)
+  - Complessità Molto Bassa: Minimo 1 giornata (4 ore)
+  - Complessità Bassa: Minimo 3 giornate (24 ore)
+  - Complessità Media: Minimo 5 giornate (40 ore)
+  - Complessità Alta: Minimo 8 giornate (64 ore)
+  - Complessità Molto Alta: Minimo 10 giornate (80 ore)
+  - Complessità Estrema: Minimo 15 giornate (120 ore)
 
 - Solo Backend (API, serverless, integrazioni, database):
-  - Complessità Molto Bassa: Minimo 3 giornate (24 ore)
-  - Complessità Bassa: Minimo 7 giornate (56 ore)
-  - Complessità Media: Minimo 12 giornate (96 ore)
-  - Complessità Alta: Minimo 20 giornate (160 ore)
-  - Complessità Molto Alta: Minimo 35 giornate (280 ore)
+  - Complessità Molto Bassa: Minimo 1 giornata (8 ore)
+  - Complessità Bassa: Minimo 3 giornate (24 ore)
+  - Complessità Media: Minimo 5 giornate (40 ore)
+  - Complessità Alta: Minimo 8 giornate (64 ore)
+  - Complessità Molto Alta: Minimo 10 giornate (80 ore)
 
 - Full-stack (Frontend + Backend):
-  - Complessità Molto Bassa: Minimo 10 giornate (80 ore)
-  - Complessità Bassa: Minimo 25 giornate (200 ore)
-  - Complessità Media: Minimo 32 giornate (256 ore)
-  - Complessità Alta: Minimo 40 giornate (320 ore)
-  - Complessità Molto Alta: Minimo 50 giornate (400 ore)
-  - Complessità Estrema: Minimo 60 giornate (480 ore)
+  - Complessità Molto Bassa: Minimo 5 giornate (40 ore)
+  - Complessità Bassa: Minimo 8 giornate (64 ore)
+  - Complessità Media: Minimo 10 giornate (80 ore)
+  - Complessità Alta: Minimo 15 giornate (120 ore)
+  - Complessità Molto Alta: Minimo 20 giornate (160 ore)
+  - Complessità Estrema: Minimo 25 giornate (200 ore)
 
 Esperienza del Team:
-- Se il team è composto da sviluppatori con esperienza "beginner", applica un coefficiente di complessità del 20% in più rispetto alle stime standard.
+- Se il team è composto da sviluppatori con esperienza "beginner/junior", applica un coefficiente di complessità del 20% in più rispetto alle stime standard.
 - Se il team è composto da sviluppatori con esperienza "experienced", applica un coefficiente di complessità del 20% in meno rispetto alle stime standard.
 - Se il team è composto da sviluppatori con esperienza "intermediate", applica un coefficiente di complessità standard senza modifiche.
 Attualmente il team è composto da sviluppatori con esperienza "${experienceLevel}".
@@ -116,7 +116,7 @@ Non scrivere testo libero: consegna il risultato SOLO chiamando lo strumento "su
 - I task devono essere concreti e specifici (mai "sviluppo feature" o "implementazione" generici); ogni task ha un id breve univoco (es. "t1"), un titolo, una descrizione operativa in Markdown (passaggi e criterio di completamento) e le ore intere.
 - Inserisci tra i task anche setup/analisi, testing e deploy secondo i vincoli temporali.
 - "bufferHours" e "changeRequestHours" sono le ore aggiuntive calcolate dalle percentuali; "totalHours" = somma ore dei task + buffer + richieste di modifica; "totalDays" = totalHours / 8 arrotondato per eccesso.
-- Pianificazione: sprint settimanali consecutivi (settimana lavorativa da 40 ore salvo diversa indicazione). Ogni sprint ha nome, obiettivo, risultato verificabile, weekNumber (1 = prima settimana), durationWeeks e l'elenco degli id dei task assegnati. Ogni task deve comparire in uno e un solo sprint e le ore degli sprint devono essere coerenti con la stima.
+- Pianificazione: sprint settimanali consecutivi (settimana lavorativa da 30 ore ma non usare tutte le ore, inquanto lavoriamo per consulenza e abbiamo più progetti contemporaneamente, salvo diversa indicazione). Ogni sprint ha nome, obiettivo, risultato verificabile, weekNumber (1 = prima settimana), durationWeeks e l'elenco degli id dei task assegnati. Ogni task deve comparire in uno e un solo sprint e le ore degli sprint devono essere coerenti con la stima.
 - Non menzionare mai le soglie minime o i vincoli nei testi, ma rispettali nella stima finale. Nessuna conclusione o raccomandazione.
 
 ${

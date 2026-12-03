@@ -1,5 +1,17 @@
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
-import type { Estimate, Note, PlannerData, Project, PublicSettings, Sprint, Task } from '@shared/types'
+import type {
+  ApiRequest,
+  Doc,
+  EmailDraft,
+  Estimate,
+  Note,
+  PlannerData,
+  Project,
+  PublicSettings,
+  Snippet,
+  Sprint,
+  Task,
+} from '@shared/types'
 import { DEFAULT_REMINDERS } from '@shared/types'
 import { atom } from 'jotai'
 
@@ -10,9 +22,13 @@ export const sprintsAtom = atom<Sprint[]>([])
 export const tasksAtom = atom<Task[]>([])
 export const estimatesAtom = atom<Estimate[]>([])
 export const notesAtom = atom<Note[]>([])
+export const docsAtom = atom<Doc[]>([])
+export const emailsAtom = atom<EmailDraft[]>([])
+export const snippetsAtom = atom<Snippet[]>([])
+export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
-  ai: { hasKey: false, model: '' },
+  ai: { hasKey: false, model: '', systemPrompt: '' },
   planner: DEFAULT_SETTINGS,
   reminders: DEFAULT_REMINDERS,
   autoUpdate: true,
@@ -28,12 +44,18 @@ export const plannerDataAtom = atom<PlannerData>({
 
 export type View =
   | 'dashboard'
+  | 'chat'
   | 'estimates'
   | 'work'
   | 'planner'
   | 'notes'
   | 'tools'
   | 'docs'
+  | 'email'
+  | 'code'
+  | 'api'
+  | 'sql'
+  | 'backup'
   | 'settings'
   | 'trash'
 export const viewAtom = atom<View>('dashboard')
@@ -43,6 +65,12 @@ export const focusTaskAtom = atom<string | null>(null)
 
 /** Aperture richieste dalla ricerca globale (le consumano le rispettive viste). */
 export const focusNoteAtom = atom<string | null>(null)
+export const focusDocAtom = atom<string | null>(null)
+/** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
+export const focusEmailAtom = atom<string | null>(null)
+/** Snippet e richieste da aprire quando si entra nella rispettiva sezione (da ricerca globale). */
+export const focusSnippetAtom = atom<string | null>(null)
+export const focusRequestAtom = atom<string | null>(null)
 export const focusEstimateAtom = atom<string | null>(null)
 export const focusProjectAtom = atom<string | null>(null)
 export const searchOpenAtom = atom(false)
@@ -53,3 +81,15 @@ export interface Toast {
   text: string
 }
 export const toastsAtom = atom<Toast[]>([])
+
+/** Stato dell'ultima operazione di backup: resta anche se si cambia sezione (la password si vede una volta sola). */
+export interface ArchiveJob {
+  kind: 'compress' | 'extract'
+  busy: boolean
+  /** 0-100. */
+  progress: number
+  error: string | null
+  compressed: import('@shared/archive').CompressResult | null
+  extracted: import('@shared/archive').ExtractResult | null
+}
+export const archiveJobAtom = atom<ArchiveJob | null>(null)

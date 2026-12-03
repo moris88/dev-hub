@@ -4,6 +4,8 @@ import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
 import { applyQuickShortcut, disposeQuickCapture, openQuickWindow } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
+import { stopAllSnippets } from './services/snippets-run'
+import { closeSqlDatabases } from './services/sql'
 import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
 import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
@@ -72,6 +74,8 @@ if (!gotLock) {
     scheduleUpdateChecks(false)
     stopReminders()
     disposeQuickCapture()
+    stopAllSnippets()
+    closeSqlDatabases()
   })
 
   app.on('window-all-closed', () => {

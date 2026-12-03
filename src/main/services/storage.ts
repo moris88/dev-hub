@@ -1,18 +1,43 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { normalizeApiRequest } from '@shared/api'
+import {
+  type ChatFile,
+  type ChatMessage,
+  chatTitle,
+  emptyChat,
+  normalizePicks,
+  normalizeSources,
+} from '@shared/chat'
+import { normalizeAttachments } from '@shared/chat-attachments'
+import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_MODEL } from '@shared/models'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import { normalizeSnippet } from '@shared/snippets'
 import {
+  normalizeConnection,
+  normalizeCsvFile,
+  normalizeSqlQuery,
+  type SqlConnection,
+  type SqlCsvFile,
+  type SqlQuery,
+} from '@shared/sql'
+import { normalizeSystemPrompt } from '@shared/system-prompt'
+import {
+  type ApiRequest,
   type AppSettings,
   COLLECTIONS,
   type CollectionMap,
   type CollectionName,
   type DataSnapshot,
   DEFAULT_REMINDERS,
+  type Doc,
+  type EmailDraft,
   type Note,
   type Project,
   type PublicSettings,
   type SettingsPatch,
+  type Snippet,
   type Task,
   type WeekPlannerData,
 } from '@shared/types'
@@ -28,7 +53,7 @@ const todayKey = (): string => new Date().toISOString().slice(0, 10)
 
 export const defaultSettings = (): AppSettings => ({
   schemaVersion: SCHEMA_VERSION,
-  ai: { apiKey: '', model: DEFAULT_MODEL },
+  ai: { apiKey: '', model: DEFAULT_MODEL, systemPrompt: '' },
   planner: structuredClone(DEFAULT_SETTINGS),
   reminders: { ...DEFAULT_REMINDERS },
   autoUpdate: true,
@@ -36,7 +61,7 @@ export const defaultSettings = (): AppSettings => ({
 })
 
 export const toPublicSettings = (s: AppSettings): PublicSettings => ({
-  ai: { hasKey: s.ai.apiKey.length > 0, model: s.ai.model },
+  ai: { hasKey: s.ai.apiKey.length > 0, model: s.ai.model, systemPrompt: s.ai.systemPrompt },
   planner: s.planner,
   reminders: s.reminders,
   autoUpdate: s.autoUpdate,
@@ -58,6 +83,14 @@ export class DataStorage {
   /** Crea la struttura di cartelle e controlla che la cartella sia scrivibile. */
   async init(): Promise<void> {
     await fs.mkdir(this.file('notes'), { recursive: true })
+    await fs.mkdir(this.file('documents'), { recursive: true })
+    await fs.mkdir(this.file('chats'), { recursive: true })
+    await fs.mkdir(this.file('emails'), { recursive: true })
+    await fs.mkdir(this.file('snippets'), { recursive: true })
+    await fs.mkdir(this.file('requests'), { recursive: true })
+    await fs.mkdir(this.file('sqlconn'), { recursive: true })
+    await fs.mkdir(this.file('sqlcsv'), { recursive: true })
+    await fs.mkdir(this.file('sqlqueries'), { recursive: true })
     await fs.mkdir(this.file('calendar'), { recursive: true })
     await fs.mkdir(this.file('backups'), { recursive: true })
     const probe = this.file('.write-test')
@@ -166,7 +199,7 @@ export class DataStorage {
     const base = defaultSettings()
     return {
       schemaVersion: SCHEMA_VERSION,
-      ai: { ...base.ai, ...stored?.ai },
+      ai: { ...base.ai, ...stored?.ai, systemPrompt: normalizeSystemPrompt(stored?.ai?.systemPrompt) },
       planner: { ...base.planner, ...stored?.planner },
       reminders: { ...base.reminders, ...stored?.reminders },
       autoUpdate: stored?.autoUpdate ?? true,
@@ -181,6 +214,10 @@ export class DataStorage {
       ai: {
         apiKey: patch.aiApiKey !== undefined ? patch.aiApiKey.trim() : current.ai.apiKey,
         model: patch.aiModel?.trim() || current.ai.model,
+        systemPrompt:
+          patch.aiSystemPrompt !== undefined
+            ? normalizeSystemPrompt(patch.aiSystemPrompt)
+            : current.ai.systemPrompt,
       },
       planner: patch.planner ?? current.planner,
       reminders: patch.reminders ?? current.reminders,
@@ -260,19 +297,305 @@ export class DataStorage {
     await fs.rm(this.notePath(id), { force: true })
   }
 
+  // ───────── Documenti Markdown dell'utente (un file per documento) ─────────
+
+  private docPath(id: string): string {
+    if (!ID_PATTERN.test(id)) throw new Error(`ID documento non valido: ${id}`)
+    return this.file('documents', `${id}.json`)
+  }
+
+  async listDocuments(): Promise<Doc[]> {
+    let files: string[] = []
+    try {
+      files = (await fs.readdir(this.file('documents'))).filter((f) => f.endsWith('.json'))
+    } catch {
+      return []
+    }
+    const docs = await Promise.all(files.map((f) => this.readJson<Doc>(this.file('documents', f))))
+    return docs
+      .filter((d): d is Doc => !!d && typeof d.id === 'string' && ID_PATTERN.test(d.id))
+      .map((d) => ({
+        id: d.id,
+        title: typeof d.title === 'string' ? d.title : '',
+        content: typeof d.content === 'string' ? d.content : '',
+        tags: Array.isArray(d.tags) ? d.tags.filter((t): t is string => typeof t === 'string') : [],
+        createdAt: d.createdAt ?? new Date(0).toISOString(),
+        updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0).toISOString(),
+        deletedAt: d.deletedAt ?? null,
+      }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  async saveDocument(doc: Doc): Promise<Doc> {
+    const saved = { ...doc, updatedAt: new Date().toISOString() }
+    const target = this.docPath(doc.id)
+    await this.backupOnce(target)
+    await this.writeAtomic(target, `${JSON.stringify(saved, null, 2)}\n`)
+    return saved
+  }
+
+  async removeDocument(id: string): Promise<void> {
+    await this.backupOnce(this.docPath(id))
+    await fs.rm(this.docPath(id), { force: true })
+  }
+
+  // ───────── Bozze di email (un file per bozza) ─────────
+
+  private emailPath(id: string): string {
+    if (!ID_PATTERN.test(id)) throw new Error(`ID email non valido: ${id}`)
+    return this.file('emails', `${id}.json`)
+  }
+
+  /** Campi mancanti o di tipo sbagliato (file vecchi o modificati a mano) tornano ai valori predefiniti. */
+  private normalizeEmail(raw: Partial<EmailDraft>): EmailDraft {
+    const base = newEmail({ id: raw.id })
+    const text = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback)
+    const created = text(raw.createdAt, new Date(0).toISOString())
+    return {
+      id: base.id,
+      title: text(raw.title, ''),
+      context: text(raw.context, ''),
+      mode: raw.mode === 'write' ? 'write' : 'refine',
+      draft: text(raw.draft, ''),
+      instructions: text(raw.instructions, ''),
+      persona: text(raw.persona, base.persona),
+      tone: text(raw.tone, base.tone),
+      detail: text(raw.detail, base.detail),
+      language: text(raw.language, base.language),
+      structure: text(raw.structure, base.structure),
+      keywords: text(raw.keywords, ''),
+      generateSubject: typeof raw.generateSubject === 'boolean' ? raw.generateSubject : true,
+      subject: text(raw.subject, ''),
+      result: text(raw.result, ''),
+      resultSource: raw.resultSource === 'write' || raw.resultSource === 'refine' ? raw.resultSource : null,
+      createdAt: created,
+      updatedAt: text(raw.updatedAt, created),
+      deletedAt: typeof raw.deletedAt === 'string' ? raw.deletedAt : null,
+    }
+  }
+
+  async listEmails(): Promise<EmailDraft[]> {
+    let files: string[] = []
+    try {
+      files = (await fs.readdir(this.file('emails'))).filter((f) => f.endsWith('.json'))
+    } catch {
+      return []
+    }
+    const items = await Promise.all(
+      files.map((f) => this.readJson<Partial<EmailDraft>>(this.file('emails', f))),
+    )
+    return items
+      .filter((e): e is Partial<EmailDraft> => !!e && typeof e.id === 'string' && ID_PATTERN.test(e.id))
+      .map((e) => this.normalizeEmail(e))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  async saveEmail(email: EmailDraft): Promise<EmailDraft> {
+    const saved = { ...this.normalizeEmail(email), updatedAt: new Date().toISOString() }
+    const target = this.emailPath(email.id)
+    await this.backupOnce(target)
+    await this.writeAtomic(target, `${JSON.stringify(saved, null, 2)}\n`)
+    return saved
+  }
+
+  async removeEmail(id: string): Promise<void> {
+    await this.backupOnce(this.emailPath(id))
+    await fs.rm(this.emailPath(id), { force: true })
+  }
+
+  // ───────── Snippet di codice e richieste API (un file per elemento) ─────────
+
+  private async listDir<T extends { id: string; updatedAt: string }>(
+    dir: string,
+    normalize: (raw: Partial<T>) => T,
+  ): Promise<T[]> {
+    let files: string[] = []
+    try {
+      files = (await fs.readdir(this.file(dir))).filter((f) => f.endsWith('.json'))
+    } catch {
+      return []
+    }
+    const items: (Partial<T> | undefined)[] = await Promise.all(
+      files.map((f) => this.readJson<Partial<T>>(this.file(dir, f))),
+    )
+    return items
+      .filter((x): x is Partial<T> => !!x && typeof x.id === 'string' && ID_PATTERN.test(x.id))
+      .map((x) => normalize(x))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  private async saveInDir<T extends { id: string }>(
+    dir: string,
+    item: T,
+    normalize: (raw: Partial<T>) => T,
+  ): Promise<T> {
+    if (!ID_PATTERN.test(item.id)) throw new Error(`ID non valido: ${item.id}`)
+    const saved = { ...normalize(item), updatedAt: new Date().toISOString() }
+    const target = this.file(dir, `${item.id}.json`)
+    await this.backupOnce(target)
+    await this.writeAtomic(target, `${JSON.stringify(saved, null, 2)}\n`)
+    return saved
+  }
+
+  private async removeFromDir(dir: string, id: string): Promise<void> {
+    if (!ID_PATTERN.test(id)) throw new Error(`ID non valido: ${id}`)
+    const target = this.file(dir, `${id}.json`)
+    await this.backupOnce(target)
+    await fs.rm(target, { force: true })
+  }
+
+  listSnippets = (): Promise<Snippet[]> => this.listDir('snippets', normalizeSnippet)
+  saveSnippet = (snippet: Snippet): Promise<Snippet> => this.saveInDir('snippets', snippet, normalizeSnippet)
+  removeSnippet = (id: string): Promise<void> => this.removeFromDir('snippets', id)
+
+  listRequests = (): Promise<ApiRequest[]> => this.listDir('requests', normalizeApiRequest)
+  saveRequest = (request: ApiRequest): Promise<ApiRequest> =>
+    this.saveInDir('requests', request, normalizeApiRequest)
+  removeRequest = (id: string): Promise<void> => this.removeFromDir('requests', id)
+
+  listSqlConnections = (): Promise<SqlConnection[]> => this.listDir('sqlconn', normalizeConnection)
+  saveSqlConnection = (c: SqlConnection): Promise<SqlConnection> =>
+    this.saveInDir('sqlconn', c, normalizeConnection)
+  removeSqlConnection = (id: string): Promise<void> => this.removeFromDir('sqlconn', id)
+
+  listSqlCsv = (): Promise<SqlCsvFile[]> => this.listDir('sqlcsv', normalizeCsvFile)
+  saveSqlCsv = (f: SqlCsvFile): Promise<SqlCsvFile> => this.saveInDir('sqlcsv', f, normalizeCsvFile)
+  removeSqlCsv = (id: string): Promise<void> => this.removeFromDir('sqlcsv', id)
+
+  listSqlQueries = (): Promise<SqlQuery[]> => this.listDir('sqlqueries', normalizeSqlQuery)
+  saveSqlQuery = (q: SqlQuery): Promise<SqlQuery> => this.saveInDir('sqlqueries', q, normalizeSqlQuery)
+  removeSqlQuery = (id: string): Promise<void> => this.removeFromDir('sqlqueries', id)
+
+  // ───────── Chat con l'AI ─────────
+
+  private chatPath(id: string): string {
+    if (!ID_PATTERN.test(id)) throw new Error(`ID conversazione non valido: ${id}`)
+    return this.file('chats', `${id}.json`)
+  }
+
+  /** File vecchio o malformato: si tiene quello che è leggibile, il resto diventa vuoto. */
+  private normalizeChat(raw: Partial<ChatFile> | null | undefined, id: string): ChatFile {
+    const base = emptyChat(id)
+    if (!raw || typeof raw !== 'object') return base
+    const messages = (Array.isArray(raw.messages) ? raw.messages : []).filter(
+      (m): m is ChatMessage =>
+        !!m &&
+        typeof m.id === 'string' &&
+        typeof m.content === 'string' &&
+        (m.role === 'user' || m.role === 'assistant'),
+    )
+    const updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt
+    return {
+      schemaVersion: 1,
+      id,
+      title: typeof raw.title === 'string' ? raw.title : '',
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : updatedAt,
+      summary: typeof raw.summary === 'string' ? raw.summary : '',
+      ...(raw.sources ? { sources: normalizeSources(raw.sources) } : {}),
+      ...(raw.picks ? { picks: normalizePicks(raw.picks) } : {}),
+      ...(Array.isArray(raw.attachments) && raw.attachments.length
+        ? { attachments: normalizeAttachments(raw.attachments) }
+        : {}),
+      messages,
+      updatedAt,
+    }
+  }
+
+  /** La vecchia chat unica (chat.json) diventa la prima conversazione dell'elenco. */
+  private async migrateLegacyChat(): Promise<void> {
+    const legacy = this.file('chat.json')
+    const raw = await this.readJson<Partial<ChatFile>>(legacy)
+    if (!raw) return
+    const old = this.normalizeChat(raw, newId())
+    if (old.messages.length > 0 || old.summary) {
+      const first = old.messages.find((m) => m.role === 'user')
+      await this.writeChat({ ...old, title: first ? chatTitle(first.content) : 'Conversazione precedente' })
+    }
+    await this.backupOnce(legacy)
+    await fs.rm(legacy, { force: true })
+  }
+
+  /** Tutte le conversazioni, dalla più recente. */
+  async listChats(): Promise<ChatFile[]> {
+    await this.migrateLegacyChat()
+    let files: string[] = []
+    try {
+      files = (await fs.readdir(this.file('chats'))).filter((f) => f.endsWith('.json'))
+    } catch {
+      return []
+    }
+    const chats = await Promise.all(
+      files
+        .filter((f) => ID_PATTERN.test(f.slice(0, -5)))
+        .map(async (f) => {
+          const id = f.slice(0, -5)
+          return this.normalizeChat(await this.readJson<Partial<ChatFile>>(this.file('chats', f)), id)
+        }),
+    )
+    return chats.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  /** Una conversazione; null se non esiste. Un file malformato dà una conversazione vuota. */
+  async readChat(id: string): Promise<ChatFile | null> {
+    const target = this.chatPath(id)
+    try {
+      await fs.access(target)
+    } catch {
+      return null
+    }
+    return this.normalizeChat(await this.readJson<Partial<ChatFile>>(target), id)
+  }
+
+  async writeChat(chat: ChatFile): Promise<void> {
+    await this.writeJson(this.chatPath(chat.id), chat)
+  }
+
+  async removeChat(id: string): Promise<void> {
+    await this.backupOnce(this.chatPath(id))
+    await fs.rm(this.chatPath(id), { force: true })
+  }
+
   // ───────── Tutto insieme ─────────
 
   async loadAll(): Promise<DataSnapshot> {
-    const [settings, projects, sprints, tasks, estimates, notes, weeks] = await Promise.all([
+    const [
+      settings,
+      projects,
+      sprints,
+      tasks,
+      estimates,
+      notes,
+      documents,
+      emails,
+      snippets,
+      requests,
+      weeks,
+    ] = await Promise.all([
       this.readSettings(),
       this.readCollection('projects'),
       this.readCollection('sprints'),
       this.readCollection('tasks'),
       this.readCollection('estimates'),
       this.listNotes(),
+      this.listDocuments(),
+      this.listEmails(),
+      this.listSnippets(),
+      this.listRequests(),
       this.listWeeks(),
     ])
-    return { settings: toPublicSettings(settings), projects, sprints, tasks, estimates, notes, weeks }
+    return {
+      settings: toPublicSettings(settings),
+      projects,
+      sprints,
+      tasks,
+      estimates,
+      notes,
+      documents,
+      emails,
+      snippets,
+      requests,
+      weeks,
+    }
   }
 }
 

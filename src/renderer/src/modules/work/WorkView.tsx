@@ -31,6 +31,7 @@ import {
   Label,
   Modal,
   PageHeader,
+  Tabs,
 } from '../../components/ui'
 import {
   formatHours,
@@ -57,7 +58,7 @@ const TABS: { id: Tab; label: string; icon: typeof CheckSquare }[] = [
 
 export function WorkView() {
   const [tab, setTab] = useState<Tab>('tasks')
-  const _work = useWork()
+  const work = useWork()
   const focusTask = useAtomValue(focusTaskAtom)
   const focusProject = useAtomValue(focusProjectAtom)
   // Dalla ricerca globale: porta sempre alla scheda dei task.
@@ -66,20 +67,7 @@ export function WorkView() {
   }, [focusTask, focusProject])
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <nav className="flex gap-1 border-slate-800 border-b bg-[#0c1319] px-6">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            aria-current={tab === id ? 'page' : undefined}
-            className={`flex items-center gap-2 border-b-2 px-3 py-3 text-sm ${tab === id ? 'border-emerald-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
-          >
-            <Icon size={16} />
-            {label}
-          </button>
-        ))}
-      </nav>
+      <Tabs tabs={TABS} value={tab} onChange={setTab} label="Sezioni" />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         {tab === 'tasks' && <TasksTab />}
         {tab === 'projects' && <ProjectsTab />}
@@ -419,7 +407,7 @@ function ProjectsTab() {
             return (
               <article
                 key={p.id}
-                className="border border-slate-800 bg-[#0c1319] p-4"
+                className="border border-slate-800 bg-panel p-4"
                 style={{ borderLeft: `3px solid ${p.color}` }}
               >
                 <div className="flex items-start justify-between gap-2">

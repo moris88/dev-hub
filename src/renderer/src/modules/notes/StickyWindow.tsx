@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { displayTitle, NOTE_BG } from '../../store/notes'
 
-const btn = 'rounded p-1.5 hover:bg-black/10 disabled:opacity-40'
+const btn = 'p-1.5 hover:bg-black/10 disabled:opacity-40'
 
 /**
  * Post-it sul desktop: finestra senza bordi, sempre in primo piano, con barra del titolo

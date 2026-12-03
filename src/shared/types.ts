@@ -125,6 +125,46 @@ export interface Sprint {
 export const NOTE_COLORS = ['sand', 'mint', 'sky', 'rose', 'lavender'] as const
 export type NoteColor = (typeof NOTE_COLORS)[number]
 
+/** Documento Markdown scritto dall'utente (sezione Documenti). */
+export interface Doc {
+  id: string
+  title: string
+  content: string
+  tags: string[]
+  createdAt: string
+  updatedAt: string
+  /** Se valorizzato il documento è nel cestino. */
+  deletedAt: string | null
+}
+
+/** Bozza di email: contesto, testo, parametri di scrittura e risultato dell'AI (sezione Email). */
+export interface EmailDraft {
+  id: string
+  title: string
+  /** Email ricevuta o conversazione a cui si risponde. */
+  context: string
+  /** `refine`: rifinisce la bozza scritta; `write`: scrive da zero seguendo le istruzioni. */
+  mode: 'refine' | 'write'
+  draft: string
+  instructions: string
+  persona: string
+  tone: string
+  detail: string
+  language: string
+  structure: string
+  keywords: string
+  generateSubject: boolean
+  subject: string
+  /** Email prodotta dall'AI, in Markdown. */
+  result: string
+  /** Modalità che ha prodotto `result` (per rigenerare nello stesso modo). */
+  resultSource: 'refine' | 'write' | null
+  createdAt: string
+  updatedAt: string
+  /** Se valorizzato la bozza è nel cestino. */
+  deletedAt: string | null
+}
+
 export interface Note {
   id: string
   title: string
@@ -277,7 +317,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 
 export interface AppSettings {
   schemaVersion: 1
-  ai: { apiKey: string; model: string }
+  ai: { apiKey: string; model: string; systemPrompt: string }
   planner: PlannerSettings
   reminders: ReminderSettings
   /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
@@ -287,7 +327,7 @@ export interface AppSettings {
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
 export interface PublicSettings {
-  ai: { hasKey: boolean; model: string }
+  ai: { hasKey: boolean; model: string; systemPrompt: string }
   planner: PlannerSettings
   reminders: ReminderSettings
   autoUpdate: boolean
@@ -297,10 +337,56 @@ export interface PublicSettings {
 export interface SettingsPatch {
   aiApiKey?: string
   aiModel?: string
+  /** Istruzioni di sistema inviate a ogni richiesta AI (stringa vuota = nessuna). */
+  aiSystemPrompt?: string
   planner?: PlannerSettings
   reminders?: ReminderSettings
   autoUpdate?: boolean
   retrospectiveAlertWeek?: string
+}
+
+/** Snippet di codice JavaScript eseguibile con Node (sezione Codice). */
+export interface Snippet {
+  id: string
+  title: string
+  code: string
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
+export type BodyType = 'none' | 'json' | 'text' | 'form'
+export type AuthType = 'none' | 'bearer' | 'basic'
+
+/** Riga chiave/valore di parametri, header e campi form; `enabled` = inclusa nella richiesta. */
+export interface KeyValue {
+  id: string
+  key: string
+  value: string
+  enabled: boolean
+}
+
+/** Richiesta HTTP salvata (sezione API). */
+export interface ApiRequest {
+  id: string
+  title: string
+  method: HttpMethod
+  url: string
+  params: KeyValue[]
+  /** Valori delle variabili di percorso (`:id` nell'URL): `key` è il nome senza i due punti. */
+  pathVars: KeyValue[]
+  headers: KeyValue[]
+  bodyType: BodyType
+  body: string
+  /** Campi di un body `application/x-www-form-urlencoded`. */
+  form: KeyValue[]
+  auth: { type: AuthType; token: string; username: string; password: string }
+  timeoutSec: number
+  followRedirects: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
 }
 
 /** Tutto ciò che il renderer carica all'avvio. */
@@ -311,6 +397,10 @@ export interface DataSnapshot {
   tasks: Task[]
   estimates: Estimate[]
   notes: Note[]
+  documents: Doc[]
+  emails: EmailDraft[]
+  snippets: Snippet[]
+  requests: ApiRequest[]
   weeks: Record<string, WeekPlannerData>
 }
 

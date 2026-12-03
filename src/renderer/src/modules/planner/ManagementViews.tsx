@@ -14,14 +14,12 @@ import {
 import type { Project as AppProject, Task } from '@shared/types'
 import { Check, Copy, FileDown, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useRef, useState } from 'react'
+import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
 import type { Retrospective } from './plannerData'
 
-export const fieldClass =
-  'w-full border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-emerald-400 disabled:opacity-40'
-export const primaryButtonClass =
-  'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-40'
-export const secondaryButtonClass =
-  'inline-flex items-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-40'
+export const fieldClass = field
+export const primaryButtonClass = btnPrimary
+export const secondaryButtonClass = btnSecondary
 
 const newId = () => crypto.randomUUID()
 
@@ -90,7 +88,7 @@ function _EventRow({
             title="Modifica"
             aria-label={`Modifica ${event.title}`}
             onClick={() => onEdit(event)}
-            className="rounded p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className={iconBtn}
           >
             <Pencil size={15} />
           </button>
@@ -99,7 +97,7 @@ function _EventRow({
             title="Elimina"
             aria-label={`Elimina ${event.title}`}
             onClick={() => onDelete(event)}
-            className="rounded p-2 text-slate-500 hover:bg-red-950/40 hover:text-red-300"
+            className={iconBtnDanger}
           >
             <Trash2 size={15} />
           </button>
@@ -308,7 +306,7 @@ export function ProjectsView({
     return (
       <section
         key={priority}
-        className={`space-y-3 border-l-2 bg-[#0c1319] p-4 ${PRIORITY_STYLE[priority].border}`}
+        className={`space-y-3 border-l-2 bg-panel p-4 ${PRIORITY_STYLE[priority].border}`}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h4 className={`font-semibold ${PRIORITY_STYLE[priority].title}`}>
@@ -361,7 +359,7 @@ export function ProjectsView({
                       type="button"
                       aria-label={`Elimina ${project.name}`}
                       onClick={() => onRemoveProject(project)}
-                      className="rounded p-2 text-slate-500 hover:bg-red-950/40 hover:text-red-300"
+                      className={iconBtnDanger}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -552,7 +550,7 @@ function UpcomingList({
                 title="Elimina"
                 aria-label={`Elimina ${event.title}`}
                 onClick={() => onDelete(key, event.id)}
-                className="rounded p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className={iconBtn}
               >
                 <Trash2 size={15} />
               </button>
@@ -802,7 +800,7 @@ export function AbsencesView({
                     title="Elimina"
                     aria-label={`Elimina ${event.title}`}
                     onClick={() => onDelete(key, event.id)}
-                    className="rounded p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    className={iconBtn}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -1159,7 +1157,7 @@ export function CalendarSettings({
         </label>
       </section>
       <section>
-        <h4 className="mb-2 font-semibold text-sm">Giorni lavorativi (la domenica è sempre festivo)</h4>
+        <h4 className="mb-2 font-semibold text-sm">Giorni lavorativi (la domenica è sempre festiva)</h4>
         <div className="grid gap-2 sm:grid-cols-3">
           {DAY_NAMES.map((name, day) => (
             <div key={name} className="flex items-center gap-2 border border-slate-800 px-3 py-2 text-sm">
@@ -1282,7 +1280,7 @@ export function CalendarSettings({
                       fixedBlocks: draft.fixedBlocks.filter((value) => value.id !== item.id),
                     })
                   }
-                  className="rounded p-1 text-slate-500 hover:text-red-300"
+                  className="p-1 text-slate-500 hover:text-red-300"
                 >
                   <Trash2 size={14} />
                 </button>

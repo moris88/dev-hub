@@ -136,7 +136,7 @@ export function CustomCalendarView({
   }
 
   return (
-    <section aria-label="Calendario settimanale" className="min-w-0 border border-slate-800 bg-[#0c1319]">
+    <section aria-label="Calendario settimanale" className="min-w-0 border border-slate-800 bg-panel">
       <header className="flex flex-wrap items-center justify-between gap-3 border-slate-800 border-b px-3 py-3 sm:px-5">
         <div className="flex items-center gap-1">
           <button
@@ -196,7 +196,7 @@ export function CustomCalendarView({
               {(dueNotes[key]?.length ?? 0) > 0 && (
                 <button
                   type="button"
-                  className="inline-flex items-center gap-0.5 rounded bg-amber-300 px-1 py-0.5 font-semibold text-[10px] text-slate-900 hover:bg-amber-200"
+                  className="inline-flex items-center gap-0.5 bg-amber-300 px-1 py-0.5 font-semibold text-[10px] text-[#020618] hover:bg-amber-200"
                   title={`Note in scadenza:\n${dueNotes[key]?.map((note) => note.title).join('\n')}`}
                   aria-label={`${dueNotes[key]?.length} note in scadenza il ${key}`}
                   onClick={onOpenNotes}

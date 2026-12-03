@@ -1,6 +1,13 @@
+import { requestTitle } from '@shared/api'
+import { docTitle } from '@shared/documents'
+import { emailTitle } from '@shared/email/titles'
+import { snippetTitle } from '@shared/snippets'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, btnDanger, btnSecondary, Confirm, Empty, iconBtn, PageHeader } from '../../components/ui'
+import { useRequests, useSnippets } from '../../store/codeApi'
+import { useDocs } from '../../store/documents'
+import { useEmails } from '../../store/emails'
 import { displayTitle, useNotes } from '../../store/notes'
 import { useWork } from '../../store/work'
 
@@ -8,18 +15,30 @@ import { useWork } from '../../store/work'
 export function useTrashCount(): number {
   const work = useWork()
   const { trashed } = useNotes()
+  const { trashed: trashedDocs } = useDocs()
+  const { trashed: trashedEmails } = useEmails()
+  const { trashed: trashedSnippets } = useSnippets()
+  const { trashed: trashedRequests } = useRequests()
   return (
     work.tasks.filter((t) => t.deletedAt).length +
     work.projects.filter((p) => p.deletedAt).length +
     work.sprints.filter((s) => s.deletedAt).length +
     work.estimates.filter((e) => e.deletedAt).length +
-    trashed.length
+    trashed.length +
+    trashedDocs.length +
+    trashedEmails.length +
+    trashedSnippets.length +
+    trashedRequests.length
   )
 }
 
 export function TrashView() {
   const work = useWork()
   const notes = useNotes()
+  const docs = useDocs()
+  const emails = useEmails()
+  const snippets = useSnippets()
+  const requests = useRequests()
   const [purge, setPurge] = useState<{ label: string; run: () => void } | null>(null)
   const items = [
     ...work.projects
@@ -70,13 +89,45 @@ export function TrashView() {
       restore: () => void notes.restore(n),
       purge: () => void notes.remove(n.id),
     })),
+    ...docs.trashed.map((d) => ({
+      key: `d${d.id}`,
+      kind: 'Documento',
+      name: docTitle(d),
+      at: d.deletedAt ?? '',
+      restore: () => void docs.restore(d),
+      purge: () => void docs.remove(d.id),
+    })),
+    ...emails.trashed.map((m) => ({
+      key: `m${m.id}`,
+      kind: 'Email',
+      name: emailTitle(m),
+      at: m.deletedAt ?? '',
+      restore: () => void emails.restore(m),
+      purge: () => void emails.remove(m.id),
+    })),
+    ...snippets.trashed.map((s) => ({
+      key: `c${s.id}`,
+      kind: 'Snippet',
+      name: snippetTitle(s),
+      at: s.deletedAt ?? '',
+      restore: () => void snippets.restore(s),
+      purge: () => void snippets.remove(s.id),
+    })),
+    ...requests.trashed.map((r) => ({
+      key: `r${r.id}`,
+      kind: 'Richiesta',
+      name: requestTitle(r),
+      at: r.deletedAt ?? '',
+      restore: () => void requests.restore(r),
+      purge: () => void requests.remove(r.id),
+    })),
   ].sort((a, b) => b.at.localeCompare(a.at))
 
   return (
     <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Cestino"
-        text="Task, progetti, sprint, stime AI e note eliminati restano qui: puoi ripristinarli o eliminarli definitivamente."
+        text="Task, progetti, sprint, stime AI, note, documenti, email, snippet e richieste API eliminati restano qui: puoi ripristinarli o eliminarli definitivamente."
       >
         {items.length > 0 && (
           <button

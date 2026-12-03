@@ -22,7 +22,7 @@ import {
   Meter,
   SERIES,
 } from '../../components/charts'
-import { Badge, Empty, PageHeader } from '../../components/ui'
+import { Badge, chip, Empty, PageHeader } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL, STATUS_LABEL } from '../../lib/labels'
 import {
   focusTaskAtom,
@@ -179,7 +179,7 @@ export function Dashboard() {
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
-      <div className="space-y-5">
+      <div className="space-y-4">
         <PageHeader title="Dashboard" text="Quadro d'insieme di progetti, sprint, task, calendario e note." />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-7">
@@ -243,7 +243,7 @@ export function Dashboard() {
                     type="button"
                     aria-pressed={weeks === n}
                     onClick={() => setWeeks(n)}
-                    className={`border px-2 py-0.5 text-xs ${weeks === n ? 'border-emerald-400 text-white' : 'border-slate-700 text-slate-400 hover:text-white'}`}
+                    className={chip(weeks === n, true)}
                   >
                     {n} sett.
                   </button>

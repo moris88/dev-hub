@@ -2,12 +2,16 @@ import type { CollectionMap, CollectionName, PlannerData, WeekPlannerData } from
 import { type PrimitiveAtom, useAtom, useSetAtom } from 'jotai'
 import { useEffect, useRef } from 'react'
 import {
+  docsAtom,
+  emailsAtom,
   estimatesAtom,
   loadedAtom,
   notesAtom,
   plannerDataAtom,
   projectsAtom,
+  requestsAtom,
   settingsAtom,
+  snippetsAtom,
   sprintsAtom,
   tasksAtom,
   toastsAtom,
@@ -55,6 +59,10 @@ export function DataSync({ children }: { children: React.ReactNode }) {
   const setTasks = useSetAtom(tasksAtom)
   const setEstimates = useSetAtom(estimatesAtom)
   const setNotes = useSetAtom(notesAtom)
+  const setDocs = useSetAtom(docsAtom)
+  const setEmails = useSetAtom(emailsAtom)
+  const setSnippets = useSetAtom(snippetsAtom)
+  const setRequests = useSetAtom(requestsAtom)
   const setSettings = useSetAtom(settingsAtom)
   const setPlanner = useSetAtom(plannerDataAtom)
   const setToasts = useSetAtom(toastsAtom)
@@ -94,6 +102,10 @@ export function DataSync({ children }: { children: React.ReactNode }) {
       setTasks(data.tasks)
       setEstimates(data.estimates)
       setNotes(data.notes)
+      setDocs(Array.isArray(data.documents) ? data.documents : [])
+      setEmails(Array.isArray(data.emails) ? data.emails : [])
+      setSnippets(Array.isArray(data.snippets) ? data.snippets : [])
+      setRequests(Array.isArray(data.requests) ? data.requests : [])
       setSettings(data.settings)
       setPlanner(plannerData)
       setLoaded(true)
@@ -113,6 +125,10 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     setTasks,
     setEstimates,
     setNotes,
+    setDocs,
+    setEmails,
+    setSnippets,
+    setRequests,
     setSettings,
     setPlanner,
     setLoaded,

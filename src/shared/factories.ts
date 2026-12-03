@@ -1,4 +1,5 @@
-import type { Note, Project, Sprint, Task } from './types'
+import { CSV_SOURCE_ID, type SqlConnection, type SqlQuery } from './sql'
+import type { ApiRequest, Doc, EmailDraft, Note, Project, Snippet, Sprint, Task } from './types'
 
 export const PALETTE = [
   '#6366f1',
@@ -76,6 +77,46 @@ export function newSprint(projectId: string, partial: Partial<Sprint> = {}): Spr
   }
 }
 
+export function newDoc(partial: Partial<Doc> = {}): Doc {
+  const now = nowIso()
+  return {
+    id: newId(),
+    title: '',
+    content: '',
+    tags: [],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...partial,
+  }
+}
+
+export function newEmail(partial: Partial<EmailDraft> = {}): EmailDraft {
+  const now = nowIso()
+  return {
+    id: newId(),
+    title: '',
+    context: '',
+    mode: 'refine',
+    draft: '',
+    instructions: '',
+    persona: 'dev',
+    tone: 'friendly',
+    detail: 'balanced',
+    language: 'it',
+    structure: 'paragraphs',
+    keywords: '',
+    generateSubject: true,
+    subject: '',
+    result: '',
+    resultSource: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...partial,
+  }
+}
+
 export function newNote(partial: Partial<Note> = {}): Note {
   const now = nowIso()
   return {
@@ -91,6 +132,77 @@ export function newNote(partial: Partial<Note> = {}): Note {
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+    ...partial,
+  }
+}
+
+export const DEFAULT_SNIPPET_CODE = "console.log('Ciao da Node', process.version)\n"
+
+export function newSnippet(partial: Partial<Snippet> = {}): Snippet {
+  const now = nowIso()
+  return {
+    id: newId(),
+    title: '',
+    code: DEFAULT_SNIPPET_CODE,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...partial,
+  }
+}
+
+export function newApiRequest(partial: Partial<ApiRequest> = {}): ApiRequest {
+  const now = nowIso()
+  return {
+    id: newId(),
+    title: '',
+    method: 'GET',
+    url: '',
+    params: [],
+    pathVars: [],
+    headers: [],
+    bodyType: 'none',
+    body: '',
+    form: [],
+    auth: { type: 'none', token: '', username: '', password: '' },
+    timeoutSec: 30,
+    followRedirects: true,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...partial,
+  }
+}
+
+export function newSqlQuery(partial: Partial<SqlQuery> = {}): SqlQuery {
+  const now = nowIso()
+  return {
+    id: newId(),
+    title: '',
+    sql: '',
+    source: CSV_SOURCE_ID,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    ...partial,
+  }
+}
+
+export function newSqlConnection(partial: Partial<SqlConnection> = {}): SqlConnection {
+  const now = nowIso()
+  return {
+    id: newId(),
+    name: '',
+    engine: 'postgres',
+    file: '',
+    host: 'localhost',
+    port: 5432,
+    database: '',
+    user: '',
+    password: '',
+    ssl: false,
+    createdAt: now,
+    updatedAt: now,
     ...partial,
   }
 }

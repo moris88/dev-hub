@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import { btnPrimary, btnSecondary, iconBtn, Tabs } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
 import {
   notesAtom,
@@ -193,12 +194,7 @@ function EventEditor({
                   ? 'Nuovo slot'
                   : 'Modifica slot'}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Chiudi"
-            className="rounded p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
-          >
+          <button type="button" onClick={onClose} aria-label="Chiudi" className={iconBtn}>
             <X size={18} />
           </button>
         </div>
@@ -221,7 +217,7 @@ function EventEditor({
               <button
                 type="button"
                 onClick={() => onToggleDecline(event)}
-                className="bg-amber-400 px-4 py-2 font-semibold text-slate-950 text-sm"
+                className="bg-amber-400 px-4 py-2 font-semibold text-[#020618] text-sm"
               >
                 {event.declined ? 'Annulla rifiuto (partecipo)' : 'Rifiuta (non partecipo)'}
               </button>
@@ -405,11 +401,7 @@ function EventEditor({
                   Chiudi
                 </button>
                 {!readOnly && (
-                  <button
-                    type="submit"
-                    disabled={!canSave}
-                    className="bg-emerald-500 px-4 py-2 font-semibold text-slate-950 text-sm disabled:opacity-40"
-                  >
+                  <button type="submit" disabled={!canSave} className={btnPrimary}>
                     Salva
                   </button>
                 )}
@@ -1221,27 +1213,20 @@ export function PlannerView() {
   const userEvents = week.events
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-[#080d12] text-slate-100">
-      <header className="border-slate-800 border-b bg-[#0c1319]">
-        <nav aria-label="Sezioni" className="mx-auto flex max-w-[1600px] gap-1 overflow-x-auto px-4 sm:px-6">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={id}
-              onClick={() => setActiveView(id)}
-              className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${activeView === id ? 'border-emerald-400 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
-              aria-current={activeView === id ? 'page' : undefined}
-            >
-              <Icon size={16} />
-              {label}
-              {id === 'calendar' && conflicts.length > 0 && (
-                <span className="bg-red-500/30 px-1.5 text-red-200 text-xs">{conflicts.length}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-      </header>
-      <section aria-label="Riepilogo carico settimanale" className="border-slate-800 border-b bg-[#0b1218]">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-canvas text-slate-100">
+      <Tabs
+        label="Sezioni"
+        tabs={tabs.map((t) => ({
+          ...t,
+          badge:
+            t.id === 'calendar' && conflicts.length > 0 ? (
+              <span className="bg-red-500/30 px-1.5 text-red-200 text-xs">{conflicts.length}</span>
+            ) : undefined,
+        }))}
+        value={activeView}
+        onChange={setActiveView}
+      />
+      <section aria-label="Riepilogo carico settimanale" className="border-slate-800 border-b bg-panel">
         <div className="mx-auto grid max-w-[1600px] grid-cols-2 divide-x divide-slate-800 sm:grid-cols-5 2xl:grid-cols-10">
           <Metric label="Totale" value={hours(weeklyMinutes)} tone="text-white" />
           <Metric label="Occupate" value={hours(occupied)} tone="text-cyan-300" />
@@ -1302,7 +1287,7 @@ export function PlannerView() {
               <button
                 type="button"
                 onClick={() => void exportIcs()}
-                className="border border-slate-700 px-3 py-2 text-slate-200 text-sm hover:border-emerald-400"
+                className={btnSecondary}
                 title="Esporta gli slot della settimana in .ics (Google Calendar, Outlook)"
               >
                 Esporta .ics
@@ -1311,7 +1296,7 @@ export function PlannerView() {
                 type="button"
                 disabled={readOnly}
                 onClick={() => void importIcs()}
-                className="border border-slate-700 px-3 py-2 text-slate-200 text-sm hover:border-emerald-400 disabled:opacity-40"
+                className={btnSecondary}
                 title="Importa meeting da un file .ics (solo della settimana corrente)"
               >
                 Importa .ics
@@ -1553,7 +1538,7 @@ export function PlannerView() {
                 }))
                 setReminderWeek(null)
               }}
-              className="mt-5 bg-emerald-400 px-4 py-2 font-semibold text-slate-950 text-sm"
+              className={`mt-5 ${btnPrimary}`}
             >
               Ho letto le note
             </button>

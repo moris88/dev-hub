@@ -140,7 +140,7 @@ export function NotesView({
                   <button
                     type="button"
                     aria-label="Modifica nota"
-                    className="rounded p-1 hover:bg-black/10"
+                    className="p-1 hover:bg-black/10"
                     onClick={() => setEditing(n)}
                   >
                     <Pencil size={14} />
@@ -178,7 +178,7 @@ export function NotesView({
                   <div className="flex items-center gap-1 border-black/20 border-t pt-2 text-xs">
                     <button
                       type="button"
-                      className="flex items-center gap-1 rounded px-1.5 py-1 hover:bg-black/10"
+                      className="flex items-center gap-1 px-1.5 py-1 hover:bg-black/10"
                       onClick={() => openOnDesktop(n)}
                       title="Mostra come post-it sul desktop"
                     >
@@ -187,7 +187,7 @@ export function NotesView({
                     {n.taskId ? (
                       <button
                         type="button"
-                        className="flex items-center gap-1 rounded px-1.5 py-1 hover:bg-black/10"
+                        className="flex items-center gap-1 px-1.5 py-1 hover:bg-black/10"
                         onClick={() => {
                           setFocusTask(n.taskId)
                           setView('work')
@@ -198,7 +198,7 @@ export function NotesView({
                     ) : (
                       <button
                         type="button"
-                        className="flex items-center gap-1 rounded px-1.5 py-1 hover:bg-black/10"
+                        className="flex items-center gap-1 px-1.5 py-1 hover:bg-black/10"
                         onClick={() => setConverting(n)}
                       >
                         <ListTodo size={13} /> In task
@@ -207,7 +207,7 @@ export function NotesView({
                     <button
                       type="button"
                       aria-label="Elimina nota"
-                      className="ml-auto rounded p-1 hover:bg-black/10"
+                      className="ml-auto p-1 hover:bg-black/10"
                       onClick={() => setDeleting(n)}
                     >
                       <Trash2 size={14} />

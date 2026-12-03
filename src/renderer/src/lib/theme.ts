@@ -1,0 +1,65 @@
+import {
+  accentScale,
+  DEFAULT_THEME,
+  normalizeTheme,
+  resolveDark,
+  THEME_STORAGE_KEY,
+  type ThemePrefs,
+  TITLE_BAR,
+} from '@shared/theme'
+
+const darkQuery = () =>
+  typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+
+/** Preferenze salvate su questo computer (localStorage: valgono per tutte le finestre dell'app). */
+export function loadTheme(): ThemePrefs {
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY)
+    return raw ? normalizeTheme(JSON.parse(raw)) : DEFAULT_THEME
+  } catch {
+    return DEFAULT_THEME
+  }
+}
+
+export function saveTheme(prefs: ThemePrefs): void {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(prefs))
+  } catch {
+    /* archivio non disponibile: il tema vale solo per questa sessione */
+  }
+}
+
+/** Applica tema e accent a <html>: classe dark/light + variabili CSS della scala dell'accent. */
+export function applyTheme(prefs: ThemePrefs, syncTitleBar = false): void {
+  const dark = resolveDark(prefs.mode, darkQuery()?.matches ?? true)
+  const root = document.documentElement
+  root.classList.toggle('dark', dark)
+  root.classList.toggle('light', !dark)
+  root.style.colorScheme = dark ? 'dark' : 'light'
+  const { shades, onAccent } = accentScale(prefs.accent, dark)
+  for (const [step, value] of Object.entries(shades)) root.style.setProperty(`--color-emerald-${step}`, value)
+  root.style.setProperty('--accent', shades['400'])
+  root.style.setProperty('--accent-soft', shades['300'])
+  root.style.setProperty('--accent-fg', onAccent)
+  if (syncTitleBar) {
+    const bar = dark ? TITLE_BAR.dark : TITLE_BAR.light
+    void window.desktop?.app?.setTitleBar?.(bar.color, bar.symbols)?.catch?.(() => undefined)
+  }
+}
+
+/**
+ * Applica il tema e lo tiene aggiornato: cambio del tema di sistema e modifiche fatte da un'altra
+ * finestra. Va chiamata una volta all'avvio; restituisce la funzione per smettere di ascoltare.
+ */
+export function startTheme(syncTitleBar: boolean): () => void {
+  applyTheme(loadTheme(), syncTitleBar)
+  const query = darkQuery()
+  const reapply = () => applyTheme(loadTheme(), syncTitleBar)
+  const onStorage = (e: StorageEvent) => e.key === THEME_STORAGE_KEY && reapply()
+  query?.addEventListener?.('change', reapply)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    query?.removeEventListener?.('change', reapply)
+    window.removeEventListener('storage', onStorage)
+  }
+}
