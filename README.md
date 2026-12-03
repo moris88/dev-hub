@@ -52,7 +52,7 @@ Requisiti: Node ≥ 24, pnpm 11.
 
 Il workflow `.github/workflows/release.yml` parte quando **pubblichi una release** su GitHub: usa il tag (es. `v0.2.0`)
 come versione, esegue typecheck/lint/test, compila l'installer NSIS per Windows e allega alla release
-`Dev-Hub-Setup-<versione>.exe` (+ `.blockmap` e `latest.yml`). Si può rilanciare a mano da *Actions → Release → Run workflow*
+`Dev-Hub-Setup-<versione>.exe` (+ `.blockmap` e `latest.yml`). Si può rilanciare a mano da _Actions → Release → Run workflow_
 indicando il tag.
 
 L'app installata si aggiorna da sola leggendo `latest.yml` dall'ultima release (repo `moris88/dev-hub`, da tenere **pubblico**,
