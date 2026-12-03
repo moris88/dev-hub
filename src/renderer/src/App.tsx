@@ -2,6 +2,7 @@ import type { AppState } from '@shared/ipc'
 import { formatClock, isRunning } from '@shared/time'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
+  BookOpen,
   CalendarDays,
   FolderKanban,
   LayoutDashboard,
@@ -12,16 +13,20 @@ import {
   Square,
   StickyNote,
   Trash2,
+  Wrench,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { btnPrimary, btnSecondary, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
 import { Dashboard } from './modules/dashboard/Dashboard'
+import { DocsView } from './modules/docs/DocsView'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { SettingsView } from './modules/settings/SettingsView'
+import { ToolsView } from './modules/tools/ToolsView'
 import { TrashView, useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
@@ -42,6 +47,8 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
+  { id: 'tools', label: 'Strumenti', icon: Wrench },
+  { id: 'docs', label: 'Documenti', icon: BookOpen },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
 ]
@@ -135,7 +142,10 @@ function Shell({ dataDir }: { dataDir: string }) {
         className="flex w-52 shrink-0 flex-col border-slate-800 border-r bg-slate-950"
       >
         <div className="drag-region h-10 shrink-0" />
-        <div className="px-4 pb-2 font-semibold text-slate-100">Dev Hub</div>
+        <div className="flex items-center gap-2.5 px-4 pb-2 font-semibold text-slate-100">
+          <img src={appIcon} alt="" width={28} height={28} className="shrink-0" />
+          Dev Hub
+        </div>
         <div className="mx-2 mb-3 flex gap-1.5">
           <button
             type="button"
@@ -190,6 +200,10 @@ function Shell({ dataDir }: { dataDir: string }) {
             <PlannerView />
           ) : view === 'notes' ? (
             <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
+          ) : view === 'tools' ? (
+            <ToolsView />
+          ) : view === 'docs' ? (
+            <DocsView />
           ) : view === 'trash' ? (
             <TrashView />
           ) : (

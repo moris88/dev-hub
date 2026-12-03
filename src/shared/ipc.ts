@@ -8,8 +8,11 @@ import type {
   EstimateResult,
   Note,
   Priority,
+  Project,
   PublicSettings,
   SettingsPatch,
+  Sprint,
+  Task,
   WeekPlannerData,
 } from './types'
 
@@ -48,6 +51,8 @@ export const IPC = {
     removeTask: 'attachments:remove-task',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  docs: { list: 'docs:list' },
+  colorPicker: { pick: 'colorpicker:pick', shot: 'colorpicker:shot', done: 'colorpicker:done' },
   sticky: {
     open: 'sticky:open',
     toggleCollapse: 'sticky:toggle-collapse',
@@ -69,6 +74,12 @@ export const IPC = {
     convertNote: 'events:convert-note',
   },
 } as const
+
+/** File Markdown della cartella docs. */
+export interface DocFile {
+  name: string
+  content: string
+}
 
 export interface AppState {
   /** Cartella dati scelta dall'utente; null al primo avvio. */
@@ -205,6 +216,17 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  docs: {
+    list(): Promise<DocFile[]>
+  }
+  colorPicker: {
+    /** Contagocce a tutto schermo: colore `#rrggbb` scelto, o null se annullato. */
+    pick(): Promise<string | null>
+    /** Solo per la finestra overlay: istantanea del suo schermo. */
+    shot(): Promise<string | null>
+    /** Solo per la finestra overlay: comunica il colore scelto (null = annullato). */
+    done(hex: string | null): Promise<void>
   }
   sticky: {
     open(id: string): Promise<void>

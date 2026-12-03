@@ -26,7 +26,16 @@ export const plannerDataAtom = atom<PlannerData>({
   retrospectiveAlertWeek: '',
 })
 
-export type View = 'dashboard' | 'estimates' | 'work' | 'planner' | 'notes' | 'settings' | 'trash'
+export type View =
+  | 'dashboard'
+  | 'estimates'
+  | 'work'
+  | 'planner'
+  | 'notes'
+  | 'tools'
+  | 'docs'
+  | 'settings'
+  | 'trash'
 export const viewAtom = atom<View>('dashboard')
 
 /** Quando impostato, la vista "work" apre quel task. */

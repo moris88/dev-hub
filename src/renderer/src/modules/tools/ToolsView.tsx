@@ -1,0 +1,879 @@
+import {
+  AWS_CRON_FIELDS,
+  base64Decode,
+  base64Encode,
+  CASES,
+  convertCase,
+  dateToTimestamp,
+  decodeJwt,
+  describeAwsSchedule,
+  digestHex,
+  generatePassword,
+  jsonTransform,
+  lineDiff,
+  nextAwsRuns,
+  parseAwsSchedule,
+  parseColor,
+  parseQuery,
+  regexMatches,
+  timestampToDate,
+  urlDecode,
+} from '@shared/devtools'
+import {
+  Binary,
+  Braces,
+  CalendarClock,
+  Clock,
+  Copy,
+  Diff,
+  Fingerprint,
+  Hash,
+  KeyRound,
+  Link2,
+  Palette,
+  Pipette,
+  Regex,
+  Type,
+} from 'lucide-react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+
+const mono = `${field} font-mono`
+
+function CopyButton({ text, label = 'Copia' }: { text: string; label?: string }) {
+  const toast = useToast()
+  return (
+    <button
+      type="button"
+      className={btnSecondary}
+      disabled={!text}
+      onClick={() =>
+        void navigator.clipboard
+          .writeText(text)
+          .then(() => toast('success', 'Copiato negli appunti.'))
+          .catch(() => toast('error', 'Copia non riuscita.'))
+      }
+    >
+      <Copy size={14} /> {label}
+    </button>
+  )
+}
+
+function Area({
+  label,
+  value,
+  onChange,
+  readOnly = false,
+  rows = 9,
+  placeholder,
+}: {
+  label: string
+  value: string
+  onChange?: (v: string) => void
+  readOnly?: boolean
+  rows?: number
+  placeholder?: string
+}) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="font-medium text-slate-400 text-xs">{label}</span>
+        {readOnly && <CopyButton text={value} />}
+      </div>
+      <textarea
+        aria-label={label}
+        className={`${mono} resize-y`}
+        rows={rows}
+        value={value}
+        readOnly={readOnly}
+        placeholder={placeholder}
+        onChange={(e) => onChange?.(e.target.value)}
+        spellCheck={false}
+      />
+    </div>
+  )
+}
+
+const ErrorBox = ({ message }: { message: string }) => (
+  <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">
+    {message}
+  </p>
+)
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T
+  options: { id: T; label: string }[]
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`border px-3 py-1.5 text-sm ${value === o.id ? 'border-emerald-400 bg-emerald-400/10 text-emerald-200' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ───────────── Strumenti ───────────── */
+
+function JsonTool() {
+  const [text, setText] = useState('')
+  const [mode, setMode] = useState<'format' | 'minify' | 'sort'>('format')
+  const out = useMemo(() => (text.trim() ? jsonTransform(text, mode) : null), [text, mode])
+  return (
+    <div className="space-y-3">
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'format', label: 'Formatta' },
+          { id: 'minify', label: 'Minifica' },
+          { id: 'sort', label: 'Ordina chiavi' },
+        ]}
+      />
+      <Area label="JSON" value={text} onChange={setText} placeholder='{"nome": "Dev Hub", "versione": 1}' />
+      {out && !out.ok && <ErrorBox message={`JSON non valido: ${out.error}`} />}
+      {out?.ok && <Area label="Risultato" value={out.value} readOnly />}
+    </div>
+  )
+}
+
+function Base64Tool() {
+  const [text, setText] = useState('')
+  const [mode, setMode] = useState<'encode' | 'decode'>('encode')
+  const [urlSafe, setUrlSafe] = useState(false)
+  const out = useMemo(() => {
+    if (!text) return null
+    return mode === 'encode'
+      ? ({ ok: true, value: base64Encode(text, urlSafe) } as const)
+      : base64Decode(text)
+  }, [text, mode, urlSafe])
+  return (
+    <div className="space-y-3">
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'encode', label: 'Codifica' },
+          { id: 'decode', label: 'Decodifica' },
+        ]}
+      />
+      {mode === 'encode' && (
+        <label className="flex items-center gap-2 text-slate-300 text-sm">
+          <input type="checkbox" checked={urlSafe} onChange={(e) => setUrlSafe(e.target.checked)} />
+          Variante URL-safe (senza padding)
+        </label>
+      )}
+      <Area label="Testo" value={text} onChange={setText} placeholder="Scrivi o incolla qui…" />
+      {out && !out.ok && <ErrorBox message={out.error} />}
+      {out?.ok && <Area label="Risultato" value={out.value} readOnly />}
+    </div>
+  )
+}
+
+function UrlTool() {
+  const [text, setText] = useState('')
+  const [mode, setMode] = useState<'encode' | 'decode' | 'query'>('encode')
+  const out = useMemo(() => {
+    if (!text) return null
+    if (mode === 'encode') return { ok: true, value: encodeURIComponent(text) } as const
+    if (mode === 'decode') return urlDecode(text)
+    return null
+  }, [text, mode])
+  const query = useMemo(() => (mode === 'query' && text ? parseQuery(text) : null), [mode, text])
+  return (
+    <div className="space-y-3">
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'encode', label: 'Codifica' },
+          { id: 'decode', label: 'Decodifica' },
+          { id: 'query', label: 'Parametri query' },
+        ]}
+      />
+      <Area
+        label={mode === 'query' ? 'URL' : 'Testo'}
+        value={text}
+        onChange={setText}
+        rows={5}
+        placeholder={
+          mode === 'query' ? 'https://esempio.it/api?id=42&filtro=attivi' : 'Scrivi o incolla qui…'
+        }
+      />
+      {out && !out.ok && <ErrorBox message={out.error} />}
+      {out?.ok && <Area label="Risultato" value={out.value} readOnly rows={5} />}
+      {query && !query.ok && <ErrorBox message="URL non valido." />}
+      {query?.ok && (
+        <table className="w-full border border-slate-800 text-sm">
+          <tbody>
+            {query.value.length === 0 && (
+              <tr>
+                <td className="p-2 text-slate-500">Nessun parametro.</td>
+              </tr>
+            )}
+            {query.value.map((p, i) => (
+              <tr key={`${p.key}-${i}`} className="border-slate-800 border-t">
+                <td className="p-2 font-mono text-emerald-300">{p.key}</td>
+                <td className="p-2 font-mono">{p.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+function JwtTool() {
+  const [token, setToken] = useState('')
+  const out = useMemo(() => (token.trim() ? decodeJwt(token) : null), [token])
+  return (
+    <div className="space-y-3">
+      <Area
+        label="Token JWT"
+        value={token}
+        onChange={setToken}
+        rows={5}
+        placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…"
+      />
+      <p className="text-slate-500 text-xs">Decodifica locale: la firma non viene verificata.</p>
+      {out && !out.ok && <ErrorBox message={out.error} />}
+      {out?.ok && (
+        <>
+          <Area label="Header" value={JSON.stringify(out.value.header, null, 2)} readOnly rows={4} />
+          <Area label="Payload" value={JSON.stringify(out.value.payload, null, 2)} readOnly rows={8} />
+          {out.value.dates.length > 0 && (
+            <ul className="space-y-1 text-sm">
+              {out.value.dates.map((d) => (
+                <li key={d.claim}>
+                  <span className="font-mono text-emerald-300">{d.claim}</span> · {d.iso}
+                  {d.expired !== undefined && (
+                    <span className={d.expired ? 'ml-2 text-red-300' : 'ml-2 text-emerald-300'}>
+                      {d.expired ? 'scaduto' : 'valido'}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function TimestampTool() {
+  const [epoch, setEpoch] = useState(() => String(Math.floor(Date.now() / 1000)))
+  const [date, setDate] = useState(() => new Date().toISOString())
+  const fromEpoch = useMemo(() => timestampToDate(epoch), [epoch])
+  const fromDate = useMemo(() => dateToTimestamp(date), [date])
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3">
+        <h3 className="font-medium text-sm">Timestamp → data</h3>
+        <input
+          className={mono}
+          aria-label="Timestamp"
+          value={epoch}
+          onChange={(e) => setEpoch(e.target.value)}
+          placeholder="es. 1796254933 (secondi) o 1796254933000 (millisecondi)"
+        />
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => setEpoch(String(Math.floor(Date.now() / 1000)))}
+        >
+          <Clock size={14} /> Adesso
+        </button>
+        {fromEpoch.ok ? (
+          <ul className="space-y-1 text-sm">
+            <li>
+              ISO (UTC): <span className="font-mono">{fromEpoch.value.iso}</span>
+            </li>
+            <li>
+              Locale: <span className="font-mono">{fromEpoch.value.local}</span>
+            </li>
+            <li className="text-slate-500 text-xs">
+              Interpretato come {fromEpoch.value.unit === 's' ? 'secondi' : 'millisecondi'}.
+            </li>
+          </ul>
+        ) : (
+          epoch.trim() && <ErrorBox message={fromEpoch.error} />
+        )}
+      </div>
+      <div className="space-y-3">
+        <h3 className="font-medium text-sm">Data → timestamp</h3>
+        <input
+          className={mono}
+          aria-label="Data"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          placeholder="es. 2026-12-03T10:30:00Z oppure 2026-12-03 10:30"
+        />
+        {fromDate.ok ? (
+          <ul className="space-y-1 text-sm">
+            <li>
+              Secondi: <span className="font-mono">{fromDate.value.seconds}</span>
+            </li>
+            <li>
+              Millisecondi: <span className="font-mono">{fromDate.value.milliseconds}</span>
+            </li>
+          </ul>
+        ) : (
+          date.trim() && <ErrorBox message={fromDate.error} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function UuidTool() {
+  const [count, setCount] = useState(5)
+  const [uuids, setUuids] = useState<string[]>(() => [crypto.randomUUID()])
+  const [length, setLength] = useState(20)
+  const [sets, setSets] = useState({ lower: true, upper: true, digits: true, symbols: false })
+  const [password, setPassword] = useState('')
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3">
+        <h3 className="font-medium text-sm">UUID v4</h3>
+        <div className="flex items-center gap-2">
+          <input
+            type="number"
+            min={1}
+            max={50}
+            className={`${field} max-w-24`}
+            aria-label="Quanti UUID"
+            placeholder="es. 5"
+            value={count}
+            onChange={(e) => setCount(Math.min(50, Math.max(1, Number(e.target.value) || 1)))}
+          />
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => setUuids(Array.from({ length: count }, () => crypto.randomUUID()))}
+          >
+            Genera
+          </button>
+        </div>
+        <Area label="UUID" value={uuids.join('\n')} readOnly rows={Math.min(10, uuids.length + 1)} />
+      </div>
+      <div className="space-y-3">
+        <h3 className="font-medium text-sm">Password casuale</h3>
+        <input
+          type="number"
+          min={4}
+          max={128}
+          className={`${field} max-w-24`}
+          aria-label="Lunghezza password"
+          placeholder="es. 20"
+          value={length}
+          onChange={(e) => setLength(Math.min(128, Math.max(4, Number(e.target.value) || 4)))}
+        />
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-300 text-sm">
+          {(
+            [
+              ['lower', 'minuscole'],
+              ['upper', 'MAIUSCOLE'],
+              ['digits', 'numeri'],
+              ['symbols', 'simboli'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={sets[key]}
+                onChange={(e) => setSets({ ...sets, [key]: e.target.checked })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => setPassword(generatePassword(length, sets))}
+        >
+          <KeyRound size={14} /> Genera password
+        </button>
+        <Area label="Password" value={password} readOnly rows={2} />
+      </div>
+    </div>
+  )
+}
+
+const HASHES = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'] as const
+
+function HashTool() {
+  const [text, setText] = useState('')
+  const [hashes, setHashes] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let cancelled = false
+    void Promise.all(HASHES.map(async (a) => [a, await digestHex(text, a)] as const)).then((pairs) => {
+      if (!cancelled) setHashes(Object.fromEntries(pairs))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [text])
+  return (
+    <div className="space-y-3">
+      <Area label="Testo" value={text} onChange={setText} rows={5} placeholder="Scrivi o incolla qui…" />
+      <div className="space-y-2">
+        {HASHES.map((a) => (
+          <div key={a}>
+            <div className="mb-1 flex items-center justify-between">
+              <span className="font-medium text-slate-400 text-xs">{a}</span>
+              <CopyButton text={hashes[a] ?? ''} />
+            </div>
+            <p className="break-all border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs">
+              {hashes[a] ?? '…'}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function RegexTool() {
+  const [pattern, setPattern] = useState('')
+  const [flags, setFlags] = useState('g')
+  const [text, setText] = useState('')
+  const out = useMemo(() => regexMatches(pattern, flags, text), [pattern, flags, text])
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+        <input
+          className={mono}
+          aria-label="Espressione regolare"
+          placeholder="es. (\d{4})-(\d{2})-(\d{2})"
+          value={pattern}
+          onChange={(e) => setPattern(e.target.value)}
+        />
+        <input
+          className={mono}
+          aria-label="Flag"
+          placeholder="es. gi"
+          value={flags}
+          onChange={(e) => setFlags(e.target.value.replace(/[^dgimsuvy]/g, ''))}
+        />
+      </div>
+      <Area
+        label="Testo da analizzare"
+        value={text}
+        onChange={setText}
+        rows={7}
+        placeholder="Incolla il testo…"
+      />
+      {!out.ok && <ErrorBox message={out.error} />}
+      {out.ok && pattern && (
+        <div className="space-y-2">
+          <p className="text-slate-400 text-sm">
+            {out.value.length} {out.value.length === 1 ? 'corrispondenza' : 'corrispondenze'}
+          </p>
+          <ul className="max-h-72 space-y-1 overflow-y-auto">
+            {out.value.map((m, i) => (
+              <li key={`${m.index}-${i}`} className="border border-slate-800 px-3 py-1.5 font-mono text-xs">
+                <span className="text-slate-500">@{m.index}</span>{' '}
+                <span className="text-emerald-300">{m.text}</span>
+                {m.groups.length > 0 && (
+                  <span className="ml-2 text-slate-400">
+                    {m.groups.map((g, gi) => `$${gi + 1}=${g}`).join(' · ')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ColorTool() {
+  const toast = useToast()
+  const [input, setInput] = useState('#10b981')
+  const [recent, setRecent] = useState<string[]>([])
+  const [pickError, setPickError] = useState('')
+  const color = useMemo(() => parseColor(input), [input])
+  /** Contagocce a tutto schermo: il HEX scelto va nel campo e negli appunti. Esc o clic destro annullano. */
+  const pickFromScreen = async () => {
+    setPickError('')
+    try {
+      const hex = await window.desktop.colorPicker.pick()
+      if (!hex) return // annullato
+      setInput(hex)
+      setRecent((list) => [hex, ...list.filter((c) => c !== hex)].slice(0, 12))
+      await navigator.clipboard.writeText(hex).catch(() => undefined)
+      toast('success', `Colore ${hex} prelevato e copiato negli appunti.`)
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : String(e)
+      // Il preload non aggiornato (app non riavviata dopo l'aggiornamento) e gli errori del main hanno cause diverse.
+      const detail = /reading 'pick'|colorPicker/.test(raw)
+        ? "riavvia l'app per attivare il nuovo contagocce."
+        : raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+      setPickError(`Prelievo del colore non riuscito: ${detail}`)
+    }
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={btnSecondary} onClick={() => void pickFromScreen()}>
+          <Pipette size={14} /> Preleva dallo schermo
+        </button>
+        {recent.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Colori prelevati">
+            {recent.map((c) => (
+              <button
+                key={c}
+                type="button"
+                title={c}
+                aria-label={`Usa ${c}`}
+                onClick={() => setInput(c)}
+                className="h-6 w-6 border border-slate-600"
+                style={{ background: c }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      {pickError && <ErrorBox message={pickError} />}
+      <div className="flex items-center gap-3">
+        <input
+          className={`${mono} max-w-sm`}
+          aria-label="Colore"
+          placeholder="es. #10b981, rgb(16, 185, 129) o hsl(160, 84%, 39%)"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+        />
+        <input
+          type="color"
+          aria-label="Selettore colore"
+          className="h-10 w-12 border border-slate-700 bg-transparent"
+          value={color.ok ? color.value.hex : '#000000'}
+          onChange={(e) => setInput(e.target.value)}
+        />
+      </div>
+      {!color.ok && input.trim() && <ErrorBox message={color.error} />}
+      {color.ok && (
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="h-20 w-32 border border-slate-700" style={{ background: color.value.hex }} />
+          <ul className="space-y-1.5">
+            {[color.value.hex, color.value.rgb, color.value.hsl].map((v) => (
+              <li key={v} className="flex items-center gap-2">
+                <span className="w-52 font-mono text-sm">{v}</span>
+                <CopyButton text={v} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CaseTool() {
+  const [text, setText] = useState('')
+  const [style, setStyle] = useState<keyof typeof CASES>('camelCase')
+  const out = useMemo(() => convertCase(text, style), [text, style])
+  return (
+    <div className="space-y-3">
+      <Segmented
+        value={style}
+        onChange={setStyle}
+        options={(Object.keys(CASES) as (keyof typeof CASES)[]).map((id) => ({ id, label: id }))}
+      />
+      <Area label="Testo" value={text} onChange={setText} rows={5} placeholder="es. nome utente completo" />
+      <Area label="Risultato" value={out} readOnly rows={5} />
+    </div>
+  )
+}
+
+function DiffTool() {
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const lines = useMemo(() => (a || b ? lineDiff(a, b) : []), [a, b])
+  const changes = lines.filter((l) => l.type !== 'same').length
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Area label="Testo originale" value={a} onChange={setA} rows={8} placeholder="Versione precedente…" />
+        <Area label="Testo modificato" value={b} onChange={setB} rows={8} placeholder="Versione nuova…" />
+      </div>
+      {lines.length > 0 && (
+        <>
+          <p className="text-slate-400 text-sm">
+            {changes === 0 ? 'I due testi sono identici.' : `${changes} righe diverse.`}
+          </p>
+          <pre className="max-h-96 overflow-auto border border-slate-800 bg-slate-950 p-3 font-mono text-xs">
+            {lines.map((l, i) => (
+              <div
+                key={`${i}-${l.type}`}
+                className={
+                  l.type === 'add'
+                    ? 'bg-emerald-950/60 text-emerald-200'
+                    : l.type === 'del'
+                      ? 'bg-red-950/60 text-red-200'
+                      : 'text-slate-400'
+                }
+              >
+                {l.type === 'add' ? '+ ' : l.type === 'del' ? '− ' : '  '}
+                {l.text}
+              </div>
+            ))}
+          </pre>
+        </>
+      )}
+    </div>
+  )
+}
+
+const AWS_PRESETS = [
+  ['Ogni 5 minuti', 'rate(5 minutes)'],
+  ['Ogni ora', 'rate(1 hour)'],
+  ['Ogni giorno alle 08:00 UTC', 'cron(0 8 * * ? *)'],
+  ['Lun-Ven alle 07:30 UTC', 'cron(30 7 ? * MON-FRI *)'],
+  ['Primo del mese alle 00:00', 'cron(0 0 1 * ? *)'],
+  ['Ultimo giorno del mese', 'cron(0 12 L * ? *)'],
+  ['Primo lunedì del mese', 'cron(0 9 ? * 2#1 *)'],
+  ['Ogni 15 minuti in orario di lavoro', 'cron(0/15 8-17 ? * MON-FRI *)'],
+] as const
+
+function AwsScheduleTool() {
+  const [expr, setExpr] = useState('cron(0 8 * * ? *)')
+  const schedule = useMemo(() => parseAwsSchedule(expr), [expr])
+  const info = useMemo(() => (schedule.ok ? describeAwsSchedule(schedule.value) : null), [schedule])
+  const runs = useMemo(() => (schedule.ok ? nextAwsRuns(schedule.value, new Date(), 10) : []), [schedule])
+  const fields = schedule.ok && schedule.value.kind === 'cron' ? schedule.value.fields : null
+  const setField = (index: number, value: string) => {
+    const next = [...(fields ?? ['0', '8', '*', '*', '?', '*'])]
+    next[index] = value.trim() || '*'
+    setExpr(`cron(${next.join(' ')})`)
+  }
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-1.5">
+        {AWS_PRESETS.map(([label, value]) => (
+          <button
+            key={value}
+            type="button"
+            className="border border-slate-700 px-2.5 py-1 text-slate-300 text-xs hover:border-emerald-400"
+            onClick={() => setExpr(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          className={mono}
+          aria-label="Espressione AWS"
+          placeholder="es. cron(0 8 * * ? *), rate(5 minutes) o at(2026-12-31T23:00:00)"
+          value={expr}
+          onChange={(e) => setExpr(e.target.value)}
+          spellCheck={false}
+        />
+        <CopyButton text={expr} />
+      </div>
+      {fields && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+          {AWS_CRON_FIELDS.map((label, i) => (
+            <label key={label} className="block font-medium text-slate-400 text-xs">
+              {label}
+              <input
+                className={`${mono} mt-1`}
+                aria-label={label}
+                placeholder={['0', '8', '*', '*', '?', '*'][i]}
+                value={fields[i]}
+                onChange={(e) => setField(i, e.target.value)}
+                spellCheck={false}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      {!schedule.ok && expr.trim() && <ErrorBox message={schedule.error} />}
+      {info && (
+        <div className="space-y-2">
+          <p className="border-emerald-400 border-l-2 bg-emerald-950/20 px-3 py-2 text-sm">{info.summary}</p>
+          {info.details.length > 0 && (
+            <ul className="space-y-0.5 text-slate-400 text-xs">
+              {info.details.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-slate-500 text-xs">
+            AWS interpreta sempre gli orari in UTC: sotto trovi anche l'ora locale del tuo computer.
+            {schedule.ok &&
+              schedule.value.kind === 'rate' &&
+              ' Per rate() le prossime esecuzioni partono da adesso: in AWS contano dalla creazione della regola.'}
+          </p>
+        </div>
+      )}
+      {runs.length > 0 && (
+        <table className="w-full border border-slate-800 text-sm">
+          <thead className="text-left text-slate-400 text-xs">
+            <tr>
+              <th className="p-2">#</th>
+              <th className="p-2">UTC</th>
+              <th className="p-2">Ora locale</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((run, i) => (
+              <tr key={run.toISOString()} className="border-slate-800 border-t font-mono text-xs">
+                <td className="p-2 text-slate-500">{i + 1}</td>
+                <td className="p-2">{run.toISOString().replace('T', ' ').slice(0, 16)}</td>
+                <td className="p-2">
+                  {run.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {info && runs.length === 0 && schedule.ok && (
+        <p className="text-slate-500 text-sm">Nessuna esecuzione futura per questa schedulazione.</p>
+      )}
+    </div>
+  )
+}
+
+const TOOLS: { id: string; label: string; icon: typeof Braces; text: string; render: () => ReactNode }[] = [
+  {
+    id: 'json',
+    label: 'JSON',
+    icon: Braces,
+    text: 'Formatta, minifica, ordina le chiavi e valida.',
+    render: () => <JsonTool />,
+  },
+  {
+    id: 'base64',
+    label: 'Base64',
+    icon: Binary,
+    text: 'Codifica e decodifica testo UTF-8.',
+    render: () => <Base64Tool />,
+  },
+  {
+    id: 'url',
+    label: 'URL',
+    icon: Link2,
+    text: 'Codifica, decodifica ed elenca i parametri di una query.',
+    render: () => <UrlTool />,
+  },
+  {
+    id: 'jwt',
+    label: 'JWT',
+    icon: Fingerprint,
+    text: 'Legge header, payload e scadenza di un token.',
+    render: () => <JwtTool />,
+  },
+  {
+    id: 'time',
+    label: 'Timestamp',
+    icon: Clock,
+    text: 'Converte tra timestamp Unix e date.',
+    render: () => <TimestampTool />,
+  },
+  {
+    id: 'uuid',
+    label: 'UUID e password',
+    icon: KeyRound,
+    text: 'Genera UUID v4 e password casuali.',
+    render: () => <UuidTool />,
+  },
+  {
+    id: 'hash',
+    label: 'Hash',
+    icon: Hash,
+    text: 'SHA-1, SHA-256, SHA-384 e SHA-512 di un testo.',
+    render: () => <HashTool />,
+  },
+  {
+    id: 'aws',
+    label: 'Schedulazione AWS',
+    icon: CalendarClock,
+    text: 'Prova le espressioni cron, rate e at di EventBridge: spiegazione e prossime esecuzioni.',
+    render: () => <AwsScheduleTool />,
+  },
+  {
+    id: 'regex',
+    label: 'Regex',
+    icon: Regex,
+    text: 'Prova un’espressione regolare con gruppi e posizioni.',
+    render: () => <RegexTool />,
+  },
+  {
+    id: 'color',
+    label: 'Colori',
+    icon: Palette,
+    text: 'Converte tra HEX, RGB e HSL.',
+    render: () => <ColorTool />,
+  },
+  {
+    id: 'case',
+    label: 'Maiuscole/stili',
+    icon: Type,
+    text: 'camelCase, snake_case, kebab-case e altri.',
+    render: () => <CaseTool />,
+  },
+  {
+    id: 'diff',
+    label: 'Confronto testi',
+    icon: Diff,
+    text: 'Differenze riga per riga tra due testi.',
+    render: () => <DiffTool />,
+  },
+]
+
+/** Strumenti per sviluppatori: tutto avviene in locale, nessun dato lascia il computer. */
+export function ToolsView() {
+  const [active, setActive] = useState(TOOLS[0]?.id ?? 'json')
+  const tool = TOOLS.find((t) => t.id === active) ?? TOOLS[0]
+  return (
+    <div className="flex h-full min-h-0">
+      <nav
+        aria-label="Strumenti"
+        className="w-52 shrink-0 overflow-y-auto border-slate-800 border-r bg-[#0c1319] py-2"
+      >
+        {TOOLS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={active === id ? 'page' : undefined}
+            onClick={() => setActive(id)}
+            className={`flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm ${active === id ? 'bg-slate-900 text-white' : 'text-slate-400 hover:bg-slate-900/60 hover:text-white'}`}
+          >
+            <Icon size={16} /> {label}
+          </button>
+        ))}
+      </nav>
+      <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+        {tool && (
+          <div className="max-w-4xl space-y-5" key={tool.id}>
+            <PageHeader
+              title={tool.label}
+              text={`${tool.text} Elaborazione locale: nessun dato viene inviato.`}
+            />
+            {tool.render()}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

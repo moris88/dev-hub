@@ -64,6 +64,12 @@
       "build/icon.ico",
       "build/icon.png"
     ],
+    "extraResources": [
+      {
+        "from": "docs",
+        "to": "docs"
+      }
+    ],
     "win": {
       "target": [
         "nsis"
@@ -75,7 +81,10 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico"
+      "uninstallerIcon": "build/icon.ico",
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Dev Hub"
     },
     "publish": [
       {

@@ -1,4 +1,4 @@
-import { app, type BrowserWindow, Notification, shell } from 'electron'
+import { type BrowserWindow, Notification, shell } from 'electron'
 import { getStorage, hasStorage } from './app-config'
 
 /** Chiavi già notificate in questa esecuzione (una notifica per scadenza/call). */
@@ -103,8 +103,6 @@ export async function checkReminders(): Promise<void> {
 
 export function startReminders(showMainWindow: () => BrowserWindow): void {
   showMain = showMainWindow
-  // Necessario perché Windows mostri le notifiche con il nome dell'app.
-  app.setAppUserModelId('com.devhub.app')
   if (timer) clearInterval(timer)
   timer = setInterval(() => void checkReminders().catch(() => undefined), CHECK_EVERY_MS)
   void checkReminders().catch(() => undefined)

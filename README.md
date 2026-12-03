@@ -6,13 +6,15 @@ e note adesive. Electron + React 19 + Tailwind v4 + TypeScript. Solo API Anthrop
 ## Moduli
 
 - **Dashboard**: KPI, task per settimana, ore tracciate, stimato vs reale, burndown dello sprint, distribuzioni per stato/priorità/scadenza/progetto.
-- **Stime AI**: genera stime, task e sprint (anteprima modificabile), li affina con un prompt e li applica a un progetto.
-- **Progetti e task**: progetti (priorità P1/P2/P3), sprint, task, sottotask, commenti, allegati anche sulle note (carosello immagini a schermo intero), cestino.
+- **Stime AI**: genera stime, task e sprint (anteprima modificabile), li affina con un prompt e li applica a un progetto. Allegati .md/.pdf come contesto dei campi di testo, stima PDF precedente molto simile da cui l'AI parte e fa il merge delle ore, testing/buffer/richieste attivabili con una casella e percentuale di AI che riduce le ore di sviluppo.
+- **Documenti**: articoli per sviluppatori (commit convenzionali, SemVer, Agile, workflow GitHub, testing, tooling di qualità…) letti dai file `.md` della cartella `docs/`, con ricerca e anteprima.
+- **Strumenti**: utility per sviluppatori in locale: JSON, Base64, URL, JWT, timestamp, UUID/password, hash, schedulazioni AWS (cron/rate/at), regex, colori, stili maiuscole/minuscole, confronto testi.
+- **Progetti e task**: progetti (con tag; la priorità si assegna nel Calendario), sprint, task, sottotask, commenti, allegati anche sulle note (carosello immagini a schermo intero), cestino.
   Vista elenco e **Kanban**, **time tracking** (start/stop), **task ricorrenti**.
-- **Calendario**: planner settimanale (call, meet, ferie, budget ore per progetto). Più progetti P1/P2/P3 a settimana, con un massimo per priorità (Impostazioni → Calendario) e budget P1/P2 condiviso; storico delle settimane passate in sola lettura, settimane future pianificabili. I task aperti diventano blocchi
+- **Calendario**: planner settimanale (call, meet, ferie, budget ore per progetto). Scheda **Priorità progetti**: per ogni settimana scegli quali progetti (o task singoli, in P3) vanno in P1/P2/P3 e il budget di ore; un progetto non può stare in due priorità nella stessa settimana. Ferie, emergenze e meeting si inseriscono anche per settimane successive; storico delle settimane passate in sola lettura. I task aperti diventano blocchi
   (priorità: Ferie/Permessi > Obbligatori/Meeting > Emergenza > P1 > P2 > P3 > Altro), con avviso di overflow,
   **«Proponi la settimana con AI»**, retrospettiva con ore per slot e PDF dei task completati, export/import .ics.
-- **Note adesive**: note Markdown (con barra di formattazione) anche come post-it sul desktop; «In task» con riscrittura AI opzionale.
+- **Note adesive**: note Markdown (con barra di formattazione, allegati e scadenza con notifica) anche come post-it sul desktop; «In task» con riscrittura AI opzionale.
 
 ## Funzioni trasversali
 
@@ -28,7 +30,7 @@ Tutto in JSON nella cartella scelta al primo avvio:
 
 ```
 settings.json  projects.json  sprints.json  tasks.json  estimates.json
-notes/<id>.json   calendar/<lunedì>.json   attachments/<taskId>/…   backups/
+notes/<id>.json   calendar/<lunedì>.json   attachments/<id>/…   backups/
 ```
 
 La chiave Anthropic è in `settings.json` (in chiaro, scelta voluta): non lasciarla in cartelle sincronizzate o condivise.
@@ -50,7 +52,7 @@ Requisiti: Node ≥ 24, pnpm 11.
 
 Il workflow `.github/workflows/release.yml` parte quando **pubblichi una release** su GitHub: usa il tag (es. `v0.2.0`)
 come versione, esegue typecheck/lint/test, compila l'installer NSIS per Windows e allega alla release
-`Dev-Hub-Setup-<versione>.exe` (+ `.blockmap` e `latest.yml`). Si può rilanciare a mano da _Actions → Release → Run workflow_
+`Dev-Hub-Setup-<versione>.exe` (+ `.blockmap` e `latest.yml`). Si può rilanciare a mano da *Actions → Release → Run workflow*
 indicando il tag.
 
 L'app installata si aggiorna da sola leggendo `latest.yml` dall'ultima release (repo `moris88/dev-hub`, da tenere **pubblico**,

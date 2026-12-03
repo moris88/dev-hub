@@ -181,7 +181,10 @@ export function useWork() {
     [setEstimates],
   )
   const purgeEstimate = useCallback(
-    (id: string) => setEstimates((all) => all.filter((e) => e.id !== id)),
+    (id: string) => {
+      setEstimates((all) => all.filter((e) => e.id !== id))
+      void window.desktop.attachments.removeTask(id).catch(() => undefined) // file allegati della stima
+    },
     [setEstimates],
   )
 

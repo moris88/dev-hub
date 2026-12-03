@@ -449,3 +449,196 @@ describe('note con scadenza nel calendario', () => {
     expect(screen.getByRole('button', { name: `1 note in scadenza il ${iso}` })).toBeTruthy()
   })
 })
+
+describe('stime: nuovi campi', () => {
+  it('mostra caselle di inclusione, percentuale di AI, allegati e placeholder', async () => {
+    snap = snapshot
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^stime/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /nuova stima/i })[0] as HTMLElement)
+    })
+    expect(screen.getByRole('option', { name: 'Senior (−20%)' })).toBeTruthy()
+    const testing = screen.getByRole('checkbox', { name: /includi testing/i }) as HTMLInputElement
+    expect(testing.checked).toBe(true)
+    await act(async () => {
+      fireEvent.click(testing)
+    })
+    expect(testing.checked).toBe(false)
+    expect((screen.getAllByPlaceholderText('es. 15')[0] as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByRole('checkbox', { name: /includi buffer imprevisti/i })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: /includi richieste di modifica/i })).toBeTruthy()
+    expect(screen.getByText(/percentuale di ai nel progetto/i)).toBeTruthy()
+    expect(screen.getByText(/stima precedente molto simile/i)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /allega/i }).length).toBeGreaterThanOrEqual(3)
+    for (const textarea of document.querySelectorAll('textarea'))
+      expect((textarea as HTMLTextAreaElement).placeholder).not.toBe('')
+  })
+})
+
+describe('strumenti', () => {
+  it('la sezione Strumenti formatta un JSON', async () => {
+    snap = snapshot
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    for (const name of [
+      /^base64/i,
+      /^jwt/i,
+      /^timestamp/i,
+      /^uuid/i,
+      /^hash/i,
+      /^regex/i,
+      /^colori/i,
+      /^maiuscole/i,
+      /^confronto/i,
+      /^json/i,
+    ])
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }))
+      })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('JSON'), { target: { value: '{"a":1}' } })
+    })
+    expect((screen.getByLabelText('Risultato') as HTMLTextAreaElement).value).toBe('{\n  "a": 1\n}')
+  })
+})
+
+describe('strumenti: schedulazione AWS', () => {
+  it('spiega un cron e ne elenca le prossime esecuzioni', async () => {
+    snap = snapshot
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /schedulazione aws/i }))
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Espressione AWS'), {
+        target: { value: 'cron(30 7 ? * MON-FRI *)' },
+      })
+    })
+    expect(screen.getByText(/^Nei giorni della settimana.*alle 07:30 UTC/)).toBeTruthy()
+    expect(document.querySelectorAll('tbody tr').length).toBe(10)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Espressione AWS'), { target: { value: 'cron(0 8 * * * *)' } })
+    })
+    expect(screen.getByRole('alert').textContent).toMatch(/uno dei due deve essere/)
+  })
+})
+
+describe('strumenti: contagocce colori', () => {
+  it('preleva un colore dallo schermo e lo mette nel campo', async () => {
+    snap = snapshot
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    const written: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (t: string) => void written.push(t) },
+    })
+    ;(window as unknown as { desktop: { colorPicker: unknown } }).desktop.colorPicker = {
+      pick: async () => '#123456',
+    }
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^colori/i }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /preleva dallo schermo/i }))
+    })
+    expect((screen.getByLabelText('Colore') as HTMLInputElement).value).toBe('#123456')
+    expect(written).toEqual(['#123456'])
+    expect(screen.getByRole('button', { name: 'Usa #123456' })).toBeTruthy()
+  })
+})
+
+describe('sezione documenti', () => {
+  it("mostra l'elenco dei file md e l'anteprima", async () => {
+    snap = snapshot
+    const d = desktop() as unknown as { docs?: unknown }
+    d.docs = {
+      list: async () => [
+        { name: '01-a.md', content: '# Alfa\n\nTesto alfa' },
+        { name: '02-b.md', content: '# Beta\n\nTesto beta' },
+      ],
+    }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^documenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(screen.getByText('Testo alfa')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Beta/ }))
+    })
+    expect(screen.getByText('Testo beta')).toBeTruthy()
+  })
+})

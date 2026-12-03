@@ -63,6 +63,14 @@ const api: DesktopApi = {
     isCollapsed: () => invoke(IPC.sticky.isCollapsed),
     convertToTask: (id) => invoke(IPC.sticky.convertToTask, id),
   },
+  docs: {
+    list: () => invoke(IPC.docs.list),
+  },
+  colorPicker: {
+    pick: () => invoke(IPC.colorPicker.pick),
+    shot: () => invoke(IPC.colorPicker.shot),
+    done: (hex) => invoke(IPC.colorPicker.done, hex),
+  },
   updates: {
     check: () => invoke(IPC.updates.check),
   },

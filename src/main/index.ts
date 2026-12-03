@@ -8,7 +8,7 @@ import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager
 import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray } from './tray'
-import { createMainWindow } from './window'
+import { APP_USER_MODEL_ID, createMainWindow } from './window'
 
 // Una sola istanza: due processi non devono scrivere gli stessi file.
 const gotLock = app.requestSingleInstanceLock()
@@ -40,6 +40,8 @@ if (!gotLock) {
   })
 
   app.whenReady().then(async () => {
+    // Stesso id dell'appId di electron-builder: collegamento del menu Start, icona nella barra delle applicazioni e notifiche.
+    app.setAppUserModelId(APP_USER_MODEL_ID)
     // Spegnimento o riavvio di Windows: lì non si può chiedere conferma, quindi si esce direttamente.
     powerMonitor.on('shutdown', markSessionEnding)
 

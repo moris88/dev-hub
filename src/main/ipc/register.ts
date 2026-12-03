@@ -15,6 +15,8 @@ import {
   removeTaskAttachments,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
+import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
+import { listDocs } from '../services/docs'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
@@ -42,6 +44,10 @@ async function pickDirectory(event: Electron.IpcMainInvokeEvent, title: string):
 /** Collega i canali IPC ai servizi. Il main è l'unico punto di accesso al filesystem. */
 export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   // ───── App / cartella dati ─────
+  ipcMain.handle(IPC.docs.list, () => listDocs())
+  ipcMain.handle(IPC.colorPicker.pick, () => pickScreenColor())
+  ipcMain.handle(IPC.colorPicker.shot, (event) => overlayShot(event.sender.id))
+  ipcMain.handle(IPC.colorPicker.done, (event, hex: string | null) => overlayDone(event.sender.id, hex))
   ipcMain.handle(IPC.app.getState, () => appState())
   ipcMain.handle(IPC.app.pickDirectory, (event) =>
     pickDirectory(event, 'Scegli la cartella dei dati di Dev Hub'),

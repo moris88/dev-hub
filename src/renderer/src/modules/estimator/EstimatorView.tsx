@@ -1,7 +1,15 @@
 import { addDaysToKey, localDateKey, mondayKeyOf } from '@shared/dates'
 import { estimateToMarkdown, planFromEstimate } from '@shared/estimate'
 import { newId, newProject, nowIso } from '@shared/factories'
-import type { Estimate, EstimateInput, ExperienceLevel, Scope } from '@shared/types'
+import type {
+  Attachment,
+  Estimate,
+  EstimateFile,
+  EstimateFileField,
+  EstimateInput,
+  ExperienceLevel,
+  Scope,
+} from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   ArrowRight,
@@ -9,6 +17,7 @@ import {
   FileText,
   ListChecks,
   Loader2,
+  Paperclip,
   Plus,
   Sparkles,
   Trash2,
@@ -40,13 +49,102 @@ const DEFAULT_INPUT: EstimateInput = {
   scope: 'Frontend',
   projectType: 'new',
   experienceLevel: 'intermediate',
+  testingEnabled: true,
   testingPercentage: 15,
+  bufferEnabled: true,
   bufferPercentage: 20,
+  changeRequestEnabled: true,
   changeRequestPercentage: 10,
+  aiPercentage: 20,
   requirements: '',
   notes: '',
   existingContext: '',
   previousEstimates: '',
+  files: [],
+}
+
+const FILE_EXTENSIONS = /\.(md|markdown|txt|pdf)$/i
+const MAX_ESTIMATE_FILE_BYTES = 10 * 1024 * 1024
+
+/** Allegati (.md, .txt, .pdf) di un campo: il contenuto viene letto dall'AI al momento della stima. */
+function ContextFiles({
+  ownerId,
+  field,
+  files,
+  onAdd,
+  onRemove,
+  label = 'Allega .md o .pdf',
+}: {
+  ownerId: string
+  field: EstimateFileField
+  files: EstimateFile[]
+  onAdd: (added: EstimateFile[]) => void
+  onRemove: (file: EstimateFile) => void
+  label?: string
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState('')
+  const mine = files.filter((f) => f.field === field)
+  const upload = async (list: FileList | null) => {
+    setError('')
+    const added: EstimateFile[] = []
+    for (const file of [...(list ?? [])]) {
+      if (!FILE_EXTENSIONS.test(file.name)) {
+        setError(`«${file.name}»: sono ammessi solo file .md, .txt e .pdf.`)
+        continue
+      }
+      if (file.size > MAX_ESTIMATE_FILE_BYTES) {
+        setError(`«${file.name}» supera il limite di 10 MB.`)
+        continue
+      }
+      try {
+        const saved: Attachment = await window.desktop.attachments.addData(
+          ownerId,
+          file.name,
+          new Uint8Array(await file.arrayBuffer()),
+        )
+        added.push({ ...saved, field })
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Allegato non aggiunto.')
+      }
+    }
+    if (added.length) onAdd(added)
+    if (inputRef.current) inputRef.current.value = ''
+  }
+  return (
+    <div className="mt-1.5">
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        hidden
+        accept=".md,.markdown,.txt,.pdf"
+        aria-label={`${label} (${field})`}
+        onChange={(e) => void upload(e.target.files)}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={btnSecondary} onClick={() => inputRef.current?.click()}>
+          <Paperclip size={14} /> {label}
+        </button>
+        {mine.map((f) => (
+          <span
+            key={f.id}
+            className="inline-flex items-center gap-1 border border-slate-700 px-2 py-1 text-slate-300 text-xs"
+          >
+            {f.name}
+            <button type="button" aria-label={`Rimuovi ${f.name}`} onClick={() => onRemove(f)}>
+              <Trash2 size={12} />
+            </button>
+          </span>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 text-red-300 text-xs">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 export function EstimatorView() {
@@ -114,6 +212,26 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
   const [name, setName] = useState('')
   const [input, setInput] = useState<EstimateInput>(DEFAULT_INPUT)
   const [references, setReferences] = useState<string[]>([])
+  // Id della futura stima: gli allegati stanno già in attachments/<id>/ prima della generazione.
+  const [draftId] = useState(newId)
+  const files = input.files ?? []
+  const generated = useRef(false)
+  const filesRef = useRef<EstimateFile[]>([])
+  filesRef.current = files
+  useEffect(
+    () => () => {
+      // Se si esce senza generare la stima, i file caricati vengono eliminati.
+      if (!generated.current && filesRef.current.length)
+        void window.desktop.attachments.removeTask(draftId).catch(() => undefined)
+    },
+    [draftId],
+  )
+  const addFiles = (added: EstimateFile[]) =>
+    setInput((i) => ({ ...i, files: [...(i.files ?? []), ...added] }))
+  const removeFile = (file: EstimateFile) => {
+    setInput((i) => ({ ...i, files: (i.files ?? []).filter((f) => f.id !== file.id) }))
+    void window.desktop.attachments.remove(draftId, file.id).catch(() => undefined)
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = <K extends keyof EstimateInput>(k: K, v: EstimateInput[K]) =>
@@ -133,11 +251,12 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
         .filter((e) => references.includes(e.id))
         .map((e) => `### ${e.name}\n${estimateToMarkdown(e.name, e.result)}`)
         .join('\n\n')
-      const payload = { ...input, previousEstimates: refText }
+      const payload = { ...input, previousEstimates: refText, sourceId: draftId }
       const { result, model } = await window.desktop.ai.estimate(payload)
       const at = nowIso()
+      generated.current = true
       const estimate: Estimate = {
-        id: newId(),
+        id: draftId,
         name:
           name.trim() ||
           `${input.techStack.split(',')[0]?.trim() || 'Stima'} · ${new Date().toLocaleDateString('it-IT')}`,
@@ -213,7 +332,7 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
           >
             <option value="beginner">Junior (+20%)</option>
             <option value="intermediate">Intermedio</option>
-            <option value="experienced">Senior (−10%)</option>
+            <option value="experienced">Senior (−20%)</option>
           </select>
         </Label>
       </div>
@@ -225,6 +344,14 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
             rows={3}
             value={input.existingContext}
             onChange={(e) => set('existingContext', e.target.value)}
+            placeholder="es. Widget React 18 + Vite embeddato in Zoho Desk; API REST interne; autenticazione OAuth già presente…"
+          />
+          <ContextFiles
+            ownerId={draftId}
+            field="existingContext"
+            files={files}
+            onAdd={addFiles}
+            onRemove={removeFile}
           />
         </Label>
       )}
@@ -236,6 +363,13 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
           onChange={(e) => set('requirements', e.target.value)}
           placeholder="Descrivi cosa va realizzato, le integrazioni, i vincoli…"
         />
+        <ContextFiles
+          ownerId={draftId}
+          field="requirements"
+          files={files}
+          onAdd={addFiles}
+          onRemove={removeFile}
+        />
       </Label>
       <Label text="Note aggiuntive">
         <textarea
@@ -243,28 +377,69 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
           rows={2}
           value={input.notes}
           onChange={(e) => set('notes', e.target.value)}
+          placeholder="es. Consegna entro fine mese, design già approvato, nessun backend da sviluppare…"
         />
+        <ContextFiles ownerId={draftId} field="notes" files={files} onAdd={addFiles} onRemove={removeFile} />
       </Label>
       <div className="grid gap-4 sm:grid-cols-3">
         {(
           [
-            ['testingPercentage', 'Testing (max % ore)'],
-            ['bufferPercentage', 'Buffer imprevisti %'],
-            ['changeRequestPercentage', 'Richieste di modifica %'],
+            ['testingEnabled', 'testingPercentage', 'Testing (max % ore)', 'es. 15'],
+            ['bufferEnabled', 'bufferPercentage', 'Buffer imprevisti %', 'es. 20'],
+            ['changeRequestEnabled', 'changeRequestPercentage', 'Richieste di modifica %', 'es. 10'],
           ] as const
-        ).map(([key, label]) => (
-          <Label key={key} text={label}>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              className={field}
-              value={input[key]}
-              onChange={(e) => set(key, Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
-            />
-          </Label>
-        ))}
+        ).map(([flag, key, label, placeholder]) => {
+          const on = input[flag] !== false
+          return (
+            <div key={key} className="space-y-2 border border-slate-800 p-3">
+              <label className="flex items-center gap-2 font-medium text-slate-300 text-sm">
+                <input type="checkbox" checked={on} onChange={(e) => set(flag, e.target.checked)} />
+                Includi {label.split(' (')[0]?.split(' %')[0]?.toLowerCase()}
+              </label>
+              <Label text={label}>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  className={field}
+                  disabled={!on}
+                  placeholder={placeholder}
+                  value={input[key]}
+                  onChange={(e) => set(key, Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                />
+              </Label>
+            </div>
+          )
+        })}
       </div>
+      <Label text="Percentuale di AI nel progetto (riduce le ore di sviluppo)">
+        <input
+          type="number"
+          min={0}
+          max={100}
+          className={`${field} max-w-48`}
+          placeholder="es. 20"
+          value={input.aiPercentage ?? 20}
+          onChange={(e) => set('aiPercentage', Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+        />
+      </Label>
+      <fieldset className="border border-slate-800 p-3">
+        <legend className="px-1 font-medium text-slate-400 text-xs">
+          Stima precedente molto simile (PDF o Markdown)
+        </legend>
+        <p className="text-slate-500 text-xs">
+          L'AI parte da quella stima, riprende gli stessi task e le stesse ore e le unisce alle differenze dei
+          requisiti attuali.
+        </p>
+        <ContextFiles
+          ownerId={draftId}
+          field="similarEstimate"
+          files={files}
+          onAdd={addFiles}
+          onRemove={removeFile}
+          label="Allega la stima precedente"
+        />
+      </fieldset>
       {previous.length > 0 && (
         <fieldset className="border border-slate-800 p-3">
           <legend className="px-1 font-medium text-slate-400 text-xs">
@@ -677,7 +852,12 @@ function ApplyEstimate({ estimate, onClose }: { estimate: Estimate; onClose: () 
         </Label>
         {projectId === 'new' && (
           <Label text="Nome del nuovo progetto">
-            <input className={field} value={projectName} onChange={(e) => setProjectName(e.target.value)} />
+            <input
+              className={field}
+              value={projectName}
+              placeholder="es. Widget ordini Zoho Desk"
+              onChange={(e) => setProjectName(e.target.value)}
+            />
           </Label>
         )}
         <Label text="Inizio della prima settimana">

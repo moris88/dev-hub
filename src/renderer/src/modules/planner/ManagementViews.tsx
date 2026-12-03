@@ -1159,7 +1159,7 @@ export function CalendarSettings({
         </label>
       </section>
       <section>
-        <h4 className="mb-2 font-semibold text-sm">Giorni lavorativi (la domenica è sempre festiva)</h4>
+        <h4 className="mb-2 font-semibold text-sm">Giorni lavorativi (la domenica è sempre festivo)</h4>
         <div className="grid gap-2 sm:grid-cols-3">
           {DAY_NAMES.map((name, day) => (
             <div key={name} className="flex items-center gap-2 border border-slate-800 px-3 py-2 text-sm">

@@ -10,6 +10,7 @@ import type {
 } from '@shared/ipc'
 import type { EstimateInput, EstimateResult, Priority } from '@shared/types'
 import { getStorage } from './app-config'
+import { readAttachment } from './attachments'
 import { createEstimatePrompt } from './prompts'
 
 type Schema = Record<string, unknown>
@@ -119,9 +120,11 @@ function explain(error: unknown): Error {
   return new Error('Errore AI sconosciuto.')
 }
 
+type UserContent = string | Anthropic.ContentBlockParam[]
+
 async function callTool(
   system: string | undefined,
-  prompt: string,
+  prompt: UserContent,
   tool: {
     name: string
     description: string
@@ -142,7 +145,7 @@ async function callTool(
       })
       .finalMessage()
     const block = message.content.find((b) => b.type === 'tool_use')
-    if (block?.type !== 'tool_use')
+    if (!block || block.type !== 'tool_use')
       throw new Error("L'AI non ha restituito un risultato strutturato: riprova.")
     if (message.stop_reason === 'max_tokens')
       throw new Error('Risposta troncata: riduci i requisiti o scegli un modello più capiente.')
@@ -152,11 +155,53 @@ async function callTool(
   }
 }
 
+const FIELD_LABEL = {
+  existingContext: 'Contesto del progetto esistente',
+  requirements: 'Requisiti funzionali e tecnici',
+  notes: 'Note aggiuntive',
+  similarEstimate: 'Stima precedente MOLTO SIMILE (da usare come base e fare il merge)',
+} as const
+const MAX_TEXT_CHARS = 60_000
+const MAX_PDF_BYTES = 20 * 1024 * 1024
+
+/** Messaggio con il prompt e gli allegati: .md/.txt come testo, .pdf come documento letto direttamente dall'AI. */
+async function estimateContent(input: EstimateInput): Promise<UserContent> {
+  const prompt = createEstimatePrompt(input)
+  const files = input.files ?? []
+  if (!files.length || !input.sourceId) return prompt
+  const blocks: Anthropic.ContentBlockParam[] = [{ type: 'text', text: prompt }]
+  let pdfBytes = 0
+  for (const file of files) {
+    const label = FIELD_LABEL[file.field] ?? file.field
+    const bytes = await readAttachment(input.sourceId, file.id)
+    if (/\.pdf$/i.test(file.name)) {
+      pdfBytes += bytes.byteLength
+      if (pdfBytes > MAX_PDF_BYTES)
+        throw new Error('I PDF allegati superano i 20 MB complessivi: riducine il numero.')
+      blocks.push(
+        { type: 'text', text: `Allegato PDF «${file.name}» — ${label}:` },
+        {
+          type: 'document',
+          source: {
+            type: 'base64',
+            media_type: 'application/pdf',
+            data: Buffer.from(bytes).toString('base64'),
+          },
+        },
+      )
+    } else {
+      const text = Buffer.from(bytes).toString('utf-8').slice(0, MAX_TEXT_CHARS)
+      blocks.push({ type: 'text', text: `Allegato «${file.name}» — ${label}:\n\n${text}` })
+    }
+  }
+  return blocks
+}
+
 export async function estimateProject(
   input: EstimateInput,
 ): Promise<{ result: EstimateResult; model: string }> {
   if (!input.requirements.trim()) throw new Error('Inserisci i requisiti del progetto.')
-  const { input: raw, model } = await callTool(undefined, createEstimatePrompt(input), ESTIMATE_TOOL, 16_000)
+  const { input: raw, model } = await callTool(undefined, await estimateContent(input), ESTIMATE_TOOL, 16_000)
   const result = normalizeEstimateResult(raw)
   if (!result.tasks.length)
     throw new Error("L'AI non ha prodotto task: riprova con requisiti più dettagliati.")

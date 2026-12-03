@@ -151,19 +151,36 @@ export type Scope = 'Frontend' | 'Backend' | 'Full-stack'
 export type ProjectType = 'new' | 'existing'
 export type ExperienceLevel = 'beginner' | 'intermediate' | 'experienced'
 
+/** A cosa serve un file allegato alla stima. */
+export type EstimateFileField = 'existingContext' | 'requirements' | 'notes' | 'similarEstimate'
+
+/** File (.md, .txt o .pdf) dato all'AI come contesto di un campo, o come stima precedente molto simile. */
+export interface EstimateFile extends Attachment {
+  field: EstimateFileField
+}
+
 export interface EstimateInput {
   techStack: string
   scope: Scope
   projectType: ProjectType
   experienceLevel: ExperienceLevel
+  /** Testing, buffer e richieste di modifica si includono con una casella: se mancano (stime vecchie) valgono come inclusi. */
+  testingEnabled?: boolean
   testingPercentage: number
+  bufferEnabled?: boolean
   bufferPercentage: number
+  changeRequestEnabled?: boolean
   changeRequestPercentage: number
+  /** Percentuale di lavoro svolta con l'AI: riduce le ore di sviluppo. */
+  aiPercentage?: number
   requirements: string
   notes: string
   existingContext: string
   /** Testo di stime precedenti da tenere come riferimento. */
   previousEstimates: string
+  /** Cartella degli allegati (attachments/<sourceId>/): l'id della stima. */
+  sourceId?: string
+  files?: EstimateFile[]
 }
 
 export interface EstimateTask {

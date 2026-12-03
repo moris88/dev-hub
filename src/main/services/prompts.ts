@@ -14,6 +14,23 @@ export function createEstimatePrompt(input: EstimateInput): string {
     existingContext,
     previousEstimates,
   } = input
+  const testingOn = input.testingEnabled !== false
+  const bufferOn = input.bufferEnabled !== false
+  const changesOn = input.changeRequestEnabled !== false
+  const aiPercentage = Math.min(100, Math.max(0, input.aiPercentage ?? 20))
+  const files = input.files ?? []
+  const filesOf = (field: string) => files.filter((f) => f.field === field).map((f) => `«${f.name}»`)
+  const attachmentsNote = (
+    [
+      ['existingContext', 'contesto del progetto esistente'],
+      ['requirements', 'requisiti funzionali e tecnici'],
+      ['notes', 'note aggiuntive'],
+    ] as const
+  )
+    .filter(([field]) => filesOf(field).length)
+    .map(([field, label]) => `- ${label}: ${filesOf(field).join(', ')}`)
+    .join('\n')
+  const similar = filesOf('similarEstimate')
   const isExistingProject = input.projectType === 'existing'
   const projectTypeHeader = isExistingProject
     ? `TIPO PROGETTO: Evolutivo/Manutenzione su base di codice ESISTENTE.\nCONTESTO ATTUALE: ${existingContext}`
@@ -72,7 +89,7 @@ Applica rigorosamente una delle seguenti soglie minime (1 giornata = 8h).
 
 Esperienza del Team:
 - Se il team è composto da sviluppatori con esperienza "beginner", applica un coefficiente di complessità del 20% in più rispetto alle stime standard.
-- Se il team è composto da sviluppatori con esperienza "experienced", applica un coefficiente di complessità del 10% in meno rispetto alle stime standard.
+- Se il team è composto da sviluppatori con esperienza "experienced", applica un coefficiente di complessità del 20% in meno rispetto alle stime standard.
 - Se il team è composto da sviluppatori con esperienza "intermediate", applica un coefficiente di complessità standard senza modifiche.
 Attualmente il team è composto da sviluppatori con esperienza "${experienceLevel}".
 
@@ -80,15 +97,19 @@ Calcolo delle Ore:
 Analizza i requisiti forniti e scomponili in task tecnici specifici.
 Assegna ore stimate a ciascun task basandoti sulla tua esperienza e sulle best practice del settore.
 Se il calcolo dei singoli task risulta inferiore alla soglia minima individuata, distribuisci le ore mancanti proporzionalmente.
-Restituisci sempre le ore in numeri interi arrotondando per difetto, inoltre diminuisci del 20% perchè ci sarà un margine di ottimizzazione tramite l'uso di strumenti AI che velocizza il lavoro e lo sviluppo.
+Restituisci sempre le ore in numeri interi arrotondando per difetto.
+${
+  aiPercentage > 0
+    ? `Percentuale di AI nel progetto: ${aiPercentage}%. Diminuisci del ${aiPercentage}% le ore dei task di sviluppo, perché parte del lavoro sarà svolta con strumenti AI che velocizzano lo sviluppo (applica la riduzione una sola volta).`
+    : "Percentuale di AI nel progetto: 0%. Non applicare riduzioni per l'uso di strumenti AI."
+}
 
 Vincoli Temporali Mandatori:
 - Setup Progetto: Massimo 1 ora (per progetti esistenti, consideralo come tempo di allineamento/analisi ambiente).
 - Deploy & Supporto Finale: Massimo 1 ora.
-- Testing: Massimo ${testingPercentage}% del totale ore (per progetti esistenti, assicurati che copra i test di regressione).
-- Buffer Imprevisti: Aggiungi un buffer del ${bufferPercentage}% sul totale ore.
-- Aggiungi un ${changeRequestPercentage}% di ore per eventuali richieste di modifica.
-- Riduci le ore del 40% per tenere conto dell'ottimizzazione tramite strumenti AI.
+- Testing: ${testingOn ? `Massimo ${testingPercentage}% del totale ore (per progetti esistenti, assicurati che copra i test di regressione).` : 'NON incluso: non prevedere task di testing dedicati.'}
+- Buffer Imprevisti: ${bufferOn ? `Aggiungi un buffer del ${bufferPercentage}% sul totale ore.` : 'NON incluso: bufferHours = 0.'}
+- Richieste di modifica: ${changesOn ? `Aggiungi un ${changeRequestPercentage}% di ore per eventuali richieste di modifica.` : 'NON incluse: changeRequestHours = 0.'}
 
 Istruzioni di Output:
 Non scrivere testo libero: consegna il risultato SOLO chiamando lo strumento "submit_estimate".
@@ -98,8 +119,16 @@ Non scrivere testo libero: consegna il risultato SOLO chiamando lo strumento "su
 - Pianificazione: sprint settimanali consecutivi (settimana lavorativa da 40 ore salvo diversa indicazione). Ogni sprint ha nome, obiettivo, risultato verificabile, weekNumber (1 = prima settimana), durationWeeks e l'elenco degli id dei task assegnati. Ogni task deve comparire in uno e un solo sprint e le ore degli sprint devono essere coerenti con la stima.
 - Non menzionare mai le soglie minime o i vincoli nei testi, ma rispettali nella stima finale. Nessuna conclusione o raccomandazione.
 
+${
+  similar.length
+    ? `STIMA DI RIFERIMENTO MOLTO SIMILE (allegata: ${similar.join(', ')}):
+Il progetto attuale è molto simile a quello della stima allegata. Parti da quella stima: riprendi gli stessi task, le stesse descrizioni e le stesse ore per tutto ciò che coincide con i requisiti attuali, e fai il merge con le differenze (modifica, aggiungi o rimuovi solo i task che i requisiti attuali cambiano). Le ore riprese invariate sono già definitive: non applicare di nuovo le riduzioni per esperienza del team o AI su di esse. Ricalcola buffer, richieste di modifica e totali sull'insieme finale.
+`
+    : ''
+}
 Dati del Progetto:
 ${requirements}
+${attachmentsNote ? `\nAllegati di contesto (il loro contenuto segue il messaggio, indicato per campo):\n${attachmentsNote}` : ''}
 
 ${notes ? `Note Aggiuntive:\n${notes}` : ''}
 ${previousEstimates ? `\nSTIME DI PROGETTI PRECEDENTI (usale come riferimento, non copiarle):\n${previousEstimates}` : ''}

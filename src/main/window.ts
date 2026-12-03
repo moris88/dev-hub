@@ -8,6 +8,8 @@ const SYMBOLS = '#e2e8f0'
 const TITLE_BAR_HEIGHT = 40
 
 /** Icona dell'app: la stessa per finestra principale, post-it e installer. */
+/** Deve coincidere con `appId` in package.json (electron-builder). */
+export const APP_USER_MODEL_ID = 'it.maurizio.devhub'
 export const APP_ICON_PATH = join(app.getAppPath(), 'build', 'icon.ico')
 
 /** Preferenze di sicurezza comuni a tutte le finestre (principale e post-it). */

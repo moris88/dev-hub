@@ -6,7 +6,7 @@ App desktop Windows (Electron + React 19 + Tailwind v4 + TypeScript strict, Jota
 
 - `src/main` processo principale: `ipc/register.ts` (tutti gli handler), `services/` (storage, ai, backup, attachments, reminders, quick-capture, sticky-manager), `window.ts`, `tray.ts`.
 - `src/preload/index.ts` espone `window.desktop` (contratto `DesktopApi` in `src/shared/ipc.ts`, canali in `IPC`). Nuova funzione = costante IPC + tipo `DesktopApi` + preload + handler.
-- `src/renderer/src` UI: `modules/` (dashboard, estimator, work, planner, notes, quick, settings), `components/`, `store/` (atoms Jotai, `DataSync.tsx` persiste, `work.ts` azioni sui task).
+- `src/renderer/src` UI: `modules/` (dashboard, estimator, work, planner, notes, tools, docs, quick, settings, trash), `components/`, `store/` (atoms Jotai, `DataSync.tsx` persiste, `work.ts` azioni sui task).
 - `src/shared` codice puro condiviso (alias `@shared`) e testato: `types.ts`, `taskSlots.ts` (planner task→slot), `time.ts` (tracking/ricorrenze), `stats.ts`, `markdownEdit.ts`.
 - `test/` vitest. `scripts/make-icon.py` genera l'icona. `.github/workflows/release.yml` builda e allega l'installer alle release.
 
@@ -19,6 +19,9 @@ App desktop Windows (Electron + React 19 + Tailwind v4 + TypeScript strict, Jota
 - Grafici: palette categorica scura, sempre con vista tabella (`components/charts.tsx`).
 - Aggiornamenti: `services/updater.ts` (electron-updater, `build.publish` in package.json). Il riavvio per aggiornare usa `confirmQuit()` per saltare la conferma di uscita. Non funziona in dev (`app.isPackaged`).
 - Non toccare le vecchie repo (AI-Project-Estimator, project-todolist, schedule-week-dev, sticky-notes).
+
+- `docs/*.md` sono le guide del team per sviluppatori (COMMIT, ORGANIZE, TESTING, TOOLING scritte da Maurizio, più GIT e CICD), mostrati dalla sezione Documenti e inclusi nell'installer con `extraResources`. Non vi si descrive l'app: niente architettura o istruzioni di Dev Hub. Ordine alfabetico, titolo = primo `# …`; modificare con cura i file scritti a mano.
+- Priorità P1/P2/P3 solo per settimana nel calendario, mai sul progetto. Campi nuovi: factory + normalizzazione in `storage.ts` + lettura difensiva nel renderer.
 
 ## Verifica
 
