@@ -25,7 +25,7 @@ e note adesive. Electron + React 19 + Tailwind v4 + TypeScript. Solo API Anthrop
 ## Funzioni trasversali
 
 - **Ricerca globale** `Ctrl+K`: task, progetti, note, stime, nomi degli allegati.
-- **Allarmi**: sveglie con notifica di Windows in stile sveglia (resta a schermo, suona e offre Posticipa/Ignora di sistema), singole o ricorrenti (ogni giorno, Lun–Ven, weekend o giorni a scelta), con interruttore on/off, suono facoltativo e pulsante *Prova*. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica; una sveglia mancata per più di 10 minuti non suona. Include i **countdown**: tempi pronti (1, 5, 10, 15, 20, 30, 45, 60, 90 min, 2 ore) o durata a scelta, con display a cifre in stile tabellone dei treni, pausa, +1 min, riavvia e notifica di Windows allo scadere.
+- **Allarmi**: sveglie con notifica di Windows in stile sveglia (resta a schermo, suona e offre Posticipa/Ignora di sistema), singole o ricorrenti (ogni giorno, Lun–Ven, weekend o giorni a scelta), con interruttore on/off, suono facoltativo e pulsante _Prova_. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica; una sveglia mancata per più di 10 minuti non suona. Include i **countdown**: tempi pronti (1, 5, 10, 15, 20, 30, 45, 60, 90 min, 2 ore) o durata a scelta, con display a cifre in stile tabellone dei treni, pausa, +1 min, riavvia e notifica di Windows allo scadere.
 - **Cattura rapida** `Ctrl+Alt+N` (configurabile): mini finestra (aperta anche dal «+» della sidebar e dal menu dell'icona nell'area di notifica) per aggiungere al volo una nota, un task, un documento, uno snippet di codice, una richiesta API, una bozza email o fare una domanda all'AI (Tab cambia tipo; documento, codice, API, email e domanda aprono la finestra principale sull'elemento).
 - **Promemoria** nativi di Windows per scadenze dei task («Avvisami») e call; attivi finché l'app è in esecuzione (anche nell'area di notifica).
 - **Aggiornamenti automatici** dalle release GitHub (electron-updater): controllo all'avvio e ogni 6 ore, download in background, riavvio su conferma. Solo nell'app installata.
@@ -38,7 +38,7 @@ Tutto in JSON nella cartella scelta al primo avvio:
 
 ```
 settings.json  projects.json  sprints.json  tasks.json  estimates.json  chats/<id>.json
-notes/<id>.json   alarms/<id>.json   documents/<id>.json   emails/<id>.json   snippets/<id>.json   requests/<id>.json   sqlconn/<id>.json   sqlcsv/<id>.json   sqlqueries/<id>.json   calendar/<lunedì>.json   attachments/<id>/…   backups/
+notes/<id>.json   alarms/<id>.json   timers/<id>.json   documents/<id>.json   emails/<id>.json   snippets/<id>.json   requests/<id>.json   sqlconn/<id>.json   sqlcsv/<id>.json   sqlqueries/<id>.json   calendar/<lunedì>.json   attachments/<id>/…   backups/
 ```
 
 La chiave Anthropic è in `settings.json` (in chiaro, scelta voluta): non lasciarla in cartelle sincronizzate o condivise.
