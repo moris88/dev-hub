@@ -2,6 +2,7 @@ import type { AppState } from '@shared/ipc'
 import { formatClock, isRunning } from '@shared/time'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
+  AlarmClock,
   Archive,
   BookOpen,
   Bot,
@@ -26,6 +27,7 @@ import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { btnPrimary, btnSecondary, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
+import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
 import { ChatView } from './modules/chat/ChatView'
@@ -42,8 +44,13 @@ import { ToolsView } from './modules/tools/ToolsView'
 import { TrashView, useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
+  focusDocAtom,
+  focusEmailAtom,
+  focusRequestAtom,
+  focusSnippetAtom,
   focusTaskAtom,
   loadedAtom,
+  pendingAskAtom,
   searchOpenAtom,
   tasksAtom,
   toastsAtom,
@@ -58,6 +65,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'estimates', label: 'Stime AI', icon: Sparkles },
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
+  { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
   { id: 'chat', label: 'Assistente AI', icon: Bot },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
@@ -141,7 +149,28 @@ function Shell({ dataDir }: { dataDir: string }) {
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
+  const setFocusSnippet = useSetAtom(focusSnippetAtom)
+  const setFocusRequest = useSetAtom(focusRequestAtom)
+  const setFocusEmail = useSetAtom(focusEmailAtom)
+  const setFocusDoc = useSetAtom(focusDocAtom)
+  const setPendingAsk = useSetAtom(pendingAskAtom)
   const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), [setToasts])
+
+  // Dalla cattura rapida: apre la sezione sul nuovo elemento, o l'assistente con la domanda.
+  useEffect(
+    () =>
+      window.desktop.onQuickOpen((t) => {
+        if (t.id) {
+          if (t.view === 'code') setFocusSnippet(t.id)
+          else if (t.view === 'api') setFocusRequest(t.id)
+          else if (t.view === 'email') setFocusEmail(t.id)
+          else if (t.view === 'docs') setFocusDoc(t.id)
+        }
+        if (t.view === 'chat' && t.text) setPendingAsk(t.text)
+        setView(t.view)
+      }),
+    [setView, setFocusSnippet, setFocusRequest, setFocusEmail, setFocusDoc, setPendingAsk],
+  )
 
   // Dal post-it sul desktop: apri la conversione in task.
   useEffect(
@@ -176,8 +205,8 @@ function Shell({ dataDir }: { dataDir: string }) {
           </button>
           <button
             type="button"
-            title="Task o nota rapida (Ctrl+Alt+N)"
-            aria-label="Task o nota rapida"
+            title="Aggiunta rapida: nota, task, documento, codice, API, email o domanda all'AI (Ctrl+Alt+N)"
+            aria-label="Aggiunta rapida"
             onClick={() => void window.desktop.quick.open()}
             className="grid w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
           >
@@ -216,6 +245,8 @@ function Shell({ dataDir }: { dataDir: string }) {
             <WorkView />
           ) : view === 'planner' ? (
             <PlannerView />
+          ) : view === 'alarms' ? (
+            <AlarmsView />
           ) : view === 'notes' ? (
             <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
           ) : view === 'chat' ? (

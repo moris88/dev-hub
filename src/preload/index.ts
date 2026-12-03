@@ -89,6 +89,12 @@ const api: DesktopApi = {
       }
     },
   },
+  alarms: {
+    list: () => invoke(IPC.alarms.list),
+    save: (alarm) => invoke(IPC.alarms.save, alarm),
+    remove: (id) => invoke(IPC.alarms.remove, id),
+    test: (alarm) => invoke(IPC.alarms.test, alarm),
+  },
   sql: {
     connections: {
       list: () => invoke(IPC.sql.connectionsList),
@@ -169,11 +175,37 @@ const api: DesktopApi = {
   quick: {
     saveNote: (text) => invoke(IPC.quick.saveNote, text),
     saveTask: (title) => invoke(IPC.quick.saveTask, title),
+    create: (input) => invoke(IPC.quick.create, input),
+    ask: (text) => invoke(IPC.quick.ask, text),
     close: () => invoke(IPC.quick.close),
     open: () => invoke(IPC.quick.open),
   },
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
+  onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
+  onQuickOpen: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
+      const t = target as { view?: unknown; id?: unknown; text?: unknown } | null
+      if (
+        t &&
+        (t.view === 'code' ||
+          t.view === 'api' ||
+          t.view === 'email' ||
+          t.view === 'docs' ||
+          t.view === 'alarms' ||
+          t.view === 'chat')
+      )
+        listener({
+          view: t.view,
+          ...(typeof t.id === 'string' ? { id: t.id } : {}),
+          ...(typeof t.text === 'string' ? { text: t.text } : {}),
+        })
+    }
+    ipcRenderer.on(IPC.events.quickOpen, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.events.quickOpen, handler)
+    }
+  },
   onConvertNote: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, id: unknown) => {
       if (typeof id === 'string') listener(id)

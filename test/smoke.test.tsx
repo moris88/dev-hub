@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataStorage } from '../src/main/services/storage'
 import { App } from '../src/renderer/src/App'
+import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
 import { newTask } from '../src/shared/factories'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
@@ -27,6 +28,7 @@ const snapshot = {
 }
 
 let snap: unknown = snapshot
+let quickListener: ((t: { view: string; id?: string; text?: string }) => void) | null = null
 
 function desktop() {
   const noop = () => () => undefined
@@ -45,7 +47,12 @@ function desktop() {
       notes: { list: async () => [] },
       onNotesChanged: noop,
       onDataDirChanged: noop,
+      onAlarmsChanged: noop,
       onConvertNote: noop,
+      onQuickOpen: (l: typeof quickListener) => {
+        quickListener = l
+        return () => undefined
+      },
     },
     { get: (t, k) => (k in t ? (t as never)[k] : new Proxy({}, { get: () => async () => undefined })) },
   )
@@ -526,9 +533,29 @@ describe('strumenti', () => {
         fireEvent.click(screen.getByRole('button', { name }))
       })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('JSON'), { target: { value: '{"a":1}' } })
+      fireEvent.change(screen.getByLabelText('JSON'), { target: { value: '{"a":{"b":[1,2,777]},"c":"x"}' } })
     })
-    expect((screen.getByLabelText('Risultato') as HTMLTextAreaElement).value).toBe('{\n  "a": 1\n}')
+    // Di default c'è l'albero: i livelli profondi sono chiusi e si aprono a mano.
+    const tree = screen.getByRole('region', { name: 'Albero JSON' })
+    expect(tree.textContent).toContain('"c"')
+    expect(tree.textContent).not.toContain('777')
+    await act(async () => {
+      fireEvent.click(within(tree).getByRole('button', { name: 'Apri b' }))
+    })
+    expect(tree.textContent).toContain('777')
+    await act(async () => {
+      fireEvent.click(within(tree).getByRole('button', { name: 'Chiudi a' }))
+    })
+    expect(tree.textContent).not.toContain('"b"')
+    await act(async () => {
+      fireEvent.click(within(tree).getByRole('button', { name: 'Espandi tutto' }))
+    })
+    expect(tree.textContent).toContain('"b"')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Formatta' }))
+    })
+    expect(screen.queryByRole('region', { name: 'Albero JSON' })).toBeNull()
+    expect((screen.getByLabelText('Risultato') as HTMLTextAreaElement).value).toContain('"a": {')
   })
 })
 
@@ -1083,6 +1110,16 @@ describe('impostazioni per categorie e tema', () => {
     expect(screen.getByRole('button', { name: /esporta zip/i })).toBeTruthy()
   })
 
+  it('in Generale mostra l’autore con il link al sito', async () => {
+    await openSettings()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^generale/i }))
+    })
+    const link = screen.getByRole('link', { name: 'mauriziotolomeo.it' })
+    expect(link.getAttribute('href')).toBe('https://mauriziotolomeo.it')
+    expect(link.parentElement?.textContent).toContain('Sviluppato da Maurizio')
+  })
+
   it('applica tema chiaro e colore primario e li ricorda', async () => {
     await openSettings()
     await act(async () => {
@@ -1293,6 +1330,28 @@ describe('assistente AI', () => {
       fireEvent.click(screen.getByRole('button', { name: /compatta ora/i }))
     })
     expect(sent).toEqual(['/compact'])
+  })
+
+  it('invia in una nuova conversazione la domanda arrivata dalla cattura rapida', async () => {
+    const calls: string[] = []
+    await openChat({
+      load: async () => state(),
+      create: async () => {
+        calls.push('create')
+        return state({ id: 'c9' })
+      },
+      send: async (id: never, t: never) => {
+        calls.push(`send:${id}:${t}`)
+        return state({ id: 'c9' })
+      },
+    })
+    await act(async () => {
+      quickListener?.({ view: 'chat', text: 'Che task ho oggi?' })
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(calls).toEqual(['create', 'send:c9:Che task ho oggi?'])
   })
 
   it('allega un PDF, lo mostra come chip e lo rimuove', async () => {
@@ -1964,5 +2023,177 @@ describe('sezione Backup', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Estrazione fallita (password errata?): Incorrect password',
     )
+  })
+})
+
+describe('cattura rapida', () => {
+  const setup = () => {
+    const calls: [string, unknown][] = []
+    const rec =
+      (name: string) =>
+      async (...a: unknown[]) => {
+        calls.push([name, a.length > 1 ? a : a[0]])
+      }
+    ;(window as unknown as { desktop: unknown }).desktop = {
+      quick: {
+        saveNote: rec('note'),
+        saveTask: rec('task'),
+        create: rec('create'),
+        ask: rec('ask'),
+        close: rec('close'),
+      },
+    }
+    render(<QuickCapture />)
+    return calls
+  }
+  const type = (text: string) => fireEvent.change(screen.getByLabelText('Testo'), { target: { value: text } })
+  const enter = () => fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Enter' })
+
+  it('offre sette tipi e Tab li scorre', () => {
+    setup()
+    const kinds = ['Nota', 'Task', 'Documento', 'Codice', 'API', 'Email', 'AI']
+    for (const k of kinds) expect(screen.getByRole('button', { name: new RegExp(k) })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Nota/ }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab' })
+    expect(screen.getByRole('button', { name: /Task/ }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab', shiftKey: true })
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab', shiftKey: true })
+    expect(screen.getByRole('button', { name: /AI/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('salva codice, richiesta API, email e domanda', async () => {
+    const run = async (kind: RegExp, text: string, method?: string) => {
+      cleanup() // la finestra vera si chiude dopo il salvataggio: ne apro una nuova per ogni caso
+      const calls = setup()
+      fireEvent.click(screen.getByRole('button', { name: kind }))
+      if (method) fireEvent.change(screen.getByLabelText('Metodo HTTP'), { target: { value: method } })
+      type(text)
+      await act(async () => enter())
+      return calls[0]
+    }
+    expect(await run(/Documento/, '# Titolo')).toEqual(['create', { kind: 'doc', text: '# Titolo' }])
+    expect(await run(/Codice/, 'console.log(1)')).toEqual([
+      'create',
+      { kind: 'code', text: 'console.log(1)' },
+    ])
+    expect(await run(/API/, 'https://api.test/x', 'POST')).toEqual([
+      'create',
+      { kind: 'api', text: 'https://api.test/x', method: 'POST' },
+    ])
+    expect(await run(/Email/, 'Ciao Mario,')).toEqual(['create', { kind: 'email', text: 'Ciao Mario,' }])
+    expect(await run(/AI/, 'Che giorno è?')).toEqual(['ask', 'Che giorno è?'])
+  })
+
+  it('non salva testo vuoto e Esc chiude', async () => {
+    const calls = setup()
+    await act(async () => enter())
+    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Escape' })
+    expect(calls).toEqual([['close', undefined]])
+  })
+})
+
+describe('sezione Allarmi', () => {
+  const stored: Record<string, unknown>[] = []
+  const calls: string[] = []
+  async function openAlarms(list: Record<string, unknown>[] = []) {
+    stored.length = 0
+    stored.push(...list)
+    calls.length = 0
+    snap = snapshot
+    const d = desktop() as unknown as Record<string, unknown>
+    d.alarms = {
+      list: async () => [...stored],
+      save: async (a: Record<string, unknown>) => {
+        calls.push(`save:${a.time}:${a.enabled}:${(a.days as number[]).join('')}:${a.date ?? ''}`)
+        const i = stored.findIndex((x) => x.id === a.id)
+        if (i >= 0) stored[i] = a
+        else stored.push(a)
+        return a
+      },
+      remove: async (id: string) => {
+        calls.push(`remove:${id}`)
+        stored.splice(
+          stored.findIndex((x) => x.id === id),
+          1,
+        )
+      },
+      test: async (a: Record<string, unknown>) => {
+        calls.push(`test:${a.time}`)
+      },
+    }
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^allarmi/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30))
+    })
+  }
+  const alarm = (over: Record<string, unknown> = {}) => ({
+    id: 'al-1',
+    label: 'Standup',
+    time: '09:30',
+    days: [1, 2, 3, 4, 5],
+    date: null,
+    enabled: true,
+    sound: true,
+    lastFiredAt: null,
+    createdAt: '',
+    updatedAt: '',
+    ...over,
+  })
+
+  it('mostra le sveglie, la prossima e la ripetizione', async () => {
+    await openAlarms([alarm()])
+    expect(screen.getByRole('heading', { name: 'Allarmi' })).toBeTruthy()
+    expect(screen.getByText('Standup')).toBeTruthy()
+    expect(screen.getByText('Lun–Ven')).toBeTruthy()
+    expect(screen.getByText('Prossima sveglia')).toBeTruthy()
+  })
+
+  it('attiva e disattiva, prova ed elimina', async () => {
+    await openAlarms([alarm()])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: /disattiva la sveglia 09:30/i }))
+    })
+    expect(calls).toContain('save:09:30:false:12345:')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Prova la notifica' }))
+    })
+    expect(calls).toContain('test:09:30')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina la sveglia' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+    })
+    expect(calls).toContain('remove:al-1')
+  })
+
+  it('crea una sveglia ricorrente dai giorni scelti', async () => {
+    await openAlarms([])
+    expect(screen.getByText(/Premi «Nuova sveglia»/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /nuova sveglia/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Orario'), { target: { value: '06:45' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Lun–Ven' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    })
+    expect(calls).toContain('save:06:45:true:12345:')
   })
 })

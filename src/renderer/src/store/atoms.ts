@@ -48,6 +48,7 @@ export type View =
   | 'estimates'
   | 'work'
   | 'planner'
+  | 'alarms'
   | 'notes'
   | 'tools'
   | 'docs'
@@ -71,6 +72,8 @@ export const focusEmailAtom = atom<string | null>(null)
 /** Snippet e richieste da aprire quando si entra nella rispettiva sezione (da ricerca globale). */
 export const focusSnippetAtom = atom<string | null>(null)
 export const focusRequestAtom = atom<string | null>(null)
+/** Domanda arrivata dalla cattura rapida: l'assistente la invia in una nuova conversazione. */
+export const pendingAskAtom = atom<string | null>(null)
 export const focusEstimateAtom = atom<string | null>(null)
 export const focusProjectAtom = atom<string | null>(null)
 export const searchOpenAtom = atom(false)

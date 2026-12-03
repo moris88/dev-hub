@@ -1,3 +1,4 @@
+import type { Alarm } from './alarms'
 import type { ApiResponse } from './api'
 import type {
   ArchiveProgress,
@@ -107,6 +108,12 @@ export const IPC = {
     send: 'requests:send',
     cancel: 'requests:cancel',
   },
+  alarms: {
+    list: 'alarms:list',
+    save: 'alarms:save',
+    remove: 'alarms:remove',
+    test: 'alarms:test',
+  },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
   documents: {
     list: 'documents:list',
@@ -141,6 +148,8 @@ export const IPC = {
     saveTask: 'quick:save-task',
     close: 'quick:close',
     open: 'quick:open',
+    create: 'quick:create',
+    ask: 'quick:ask',
   },
   events: {
     notesChanged: 'events:notes-changed',
@@ -148,8 +157,27 @@ export const IPC = {
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
     convertNote: 'events:convert-note',
+    quickOpen: 'events:quick-open',
+    alarmsChanged: 'events:alarms-changed',
   },
 } as const
+
+/** Elemento creato dalla finestra di cattura rapida. */
+export interface QuickCreateInput {
+  kind: 'code' | 'api' | 'email' | 'doc'
+  text: string
+  /** Solo per `api`: metodo HTTP (il testo è l'URL). */
+  method?: string
+}
+
+/** Dove porta la cattura rapida nella finestra principale. */
+export interface QuickOpenTarget {
+  view: 'code' | 'api' | 'email' | 'docs' | 'chat' | 'alarms'
+  /** Id dell'elemento appena creato. */
+  id?: string
+  /** Domanda da inviare all'assistente (view = chat). */
+  text?: string
+}
 
 /** File Markdown scelto dall'utente per l'importazione. */
 export interface ImportedFile {
@@ -377,6 +405,13 @@ export interface DesktopApi {
     schema(sourceId: string): Promise<SqlSchemaTable[]>
     test(connection: SqlConnection): Promise<void>
   }
+  alarms: {
+    list(): Promise<Alarm[]>
+    save(alarm: Alarm): Promise<Alarm>
+    remove(id: string): Promise<void>
+    /** Mostra subito la notifica di questa sveglia (senza toccarne lo stato). */
+    test(alarm: Alarm): Promise<void>
+  }
   requests: {
     list(): Promise<ApiRequest[]>
     save(request: ApiRequest): Promise<ApiRequest>
@@ -445,12 +480,18 @@ export interface DesktopApi {
   quick: {
     saveNote(text: string): Promise<void>
     saveTask(title: string): Promise<void>
+    /** Crea al volo uno snippet, una richiesta API, una bozza email o un documento e apre la sezione sul nuovo elemento. */
+    create(input: QuickCreateInput): Promise<void>
+    /** Apre l'assistente in una nuova conversazione e vi invia la domanda. */
+    ask(text: string): Promise<void>
     close(): Promise<void>
     open(): Promise<void>
   }
   onNotesChanged(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
+  onAlarmsChanged(listener: () => void): () => void
+  onQuickOpen(listener: (target: QuickOpenTarget) => void): () => void
 }
 
 export type { Estimate }

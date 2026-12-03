@@ -1,10 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { type Alarm, normalizeAlarm } from '@shared/alarms'
+import { METHODS } from '@shared/api'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
-import { newNote, newTask } from '@shared/factories'
-import { type BackupResult, type EmailAiRequest, IPC } from '@shared/ipc'
+import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
+import {
+  type BackupResult,
+  type EmailAiRequest,
+  IPC,
+  type QuickCreateInput,
+  type QuickOpenTarget,
+} from '@shared/ipc'
+import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
   normalizeConnection,
@@ -15,6 +24,7 @@ import {
 import type { ApiRequest, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
+import { testAlarm } from '../services/alarms'
 import { appState, getStorage, setDataDir } from '../services/app-config'
 import {
   compress as compressArchive,
@@ -333,6 +343,55 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     broadcast(IPC.events.dataDirChanged)
     closeQuickWindow()
   })
+  const openMain = (target: QuickOpenTarget) => {
+    closeQuickWindow()
+    const win = showMainWindow()
+    win.webContents.send(IPC.events.quickOpen, target)
+  }
+  ipcMain.handle(IPC.quick.create, async (_event, input: QuickCreateInput) => {
+    const text = String(input?.text ?? '')
+    if (!text.trim()) return
+    const storage = getStorage()
+    if (input.kind === 'code') {
+      const saved = await storage.saveSnippet(newSnippet({ code: text.slice(0, SNIPPET_MAX_CODE) }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'code', id: saved.id })
+    } else if (input.kind === 'api') {
+      const method = METHODS.find((m) => m === input.method) ?? 'GET'
+      const url = (text.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 2000)
+      const saved = await storage.saveRequest(newApiRequest({ method, url }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'api', id: saved.id })
+    } else if (input.kind === 'doc') {
+      const saved = await storage.saveDocument(newDoc({ content: text.slice(0, 500_000) }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'docs', id: saved.id })
+    } else if (input.kind === 'email') {
+      const saved = await storage.saveEmail(newEmail({ draft: text.slice(0, 50_000) }))
+      broadcast(IPC.events.dataDirChanged)
+      openMain({ view: 'email', id: saved.id })
+    }
+  })
+  ipcMain.handle(IPC.quick.ask, (_event, text: string) => {
+    const question = String(text ?? '').trim()
+    if (question) openMain({ view: 'chat', text: question.slice(0, 20_000) })
+  })
+  // ───── Allarmi (sveglie con notifica) ─────
+  ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
+  ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
+    // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.
+    const storage = getStorage()
+    const previous = (await storage.listAlarms()).find((a) => a.id === alarm?.id)
+    const changed =
+      !previous ||
+      previous.time !== alarm.time ||
+      previous.date !== alarm.date ||
+      previous.days.join() !== alarm.days.join() ||
+      (!previous.enabled && alarm.enabled)
+    return storage.saveAlarm({ ...alarm, lastFiredAt: changed ? null : previous.lastFiredAt })
+  })
+  ipcMain.handle(IPC.alarms.remove, (_event, id: string) => getStorage().removeAlarm(String(id ?? '')))
+  ipcMain.handle(IPC.alarms.test, (_event, alarm: Alarm) => testAlarm(normalizeAlarm(alarm)))
   ipcMain.handle(IPC.updates.check, () => checkForUpdates(true))
   ipcMain.handle(IPC.quick.close, () => closeQuickWindow())
   ipcMain.handle(IPC.quick.open, () => openQuickWindow())

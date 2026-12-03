@@ -1,9 +1,9 @@
 import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } from '@shared/chat'
-import { useSetAtom } from 'jotai'
+import { useAtom, useSetAtom } from 'jotai'
 import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, Trash2, X } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useState } from 'react'
 import { btnSecondary, field, iconBtn, listItem, Markdown, PageHeader } from '../../components/ui'
-import { viewAtom } from '../../store/atoms'
+import { pendingAskAtom, viewAtom } from '../../store/atoms'
 import { type SourcesChange, SourcesPicker } from './SourcesPicker'
 
 const SUGGESTIONS = [
@@ -135,6 +135,30 @@ export function ChatView() {
     })()
     void window.desktop.ai.status().then((s) => setHasKey(s.hasKey))
   }, [])
+
+  const [pendingAsk, setPendingAsk] = useAtom(pendingAskAtom)
+  // Domanda dalla cattura rapida: nuova conversazione e invio, come se l'avessi scritta qui.
+  useEffect(() => {
+    if (!pendingAsk || !state || pending !== null) return
+    const question = pendingAsk
+    setPendingAsk(null)
+    void (async () => {
+      try {
+        const fresh = await window.desktop.chat.create()
+        setState(fresh)
+        setInput('')
+        setError('')
+        setPending(question)
+        setState(await window.desktop.chat.send(fresh.id, question))
+        setChats(await window.desktop.chat.list())
+      } catch (e) {
+        setInput(question)
+        setError(cleanError(e))
+      } finally {
+        setPending(null)
+      }
+    })()
+  }, [pendingAsk, state, pending, setPendingAsk])
 
   const refreshList = useCallback(async () => {
     try {

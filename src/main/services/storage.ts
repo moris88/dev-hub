@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { normalizeApiRequest } from '@shared/api'
 import {
   type ChatFile,
@@ -91,6 +92,7 @@ export class DataStorage {
     await fs.mkdir(this.file('sqlconn'), { recursive: true })
     await fs.mkdir(this.file('sqlcsv'), { recursive: true })
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
+    await fs.mkdir(this.file('alarms'), { recursive: true })
     await fs.mkdir(this.file('calendar'), { recursive: true })
     await fs.mkdir(this.file('backups'), { recursive: true })
     const probe = this.file('.write-test')
@@ -443,6 +445,10 @@ export class DataStorage {
     await this.backupOnce(target)
     await fs.rm(target, { force: true })
   }
+
+  listAlarms = (): Promise<Alarm[]> => this.listDir('alarms', normalizeAlarm)
+  saveAlarm = (alarm: Alarm): Promise<Alarm> => this.saveInDir('alarms', alarm, normalizeAlarm)
+  removeAlarm = (id: string): Promise<void> => this.removeFromDir('alarms', id)
 
   listSnippets = (): Promise<Snippet[]> => this.listDir('snippets', normalizeSnippet)
   saveSnippet = (snippet: Snippet): Promise<Snippet> => this.saveInDir('snippets', snippet, normalizeSnippet)
