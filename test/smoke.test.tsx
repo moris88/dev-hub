@@ -1290,9 +1290,13 @@ describe('assistente AI', () => {
       fireEvent.click(screen.getByRole('button', { name: /nuova conversazione/i }))
     })
     expect(screen.queryByText('Contenuto di c2')).toBeNull()
-    window.confirm = () => true
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Elimina la conversazione Seconda/ }))
+    })
+    expect(removed).toEqual([])
+    const dialog = screen.getByRole('dialog', { name: 'Elimina conversazione' })
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }))
     })
     expect(removed).toEqual(['c2'])
   })

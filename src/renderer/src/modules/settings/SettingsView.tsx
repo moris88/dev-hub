@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import {
+  askConfirm,
   btnPrimary,
   btnSecondary,
   field,
@@ -104,12 +105,13 @@ export function SettingsView({ dataDir }: { dataDir: string | null }) {
 
   const importZip = () =>
     run('import', async () => {
-      if (
-        !window.confirm(
-          'Importando uno ZIP i dati attuali vengono sostituiti (ne resta una copia in backups/). Continuare?',
-        )
-      )
-        return
+      const ok = await askConfirm({
+        title: 'Importa backup',
+        text: 'Importando uno ZIP i dati attuali vengono sostituiti (ne resta una copia in backups/). Continuare?',
+        confirmLabel: 'Importa',
+        danger: true,
+      })
+      if (!ok) return
       const r = await window.desktop.backup.importZip()
       if (r.message) toast(r.ok ? 'success' : 'error', r.message)
     })

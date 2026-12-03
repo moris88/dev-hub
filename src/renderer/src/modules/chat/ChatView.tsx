@@ -2,7 +2,7 @@ import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } fr
 import { useAtom, useSetAtom } from 'jotai'
 import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, Trash2, X } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useState } from 'react'
-import { btnSecondary, field, iconBtn, listItem, Markdown, PageHeader } from '../../components/ui'
+import { askConfirm, btnSecondary, field, iconBtn, listItem, Markdown, PageHeader } from '../../components/ui'
 import { pendingAskAtom, viewAtom } from '../../store/atoms'
 import { type SourcesChange, SourcesPicker } from './SourcesPicker'
 
@@ -194,12 +194,13 @@ export function ChatView() {
 
   const deleteChat = async (c: ChatSummary) => {
     if (pending !== null) return
-    if (
-      !window.confirm(
-        `Eliminare la conversazione «${c.title || 'Nuova conversazione'}»? Non si può annullare.`,
-      )
-    )
-      return
+    const ok = await askConfirm({
+      title: 'Elimina conversazione',
+      text: `Eliminare la conversazione «${c.title || 'Nuova conversazione'}»? Non si può annullare.`,
+      confirmLabel: 'Elimina',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await window.desktop.chat.remove(c.id)
       const list = await window.desktop.chat.list()

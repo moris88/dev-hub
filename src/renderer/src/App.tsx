@@ -25,7 +25,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
-import { btnPrimary, btnSecondary, navItem, Toaster } from './components/ui'
+import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
@@ -274,6 +274,7 @@ function Shell({ dataDir }: { dataDir: string }) {
       </main>
       <GlobalSearch />
       <Toaster toasts={toasts} dismiss={dismiss} />
+      <DialogHost />
     </div>
   )
 }

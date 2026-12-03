@@ -1,6 +1,6 @@
 import { useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
-import { type ComponentType, type ReactNode, useCallback, useEffect } from 'react'
+import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { type Toast, toastsAtom } from '../store/atoms'
@@ -293,5 +293,82 @@ export function Toaster({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: st
         </div>
       ))}
     </div>
+  )
+}
+
+interface DialogRequest {
+  title: string
+  text: ReactNode
+  confirmLabel?: string
+  danger?: boolean
+  /** Solo un pulsante «OK»: è un avviso, non una domanda. */
+  notice?: boolean
+  resolve: (ok: boolean) => void
+}
+let openDialog: ((request: DialogRequest) => void) | null = null
+
+/** Chiede conferma con lo stesso popup dell'app (al posto di window.confirm). */
+export function askConfirm(options: {
+  title: string
+  text: ReactNode
+  confirmLabel?: string
+  danger?: boolean
+}): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (openDialog) openDialog({ ...options, resolve })
+    else resolve(window.confirm(typeof options.text === 'string' ? options.text : options.title))
+  })
+}
+
+/** Mostra un avviso con lo stesso popup dell'app (al posto di window.alert). */
+export function showAlert(title: string, text: ReactNode): Promise<void> {
+  return new Promise((resolve) => {
+    if (openDialog) openDialog({ title, text, notice: true, confirmLabel: 'OK', resolve: () => resolve() })
+    else {
+      window.alert(typeof text === 'string' ? text : title)
+      resolve()
+    }
+  })
+}
+
+/** Va montato una volta per finestra: mostra i popup richiesti con askConfirm e showAlert. */
+export function DialogHost() {
+  const [queue, setQueue] = useState<DialogRequest[]>([])
+  useEffect(() => {
+    openDialog = (request) => setQueue((all) => [...all, request])
+    return () => {
+      openDialog = null
+    }
+  }, [])
+  const current = queue[0]
+  if (!current) return null
+  const finish = (ok: boolean) => {
+    current.resolve(ok)
+    setQueue((all) => all.slice(1))
+  }
+  return (
+    <Modal
+      key={queue.length}
+      title={current.title}
+      onClose={() => finish(false)}
+      footer={
+        <>
+          {!current.notice && (
+            <button type="button" className={btnSecondary} onClick={() => finish(false)}>
+              Annulla
+            </button>
+          )}
+          <button
+            type="button"
+            className={current.danger ? btnDanger : btnPrimary}
+            onClick={() => finish(true)}
+          >
+            {current.confirmLabel ?? 'Conferma'}
+          </button>
+        </>
+      }
+    >
+      <div className="text-slate-300 text-sm">{current.text}</div>
+    </Modal>
   )
 }

@@ -46,7 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { btnPrimary, btnSecondary, iconBtn, Tabs } from '../../components/ui'
+import { askConfirm, btnPrimary, btnSecondary, iconBtn, Modal, showAlert, Tabs } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
 import {
   notesAtom,
@@ -177,240 +177,224 @@ function EventEditor({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="event-editor-title"
-        className="w-full max-w-md border border-slate-700 bg-slate-900 p-5 shadow-2xl"
-      >
-        <div className="mb-5 flex items-center justify-between">
-          <h2 id="event-editor-title" className="font-semibold text-lg">
-            {fixed
-              ? 'Evento obbligatorio'
-              : readOnly
-                ? 'Dettaglio slot'
-                : isNew
-                  ? 'Nuovo slot'
-                  : 'Modifica slot'}
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Chiudi" className={iconBtn}>
-            <X size={18} />
-          </button>
+    <Modal
+      title={
+        fixed ? 'Evento obbligatorio' : readOnly ? 'Dettaglio slot' : isNew ? 'Nuovo slot' : 'Modifica slot'
+      }
+      onClose={onClose}
+    >
+      {fixed ? (
+        <div className="space-y-4 text-sm">
+          <p>
+            <b>{event.title}</b>
+            <br />
+            <span className="text-slate-400">
+              {new Date(event.start).toLocaleDateString('it-IT')} · {event.start.slice(11, 16)}–
+              {event.end.slice(11, 16)}
+            </span>
+          </p>
+          <p className="text-slate-400 text-xs">
+            Gli eventi obbligatori non si cancellano. Rifiutandolo lo slot resta a calendario (barrato), viene
+            escluso dal report e puoi inserire al suo posto un permesso, un giorno di ferie o un meeting
+            importante.
+          </p>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => onToggleDecline(event)}
+              className="bg-amber-400 px-4 py-2 font-semibold text-[#020618] text-sm"
+            >
+              {event.declined ? 'Annulla rifiuto (partecipo)' : 'Rifiuta (non partecipo)'}
+            </button>
+          )}
         </div>
-        {fixed ? (
-          <div className="space-y-4 text-sm">
-            <p>
-              <b>{event.title}</b>
-              <br />
-              <span className="text-slate-400">
-                {new Date(event.start).toLocaleDateString('it-IT')} · {event.start.slice(11, 16)}–
-                {event.end.slice(11, 16)}
-              </span>
-            </p>
-            <p className="text-slate-400 text-xs">
-              Gli eventi obbligatori non si cancellano. Rifiutandolo lo slot resta a calendario (barrato),
-              viene escluso dal report e puoi inserire al suo posto un permesso, un giorno di ferie o un
-              meeting importante.
-            </p>
-            {!readOnly && (
-              <button
-                type="button"
-                onClick={() => onToggleDecline(event)}
-                className="bg-amber-400 px-4 py-2 font-semibold text-[#020618] text-sm"
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <fieldset disabled={readOnly} className="space-y-4">
+            <label className="block text-slate-300 text-sm">
+              Tipo di slot
+              <select
+                value={type}
+                onChange={(inputEvent) => {
+                  setType(inputEvent.target.value as EventType)
+                  setProjectId('')
+                }}
+                className={`${fieldClass} mt-1`}
               >
-                {event.declined ? 'Annulla rifiuto (partecipo)' : 'Rifiuta (non partecipo)'}
-              </button>
-            )}
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-4">
-            <fieldset disabled={readOnly} className="space-y-4">
+                {EDITABLE_TYPES.map((item) => (
+                  <option key={item} value={item}>
+                    {item === 'VACATION'
+                      ? 'Ferie (giornata intera)'
+                      : item === 'CUSTOM'
+                        ? 'Altro'
+                        : item.startsWith('PROJECT')
+                          ? `Progetto ${TYPE_LABELS[item]}`
+                          : TYPE_LABELS[item]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {priority ? (
               <label className="block text-slate-300 text-sm">
-                Tipo di slot
+                Progetto
                 <select
-                  value={type}
-                  onChange={(inputEvent) => {
-                    setType(inputEvent.target.value as EventType)
-                    setProjectId('')
-                  }}
+                  value={projectId}
+                  onChange={(inputEvent) => setProjectId(inputEvent.target.value)}
                   className={`${fieldClass} mt-1`}
                 >
-                  {EDITABLE_TYPES.map((item) => (
-                    <option key={item} value={item}>
-                      {item === 'VACATION'
-                        ? 'Ferie (giornata intera)'
-                        : item === 'CUSTOM'
-                          ? 'Altro'
-                          : item.startsWith('PROJECT')
-                            ? `Progetto ${TYPE_LABELS[item]}`
-                            : TYPE_LABELS[item]}
+                  <option value="">Seleziona progetto</option>
+                  {options.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+                {options.length === 0 && (
+                  <span className="mt-1 block text-amber-300 text-xs">
+                    Nessun progetto {priority}: crealo dalla vista Progetti.
+                  </span>
+                )}
+              </label>
+            ) : null}
+            {priority && selectedProject && (
+              <label className="block text-slate-300 text-sm">
+                Task su cui lavorare (facoltativo)
+                <select
+                  value={taskId}
+                  onChange={(inputEvent) => setTaskId(inputEvent.target.value)}
+                  className={`${fieldClass} mt-1`}
+                >
+                  <option value="">
+                    {autoLabel(event.id)
+                      ? `Automatico: ${autoLabel(event.id)}`
+                      : 'Automatico (dal piano dei task)'}
+                  </option>
+                  {openTasks(selectedProject.id).map((task) => (
+                    <option key={task.id} value={task.id}>
+                      {task.title}
                     </option>
                   ))}
                 </select>
               </label>
-              {priority ? (
+            )}
+            {!priority && (
+              <>
                 <label className="block text-slate-300 text-sm">
-                  Progetto
-                  <select
-                    value={projectId}
-                    onChange={(inputEvent) => setProjectId(inputEvent.target.value)}
+                  Titolo
+                  <input
+                    value={title}
+                    onChange={(inputEvent) => setTitle(inputEvent.target.value)}
                     className={`${fieldClass} mt-1`}
-                  >
-                    <option value="">Seleziona progetto</option>
-                    {options.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  {options.length === 0 && (
-                    <span className="mt-1 block text-amber-300 text-xs">
-                      Nessun progetto {priority}: crealo dalla vista Progetti.
-                    </span>
-                  )}
+                  />
                 </label>
-              ) : null}
-              {priority && selectedProject && (
-                <label className="block text-slate-300 text-sm">
-                  Task su cui lavorare (facoltativo)
-                  <select
-                    value={taskId}
-                    onChange={(inputEvent) => setTaskId(inputEvent.target.value)}
-                    className={`${fieldClass} mt-1`}
-                  >
-                    <option value="">
-                      {autoLabel(event.id)
-                        ? `Automatico: ${autoLabel(event.id)}`
-                        : 'Automatico (dal piano dei task)'}
-                    </option>
-                    {openTasks(selectedProject.id).map((task) => (
-                      <option key={task.id} value={task.id}>
-                        {task.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {!priority && (
-                <>
+                {type === 'MEETING' && (
                   <label className="block text-slate-300 text-sm">
-                    Titolo
+                    Link della call (Meet, Teams, Zoom…)
                     <input
-                      value={title}
-                      onChange={(inputEvent) => setTitle(inputEvent.target.value)}
+                      value={meetLink}
+                      onChange={(inputEvent) => setMeetLink(inputEvent.target.value)}
+                      placeholder="https://meet.google.com/…"
                       className={`${fieldClass} mt-1`}
                     />
                   </label>
-                  {type === 'MEETING' && (
-                    <label className="block text-slate-300 text-sm">
-                      Link della call (Meet, Teams, Zoom…)
-                      <input
-                        value={meetLink}
-                        onChange={(inputEvent) => setMeetLink(inputEvent.target.value)}
-                        placeholder="https://meet.google.com/…"
-                        className={`${fieldClass} mt-1`}
-                      />
-                    </label>
-                  )}
-                  {type === 'MEETING' && (
-                    <div className="block text-slate-300 text-sm">
-                      Meeting relativo a
-                      <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
-                    </div>
-                  )}
-                </>
-              )}
-              <label className="block text-slate-300 text-sm">
-                Giorno
-                <select
-                  value={day}
-                  onChange={(inputEvent) => setDay(inputEvent.target.value)}
-                  className={`${fieldClass} mt-1`}
-                >
-                  {days.map((item) => (
-                    <option key={item.key} value={item.key}>
-                      {item.name}{' '}
-                      {item.date.toLocaleDateString('it-IT', {
-                        day: '2-digit',
-                        month: 'short',
-                      })}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {type !== 'VACATION' && (
-                <div className="grid grid-cols-2 gap-3">
+                )}
+                {type === 'MEETING' && (
+                  <div className="block text-slate-300 text-sm">
+                    Meeting relativo a
+                    <ProjectSelect projects={projects} value={projectId} onChange={setProjectId} />
+                  </div>
+                )}
+              </>
+            )}
+            <label className="block text-slate-300 text-sm">
+              Giorno
+              <select
+                value={day}
+                onChange={(inputEvent) => setDay(inputEvent.target.value)}
+                className={`${fieldClass} mt-1`}
+              >
+                {days.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.name}{' '}
+                    {item.date.toLocaleDateString('it-IT', {
+                      day: '2-digit',
+                      month: 'short',
+                    })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {type !== 'VACATION' && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-slate-300 text-sm">
+                  Dalle
+                  <input
+                    type="time"
+                    step={900}
+                    value={start}
+                    onChange={(inputEvent) => setStart(inputEvent.target.value)}
+                    className={`${fieldClass} mt-1`}
+                  />
+                </label>
+                {usesDuration ? (
+                  <div className="block text-slate-300 text-sm">
+                    Durata (max 2 h)
+                    <DurationSelect value={duration} onChange={setDuration} />
+                  </div>
+                ) : (
                   <label className="block text-slate-300 text-sm">
-                    Dalle
+                    Alle
                     <input
                       type="time"
                       step={900}
-                      value={start}
-                      onChange={(inputEvent) => setStart(inputEvent.target.value)}
+                      value={end}
+                      onChange={(inputEvent) => setEnd(inputEvent.target.value)}
                       className={`${fieldClass} mt-1`}
                     />
                   </label>
-                  {usesDuration ? (
-                    <div className="block text-slate-300 text-sm">
-                      Durata (max 2 h)
-                      <DurationSelect value={duration} onChange={setDuration} />
-                    </div>
-                  ) : (
-                    <label className="block text-slate-300 text-sm">
-                      Alle
-                      <input
-                        type="time"
-                        step={900}
-                        value={end}
-                        onChange={(inputEvent) => setEnd(inputEvent.target.value)}
-                        className={`${fieldClass} mt-1`}
-                      />
-                    </label>
-                  )}
-                </div>
-              )}
-            </fieldset>
-            <div className="flex items-center justify-between border-slate-800 border-t pt-4">
-              <div className="flex gap-3">
-                {!isNew && !readOnly && (
-                  <button
-                    type="button"
-                    onClick={() => onDelete(event)}
-                    className="text-red-300 text-sm hover:text-red-200"
-                  >
-                    Elimina
-                  </button>
-                )}
-                {!isNew && !readOnly && event.type === 'MEETING' && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleDecline(event)}
-                    className="text-amber-300 text-sm hover:text-amber-200"
-                  >
-                    {event.declined ? 'Partecipo' : 'Rifiuta'}
-                  </button>
                 )}
               </div>
-              <div className="flex gap-2">
+            )}
+          </fieldset>
+          <div className="-mx-5 -mb-4 mt-4 flex items-center justify-between border-slate-800 border-t px-5 py-3">
+            <div className="flex gap-3">
+              {!isNew && !readOnly && (
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="px-3 py-2 text-slate-300 text-sm hover:bg-slate-800"
+                  onClick={() => onDelete(event)}
+                  className="text-red-300 text-sm hover:text-red-200"
                 >
-                  Chiudi
+                  Elimina
                 </button>
-                {!readOnly && (
-                  <button type="submit" disabled={!canSave} className={btnPrimary}>
-                    Salva
-                  </button>
-                )}
-              </div>
+              )}
+              {!isNew && !readOnly && event.type === 'MEETING' && (
+                <button
+                  type="button"
+                  onClick={() => onToggleDecline(event)}
+                  className="text-amber-300 text-sm hover:text-amber-200"
+                >
+                  {event.declined ? 'Partecipo' : 'Rifiuta'}
+                </button>
+              )}
             </div>
-          </form>
-        )}
-      </section>
-    </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-2 text-slate-300 text-sm hover:bg-slate-800"
+              >
+                Chiudi
+              </button>
+              {!readOnly && (
+                <button type="submit" disabled={!canSave} className={btnPrimary}>
+                  Salva
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
+      )}
+    </Modal>
   )
 }
 
@@ -701,7 +685,7 @@ export function PlannerView() {
         : event
     const error = validateManual(normalized, allEvents, settings)
     if (error) {
-      window.alert(error)
+      void showAlert('Slot non valido', error)
       return false
     }
     const others = week.events.filter((item) => item.id !== normalized.id)
@@ -1084,28 +1068,29 @@ export function PlannerView() {
         (project.priority === 'P1' && item.priority !== 'P1') ||
         (project.priority === 'P2' && item.priority === 'P3'),
     )
-    if (
-      isLastOfPriority &&
-      dependents.length &&
-      !window.confirm(
-        'Eliminando questo progetto i progetti di priorità inferiore restano attivi. Continuare?',
-      )
-    )
-      return
-    updateWeek((current) => ({
-      ...current,
-      projects: current.projects.filter((item) => item.id !== project.id),
-      events: current.events
-        .filter(
-          (event) =>
-            !(event.projectId === project.id && event.type !== 'MEETING' && new Date(event.end) > now),
-        )
-        .map((event) =>
-          event.projectId === project.id && event.type === 'MEETING'
-            ? { ...event, projectId: undefined }
-            : event,
-        ),
-    }))
+    const remove = () =>
+      updateWeek((current) => ({
+        ...current,
+        projects: current.projects.filter((item) => item.id !== project.id),
+        events: current.events
+          .filter(
+            (event) =>
+              !(event.projectId === project.id && event.type !== 'MEETING' && new Date(event.end) > now),
+          )
+          .map((event) =>
+            event.projectId === project.id && event.type === 'MEETING'
+              ? { ...event, projectId: undefined }
+              : event,
+          ),
+      }))
+    if (isLastOfPriority && dependents.length)
+      void askConfirm({
+        title: 'Elimina progetto',
+        text: 'Eliminando questo progetto i progetti di priorità inferiore restano attivi. Continuare?',
+        confirmLabel: 'Elimina',
+        danger: true,
+      }).then((ok) => ok && remove())
+    else remove()
   }
 
   const regenerate = () => {
@@ -1281,14 +1266,13 @@ export function PlannerView() {
                 type="button"
                 title="Distribuisce solo gli slot P1, P2, P3 e Altro. Permessi, ferie, meeting ed emergenze non vengono toccati."
                 disabled={readOnly}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Ridistribuire gli slot automatici P1/P2/P3 e ricollocare gli slot "Altro" in conflitto?',
-                    )
-                  )
-                    regenerate()
-                }}
+                onClick={() =>
+                  void askConfirm({
+                    title: 'Rigenera piano',
+                    text: 'Ridistribuire gli slot automatici P1/P2/P3 e ricollocare gli slot "Altro" in conflitto?',
+                    confirmLabel: 'Rigenera',
+                  }).then((ok) => ok && regenerate())
+                }
                 className="flex items-center gap-2 border border-slate-700 px-3 py-2 text-slate-200 text-sm hover:border-emerald-400 disabled:opacity-40"
               >
                 <RefreshCw size={15} /> Rigenera piano
@@ -1506,44 +1490,38 @@ export function PlannerView() {
         />
       )}
       {reminder && reminderWeek && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
-          <section
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="monday-reminder-title"
-            className="w-full max-w-xl border border-emerald-400/50 bg-slate-900 p-6 shadow-2xl"
-          >
-            <p className="font-semibold text-emerald-300 text-xs uppercase">Promemoria del lunedì</p>
-            <h2 id="monday-reminder-title" className="mt-1 mb-4 font-semibold text-xl">
-              Note della retrospettiva
-            </h2>
-            {reminder.retrospective.nextWeek && (
-              <p className="whitespace-pre-wrap border-slate-800 border-t py-3 text-sm">
-                {reminder.retrospective.nextWeek}
-              </p>
-            )}
-            {reminder.planAlerts.length > 0 && (
-              <ul className="list-disc border-slate-800 border-t py-3 pl-4 text-amber-200 text-sm">
-                {reminder.planAlerts.map((alert) => (
-                  <li key={alert}>{alert}</li>
-                ))}
-              </ul>
-            )}
+        <Modal
+          title="Promemoria del lunedì · Note della retrospettiva"
+          onClose={() => {
+            setPlannerData((current) => ({ ...current, retrospectiveAlertWeek: reminderWeek }))
+            setReminderWeek(null)
+          }}
+          footer={
             <button
               type="button"
               onClick={() => {
-                setPlannerData((current) => ({
-                  ...current,
-                  retrospectiveAlertWeek: reminderWeek,
-                }))
+                setPlannerData((current) => ({ ...current, retrospectiveAlertWeek: reminderWeek }))
                 setReminderWeek(null)
               }}
-              className={`mt-5 ${btnPrimary}`}
+              className={btnPrimary}
             >
               Ho letto le note
             </button>
-          </section>
-        </div>
+          }
+        >
+          {reminder.retrospective.nextWeek && (
+            <p className="whitespace-pre-wrap border-slate-800 border-t py-3 text-sm">
+              {reminder.retrospective.nextWeek}
+            </p>
+          )}
+          {reminder.planAlerts.length > 0 && (
+            <ul className="list-disc border-slate-800 border-t py-3 pl-4 text-amber-200 text-sm">
+              {reminder.planAlerts.map((alert) => (
+                <li key={alert}>{alert}</li>
+              ))}
+            </ul>
+          )}
+        </Modal>
       )}
     </div>
   )
