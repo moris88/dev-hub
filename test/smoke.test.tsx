@@ -2232,7 +2232,7 @@ describe('sezione Allarmi', () => {
     })
     expect(calls).toContain('timer:600:paused:')
     expect(
-      within(screen.getByRole('article', { name: /Countdown 10 min/ })).getByText('In pausa'),
+      within(screen.getByRole('article', { name: /Countdown 10 min/ })).getByText(/In pausa/),
     ).toBeTruthy()
   })
 

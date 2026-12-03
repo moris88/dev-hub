@@ -108,15 +108,13 @@ function TimerCard({
           style={{ width: `${percent}%` }}
         />
       </div>
-      <p className="truncate text-sm">
-        <span className="font-medium">{timer.label.trim() || describeDuration(timer.durationSec)}</span>
-        <span className="ml-2 text-slate-500 text-xs">
-          {done
-            ? 'Tempo scaduto'
-            : timer.state === 'paused'
-              ? 'In pausa'
-              : `di ${describeDuration(timer.durationSec)}`}
-        </span>
+      <p className="truncate text-slate-400 text-xs">
+        {timer.label.trim() && (
+          <span className="mr-2 font-medium text-slate-100 text-sm">{timer.label.trim()}</span>
+        )}
+        {done
+          ? `Tempo scaduto · durata ${describeDuration(timer.durationSec)}`
+          : `${timer.state === 'paused' ? 'In pausa · ' : ''}durata ${describeDuration(timer.durationSec)}`}
       </p>
       <div className="mt-auto flex items-center justify-between border-slate-800 border-t pt-2">
         <div className="flex gap-1">
