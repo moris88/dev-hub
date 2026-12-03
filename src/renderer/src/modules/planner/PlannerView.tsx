@@ -1264,45 +1264,58 @@ export function PlannerView() {
             </p>
             <h2 className="mt-1 font-semibold text-xl">{weekLabel}</h2>
           </div>
-          {activeView === 'calendar' && (
-            <button
-              type="button"
-              title="Distribuisce solo gli slot P1, P2, P3 e Altro. Permessi, ferie, meeting ed emergenze non vengono toccati."
-              disabled={readOnly}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    'Ridistribuire gli slot automatici P1/P2/P3 e ricollocare gli slot "Altro" in conflitto?',
-                  )
-                )
-                  regenerate()
-              }}
-              className="flex items-center gap-2 border border-slate-700 px-3 py-2 text-slate-200 text-sm hover:border-emerald-400 disabled:opacity-40"
-            >
-              <RefreshCw size={15} /> Rigenera piano
-            </button>
-          )}
-          {(activeView === 'calendar' || activeView === 'meetings') && (
-            <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {activeView === 'calendar' && !readOnly && (
               <button
                 type="button"
-                onClick={() => void exportIcs()}
-                className={btnSecondary}
-                title="Esporta gli slot della settimana in .ics (Google Calendar, Outlook)"
+                disabled={!aiSettings.hasKey}
+                title={aiSettings.hasKey ? undefined : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
+                className="inline-flex items-center gap-2 border border-emerald-400/50 px-3 py-2 text-emerald-300 text-sm hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                onClick={() => void proposeWeek()}
               >
-                Esporta .ics
+                <Sparkles size={14} /> Proponi la settimana con AI
               </button>
+            )}
+            {activeView === 'calendar' && (
               <button
                 type="button"
+                title="Distribuisce solo gli slot P1, P2, P3 e Altro. Permessi, ferie, meeting ed emergenze non vengono toccati."
                 disabled={readOnly}
-                onClick={() => void importIcs()}
-                className={btnSecondary}
-                title="Importa meeting da un file .ics (solo della settimana corrente)"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Ridistribuire gli slot automatici P1/P2/P3 e ricollocare gli slot "Altro" in conflitto?',
+                    )
+                  )
+                    regenerate()
+                }}
+                className="flex items-center gap-2 border border-slate-700 px-3 py-2 text-slate-200 text-sm hover:border-emerald-400 disabled:opacity-40"
               >
-                Importa .ics
+                <RefreshCw size={15} /> Rigenera piano
               </button>
-            </div>
-          )}
+            )}
+            {(activeView === 'calendar' || activeView === 'meetings') && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void exportIcs()}
+                  className={btnSecondary}
+                  title="Esporta gli slot della settimana in .ics (Google Calendar, Outlook)"
+                >
+                  Esporta .ics
+                </button>
+                <button
+                  type="button"
+                  disabled={readOnly}
+                  onClick={() => void importIcs()}
+                  className={btnSecondary}
+                  title="Importa meeting da un file .ics (solo della settimana corrente)"
+                >
+                  Importa .ics
+                </button>
+              </div>
+            )}
+          </div>
         </div>
         {notices.length > 0 && (
           <div
@@ -1382,19 +1395,6 @@ export function PlannerView() {
               ))}
             </ul>
           </section>
-        )}
-        {activeView === 'calendar' && !readOnly && (
-          <div className="mb-3 flex justify-end">
-            <button
-              type="button"
-              disabled={!aiSettings.hasKey}
-              title={aiSettings.hasKey ? undefined : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
-              className="inline-flex items-center gap-2 border border-emerald-400/50 px-3 py-1.5 text-emerald-300 text-sm hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-              onClick={() => void proposeWeek()}
-            >
-              <Sparkles size={14} /> Proponi la settimana con AI
-            </button>
-          </div>
         )}
         {proposal && (
           <PlanWeekModal
