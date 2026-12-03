@@ -1,0 +1,38 @@
+name: Pull request
+
+# Su ogni pull request verso main: controllo Biome (lint + formattazione), test e build.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un nuovo push sulla stessa PR annulla la verifica precedente ancora in corso.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Biome
+        run: pnpm lint
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test

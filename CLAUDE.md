@@ -8,7 +8,7 @@ App desktop Windows (Electron + React 19 + Tailwind v4 + TypeScript strict, Jota
 - `src/preload/index.ts` espone `window.desktop` (contratto `DesktopApi` in `src/shared/ipc.ts`, canali in `IPC`). Nuova funzione = costante IPC + tipo `DesktopApi` + preload + handler.
 - `src/renderer/src` UI: `modules/` (dashboard, estimator, work, planner, notes, tools, docs, quick, settings, trash, alarms…), `components/`, `store/` (atoms Jotai, `DataSync.tsx` persiste, `work.ts` azioni sui task).
 - `src/shared` codice puro condiviso (alias `@shared`) e testato: `types.ts`, `taskSlots.ts` (planner task→slot), `time.ts` (tracking/ricorrenze), `stats.ts`, `markdownEdit.ts`.
-- `test/` vitest. `scripts/make-icon.py` genera l'icona. `.github/workflows/release.yml` builda e allega l'installer alle release.
+- `test/` vitest. `scripts/make-icon.py` genera l'icona. `.github/workflows/release.yml` builda e allega l'installer alle release; `.github/workflows/pullrequest.yml` verifica ogni PR verso `main` (Biome, test, build).
 
 ## Regole
 
