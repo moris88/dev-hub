@@ -10,7 +10,8 @@ import {
   hooksNeedTrust,
 } from '@shared/git'
 import { splitMessage, validateConventional } from '@shared/git-commit'
-import { Minus, Plus, Undo2 } from 'lucide-react'
+import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
+import { Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -22,6 +23,7 @@ import {
   iconBtnDanger,
   useToast,
 } from '../../components/ui'
+import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { HookLive, HookResults, useHookOutput } from './HookOutput'
 import { PatchView } from './PatchView'
 
@@ -239,6 +241,65 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     null,
   )
   const [lastHooks, setLastHooks] = useState<HookResult[]>([])
+  const [aiBusy, setAiBusy] = useState(false)
+  const [pending, setPending] = useState<CommitAiPreview | null>(null)
+  const [suggestion, setSuggestion] = useState<CommitSuggestion | null>(null)
+  const seenKey = `devhub.git.ai-ok.${repo.id}`
+
+  const requestSuggestion = async (excludePaths: string[]) => {
+    setAiBusy(true)
+    try {
+      const result = await window.desktop.git.commitAi.suggest(repo.id, excludePaths)
+      onMessage(result.message)
+      setSuggestion(result)
+      setFailure(null)
+      try {
+        localStorage.setItem(seenKey, '1')
+      } catch {
+        /* storage non disponibile: il riepilogo verrà mostrato di nuovo */
+      }
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const startSuggestion = async () => {
+    setAiBusy(true)
+    try {
+      const preview = await window.desktop.git.commitAi.preview(repo.id, [])
+      let seen = false
+      try {
+        seen = localStorage.getItem(seenKey) === '1'
+      } catch {
+        seen = false
+      }
+      if (!seen || preview.secrets.length > 0) setPending(preview)
+      else {
+        setAiBusy(false)
+        await requestSuggestion([])
+      }
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const prepareGroup = async (group: CommitSplit) => {
+    setAiBusy(true)
+    try {
+      await window.desktop.git.unstage(repo.id, null)
+      await window.desktop.git.stage(repo.id, group.files)
+      onMessage(group.message)
+      onDone()
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setAiBusy(false)
+    }
+  }
 
   const subject = splitMessage(message).subject
   const check = settings.verifyConventional && message.trim() ? validateConventional(message) : null
@@ -296,6 +357,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         toast('success', `Commit ${outcome.hash.slice(0, 7)} creato: ${outcome.subject}`)
         setLastHooks(outcome.hooks)
         onMessage('')
+        setSuggestion(null)
         setSkip(false)
       } else setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
       onDone()
@@ -308,11 +370,29 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
 
   return (
     <section aria-label="Commit" className="space-y-3 border border-slate-800 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium text-slate-300 text-sm">Messaggio del commit</span>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={busy || aiBusy || stagedCount === 0 || repo.aiBlocked}
+          title={
+            repo.aiBlocked
+              ? 'Questa repo è segnata «Non inviare all’AI»'
+              : stagedCount === 0
+                ? 'Metti in stage almeno un file'
+                : 'Propone un messaggio leggendo il diff in stage'
+          }
+          onClick={() => void startSuggestion()}
+        >
+          <Sparkles size={14} /> {aiBusy ? 'Un momento…' : 'Suggerisci con AI'}
+        </button>
+      </div>
       <label className="block font-medium text-slate-300 text-sm">
-        Messaggio del commit
+        <span className="sr-only">Messaggio del commit</span>
         <textarea
           rows={4}
-          className={`${field} mt-1.5 font-mono`}
+          className={`${field} font-mono`}
           placeholder={'feat(ambito): descrizione breve\n\nCorpo facoltativo, dopo una riga vuota'}
           value={message}
           onChange={(e) => onMessage(e.target.value)}
@@ -328,6 +408,24 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           <span className="text-amber-200">Verifica dei messaggi disattivata (Impostazioni → Git)</span>
         )}
       </p>
+      {suggestion && (
+        <AiSuggestionInfo
+          suggestion={suggestion}
+          busy={busy || aiBusy}
+          onUseGroup={(g) => void prepareGroup(g)}
+        />
+      )}
+      {pending && (
+        <AiSendDialog
+          preview={pending}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const secretFiles = [...new Set(pending.secrets.map((s) => s.path))]
+            setPending(null)
+            void requestSuggestion(secretFiles)
+          }}
+        />
+      )}
       {check && !check.ok && (
         <ul role="status" className="list-disc space-y-0.5 pl-5 text-amber-200 text-xs">
           {check.problems.map((p) => (

@@ -127,7 +127,7 @@ export function explain(error: unknown): Error {
 
 type UserContent = string | Anthropic.ContentBlockParam[]
 
-async function callTool(
+export async function callTool(
   system: string | undefined,
   prompt: UserContent,
   tool: {

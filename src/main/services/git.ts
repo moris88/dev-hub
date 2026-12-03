@@ -30,6 +30,7 @@ import {
   validateFolderName,
 } from '@shared/git'
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
+import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
 import {
   explainGitError,
   isSupportedGit,
@@ -43,6 +44,7 @@ import {
   parseStatus,
 } from '@shared/git-parse'
 import { getStorage } from './app-config'
+import { previewCommitAi, suggestCommitMessage } from './git-ai'
 import { emitOutput, runHooks } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
 
@@ -150,6 +152,23 @@ export async function cloneRepo(req: CloneRequest): Promise<GitRepo> {
   return addRepo(dest)
 }
 
+/** Riepilogo di cosa verrebbe inviato all'AI per il messaggio di commit (non invia nulla). */
+export async function commitAiPreview(id: string, excludePaths: string[]): Promise<CommitAiPreview> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return previewCommitAi(repo, cleanPaths(excludePaths))
+}
+
+/** Messaggio di commit proposto dall'AI per le modifiche in stage. */
+export async function commitAiSuggest(id: string, excludePaths: string[]): Promise<CommitSuggestion> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return suggestCommitMessage(repo, cleanPaths(excludePaths))
+}
+
+const cleanPaths = (list: unknown): string[] =>
+  Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string').slice(0, 5000) : []
+
 /** Cambia la cartella di una repo salvata (spostata o ricreata altrove). */
 export async function relinkRepo(id: string, dir: string): Promise<GitRepo> {
   const repo = await findRepo(id)
@@ -162,7 +181,13 @@ export async function relinkRepo(id: string, dir: string): Promise<GitRepo> {
 /** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome e blocco AI. */
 export async function updateRepo(input: GitRepo): Promise<GitRepo> {
   const repo = await findRepo(input.id)
-  return getStorage().saveGitRepo({ ...repo, name: input.name, aiBlocked: input.aiBlocked })
+  return getStorage().saveGitRepo({
+    ...repo,
+    name: input.name,
+    aiBlocked: input.aiBlocked,
+    commitInstructions: input.commitInstructions,
+    aiExclude: input.aiExclude,
+  })
 }
 
 export async function removeRepo(id: string): Promise<void> {

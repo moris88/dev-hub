@@ -2285,6 +2285,8 @@ describe('sezione Git', () => {
     path: `C:/repo/${name}`,
     lastOpenedAt: null,
     aiBlocked: false,
+    commitInstructions: '',
+    aiExclude: [],
     hooks: { preCommit: [], commitMsg: [], prePush: [] },
     hooksTrust: '',
     createdAt: '',
@@ -2322,6 +2324,8 @@ describe('sezione Git', () => {
       info?: Record<string, unknown>
       status?: (id: string) => Promise<unknown>
       commit?: (input: Record<string, unknown>) => Promise<unknown>
+      aiPreview?: Record<string, unknown>
+      aiSuggest?: Record<string, unknown>
     } = {},
   ) {
     calls.length = 0
@@ -2380,6 +2384,30 @@ describe('sezione Git', () => {
         return options.commit
           ? options.commit(input)
           : { ok: true, hash: 'b'.repeat(40), subject: 'feat: x', hooks: [] }
+      },
+      commitAi: {
+        preview: async (_id: string, ex: string[]) => {
+          calls.push(`ai-preview:${ex.join(',')}`)
+          return {
+            included: [{ path: 'src/b.ts', additions: 2, deletions: 0, truncated: false }],
+            excluded: [{ path: 'pnpm-lock.yaml', reason: 'lockfile' }],
+            secrets: [],
+            tokens: 1234,
+            rulesFrom: [],
+            ...options.aiPreview,
+          }
+        },
+        suggest: async (_id: string, ex: string[]) => {
+          calls.push(`ai-suggest:${ex.join(',')}`)
+          return {
+            message: 'feat(git): aggiunge la cosa',
+            notes: 'Mancano i test',
+            split: [],
+            warnings: [],
+            sent: { files: 1, tokens: 1234 },
+            ...options.aiSuggest,
+          }
+        },
       },
       hooks: {
         save: async (_id: string, hooks: { preCommit: { command: string }[] }) => {
@@ -2571,6 +2599,68 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('clone:https://github.com/u/progetto.git:C:/progetti:progetto')
     expect(screen.queryByRole('dialog', { name: 'Clona una repo' })).toBeNull()
+  })
+
+  it('suggerisce il messaggio con l’AI, mostrando prima cosa viene inviato', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    const dialog = screen.getByRole('dialog', { name: 'Cosa viene inviato all’AI' })
+    expect(within(dialog).getByText('pnpm-lock.yaml')).toBeTruthy()
+    expect(within(dialog).getByText('lockfile')).toBeTruthy()
+    expect(calls.some((c) => c.startsWith('ai-suggest'))).toBe(false)
+    await click(within(dialog).getByRole('button', { name: 'Invia e suggerisci' }))
+    await tick()
+    expect(calls).toContain('ai-suggest:')
+    expect((screen.getByLabelText('Messaggio del commit') as HTMLTextAreaElement).value).toBe(
+      'feat(git): aggiunge la cosa',
+    )
+    expect(screen.getByText('Mancano i test')).toBeTruthy()
+    // la seconda volta il riepilogo non si ripete
+    calls.length = 0
+    await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    expect(screen.queryByRole('dialog', { name: 'Cosa viene inviato all’AI' })).toBeNull()
+    expect(calls).toContain('ai-suggest:')
+  })
+
+  it('con segreti sospetti esclude i file prima di inviare', async () => {
+    await openGit({
+      aiPreview: { secrets: [{ path: 'src/b.ts', kind: 'token GitHub', line: 4 }] },
+    })
+    await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    const dialog = screen.getByRole('dialog', { name: 'Cosa viene inviato all’AI' })
+    expect(within(dialog).getByText(/token GitHub/)).toBeTruthy()
+    await click(within(dialog).getByRole('button', { name: 'Escludi questi file e invia' }))
+    await tick()
+    expect(calls).toContain('ai-suggest:src/b.ts')
+  })
+
+  it('con la repo bloccata il suggerimento AI è disattivato', async () => {
+    await openGit({ repos: [repo('r1', 'dev-hub', { aiBlocked: true })] })
+    expect((screen.getByRole('button', { name: /Suggerisci con AI/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+  })
+
+  it('prepara i commit di una divisione proposta dall’AI', async () => {
+    await openGit({
+      aiSuggest: {
+        split: [
+          { files: ['src/b.ts'], message: 'feat(ui): b', reason: 'interfaccia' },
+          { files: ['src/a.ts'], message: 'fix(api): a', reason: 'correzione' },
+        ],
+      },
+    })
+    localStorage.setItem('devhub.git.ai-ok.r1', '1')
+    await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Prepara il commit 2' }))
+    await tick()
+    expect(calls).toContain('unstage:*')
+    expect(calls).toContain('stage:src/a.ts')
+    expect((screen.getByLabelText('Messaggio del commit') as HTMLTextAreaElement).value).toBe('fix(api): a')
   })
 
   it('scartare le modifiche chiede conferma', async () => {

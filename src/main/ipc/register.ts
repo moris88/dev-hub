@@ -213,6 +213,12 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.discard, (_event, id: string, paths: string[]) =>
     git.discard(String(id ?? ''), [...paths].map(String)),
   )
+  ipcMain.handle(IPC.git.commitAiPreview, (_event, id: string, excludes: string[]) =>
+    git.commitAiPreview(String(id ?? ''), excludes),
+  )
+  ipcMain.handle(IPC.git.commitAiSuggest, (_event, id: string, excludes: string[]) =>
+    git.commitAiSuggest(String(id ?? ''), excludes),
+  )
   ipcMain.handle(IPC.git.commit, (_event, id: string, input: CommitInput) =>
     git.commit(String(id ?? ''), {
       message: String(input?.message ?? ''),
