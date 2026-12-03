@@ -56,6 +56,10 @@ python3 scripts/make-icon.py   # rigenera build/icon.ico e icon.png (serve Pillo
 
 Requisiti: Node ≥ 24, pnpm 11.
 
+## Pull request
+
+Il workflow `.github/workflows/pullrequest.yml` parte su ogni pull request verso `main` (runner Windows, Node 24): `pnpm lint` (Biome), `pnpm test` e `pnpm build` (che include il typecheck). Un nuovo push sulla stessa PR annulla la verifica precedente.
+
 ## Release
 
 Il workflow `.github/workflows/release.yml` parte quando **pubblichi una release** su GitHub: usa il tag (es. `v0.2.0`)
