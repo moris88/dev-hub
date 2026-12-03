@@ -237,6 +237,30 @@ export function explainGitError(raw: string): string {
       /destination path '(.*)' already exists and is not an empty directory/i,
       (m) => `La cartella «${m[1]}» esiste già e non è vuota.`,
     ],
+    [
+      /Not possible to fast-forward/i,
+      'Le storie sono divergenti: scegli «Rebase» o «Merge» come strategia di pull.',
+    ],
+    [
+      /CONFLICT|Automatic merge failed|could not apply/i,
+      'Ci sono conflitti: risolvili nell’editor e concludi dal terminale (oppure annulla con git merge --abort / git rebase --abort).',
+    ],
+    [
+      /not fully merged/i,
+      'Il ramo ha commit non ancora integrati: eliminandolo andrebbero persi (usa «Elimina comunque»).',
+    ],
+    [
+      /would be overwritten by (checkout|merge)|Please commit your changes or stash them/i,
+      'Ci sono modifiche locali che verrebbero sovrascritte: committale o accantonale prima.',
+    ],
+    [
+      /rejected.*(non-fast-forward|fetch first)|failed to push some refs/i,
+      'Il remoto ha commit che non hai: fai prima un pull (il push non è stato eseguito).',
+    ],
+    [
+      /has no upstream branch|no tracking information/i,
+      'Il ramo non ha un upstream: fai prima un push per pubblicarlo.',
+    ],
     [/does not have any commits yet|bad default revision 'HEAD'/i, 'La repo non ha ancora commit.'],
     [/unknown revision or path|bad revision/i, 'Riferimento non trovato (ramo, tag o commit inesistente).'],
   ]

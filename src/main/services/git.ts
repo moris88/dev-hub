@@ -29,6 +29,19 @@ import {
   validateCloneUrl,
   validateFolderName,
 } from '@shared/git'
+import {
+  type BranchCreateInput,
+  type BranchInfo,
+  normalizePullStrategy,
+  type PullInput,
+  type PushInput,
+  type StashEntry,
+  type StashOutcome,
+  type StashPushInput,
+  type SwitchInput,
+  type SwitchOutcome,
+  type SyncOutcome,
+} from '@shared/git-branch'
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
 import {
@@ -47,6 +60,7 @@ import { getStorage } from './app-config'
 import { previewCommitAi, suggestCommitMessage } from './git-ai'
 import { emitOutput, runHooks } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
+import * as sync from './git-sync'
 
 let infoCache: GitInfo | null = null
 
@@ -169,6 +183,88 @@ export async function commitAiSuggest(id: string, excludePaths: string[]): Promi
 const cleanPaths = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string').slice(0, 5000) : []
 
+// ───────── Sincronizzazione, rami e stash ─────────
+
+const text = (v: unknown, max = 300): string => (typeof v === 'string' ? v.slice(0, max) : '')
+
+export async function branchList(id: string): Promise<BranchInfo[]> {
+  return sync.listBranches(await repoPath(id))
+}
+export async function fetchRepo(id: string, runId: string): Promise<SyncOutcome> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return sync.fetchAll(repo, text(runId))
+}
+export async function pullRepo(id: string, input: PullInput): Promise<SyncOutcome> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return sync.pull(repo, { autostash: input?.autostash === true, runId: text(input?.runId) })
+}
+export async function pushRepo(id: string, input: PushInput): Promise<SyncOutcome> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return sync.push(repo, {
+    forceWithLease: input?.forceWithLease === true,
+    skipHooks: input?.skipHooks === true,
+    runId: text(input?.runId),
+  })
+}
+export async function branchCreate(id: string, input: BranchCreateInput): Promise<string> {
+  return sync.createBranch(await repoPath(id), {
+    name: text(input?.name, 250).trim(),
+    from: text(input?.from, 250),
+    switchTo: input?.switchTo === true,
+  })
+}
+export async function branchSwitch(id: string, input: SwitchInput): Promise<SwitchOutcome> {
+  return sync.switchBranch(await repoPath(id), {
+    name: text(input?.name, 250),
+    stash: input?.stash === true,
+    reapply: input?.reapply === true,
+  })
+}
+export async function branchRename(id: string, from: string, to: string): Promise<void> {
+  return sync.renameBranch(await repoPath(id), text(from, 250), text(to, 250).trim())
+}
+export async function branchDelete(id: string, name: string, force: boolean): Promise<void> {
+  return sync.deleteBranch(await repoPath(id), text(name, 250), force === true)
+}
+export async function branchDeleteRemote(
+  id: string,
+  remote: string,
+  name: string,
+  runId: string,
+): Promise<void> {
+  return sync.deleteRemoteBranch(await repoPath(id), text(remote, 100), text(name, 250), text(runId), id)
+}
+export async function stashListOf(id: string): Promise<StashEntry[]> {
+  return sync.stashList(await repoPath(id))
+}
+export async function stashSave(id: string, input: StashPushInput): Promise<string> {
+  const cwd = await repoPath(id)
+  const paths = Array.isArray(input?.paths) ? input.paths.slice(0, 5000).map(safeRelativePath) : []
+  return sync.stashPush(cwd, {
+    message: text(input?.message, 250),
+    includeUntracked: input?.includeUntracked === true,
+    paths,
+  })
+}
+export async function stashApplyOf(id: string, index: number): Promise<StashOutcome> {
+  return sync.stashApply(await repoPath(id), index)
+}
+export async function stashPopOf(id: string, index: number): Promise<StashOutcome> {
+  return sync.stashPop(await repoPath(id), index)
+}
+export async function stashDropOf(id: string, index: number): Promise<void> {
+  return sync.stashDrop(await repoPath(id), index)
+}
+export async function stashShowOf(id: string, index: number) {
+  return sync.stashShow(await repoPath(id), index)
+}
+export async function stashBranchOf(id: string, index: number, name: string): Promise<void> {
+  return sync.stashBranch(await repoPath(id), index, text(name, 250).trim())
+}
+
 /** Cambia la cartella di una repo salvata (spostata o ricreata altrove). */
 export async function relinkRepo(id: string, dir: string): Promise<GitRepo> {
   const repo = await findRepo(id)
@@ -187,6 +283,7 @@ export async function updateRepo(input: GitRepo): Promise<GitRepo> {
     aiBlocked: input.aiBlocked,
     commitInstructions: input.commitInstructions,
     aiExclude: input.aiExclude,
+    pullStrategy: normalizePullStrategy(input.pullStrategy),
   })
 }
 

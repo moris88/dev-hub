@@ -2287,6 +2287,7 @@ describe('sezione Git', () => {
     aiBlocked: false,
     commitInstructions: '',
     aiExclude: [],
+    pullStrategy: 'ff-only',
     hooks: { preCommit: [], commitMsg: [], prePush: [] },
     hooksTrust: '',
     createdAt: '',
@@ -2326,6 +2327,9 @@ describe('sezione Git', () => {
       commit?: (input: Record<string, unknown>) => Promise<unknown>
       aiPreview?: Record<string, unknown>
       aiSuggest?: Record<string, unknown>
+      pull?: (input: Record<string, unknown>) => Promise<unknown>
+      push?: (input: Record<string, unknown>) => Promise<unknown>
+      removeBranch?: (name: string, force: boolean) => Promise<unknown>
     } = {},
   ) {
     calls.length = 0
@@ -2384,6 +2388,105 @@ describe('sezione Git', () => {
         return options.commit
           ? options.commit(input)
           : { ok: true, hash: 'b'.repeat(40), subject: 'feat: x', hooks: [] }
+      },
+      sync: {
+        fetch: async () => {
+          calls.push('fetch')
+          return { ok: true, message: 'Fetch completato.', hooks: [] }
+        },
+        pull: async (_id: string, input: Record<string, unknown>) => {
+          calls.push(`pull:${input.autostash}`)
+          return options.pull ? options.pull(input) : { ok: true, message: 'Pull completato.', hooks: [] }
+        },
+        push: async (_id: string, input: Record<string, unknown>) => {
+          calls.push(`push:${input.forceWithLease}`)
+          return options.push ? options.push(input) : { ok: true, message: 'Push completato.', hooks: [] }
+        },
+      },
+      branch: {
+        list: async () => [
+          {
+            name: 'main',
+            remote: false,
+            remoteName: '',
+            current: true,
+            upstream: 'origin/main',
+            ahead: 1,
+            behind: 0,
+            gone: false,
+            shortHash: 'abc1234',
+            subject: 'feat: uno',
+            date: '',
+            merged: true,
+          },
+          {
+            name: 'feature/x',
+            remote: false,
+            remoteName: '',
+            current: false,
+            upstream: '',
+            ahead: 0,
+            behind: 0,
+            gone: false,
+            shortHash: 'def5678',
+            subject: 'wip',
+            date: '',
+            merged: false,
+          },
+          {
+            name: 'origin/main',
+            remote: true,
+            remoteName: 'origin',
+            current: false,
+            upstream: '',
+            ahead: 0,
+            behind: 0,
+            gone: false,
+            shortHash: 'abc1234',
+            subject: 'feat: uno',
+            date: '',
+            merged: true,
+          },
+        ],
+        create: async (_id: string, i: Record<string, unknown>) => {
+          calls.push(`branch-create:${i.name}:${i.from}:${i.switchTo}`)
+          return i.name
+        },
+        switch: async (_id: string, i: Record<string, unknown>) => {
+          calls.push(`branch-switch:${i.name}:${i.stash}:${i.reapply}`)
+          return { branch: i.name, stashKept: false, message: `Ora sei su «${i.name}».` }
+        },
+        rename: async (_id: string, from: string, to: string) =>
+          void calls.push(`branch-rename:${from}:${to}`),
+        remove: async (_id: string, name: string, force: boolean) => {
+          calls.push(`branch-remove:${name}:${force}`)
+          if (options.removeBranch) await options.removeBranch(name, force)
+        },
+        removeRemote: async () => undefined,
+      },
+      stash: {
+        list: async () => [
+          {
+            index: 0,
+            ref: 'stash@{0}',
+            message: 'lavoro a metà',
+            branch: 'main',
+            date: '2026-12-03T10:00:00+01:00',
+          },
+        ],
+        push: async (_id: string, i: Record<string, unknown>) => {
+          calls.push(`stash-push:${i.message}:${i.includeUntracked}`)
+          return 'ok'
+        },
+        apply: async (_id: string, n: number) => (
+          calls.push(`stash-apply:${n}`), { message: 'Applicato.', conflicts: false }
+        ),
+        pop: async (_id: string, n: number) => (
+          calls.push(`stash-pop:${n}`), { message: 'Ripristinato.', conflicts: false }
+        ),
+        drop: async (_id: string, n: number) => void calls.push(`stash-drop:${n}`),
+        show: async () => ({ patch: '@@ -1 +1 @@\n-a\n+b', truncated: false }),
+        branch: async (_id: string, n: number, name: string) => void calls.push(`stash-branch:${n}:${name}`),
       },
       commitAi: {
         preview: async (_id: string, ex: string[]) => {
@@ -2661,6 +2764,174 @@ describe('sezione Git', () => {
     expect(calls).toContain('unstage:*')
     expect(calls).toContain('stage:src/a.ts')
     expect((screen.getByLabelText('Messaggio del commit') as HTMLTextAreaElement).value).toBe('fix(api): a')
+  })
+
+  it('fetch, pull e push dalla barra di sincronizzazione', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: /^Fetch/ }))
+    expect(calls).toContain('fetch')
+    await click(screen.getByRole('button', { name: /^Pull/ }))
+    expect(calls).toContain('pull:false')
+    await click(screen.getByRole('button', { name: /^Push/ }))
+    expect(calls).toContain('push:false')
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Strategia di pull'), { target: { value: 'rebase' } }),
+    )
+    expect(calls).toContain('update:r1:false')
+  })
+
+  it('pull con modifiche non committate propone di accantonare', async () => {
+    let first = true
+    await openGit({
+      pull: async (input) => {
+        if (first && !input.autostash) {
+          first = false
+          return { ok: false, reason: 'dirty', message: 'Ci sono modifiche non committate.', hooks: [] }
+        }
+        return { ok: true, message: 'Pull completato.', hooks: [] }
+      },
+    })
+    await click(screen.getByRole('button', { name: /^Pull/ }))
+    await tick()
+    await click(
+      within(screen.getByRole('dialog', { name: 'Modifiche non committate' })).getByRole('button', {
+        name: 'Accantona e aggiorna',
+      }),
+    )
+    await tick()
+    expect(calls).toContain('pull:true')
+  })
+
+  it('un push rifiutato offre il push forzato solo dopo conferma', async () => {
+    await openGit({
+      push: async (input) =>
+        input.forceWithLease
+          ? { ok: true, message: 'Push completato.', hooks: [] }
+          : {
+              ok: false,
+              reason: 'git',
+              message: 'Il remoto ha commit che non hai: fai prima un pull.',
+              hooks: [],
+            },
+    })
+    await click(screen.getByRole('button', { name: /^Push/ }))
+    await tick()
+    expect(screen.getByRole('alert').textContent).toMatch(/fai prima un pull/)
+    await click(screen.getByRole('button', { name: /push forzato/i }))
+    expect(calls).not.toContain('push:true')
+    await click(
+      within(screen.getByRole('dialog', { name: 'Push forzato' })).getByRole('button', {
+        name: 'Forza il push',
+      }),
+    )
+    await tick()
+    expect(calls).toContain('push:true')
+  })
+
+  const openTab = async (name: string) => {
+    await click(screen.getByRole('button', { name }))
+    await tick()
+  }
+
+  it('rami: crea con controllo del nome, rinomina e passa a un altro ramo accantonando', async () => {
+    await openGit()
+    await openTab('Rami')
+    const list = screen.getByRole('list', { name: 'Rami' })
+    expect(within(list).getByText('feature/x')).toBeTruthy()
+    expect(within(list).queryByText('origin/main')).toBeNull()
+
+    await click(screen.getByRole('button', { name: /Nuovo ramo/ }))
+    const dlg = screen.getByRole('dialog', { name: 'Nuovo ramo' })
+    const create = within(dlg).getByRole('button', { name: 'Crea' }) as HTMLButtonElement
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), { target: { value: 'a b' } }),
+    )
+    expect(create.disabled).toBe(true)
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), {
+          target: { value: 'feat/nuovo' },
+        }),
+    )
+    expect(create.disabled).toBe(false)
+    await click(create)
+    await tick()
+    expect(calls).toContain('branch-create:feat/nuovo::true')
+
+    await click(screen.getByRole('button', { name: 'Rinomina feature/x' }))
+    const ren = screen.getByRole('dialog', { name: 'Rinomina ramo' })
+    await act(
+      async () =>
+        void fireEvent.change(within(ren).getByLabelText('Nuovo nome'), { target: { value: 'feature/y' } }),
+    )
+    await click(within(ren).getByRole('button', { name: 'Rinomina' }))
+    await tick()
+    expect(calls).toContain('branch-rename:feature/x:feature/y')
+
+    // lo stato di prova ha modifiche in corso: compare la scelta
+    await click(
+      within(screen.getByRole('list', { name: 'Rami' })).getAllByRole('button', {
+        name: 'Passa a',
+      })[0] as HTMLElement,
+    )
+    const choice = screen.getByRole('dialog', { name: 'Modifiche non committate' })
+    await click(within(choice).getByRole('button', { name: 'Accantona, cambia e riapplica' }))
+    await tick()
+    expect(calls).toContain('branch-switch:feature/x:true:true')
+  })
+
+  it('rami: eliminare uno non integrato chiede una seconda conferma', async () => {
+    await openGit({
+      removeBranch: async (_n, force) => {
+        if (!force) throw new Error('Il ramo ha commit non ancora integrati: eliminandolo andrebbero persi.')
+      },
+    })
+    await openTab('Rami')
+    await click(screen.getByRole('button', { name: 'Elimina feature/x' }))
+    await click(
+      within(screen.getByRole('dialog', { name: 'Elimina ramo' })).getByRole('button', { name: 'Elimina' }),
+    )
+    await tick()
+    await click(
+      within(screen.getByRole('dialog', { name: 'Eliminare comunque?' })).getByRole('button', {
+        name: 'Elimina comunque',
+      }),
+    )
+    await tick()
+    expect(calls).toContain('branch-remove:feature/x:false')
+    expect(calls).toContain('branch-remove:feature/x:true')
+    expect(screen.queryByRole('button', { name: 'Elimina main' })).toBeNull()
+  })
+
+  it('stash: accantona, ripristina, elimina con conferma', async () => {
+    await openGit()
+    await openTab('Stash')
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText(/Messaggio \(facoltativo\)/), {
+          target: { value: 'prova' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Accantona le modifiche' }))
+    await tick()
+    expect(calls).toContain('stash-push:prova:true')
+    const item = within(screen.getByRole('list', { name: 'Stash' }))
+    expect(item.getByText('lavoro a metà')).toBeTruthy()
+    await click(item.getByText('lavoro a metà'))
+    await tick()
+    expect(screen.getByText('+b')).toBeTruthy()
+    await click(item.getByRole('button', { name: 'Ripristina e rimuovi' }))
+    await tick()
+    expect(calls).toContain('stash-pop:0')
+    await click(item.getByRole('button', { name: /Elimina lo stash/ }))
+    expect(calls).not.toContain('stash-drop:0')
+    await click(
+      within(screen.getByRole('dialog', { name: 'Elimina stash' })).getByRole('button', { name: 'Elimina' }),
+    )
+    await tick()
+    expect(calls).toContain('stash-drop:0')
   })
 
   it('scartare le modifiche chiede conferma', async () => {

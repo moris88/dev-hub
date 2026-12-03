@@ -1,5 +1,7 @@
 /** Tipi e funzioni pure della sezione Git (nessun accesso a disco o processi). */
 
+import { normalizePullStrategy, type PullStrategy } from './git-branch'
+
 export type HookStage = 'preCommit' | 'commitMsg' | 'prePush'
 
 /** Un comando che Dev Hub esegue prima di committare o pushare (scelto dall'utente, mai dall'AI). */
@@ -43,6 +45,8 @@ export interface GitRepo {
   commitInstructions: string
   /** Glob in più (oltre a quelli predefiniti) dei file da non inviare mai all'AI. */
   aiExclude: string[]
+  /** Come si aggiorna il ramo con «Pull». */
+  pullStrategy: PullStrategy
   hooks: GitHooks
   /** Impronta dei comandi degli hook approvata dall'utente: se non coincide, vanno riconfermati. */
   hooksTrust: string
@@ -197,6 +201,7 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     aiBlocked: raw.aiBlocked === true,
     commitInstructions: text(raw.commitInstructions, '').trim().slice(0, MAX_COMMIT_INSTRUCTIONS),
     aiExclude: normalizeGlobs(raw.aiExclude),
+    pullStrategy: normalizePullStrategy(raw.pullStrategy),
     hooks: normalizeHooks(raw.hooks),
     hooksTrust: text(raw.hooksTrust, ''),
     createdAt: created,
@@ -214,6 +219,7 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     aiBlocked: false,
     commitInstructions: '',
     aiExclude: [],
+    pullStrategy: 'ff-only',
     hooks: emptyHooks(),
     hooksTrust: '',
     createdAt: at,
