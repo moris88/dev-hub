@@ -199,6 +199,17 @@ export function SettingsView({ dataDir }: { dataDir: string | null }) {
                   </button>
                 </div>
               </section>
+              <footer className="border-slate-800 border-t pt-4 text-slate-400 text-sm">
+                Sviluppato da Maurizio ·{' '}
+                <a
+                  href="https://mauriziotolomeo.it"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-emerald-400 hover:underline"
+                >
+                  mauriziotolomeo.it
+                </a>
+              </footer>
             </>
           )}
           {category === 'ai' && (
