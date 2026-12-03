@@ -1,5 +1,29 @@
-import type { FileChange, FileState, GitStatus } from '@shared/git'
-import { Empty } from '../../components/ui'
+import {
+  type FileChange,
+  type FileDiff,
+  type FileState,
+  type GitRepo,
+  type GitSettings,
+  type GitStatus,
+  HOOK_STAGES,
+  type HookResult,
+  hooksNeedTrust,
+} from '@shared/git'
+import { splitMessage, validateConventional } from '@shared/git-commit'
+import { Minus, Plus, Undo2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  askConfirm,
+  btnPrimary,
+  btnSecondary,
+  Empty,
+  field,
+  iconBtn,
+  iconBtnDanger,
+  useToast,
+} from '../../components/ui'
+import { HookLive, HookResults, useHookOutput } from './HookOutput'
+import { PatchView } from './PatchView'
 
 const LETTER: Record<FileState, string> = {
   modified: 'M',
@@ -36,85 +60,509 @@ export const OPERATION_LABEL = {
   revert: 'revert',
 } as const
 
-function Row({ file, state }: { file: FileChange; state: FileState | null }) {
+const cleanError = (e: unknown) =>
+  (e instanceof Error ? e.message : String(e)).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    '',
+  )
+
+type Group = 'conflict' | 'staged' | 'worktree' | 'untracked'
+interface Selection {
+  group: Group
+  path: string
+}
+
+interface RowProps {
+  file: FileChange
+  state: FileState | null
+  selected: boolean
+  busy: boolean
+  onSelect: () => void
+  actions: { label: string; icon: typeof Plus; danger?: boolean; run: () => void }[]
+}
+
+function Row({ file, state, selected, busy, onSelect, actions }: RowProps) {
   return (
-    <li className="flex items-center gap-3 px-3 py-1.5 text-sm">
-      {state ? (
-        <span
-          role="img"
-          aria-label={LABEL[state]}
-          title={LABEL[state]}
-          className={`w-4 shrink-0 text-center font-bold font-mono ${TONE[state]}`}
+    <li className={`flex items-center gap-1 pr-2 ${selected ? 'bg-slate-800' : 'hover:bg-slate-800/50'}`}>
+      <button
+        type="button"
+        aria-current={selected ? 'true' : undefined}
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-1.5 text-left text-sm"
+      >
+        {state ? (
+          <span
+            role="img"
+            aria-label={LABEL[state]}
+            title={LABEL[state]}
+            className={`w-4 shrink-0 text-center font-bold font-mono ${TONE[state]}`}
+          >
+            {LETTER[state]}
+          </span>
+        ) : (
+          <span aria-hidden="true" className="w-4 shrink-0 text-center font-bold font-mono text-red-400">
+            !
+          </span>
+        )}
+        <span className="min-w-0 truncate font-mono" title={file.path}>
+          {file.origPath && <span className="text-slate-500">{file.origPath} → </span>}
+          {file.path}
+        </span>
+      </button>
+      {actions.map(({ label, icon: Icon, danger, run }) => (
+        <button
+          key={label}
+          type="button"
+          className={danger ? iconBtnDanger : iconBtn}
+          title={label}
+          aria-label={`${label}: ${file.path}`}
+          disabled={busy}
+          onClick={run}
         >
-          {LETTER[state]}
-        </span>
-      ) : (
-        <span aria-hidden="true" className="w-4 shrink-0 text-center font-bold font-mono text-red-400">
-          !
-        </span>
-      )}
-      <span className="min-w-0 truncate font-mono" title={file.path}>
-        {file.origPath && <span className="text-slate-500">{file.origPath} → </span>}
-        {file.path}
-      </span>
+          <Icon size={15} />
+        </button>
+      ))}
     </li>
   )
 }
 
-function Group({
+function FileGroup({
   title,
-  files,
-  pick,
+  count,
+  bulk,
+  children,
 }: {
   title: string
-  files: FileChange[]
-  pick: (f: FileChange) => FileState | null
+  count: number
+  bulk?: { label: string; run: () => void; disabled: boolean }
+  children: React.ReactNode
 }) {
-  if (!files.length) return null
   return (
     <section aria-label={title} className="border border-slate-800">
-      <h3 className="border-slate-800 border-b bg-slate-900 px-3 py-2 font-semibold text-slate-300 text-xs uppercase">
-        {title} <span className="font-normal text-slate-500">({files.length})</span>
-      </h3>
-      <ul className="divide-y divide-slate-800/60">
-        {files.map((f) => (
-          <Row key={`${title}:${f.path}`} file={f} state={pick(f)} />
-        ))}
-      </ul>
+      <div className="flex items-center justify-between border-slate-800 border-b bg-slate-900 px-3 py-1.5">
+        <h3 className="font-semibold text-slate-300 text-xs uppercase">
+          {title} <span className="font-normal text-slate-500">({count})</span>
+        </h3>
+        {bulk && (
+          <button
+            type="button"
+            className="text-sky-300 text-xs hover:underline disabled:opacity-40"
+            disabled={bulk.disabled}
+            onClick={bulk.run}
+          >
+            {bulk.label}
+          </button>
+        )}
+      </div>
+      <ul className="divide-y divide-slate-800/60">{children}</ul>
     </section>
   )
 }
 
-/** Stato della repo in sola lettura (stage, diff e commit arrivano con la fase successiva). */
-export function ChangesTab({ status }: { status: GitStatus }) {
+function DiffPane({
+  repoId,
+  selection,
+  version,
+}: {
+  repoId: string
+  selection: Selection | null
+  version: string
+}) {
+  const [diff, setDiff] = useState<FileDiff | null>(null)
+  const [error, setError] = useState('')
+  const path = selection?.path
+  const group = selection?.group
+  // `version` cambia a ogni aggiornamento dello stato: il diff si rilegge se il file è stato toccato.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version serve solo a ricaricare
+  useEffect(() => {
+    if (!path || !group || group === 'conflict') {
+      setDiff(null)
+      setError('')
+      return
+    }
+    let live = true
+    window.desktop.git
+      .fileDiff(repoId, { path, kind: group })
+      .then((d) => {
+        if (live) {
+          setDiff(d)
+          setError('')
+        }
+      })
+      .catch((e) => live && setError(cleanError(e)))
+    return () => {
+      live = false
+    }
+  }, [repoId, path, group, version])
+  if (!selection) return <Empty>Scegli un file per vederne le differenze.</Empty>
+  if (selection.group === 'conflict')
+    return <Empty>File in conflitto: risolvilo nel tuo editor, poi mettilo in stage.</Empty>
+  if (error)
+    return (
+      <p role="alert" className="text-red-300 text-sm">
+        {error}
+      </p>
+    )
+  if (!diff) return <p className="text-slate-500 text-sm">Carico le differenze…</p>
+  return (
+    <div className="space-y-2">
+      <p className="truncate font-mono text-slate-400 text-xs">{selection.path}</p>
+      {diff.binary ? (
+        <Empty>File binario: nessuna anteprima.</Empty>
+      ) : diff.patch.trim() ? (
+        <PatchView patch={diff.patch} />
+      ) : (
+        <Empty>Nessuna differenza di contenuto (forse solo il nome o i permessi del file).</Empty>
+      )}
+      {diff.truncated && (
+        <p className="text-amber-200 text-xs">Diff troppo grande: mostrata solo la prima parte.</p>
+      )}
+    </div>
+  )
+}
+
+interface CommitBoxProps {
+  repo: GitRepo
+  settings: GitSettings
+  stagedCount: number
+  message: string
+  onMessage: (value: string) => void
+  onDone: () => void
+}
+
+function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: CommitBoxProps) {
+  const toast = useToast()
+  const { live, begin } = useHookOutput()
+  const [busy, setBusy] = useState(false)
+  const [skip, setSkip] = useState(false)
+  const [failure, setFailure] = useState<{ message: string; problems: string[]; hooks: HookResult[] } | null>(
+    null,
+  )
+  const [lastHooks, setLastHooks] = useState<HookResult[]>([])
+
+  const subject = splitMessage(message).subject
+  const check = settings.verifyConventional && message.trim() ? validateConventional(message) : null
+  const running = repo.hooks.preCommit.concat(repo.hooks.commitMsg).filter((h) => h.enabled && !skip)
+  const canCommit = !busy && stagedCount > 0 && message.trim() !== '' && (!check || check.ok)
+
+  const submit = async () => {
+    setFailure(null)
+    setLastHooks([])
+    if (skip) {
+      const ok = await askConfirm({
+        title: 'Salta gli hook',
+        text: 'I controlli pre-commit e commit-msg non verranno eseguiti. Procedere comunque?',
+        confirmLabel: 'Committa senza hook',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    if (!skip && hooksNeedTrust(repo)) {
+      const ok = await askConfirm({
+        title: 'Approva i comandi degli hook',
+        text: (
+          <div className="space-y-2">
+            <p>
+              I comandi di questa repo non sono mai stati approvati (o sono cambiati). Verranno eseguiti sul
+              tuo PC:
+            </p>
+            <ul className="space-y-1 font-mono text-xs">
+              {HOOK_STAGES.flatMap((s) =>
+                repo.hooks[s.id]
+                  .filter((h) => h.enabled)
+                  .map((h) => (
+                    <li key={h.id} className="break-all border border-slate-700 bg-slate-950 px-2 py-1">
+                      {s.label}: {h.command}
+                    </li>
+                  )),
+              )}
+            </ul>
+          </div>
+        ),
+        confirmLabel: 'Approva ed esegui',
+      })
+      if (!ok) return
+      try {
+        await window.desktop.git.hooks.trust(repo.id)
+      } catch (e) {
+        toast('error', cleanError(e))
+        return
+      }
+    }
+    setBusy(true)
+    try {
+      const outcome = await window.desktop.git.commit(repo.id, { message, skipHooks: skip, runId: begin() })
+      if (outcome.ok) {
+        toast('success', `Commit ${outcome.hash.slice(0, 7)} creato: ${outcome.subject}`)
+        setLastHooks(outcome.hooks)
+        onMessage('')
+        setSkip(false)
+      } else setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
+      onDone()
+    } catch (e) {
+      setFailure({ message: cleanError(e), problems: [], hooks: [] })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-label="Commit" className="space-y-3 border border-slate-800 p-3">
+      <label className="block font-medium text-slate-300 text-sm">
+        Messaggio del commit
+        <textarea
+          rows={4}
+          className={`${field} mt-1.5 font-mono`}
+          placeholder={'feat(ambito): descrizione breve\n\nCorpo facoltativo, dopo una riga vuota'}
+          value={message}
+          onChange={(e) => onMessage(e.target.value)}
+        />
+      </label>
+      <p className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className={subject.length > 72 ? 'text-red-300' : 'text-slate-500'}>
+          Prima riga: {subject.length}/72
+        </span>
+        {settings.verifyConventional ? (
+          <span className="text-slate-500">Conventional Commits verificate</span>
+        ) : (
+          <span className="text-amber-200">Verifica dei messaggi disattivata (Impostazioni → Git)</span>
+        )}
+      </p>
+      {check && !check.ok && (
+        <ul role="status" className="list-disc space-y-0.5 pl-5 text-amber-200 text-xs">
+          {check.problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="flex items-center gap-2 text-slate-400 text-xs">
+          <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
+          Salta gli hook
+        </label>
+        <button type="button" className={btnPrimary} disabled={!canCommit} onClick={() => void submit()}>
+          {busy ? 'Commit in corso…' : `Committa ${stagedCount ? `(${stagedCount} file)` : ''}`}
+        </button>
+      </div>
+      {stagedCount === 0 && (
+        <p className="text-slate-500 text-xs">Metti in stage almeno un file per poter committare.</p>
+      )}
+      {busy && running.length > 0 && <HookLive items={running} live={live} />}
+      {failure && (
+        <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
+          <p className="text-red-200">{failure.message}</p>
+          {failure.problems.length > 0 && (
+            <ul className="list-disc pl-5 text-red-100/80 text-xs">
+              {failure.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+          <HookResults results={failure.hooks} />
+        </div>
+      )}
+      {!failure && lastHooks.length > 0 && <HookResults results={lastHooks} />}
+    </section>
+  )
+}
+
+/** Modifiche della repo: stage/unstage per file, diff e commit con hook. */
+export function ChangesTab({
+  repo,
+  status,
+  settings,
+  message,
+  onMessage,
+  onChanged,
+}: {
+  repo: GitRepo
+  status: GitStatus
+  settings: GitSettings
+  message: string
+  onMessage: (value: string) => void
+  onChanged: () => void | Promise<void>
+}) {
+  const toast = useToast()
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [busy, setBusy] = useState(false)
+
   const conflicts = status.files.filter((f) => f.conflict)
   const staged = status.files.filter((f) => !f.conflict && f.index)
   const unstaged = status.files.filter((f) => !f.conflict && f.worktree && f.worktree !== 'untracked')
   const untracked = status.files.filter((f) => f.worktree === 'untracked')
+
+  // Se il file selezionato non è più in quel gruppo (es. dopo lo stage) si passa all'altro gruppo.
+  useEffect(() => {
+    if (!selection) return
+    const has = (group: Group, list: FileChange[]) =>
+      selection.group === group && list.some((f) => f.path === selection.path)
+    if (
+      has('conflict', conflicts) ||
+      has('staged', staged) ||
+      has('worktree', unstaged) ||
+      has('untracked', untracked)
+    )
+      return
+    const moved = staged.find((f) => f.path === selection.path)
+      ? 'staged'
+      : unstaged.find((f) => f.path === selection.path)
+        ? 'worktree'
+        : untracked.find((f) => f.path === selection.path)
+          ? 'untracked'
+          : null
+    setSelection(moved ? { group: moved, path: selection.path } : null)
+  }, [selection, conflicts, staged, unstaged, untracked])
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await fn()
+      await onChanged()
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const stage = (paths: string[] | null) => act(() => window.desktop.git.stage(repo.id, paths))
+  const unstage = (paths: string[] | null) => act(() => window.desktop.git.unstage(repo.id, paths))
+  const discard = (file: FileChange) =>
+    void askConfirm({
+      title: 'Scarta le modifiche',
+      text:
+        file.worktree === 'untracked'
+          ? `Eliminare il file non tracciato «${file.path}»? Non si può annullare.`
+          : `Scartare le modifiche non in stage di «${file.path}»? Non si può annullare.`,
+      confirmLabel: 'Scarta',
+      danger: true,
+    }).then((ok) => {
+      if (ok) void act(() => window.desktop.git.discard(repo.id, [file.path]))
+    })
+
+  const select = (group: Group, file: FileChange) => setSelection({ group, path: file.path })
+  const isSel = (group: Group, file: FileChange) => selection?.group === group && selection.path === file.path
+  const version = status.files.map((f) => `${f.path}:${f.index}:${f.worktree}`).join('|')
+
   return (
-    <div className="space-y-4">
-      {status.operation && (
-        <p
-          role="status"
-          className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm"
-        >
-          C’è un <b>{OPERATION_LABEL[status.operation]}</b> in corso: portalo a termine (o annullalo) dal
-          terminale.
-        </p>
-      )}
-      {status.files.length === 0 ? (
-        <Empty>Nessuna modifica: l’albero di lavoro è pulito.</Empty>
-      ) : (
-        <>
-          <Group title="Conflitti" files={conflicts} pick={() => null} />
-          <Group title="In stage" files={staged} pick={(f) => f.index} />
-          <Group title="Modificati" files={unstaged} pick={(f) => f.worktree} />
-          <Group title="Non tracciati" files={untracked} pick={(f) => f.worktree} />
-        </>
-      )}
-      {status.truncated && (
-        <p className="text-slate-500 text-xs">Elenco tagliato: ci sono più di 5000 file modificati.</p>
-      )}
+    <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="min-w-0 space-y-4">
+        {status.operation && (
+          <p
+            role="status"
+            className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm"
+          >
+            C’è un <b>{OPERATION_LABEL[status.operation]}</b> in corso: portalo a termine (o annullalo) dal
+            terminale.
+          </p>
+        )}
+        {status.files.length === 0 ? (
+          <Empty>Nessuna modifica: l’albero di lavoro è pulito.</Empty>
+        ) : (
+          <>
+            {conflicts.length > 0 && (
+              <FileGroup title="Conflitti" count={conflicts.length}>
+                {conflicts.map((f) => (
+                  <Row
+                    key={f.path}
+                    file={f}
+                    state={null}
+                    selected={isSel('conflict', f)}
+                    busy={busy}
+                    onSelect={() => select('conflict', f)}
+                    actions={[]}
+                  />
+                ))}
+              </FileGroup>
+            )}
+            {staged.length > 0 && (
+              <FileGroup
+                title="In stage"
+                count={staged.length}
+                bulk={{ label: 'Togli tutto dallo stage', disabled: busy, run: () => void unstage(null) }}
+              >
+                {staged.map((f) => (
+                  <Row
+                    key={f.path}
+                    file={f}
+                    state={f.index}
+                    selected={isSel('staged', f)}
+                    busy={busy}
+                    onSelect={() => select('staged', f)}
+                    actions={[{ label: 'Togli dallo stage', icon: Minus, run: () => void unstage([f.path]) }]}
+                  />
+                ))}
+              </FileGroup>
+            )}
+            {unstaged.length > 0 && (
+              <FileGroup
+                title="Modificati"
+                count={unstaged.length}
+                bulk={{
+                  label: 'Metti tutto in stage',
+                  disabled: busy,
+                  run: () => void stage(unstaged.map((f) => f.path)),
+                }}
+              >
+                {unstaged.map((f) => (
+                  <Row
+                    key={f.path}
+                    file={f}
+                    state={f.worktree}
+                    selected={isSel('worktree', f)}
+                    busy={busy}
+                    onSelect={() => select('worktree', f)}
+                    actions={[
+                      { label: 'Metti in stage', icon: Plus, run: () => void stage([f.path]) },
+                      { label: 'Scarta le modifiche', icon: Undo2, danger: true, run: () => discard(f) },
+                    ]}
+                  />
+                ))}
+              </FileGroup>
+            )}
+            {untracked.length > 0 && (
+              <FileGroup
+                title="Non tracciati"
+                count={untracked.length}
+                bulk={{
+                  label: 'Metti tutto in stage',
+                  disabled: busy,
+                  run: () => void stage(untracked.map((f) => f.path)),
+                }}
+              >
+                {untracked.map((f) => (
+                  <Row
+                    key={f.path}
+                    file={f}
+                    state="untracked"
+                    selected={isSel('untracked', f)}
+                    busy={busy}
+                    onSelect={() => select('untracked', f)}
+                    actions={[
+                      { label: 'Metti in stage', icon: Plus, run: () => void stage([f.path]) },
+                      { label: 'Elimina il file', icon: Undo2, danger: true, run: () => discard(f) },
+                    ]}
+                  />
+                ))}
+              </FileGroup>
+            )}
+          </>
+        )}
+        {status.truncated && (
+          <p className="text-slate-500 text-xs">Elenco tagliato: ci sono più di 5000 file modificati.</p>
+        )}
+        <CommitBox
+          repo={repo}
+          settings={settings}
+          stagedCount={staged.length}
+          message={message}
+          onMessage={onMessage}
+          onDone={() => void onChanged()}
+        />
+      </div>
+      <div className="min-w-0">
+        <DiffPane repoId={repo.id} selection={selection} version={version} />
+      </div>
     </div>
   )
 }

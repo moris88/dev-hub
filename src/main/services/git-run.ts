@@ -30,14 +30,21 @@ export function setGitCommand(command: string): void {
 /** Opzioni sempre attive: nomi file leggibili, UTF-8, niente blocchi su prompt o lock facoltativi. */
 const BASE_ARGS = ['-c', 'core.quotepath=off', '-c', 'i18n.logOutputEncoding=UTF-8', '--no-optional-locks']
 
-function killTree(child: ChildProcess): void {
+export function killTree(child: ChildProcess): void {
   if (!child.pid) return
   if (process.platform === 'win32')
     spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on(
       'error',
       () => undefined,
     )
-  else child.kill('SIGKILL')
+  else {
+    // I comandi lanciati da una shell stanno in un gruppo di processi a parte: si ferma tutto il gruppo.
+    try {
+      process.kill(-child.pid, 'SIGKILL')
+    } catch {
+      child.kill('SIGKILL')
+    }
+  }
 }
 
 const queues = new Map<string, Promise<unknown>>()
@@ -59,7 +66,7 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
     const child = spawn(gitCommand, [...BASE_ARGS, ...args], {
       cwd,
       windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_LITERAL_PATHSPECS: '1' },
     })
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT
     const out: Buffer[] = []

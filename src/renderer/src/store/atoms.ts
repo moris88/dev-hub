@@ -1,3 +1,4 @@
+import { DEFAULT_GIT_SETTINGS } from '@shared/git'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import type {
   ApiRequest,
@@ -29,6 +30,7 @@ export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
   ai: { hasKey: false, model: '', systemPrompt: '' },
+  git: DEFAULT_GIT_SETTINGS,
   planner: DEFAULT_SETTINGS,
   reminders: DEFAULT_REMINDERS,
   autoUpdate: true,

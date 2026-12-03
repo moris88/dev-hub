@@ -9,6 +9,7 @@ import { DataStorage } from '../src/main/services/storage'
 import { App } from '../src/renderer/src/App'
 import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
 import { newTask } from '../src/shared/factories'
+import { DEFAULT_GIT_SETTINGS } from '../src/shared/git'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
 
@@ -18,6 +19,7 @@ const snapshot = {
     planner: DEFAULT_SETTINGS,
     reminders: DEFAULT_REMINDERS,
     retrospectiveAlertWeek: '',
+    git: DEFAULT_GIT_SETTINGS,
   },
   projects: [],
   sprints: [],
@@ -1096,7 +1098,7 @@ describe('impostazioni per categorie e tema', () => {
   it('mostra le categorie e cambia contenuto', async () => {
     await openSettings()
     const nav = screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })
-    expect(nav.querySelectorAll('button')).toHaveLength(7)
+    expect(nav.querySelectorAll('button')).toHaveLength(8)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))
@@ -1108,6 +1110,21 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: /dati e backup/i }))
     })
     expect(screen.getByRole('button', { name: /esporta zip/i })).toBeTruthy()
+  })
+
+  it('in Git imposta lingua e verifica dei messaggi di commit', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+    d.git = { repos: { list: async () => [], update: async (r: unknown) => r } }
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })).getByRole('button', {
+          name: /^git/i,
+        }),
+      )
+    })
+    expect(screen.getByLabelText('Lingua dei messaggi di commit')).toBeTruthy()
+    expect(screen.getByLabelText(/Verifica che i messaggi seguano/)).toBeTruthy()
   })
 
   it('in Generale mostra l’autore con il link al sito', async () => {
@@ -2268,6 +2285,8 @@ describe('sezione Git', () => {
     path: `C:/repo/${name}`,
     lastOpenedAt: null,
     aiBlocked: false,
+    hooks: { preCommit: [], commitMsg: [], prePush: [] },
+    hooksTrust: '',
     createdAt: '',
     updatedAt: '',
     ...over,
@@ -2302,6 +2321,7 @@ describe('sezione Git', () => {
       repos?: Record<string, unknown>[]
       info?: Record<string, unknown>
       status?: (id: string) => Promise<unknown>
+      commit?: (input: Record<string, unknown>) => Promise<unknown>
     } = {},
   ) {
     calls.length = 0
@@ -2342,6 +2362,36 @@ describe('sezione Git', () => {
       },
       status: options.status ?? (async (id: string) => (calls.push(`status:${id}`), baseStatus)),
       branches: async () => ['main', 'feature/x'],
+      fileDiff: async (_id: string, req: Record<string, unknown>) => {
+        calls.push(`diff:${req.kind}:${req.path}`)
+        return { patch: '@@ -1 +1 @@\n-prima\n+dopo', truncated: false, binary: false }
+      },
+      stage: async (_id: string, paths: string[] | null) => {
+        calls.push(`stage:${paths ? paths.join(',') : '*'}`)
+      },
+      unstage: async (_id: string, paths: string[] | null) => {
+        calls.push(`unstage:${paths ? paths.join(',') : '*'}`)
+      },
+      discard: async (_id: string, paths: string[]) => {
+        calls.push(`discard:${paths.join(',')}`)
+      },
+      commit: async (_id: string, input: Record<string, unknown>) => {
+        calls.push(`commit:${input.message}:${input.skipHooks}`)
+        return options.commit
+          ? options.commit(input)
+          : { ok: true, hash: 'b'.repeat(40), subject: 'feat: x', hooks: [] }
+      },
+      hooks: {
+        save: async (_id: string, hooks: { preCommit: { command: string }[] }) => {
+          calls.push(`hooks-save:${hooks.preCommit.map((h) => h.command).join('|')}`)
+          return repos[0]
+        },
+        trust: async () => {
+          calls.push('hooks-trust')
+          return repos[0]
+        },
+        test: async () => ({ stage: 'preCommit', ok: true, results: [] }),
+      },
       log: async (id: string, q: Record<string, unknown>) => {
         calls.push(`log:${id}:${q.search ?? ''}:${q.ref ?? ''}`)
         return { commits: [commit(1), commit(2)], hasMore: false }
@@ -2355,6 +2405,7 @@ describe('sezione Git', () => {
         truncated: false,
       }),
     }
+    d.onGitOutput = () => () => undefined
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2473,6 +2524,100 @@ describe('sezione Git', () => {
       )
     })
     expect(calls).toContain('remove:r2')
+  })
+
+  const tick = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))))
+  const click = (el: HTMLElement) => act(async () => void fireEvent.click(el))
+
+  it('mette in stage, toglie dallo stage e mostra il diff del file', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Metti in stage: src/a.ts' }))
+    expect(calls).toContain('stage:src/a.ts')
+    await click(screen.getByRole('button', { name: 'Togli dallo stage: src/b.ts' }))
+    expect(calls).toContain('unstage:src/b.ts')
+    await click(within(screen.getByRole('region', { name: 'Modificati' })).getByText('src/a.ts'))
+    await tick()
+    expect(calls).toContain('diff:worktree:src/a.ts')
+    expect(screen.getByText('+dopo')).toBeTruthy()
+    await click(
+      within(screen.getByRole('region', { name: 'Non tracciati' })).getByText('Metti tutto in stage'),
+    )
+    expect(calls).toContain('stage:nuovo.txt')
+  })
+
+  it('scartare le modifiche chiede conferma', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Scarta le modifiche: src/a.ts' }))
+    expect(calls.some((c) => c.startsWith('discard:'))).toBe(false)
+    await click(
+      within(screen.getByRole('dialog', { name: 'Scarta le modifiche' })).getByRole('button', {
+        name: 'Scarta',
+      }),
+    )
+    expect(calls).toContain('discard:src/a.ts')
+  })
+
+  it('committa con messaggio valido e blocca quello non conforme', async () => {
+    await openGit()
+    const box = screen.getByLabelText('Messaggio del commit')
+    const button = () => screen.getByRole('button', { name: /^Committa/ }) as HTMLButtonElement
+    expect(button().disabled).toBe(true)
+    await act(async () => void fireEvent.change(box, { target: { value: 'messaggio libero' } }))
+    expect(button().disabled).toBe(true)
+    expect(screen.getByText(/La prima riga deve essere/)).toBeTruthy()
+    await act(async () => void fireEvent.change(box, { target: { value: 'feat(git): aggiunge il commit' } }))
+    expect(button().disabled).toBe(false)
+    await click(button())
+    await tick()
+    expect(calls).toContain('commit:feat(git): aggiunge il commit:false')
+    expect((screen.getByLabelText('Messaggio del commit') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('mostra l’output dell’hook che ha fermato il commit', async () => {
+    await openGit({
+      commit: async () => ({
+        ok: false,
+        reason: 'hook',
+        message: 'Il comando «Lint» è fallito: commit annullato.',
+        problems: [],
+        stage: 'preCommit',
+        hooks: [
+          {
+            id: 'h1',
+            label: 'Lint',
+            command: 'pnpm lint',
+            blocking: true,
+            status: 'failed',
+            exitCode: 1,
+            output: 'errore di stile in a.ts',
+            durationMs: 1200,
+          },
+        ],
+      }),
+    })
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Messaggio del commit'), { target: { value: 'fix: x' } }),
+    )
+    await click(screen.getByRole('button', { name: /^Committa/ }))
+    await tick()
+    expect(screen.getByRole('alert').textContent).toMatch(/Lint/)
+    expect(screen.getByText('errore di stile in a.ts')).toBeTruthy()
+  })
+
+  it('salva gli hook dalla finestra dedicata', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: /Hook/ }))
+    const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
+    await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText(/^Comando 1 di pre-commit/), {
+          target: { value: 'pnpm lint' },
+        }),
+    )
+    await click(within(dialog).getByRole('button', { name: 'Salva' }))
+    expect(calls).toContain('hooks-save:pnpm lint')
   })
 
   it('avvisa se git non è installato', async () => {

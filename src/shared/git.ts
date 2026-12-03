@@ -1,5 +1,36 @@
 /** Tipi e funzioni pure della sezione Git (nessun accesso a disco o processi). */
 
+export type HookStage = 'preCommit' | 'commitMsg' | 'prePush'
+
+/** Un comando che Dev Hub esegue prima di committare o pushare (scelto dall'utente, mai dall'AI). */
+export interface HookCommand {
+  id: string
+  label: string
+  /** Riga di comando eseguita in una shell nella radice della repo. In `commitMsg` `{msgFile}` è il file del messaggio. */
+  command: string
+  enabled: boolean
+  /** Se fallisce ferma l'operazione; altrimenti è solo un avviso. */
+  blocking: boolean
+  timeoutSec: number
+}
+
+export type GitHooks = Record<HookStage, HookCommand[]>
+
+export const HOOK_STAGES: { id: HookStage; label: string; text: string }[] = [
+  { id: 'preCommit', label: 'pre-commit', text: 'Prima di creare il commit (es. lint, test).' },
+  {
+    id: 'commitMsg',
+    label: 'commit-msg',
+    text: 'Dopo aver scritto il messaggio: usa {msgFile} per il file che lo contiene.',
+  },
+  { id: 'prePush', label: 'pre-push', text: 'Prima di inviare i commit al remoto.' },
+]
+
+export const HOOK_DEFAULT_TIMEOUT = 120
+export const HOOK_MAX_TIMEOUT = 1800
+export const MAX_HOOK_COMMANDS = 20
+export const MAX_HOOK_COMMAND_LENGTH = 1000
+
 export interface GitRepo {
   id: string
   name: string
@@ -8,11 +39,80 @@ export interface GitRepo {
   lastOpenedAt: string | null
   /** Se vero, nessun dato di questa repo viene mai inviato all'AI (progetti dei clienti). */
   aiBlocked: boolean
+  hooks: GitHooks
+  /** Impronta dei comandi degli hook approvata dall'utente: se non coincide, vanno riconfermati. */
+  hooksTrust: string
   createdAt: string
   updatedAt: string
 }
 
 export const MAX_REPO_NAME = 100
+
+/** Impostazioni generali della sezione Git (Impostazioni → Git). */
+export interface GitSettings {
+  /** Lingua dei messaggi di commit proposti. */
+  commitLanguage: 'it' | 'en'
+  /** Controlla che i messaggi seguano le Conventional Commits. */
+  verifyConventional: boolean
+}
+
+export const DEFAULT_GIT_SETTINGS: GitSettings = { commitLanguage: 'it', verifyConventional: true }
+
+export function normalizeGitSettings(raw: Partial<GitSettings> | undefined): GitSettings {
+  return {
+    commitLanguage: raw?.commitLanguage === 'en' ? 'en' : 'it',
+    verifyConventional: raw?.verifyConventional !== false,
+  }
+}
+
+export function emptyHooks(): GitHooks {
+  return { preCommit: [], commitMsg: [], prePush: [] }
+}
+
+export function normalizeHook(raw: Partial<HookCommand>): HookCommand {
+  const timeout =
+    typeof raw.timeoutSec === 'number' && Number.isFinite(raw.timeoutSec)
+      ? raw.timeoutSec
+      : HOOK_DEFAULT_TIMEOUT
+  return {
+    id: text(raw.id, '') || crypto.randomUUID(),
+    label: text(raw.label, '').slice(0, 60),
+    command: text(raw.command, '').slice(0, MAX_HOOK_COMMAND_LENGTH),
+    enabled: raw.enabled !== false,
+    blocking: raw.blocking !== false,
+    timeoutSec: Math.min(HOOK_MAX_TIMEOUT, Math.max(1, Math.round(timeout))),
+  }
+}
+
+export function normalizeHooks(
+  raw: Partial<Record<HookStage, Partial<HookCommand>[]>> | undefined,
+): GitHooks {
+  const list = (v: unknown) =>
+    (Array.isArray(v) ? (v as Partial<HookCommand>[]) : [])
+      .slice(0, MAX_HOOK_COMMANDS)
+      .map(normalizeHook)
+      .filter((h) => h.command.trim())
+  return { preCommit: list(raw?.preCommit), commitMsg: list(raw?.commitMsg), prePush: list(raw?.prePush) }
+}
+
+/** Impronta (FNV-1a) dei comandi: serve a riconoscere quando cambiano senza che l'utente li abbia rivisti. */
+export function hooksHash(hooks: GitHooks): string {
+  const source = HOOK_STAGES.flatMap(({ id }) =>
+    hooks[id].filter((h) => h.enabled).map((h) => `${id}\u0000${h.command}\u0000${h.timeoutSec}`),
+  ).join('\u0001')
+  let hash = 0x811c9dc5
+  for (let i = 0; i < source.length; i++) {
+    hash ^= source.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return source ? hash.toString(16).padStart(8, '0') : ''
+}
+
+/** Vero se ci sono comandi attivi che l'utente non ha ancora approvato. */
+export function hooksNeedTrust(repo: Pick<GitRepo, 'hooks' | 'hooksTrust'>): boolean {
+  const hash = hooksHash(repo.hooks)
+  return hash !== '' && hash !== repo.hooksTrust
+}
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback)
 
@@ -26,6 +126,8 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     path,
     lastOpenedAt: typeof raw.lastOpenedAt === 'string' ? raw.lastOpenedAt : null,
     aiBlocked: raw.aiBlocked === true,
+    hooks: normalizeHooks(raw.hooks),
+    hooksTrust: text(raw.hooksTrust, ''),
     createdAt: created,
     updatedAt: text(raw.updatedAt, created),
   }
@@ -39,6 +141,8 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     path,
     lastOpenedAt: null,
     aiBlocked: false,
+    hooks: emptyHooks(),
+    hooksTrust: '',
     createdAt: at,
     updatedAt: at,
   })
@@ -147,3 +251,63 @@ export const LOG_PAGE_SIZE = 100
 export const LOG_MAX_PAGE = 500
 export const MAX_STATUS_FILES = 5000
 export const MAX_PATCH_BYTES = 500_000
+
+export interface FileDiffRequest {
+  path: string
+  /** `staged` = differenze in stage; `worktree` = non in stage; `untracked` = file nuovo. */
+  kind: 'staged' | 'worktree' | 'untracked'
+}
+
+export interface FileDiff {
+  patch: string
+  truncated: boolean
+  binary: boolean
+}
+
+export type HookStatus = 'ok' | 'failed' | 'timeout' | 'skipped'
+
+export interface HookResult {
+  id: string
+  label: string
+  command: string
+  status: HookStatus
+  blocking: boolean
+  code: number | null
+  /** Ultime righe di output (tagliate se molto lunghe). */
+  output: string
+  durationMs: number
+}
+
+export interface HookRun {
+  stage: HookStage
+  /** Falso se un comando bloccante è fallito. */
+  ok: boolean
+  results: HookResult[]
+}
+
+export interface CommitInput {
+  message: string
+  /** Salta gli hook (come `--no-verify`): solo su richiesta esplicita dell'utente. */
+  skipHooks: boolean
+  /** Identifica l'operazione negli eventi di output. */
+  runId: string
+}
+
+export type CommitOutcome =
+  | { ok: true; hash: string; subject: string; hooks: HookResult[] }
+  | {
+      ok: false
+      reason: 'empty' | 'nothing-staged' | 'validation' | 'untrusted' | 'hook' | 'git'
+      message: string
+      problems: string[]
+      hooks: HookResult[]
+      stage?: HookStage
+    }
+
+export interface GitOutputEvent {
+  repoId: string
+  runId: string
+  hookId: string
+  stream: 'stdout' | 'stderr'
+  text: string
+}

@@ -1,5 +1,6 @@
 import type { GitInfo, GitRepo, GitStatus } from '@shared/git'
-import { FolderOpen, GitBranch, Link2, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
+import { useAtomValue } from 'jotai'
+import { FolderOpen, GitBranch, Link2, Plus, RefreshCw, ShieldOff, Terminal, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -13,8 +14,10 @@ import {
   Tabs,
   useToast,
 } from '../../components/ui'
+import { settingsAtom } from '../../store/atoms'
 import { ChangesTab } from './ChangesTab'
 import { HistoryTab } from './HistoryTab'
+import { HooksModal } from './HooksModal'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
 type Tab = 'changes' | 'history'
@@ -35,6 +38,9 @@ function readLast(): string | null {
 
 export function GitView() {
   const toast = useToast()
+  const settings = useAtomValue(settingsAtom)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [hooksOpen, setHooksOpen] = useState(false)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(readLast)
@@ -173,6 +179,9 @@ export function GitView() {
     )
 
   const changes = status?.files.length ?? 0
+  const hookCount = active
+    ? Object.values(active.hooks).reduce((n, list) => n + list.filter((h) => h.enabled).length, 0)
+    : 0
 
   return (
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
@@ -251,6 +260,10 @@ export function GitView() {
                   >
                     <ShieldOff size={14} /> {active.aiBlocked ? 'AI bloccata' : 'Blocca AI'}
                   </button>
+                  <button type="button" className={btnSecondary} onClick={() => setHooksOpen(true)}>
+                    <Terminal size={14} /> Hook
+                    {hookCount > 0 && <Badge>{hookCount}</Badge>}
+                  </button>
                   <button
                     type="button"
                     className={iconBtn}
@@ -296,7 +309,14 @@ export function GitView() {
                   <div className="min-h-0 flex-1 overflow-y-auto pb-4">
                     {tab === 'changes' ? (
                       status ? (
-                        <ChangesTab status={status} />
+                        <ChangesTab
+                          repo={active}
+                          status={status}
+                          settings={settings.git}
+                          message={drafts[active.id] ?? ''}
+                          onMessage={(value) => setDrafts((d) => ({ ...d, [active.id]: value }))}
+                          onChanged={refresh}
+                        />
                       ) : (
                         <p className="text-slate-500 text-sm">Leggo lo stato…</p>
                       )
@@ -310,6 +330,9 @@ export function GitView() {
           )}
         </section>
       </div>
+      {hooksOpen && active && (
+        <HooksModal repo={active} onClose={() => setHooksOpen(false)} onSaved={() => void loadRepos()} />
+      )}
     </div>
   )
 }

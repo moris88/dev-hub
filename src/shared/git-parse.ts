@@ -216,6 +216,11 @@ export function explainGitError(raw: string): string {
       /could not read (Username|Password)|Authentication failed|terminal prompts disabled/i,
       'Autenticazione richiesta: esegui una volta l’operazione dal terminale o configura Git Credential Manager.',
     ],
+    [
+      /Author identity unknown|please tell me who you are|unable to auto-detect email/i,
+      'Git non conosce la tua identità: dal terminale imposta git config --global user.name "Nome" e git config --global user.email "email".',
+    ],
+    [/pathspec '(.*)' did not match any files/i, (m) => `Nessun file corrisponde a «${m[1]}».`],
     [/does not have any commits yet|bad default revision 'HEAD'/i, 'La repo non ha ancora commit.'],
     [/unknown revision or path|bad revision/i, 'Riferimento non trovato (ramo, tag o commit inesistente).'],
   ]
