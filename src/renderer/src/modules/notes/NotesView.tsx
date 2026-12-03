@@ -30,6 +30,7 @@ import {
   Markdown,
   Modal,
   PageHeader,
+  Tag,
   useToast,
 } from '../../components/ui'
 import { focusNoteAtom, focusTaskAtom, notesAtom, viewAtom } from '../../store/atoms'
@@ -169,9 +170,9 @@ export function NotesView({
                         </span>
                       )}
                       {n.tags.map((t) => (
-                        <span key={t} className="border border-black/40 bg-white/50 px-1.5">
+                        <Tag key={t} onNote>
                           #{t}
-                        </span>
+                        </Tag>
                       ))}
                     </div>
                   )}

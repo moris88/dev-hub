@@ -12,7 +12,7 @@ export const fieldFixed = field.replace('w-full ', '')
 export const btnPrimary =
   'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40'
 export const btnSecondary =
-  'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-40'
+  'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-emerald-400 hover:text-white disabled:opacity-40'
 export const btnDanger =
   'inline-flex items-center justify-center gap-2 border border-red-900 px-3 py-2 text-sm text-red-300 hover:bg-red-950/50 disabled:opacity-40'
 export const iconBtn = 'p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40'
@@ -39,7 +39,7 @@ export const chip = (active: boolean, small = false): string =>
   `border ${small ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
     active
       ? 'border-emerald-400 bg-emerald-400/10 text-white'
-      : 'border-slate-700 text-slate-300 hover:border-slate-500'
+      : 'border-slate-700 text-slate-300 hover:border-emerald-400'
   }`
 
 export function Markdown({ children, className = '' }: { children: string; className?: string }) {
@@ -160,6 +160,17 @@ export function Badge({ children, color }: { children: ReactNode; color?: string
     <span
       className="inline-flex items-center gap-1 border border-slate-700 px-1.5 py-0.5 font-medium text-[11px] text-slate-300"
       style={color ? { borderColor: `${color}88`, color } : undefined}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** Tag (#etichetta): colore derivato dal primario ma spostato di tonalità, per distinguersi dai bottoni. */
+export function Tag({ children, onNote = false }: { children: ReactNode; onNote?: boolean }) {
+  return (
+    <span
+      className={`${onNote ? 'tag-on-note' : 'tag'} inline-flex items-center px-1.5 py-0.5 font-medium text-[11px]`}
     >
       {children}
     </span>

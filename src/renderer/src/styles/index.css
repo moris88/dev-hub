@@ -17,6 +17,8 @@
   --accent: #34d399;
   --accent-soft: #6ee7b7;
   --accent-fg: #020618;
+  --tag: #d3a4fb;
+  --tag-ink: #4d1f6e;
   --c-bg: #080d12;
   --c-panel: var(--color-slate-900);
   --c-surface2: #142029;
@@ -716,4 +718,16 @@ html.light {
 }
 .tok-punct {
   color: var(--tok-punct);
+}
+
+/* Tag: colore ricavato dal primario con la tonalità ruotata (vedi tagColors in shared/theme.ts). */
+.tag {
+  color: var(--tag);
+  border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent);
+  background: color-mix(in srgb, var(--tag) 13%, transparent);
+}
+.tag-on-note {
+  color: var(--tag-ink);
+  border: 1px solid color-mix(in srgb, var(--tag-ink) 55%, transparent);
+  background: color-mix(in srgb, var(--tag-ink) 10%, white);
 }

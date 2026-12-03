@@ -6,6 +6,7 @@ import {
   THEME_STORAGE_KEY,
   type ThemePrefs,
   TITLE_BAR,
+  tagColors,
 } from '@shared/theme'
 
 const darkQuery = () =>
@@ -41,6 +42,9 @@ export function applyTheme(prefs: ThemePrefs, syncTitleBar = false): void {
   root.style.setProperty('--accent', shades['400'])
   root.style.setProperty('--accent-soft', shades['300'])
   root.style.setProperty('--accent-fg', onAccent)
+  const tag = tagColors(prefs.accent, dark)
+  root.style.setProperty('--tag', tag.fg)
+  root.style.setProperty('--tag-ink', tag.ink)
   if (syncTitleBar) {
     const bar = dark ? TITLE_BAR.dark : TITLE_BAR.light
     void window.desktop?.app?.setTitleBar?.(bar.color, bar.symbols)?.catch?.(() => undefined)

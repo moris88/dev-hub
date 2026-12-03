@@ -32,6 +32,7 @@ import {
   Modal,
   PageHeader,
   Tabs,
+  Tag,
 } from '../../components/ui'
 import {
   formatHours,
@@ -309,9 +310,7 @@ function TasksTab() {
                       </Badge>
                     )}
                     {t.tags.map((tag) => (
-                      <span key={tag} className="text-slate-500 text-xs">
-                        #{tag}
-                      </span>
+                      <Tag key={tag}>#{tag}</Tag>
                     ))}
                   </div>
                 </button>
@@ -416,7 +415,7 @@ function ProjectsTab() {
                     <div className="mt-1 flex gap-1.5">
                       <Badge color={PROJECT_STATUS_COLOR[p.status]}>{PROJECT_STATUS_LABEL[p.status]}</Badge>
                       {(p.tags ?? []).map((tag) => (
-                        <Badge key={tag}>#{tag}</Badge>
+                        <Tag key={tag}>#{tag}</Tag>
                       ))}
                     </div>
                   </div>

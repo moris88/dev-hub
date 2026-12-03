@@ -28,3 +28,22 @@ describe('tema', () => {
     expect(accentScale('#fbbf24', true).onAccent).toBe('#020618') // fondo chiaro: testo scuro
   })
 })
+
+describe('colore dei tag', () => {
+  it('ha tonalità diversa dal primario e resta leggibile', async () => {
+    const { tagColors, accentScale } = await import('../src/shared/theme')
+    for (const accent of ['#34d399', '#3b82f6', '#f59e0b', '#808080']) {
+      for (const dark of [true, false]) {
+        const tag = tagColors(accent, dark)
+        const primary = accentScale(accent, dark).shades['400']
+        expect(tag.fg).toMatch(/^#[0-9a-f]{6}$/)
+        expect(tag.ink).toMatch(/^#[0-9a-f]{6}$/)
+        expect(tag.fg).not.toBe(primary)
+      }
+    }
+  })
+  it('un accent non valido ripiega sul predefinito', async () => {
+    const { tagColors } = await import('../src/shared/theme')
+    expect(tagColors('boh', true)).toEqual(tagColors('#34d399', true))
+  })
+})

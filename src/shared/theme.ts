@@ -78,6 +78,27 @@ function luminance(hex: string): number {
   return 0.2126 * (ch[0] ?? 0) + 0.7152 * (ch[1] ?? 0) + 0.0722 * (ch[2] ?? 0)
 }
 
+export interface TagColors {
+  /** Testo e bordo dei tag sui fondi dell'app (chiari o scuri secondo il tema). */
+  fg: string
+  /** Testo scuro dei tag sui post-it, che hanno sempre un fondo pastello. */
+  ink: string
+}
+
+/** Quanto ruotare la tonalità del primario per ottenere il colore dei tag (gradi). */
+export const TAG_HUE_SHIFT = 45
+
+/**
+ * Colore dei tag: stessa famiglia del primario ma con tonalità ruotata, così non si confonde con i
+ * bottoni primari. Un primario quasi grigio riceve comunque un po' di saturazione.
+ */
+export function tagColors(accent: string, dark: boolean): TagColors {
+  const [h, s] = hexToHsl(isHexColor(accent) ? accent : DEFAULT_ACCENT)
+  const hue = (h + TAG_HUE_SHIFT) % 360
+  const sat = clamp(s, 0.45, 0.8)
+  return { fg: hslToHex(hue, sat, dark ? 0.74 : 0.34), ink: hslToHex(hue, sat, 0.26) }
+}
+
 export interface AccentScale {
   /** Sostituiscono la scala `emerald` di Tailwind (le classi dell'app usano quella come accent). */
   shades: Record<'200' | '300' | '400' | '500' | '600' | '700' | '900' | '950', string>

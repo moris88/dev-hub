@@ -29,6 +29,7 @@ import {
   listItem,
   Markdown,
   PageHeader,
+  Tag,
   useToast,
 } from '../../components/ui'
 import { focusDocAtom } from '../../store/atoms'
@@ -468,7 +469,7 @@ export function DocsView() {
                   <div className="flex flex-wrap items-center gap-2 text-slate-500 text-xs">
                     <span>Modificato il {fmtDate(current.updatedAt)}</span>
                     {current.tags.map((t) => (
-                      <Badge key={t}>{t}</Badge>
+                      <Tag key={t}>{t}</Tag>
                     ))}
                   </div>
                 </div>
