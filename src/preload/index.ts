@@ -121,6 +121,10 @@ const api: DesktopApi = {
     unstage: (id, paths) => invoke(IPC.git.unstage, id, paths),
     discard: (id, paths) => invoke(IPC.git.discard, id, paths),
     commit: (id, input) => invoke(IPC.git.commit, id, input),
+    commitAi: {
+      preview: (id, excludePaths) => invoke(IPC.git.commitAiPreview, id, excludePaths),
+      suggest: (id, excludePaths) => invoke(IPC.git.commitAiSuggest, id, excludePaths),
+    },
     hooks: {
       save: (id, hooks) => invoke(IPC.git.hooksSave, id, hooks),
       trust: (id) => invoke(IPC.git.hooksTrust, id),

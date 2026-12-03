@@ -39,6 +39,10 @@ export interface GitRepo {
   lastOpenedAt: string | null
   /** Se vero, nessun dato di questa repo viene mai inviato all'AI (progetti dei clienti). */
   aiBlocked: boolean
+  /** Note per l'AI quando scrive i messaggi di commit (lingua, ambiti ammessi, ticket…). */
+  commitInstructions: string
+  /** Glob in più (oltre a quelli predefiniti) dei file da non inviare mai all'AI. */
+  aiExclude: string[]
   hooks: GitHooks
   /** Impronta dei comandi degli hook approvata dall'utente: se non coincide, vanno riconfermati. */
   hooksTrust: string
@@ -47,6 +51,19 @@ export interface GitRepo {
 }
 
 export const MAX_REPO_NAME = 100
+export const MAX_COMMIT_INSTRUCTIONS = 2000
+export const MAX_AI_EXCLUDES = 50
+
+/** Elenco di glob ripulito: niente vuoti né doppioni, lunghezze limitate. */
+export function normalizeGlobs(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  for (const item of raw) {
+    const g = typeof item === 'string' ? item.trim().slice(0, 200) : ''
+    if (g && !out.includes(g)) out.push(g)
+  }
+  return out.slice(0, MAX_AI_EXCLUDES)
+}
 
 /** Impostazioni generali della sezione Git (Impostazioni → Git). */
 export interface GitSettings {
@@ -178,6 +195,8 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     path,
     lastOpenedAt: typeof raw.lastOpenedAt === 'string' ? raw.lastOpenedAt : null,
     aiBlocked: raw.aiBlocked === true,
+    commitInstructions: text(raw.commitInstructions, '').trim().slice(0, MAX_COMMIT_INSTRUCTIONS),
+    aiExclude: normalizeGlobs(raw.aiExclude),
     hooks: normalizeHooks(raw.hooks),
     hooksTrust: text(raw.hooksTrust, ''),
     createdAt: created,
@@ -193,6 +212,8 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     path,
     lastOpenedAt: null,
     aiBlocked: false,
+    commitInstructions: '',
+    aiExclude: [],
     hooks: emptyHooks(),
     hooksTrust: '',
     createdAt: at,

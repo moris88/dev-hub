@@ -28,6 +28,7 @@ import type {
   HookStage,
   LogQuery,
 } from './git'
+import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -122,6 +123,8 @@ export const IPC = {
     unstage: 'git:unstage',
     discard: 'git:discard',
     commit: 'git:commit',
+    commitAiPreview: 'git:commit-ai-preview',
+    commitAiSuggest: 'git:commit-ai-suggest',
     hooksSave: 'git:hooks-save',
     hooksTrust: 'git:hooks-trust',
     hooksTest: 'git:hooks-test',
@@ -451,6 +454,12 @@ export interface DesktopApi {
     /** Scarta le modifiche non in stage (elimina i file non tracciati): irreversibile. */
     discard(id: string, paths: string[]): Promise<void>
     commit(id: string, input: CommitInput): Promise<CommitOutcome>
+    commitAi: {
+      /** Cosa verrebbe inviato all'AI (file inclusi/esclusi, segreti sospetti, stima token). */
+      preview(id: string, excludePaths: string[]): Promise<CommitAiPreview>
+      /** Messaggio di commit proposto per le modifiche in stage. */
+      suggest(id: string, excludePaths: string[]): Promise<CommitSuggestion>
+    }
     hooks: {
       save(id: string, hooks: GitHooks): Promise<GitRepo>
       /** Approva i comandi attuali degli hook. */

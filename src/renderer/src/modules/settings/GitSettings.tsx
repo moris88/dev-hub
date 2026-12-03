@@ -1,4 +1,4 @@
-import type { GitRepo, GitSettings } from '@shared/git'
+import { type GitRepo, type GitSettings, MAX_COMMIT_INSTRUCTIONS, normalizeGlobs } from '@shared/git'
 import { useAtom } from 'jotai'
 import { FolderOpen, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -10,6 +10,53 @@ const cleanError = (e: unknown) =>
     /^Error invoking remote method '[^']+': (Error: )?/,
     '',
   )
+
+/** Note per l'AI e file da non inviarle, per una repo (salvati quando si esce dal campo). */
+function RepoAiDetails({ repo, onSave }: { repo: GitRepo; onSave: (repo: GitRepo) => Promise<void> }) {
+  const [instructions, setInstructions] = useState(repo.commitInstructions)
+  const [excludes, setExcludes] = useState(repo.aiExclude.join('\n'))
+  const commit = () => {
+    const list = excludes.split('\n')
+    const next = normalizeGlobs(list)
+    if (instructions.trim() === repo.commitInstructions && next.join('\n') === repo.aiExclude.join('\n'))
+      return
+    void onSave({ ...repo, commitInstructions: instructions, aiExclude: next })
+  }
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-slate-400 text-xs">Istruzioni e file esclusi per l’AI</summary>
+      <div className="mt-2 grid gap-3 md:grid-cols-2">
+        <label className="block text-slate-300 text-xs">
+          Note per i messaggi di commit
+          <textarea
+            rows={3}
+            maxLength={MAX_COMMIT_INSTRUCTIONS}
+            className="mt-1 w-full border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 text-sm"
+            placeholder="es. ambiti ammessi: ui, api, db; il ticket (ABC-123) nel corpo"
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            onBlur={commit}
+          />
+        </label>
+        <label className="block text-slate-300 text-xs">
+          Non inviare mai all’AI (un glob per riga)
+          <textarea
+            rows={3}
+            className="mt-1 w-full border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-slate-100 text-sm"
+            placeholder={'src/generated/**\n*.sql'}
+            spellCheck={false}
+            value={excludes}
+            onChange={(e) => setExcludes(e.target.value)}
+            onBlur={commit}
+          />
+        </label>
+      </div>
+      <p className="mt-1 text-slate-500 text-xs">
+        Sempre esclusi: .env, chiavi, lockfile, file generati e binari.
+      </p>
+    </details>
+  )
+}
 
 /** Impostazioni → Git: lingua e verifica dei messaggi di commit, repo da non mostrare mai all'AI. */
 export function GitSettingsPanel() {
@@ -31,6 +78,15 @@ export function GitSettingsPanel() {
   const save = async (git: GitSettings) => {
     try {
       setSettings(await window.desktop.data.saveSettings({ git }))
+    } catch (e) {
+      toast('error', cleanError(e))
+    }
+  }
+
+  const saveRepo = async (repo: GitRepo) => {
+    try {
+      await window.desktop.git.repos.update(repo)
+      await loadRepos()
     } catch (e) {
       toast('error', cleanError(e))
     }
@@ -122,12 +178,13 @@ export function GitSettingsPanel() {
         ) : (
           <ul className="divide-y divide-slate-800 border border-slate-800">
             {repos.map((repo) => (
-              <li key={repo.id} className="px-3 py-2">
+              <li key={repo.id} className="space-y-2 px-3 py-2">
                 <label className="flex items-center gap-3 text-sm">
                   <input type="checkbox" checked={repo.aiBlocked} onChange={() => void toggleBlock(repo)} />
                   <span className="font-medium">{repo.name}</span>
                   <span className="truncate text-slate-500 text-xs">{repo.path}</span>
                 </label>
+                {!repo.aiBlocked && <RepoAiDetails repo={repo} onSave={saveRepo} />}
               </li>
             ))}
           </ul>
