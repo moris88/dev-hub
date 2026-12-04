@@ -72,7 +72,7 @@ import {
   sendChat,
   setChatSources,
 } from '../services/chat'
-import { claudeCodeState, openClaudeCode } from '../services/claude-terminal'
+import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
@@ -86,6 +86,7 @@ import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitInit from '../services/git-init'
 import * as gitOpen from '../services/git-open'
+import * as packages from '../services/git-packages'
 import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
@@ -98,6 +99,14 @@ import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
+import {
+  resizeTerminal,
+  startTerminal,
+  stopTerminal,
+  stopTerminalsOf,
+  terminalShells,
+  writeTerminal,
+} from '../services/terminal'
 import { refreshTimers } from '../services/timers'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
@@ -338,6 +347,14 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
   )
+  ipcMain.handle(IPC.git.packagesInfo, (_e, id: string) => packages.packagesInfo(gid(id)))
+  ipcMain.handle(IPC.git.packagesSave, (_e, id: string, content: unknown, expected: unknown) =>
+    packages.packagesSave(gid(id), content, expected),
+  )
+  ipcMain.handle(IPC.git.packagesRun, (_e, id: string, runId: unknown, action: unknown) =>
+    packages.packagesRun(gid(id), runId, action),
+  )
+  ipcMain.handle(IPC.git.packagesStop, (_e, id: string) => packages.packagesStop(gid(id)))
   ipcMain.handle(IPC.git.auditRun, (_e, id: string) => audit.auditRun(gid(id)))
   ipcMain.handle(IPC.git.auditFix, (_e, id: string, runId: unknown, force: unknown) =>
     audit.auditFix(gid(id), runId, force === true),
@@ -667,11 +684,40 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.docker.logs, (_e, ref: unknown) => dockerLogs(ref))
   ipcMain.handle(IPC.docker.composeFile, (_e, id: string) => dockerComposeFile(gid(id)))
   ipcMain.handle(IPC.docker.compose, (_e, id: string, action: unknown) => dockerCompose(gid(id), action))
+  const terminalOwners = new Set<number>()
+  ipcMain.handle(IPC.terminal.shells, () => terminalShells())
+  ipcMain.handle(IPC.terminal.pickFolder, (event) =>
+    pickDirectory(event, 'Scegli la cartella di partenza del terminale'),
+  )
+  ipcMain.handle(IPC.terminal.start, (event, input: unknown) => {
+    const { sender } = event
+    const ownerId = sender.id
+    if (!terminalOwners.has(ownerId)) {
+      terminalOwners.add(ownerId)
+      sender.once('destroyed', () => {
+        terminalOwners.delete(ownerId)
+        stopTerminalsOf(ownerId)
+      })
+    }
+    return startTerminal(input, {
+      id: ownerId,
+      data: (out) => {
+        if (!sender.isDestroyed()) sender.send(IPC.events.terminalData, out)
+      },
+      exit: (out) => {
+        if (!sender.isDestroyed()) sender.send(IPC.events.terminalExit, out)
+      },
+    })
+  })
+  ipcMain.handle(IPC.terminal.write, (e, id: unknown, data: unknown) => writeTerminal(e.sender.id, id, data))
+  ipcMain.handle(IPC.terminal.resize, (e, id: unknown, cols: unknown, rows: unknown) =>
+    resizeTerminal(e.sender.id, id, cols, rows),
+  )
+  ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
   ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
   ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>
     pickDirectory(event, 'Scegli la cartella in cui avviare Claude Code'),
   )
-  ipcMain.handle(IPC.claudeCode.open, (_e, dir: unknown) => openClaudeCode(dir))
   ipcMain.handle(IPC.nodePackages.install, (event, runId: string, spec: unknown) =>
     installGlobalPackage(String(runId ?? ''), spec, (out) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.nodeInstallOutput, out)

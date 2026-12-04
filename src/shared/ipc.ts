@@ -62,6 +62,7 @@ import type {
   PlanStep,
 } from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
+import type { PackageAction, PackagesInfo, PackagesRunResult } from './git-packages'
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
@@ -110,6 +111,7 @@ import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
+import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type {
   ApiRequest,
@@ -211,6 +213,10 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    packagesInfo: 'git:packages-info',
+    packagesSave: 'git:packages-save',
+    packagesRun: 'git:packages-run',
+    packagesStop: 'git:packages-stop',
     auditRun: 'git:audit-run',
     auditFix: 'git:audit-fix',
     auditMigrate: 'git:audit-migrate',
@@ -373,10 +379,17 @@ export const IPC = {
     available: 'node-versions:available',
     run: 'node-versions:run',
   },
+  terminal: {
+    shells: 'terminal:shells',
+    pickFolder: 'terminal:pick-folder',
+    start: 'terminal:start',
+    write: 'terminal:write',
+    resize: 'terminal:resize',
+    stop: 'terminal:stop',
+  },
   claudeCode: {
     state: 'claude-code:state',
     pickFolder: 'claude-code:pick-folder',
-    open: 'claude-code:open',
   },
   nodePackages: {
     install: 'node-packages:install',
@@ -386,6 +399,8 @@ export const IPC = {
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
+    terminalData: 'events:terminal-data',
+    terminalExit: 'events:terminal-exit',
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
@@ -755,6 +770,15 @@ export interface DesktopApi {
         rewrite(id: string, name: string, body: string): Promise<string>
       }
     }
+    packages: {
+      /** Gestore, dipendenze e package.json della repo. */
+      info(id: string): Promise<PackagesInfo>
+      /** Salva il package.json; `expected` è il testo di partenza (se il file è cambiato rifiuta). */
+      save(id: string, content: string, expected: string): Promise<void>
+      /** Installa, aggiunge o rimuove; l'output arriva da `onGitOutput` (hookId `packages`). */
+      run(id: string, runId: string, action: PackageAction): Promise<PackagesRunResult>
+      stop(id: string): Promise<void>
+    }
     audit: {
       /** Audit delle dipendenze col gestore rilevato dal lockfile (serve la rete). */
       run(id: string): Promise<{ report: AuditReport; lockfile: string; fixAvailable: boolean }>
@@ -981,11 +1005,19 @@ export interface DesktopApi {
     available(manager: NodeManagerId): Promise<string[]>
     run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
   }
+  terminal: {
+    shells(): Promise<TerminalShell[]>
+    pickFolder(): Promise<string | null>
+    start(input: TerminalStartInput): Promise<void>
+    write(id: string, data: string): Promise<void>
+    resize(id: string, cols: number, rows: number): Promise<void>
+    stop(id: string): Promise<void>
+    onData(listener: (event: TerminalData) => void): () => void
+    onExit(listener: (event: TerminalExit) => void): () => void
+  }
   claudeCode: {
     state(): Promise<ClaudeCodeState>
     pickFolder(): Promise<string | null>
-    /** Apre un terminale con Claude Code nella cartella indicata; senza cartella valida rifiuta. */
-    open(dir: string): Promise<void>
   }
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */

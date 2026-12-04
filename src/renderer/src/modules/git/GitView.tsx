@@ -1,8 +1,9 @@
 import { filterRepos, type GitInfo, type GitRepo, type GitStatus, tagCounts } from '@shared/git'
 import type { GithubRemote } from '@shared/github'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import {
   BookOpen,
+  Bot,
   Code2,
   Download,
   ExternalLink,
@@ -34,7 +35,7 @@ import {
   Tabs,
   useToast,
 } from '../../components/ui'
-import { settingsAtom } from '../../store/atoms'
+import { pendingClaudeDirAtom, settingsAtom, viewAtom } from '../../store/atoms'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
@@ -45,6 +46,7 @@ import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
 import { InitModal } from './InitModal'
 import { IssuesTab } from './IssuesTab'
+import { PackagesTab } from './PackagesTab'
 import { PullRequestTab } from './PullRequestTab'
 import { ReadmeModal } from './ReadmeModal'
 import { RebaseTab } from './RebaseTab'
@@ -64,6 +66,7 @@ type Tab =
   | 'release'
   | 'review'
   | 'claude'
+  | 'packages'
   | 'audit'
   | 'pulls'
   | 'issues'
@@ -85,6 +88,8 @@ function readLast(): string | null {
 export function GitView() {
   const toast = useToast()
   const settings = useAtomValue(settingsAtom)
+  const setView = useSetAtom(viewAtom)
+  const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
@@ -414,6 +419,17 @@ export function GitView() {
                   <button type="button" className={btnSecondary} onClick={() => setReadmeOpen(true)}>
                     <BookOpen size={14} /> README
                   </button>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    title="Avvia Claude Code in questa repo"
+                    onClick={() => {
+                      setClaudeDir(active.path)
+                      setView('claude')
+                    }}
+                  >
+                    <Bot size={14} /> Apri in Claude
+                  </button>
                   <button type="button" className={btnSecondary} onClick={() => setHooksOpen(true)}>
                     <Terminal size={14} /> Hook
                     {hookCount > 0 && <Badge>{hookCount}</Badge>}
@@ -490,6 +506,7 @@ export function GitView() {
                       { id: 'release', label: 'Release' },
                       { id: 'review', label: 'Revisione AI' },
                       { id: 'claude', label: 'Claude' },
+                      { id: 'packages', label: 'Pacchetti' },
                       { id: 'audit', label: 'Vulnerabilità' },
                       { id: 'pulls', label: 'Pull request' },
                       { id: 'issues', label: 'Issue' },
@@ -528,6 +545,8 @@ export function GitView() {
                       <ReviewTab key={active.id} repo={active} branches={branches} />
                     ) : tab === 'claude' ? (
                       <ClaudeTab key={active.id} repo={active} />
+                    ) : tab === 'packages' ? (
+                      <PackagesTab key={active.id} repo={active} onChanged={refresh} />
                     ) : tab === 'audit' ? (
                       <AuditTab key={active.id} repo={active} onChanged={refresh} />
                     ) : (

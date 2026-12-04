@@ -209,6 +209,12 @@ const api: DesktopApi = {
         rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
       },
     },
+    packages: {
+      info: (id) => invoke(IPC.git.packagesInfo, id),
+      save: (id, content, expected) => invoke(IPC.git.packagesSave, id, content, expected),
+      run: (id, runId, action) => invoke(IPC.git.packagesRun, id, runId, action),
+      stop: (id) => invoke(IPC.git.packagesStop, id),
+    },
     audit: {
       run: (id) => invoke(IPC.git.auditRun, id),
       fix: (id, runId, force) => invoke(IPC.git.auditFix, id, runId, force === true),
@@ -360,10 +366,37 @@ const api: DesktopApi = {
     composeFile: (repoId) => invoke(IPC.docker.composeFile, repoId),
     compose: (repoId, action) => invoke(IPC.docker.compose, repoId, action),
   },
+  terminal: {
+    shells: () => invoke(IPC.terminal.shells),
+    pickFolder: () => invoke(IPC.terminal.pickFolder),
+    start: (input) => invoke(IPC.terminal.start, input),
+    write: (id, data) => invoke(IPC.terminal.write, id, data),
+    resize: (id, cols, rows) => invoke(IPC.terminal.resize, id, cols, rows),
+    stop: (id) => invoke(IPC.terminal.stop, id),
+    onData: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const o = payload as { id?: unknown; data?: unknown }
+        if (typeof o?.id === 'string' && typeof o.data === 'string') listener({ id: o.id, data: o.data })
+      }
+      ipcRenderer.on(IPC.events.terminalData, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.terminalData, handler)
+      }
+    },
+    onExit: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const o = payload as { id?: unknown; code?: unknown }
+        if (typeof o?.id === 'string' && typeof o.code === 'number') listener({ id: o.id, code: o.code })
+      }
+      ipcRenderer.on(IPC.events.terminalExit, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.terminalExit, handler)
+      }
+    },
+  },
   claudeCode: {
     state: () => invoke(IPC.claudeCode.state),
     pickFolder: () => invoke(IPC.claudeCode.pickFolder),
-    open: (dir) => invoke(IPC.claudeCode.open, dir),
   },
   nodePackages: {
     install: (runId, spec) => invoke(IPC.nodePackages.install, runId, spec),

@@ -3,12 +3,14 @@ import { registerIpcHandlers } from './ipc/register'
 import { startAlarms, stopAlarms } from './services/alarms'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
+import { stopAllPackageRuns } from './services/git-packages'
 import { stopAllGlobalInstalls } from './services/node-packages'
 import { applyQuickShortcut, disposeQuickCapture } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
 import { stopAllSnippets } from './services/snippets-run'
 import { closeSqlDatabases } from './services/sql'
 import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
+import { stopAllTerminals } from './services/terminal'
 import { startTimers, stopTimers } from './services/timers'
 import { createTrayRunner } from './services/tray-actions'
 import { scheduleUpdateChecks } from './services/updater'
@@ -85,6 +87,8 @@ if (!gotLock) {
     disposeQuickCapture()
     stopAllSnippets()
     stopAllGlobalInstalls()
+    stopAllTerminals()
+    stopAllPackageRuns()
     closeSqlDatabases()
   })
 
