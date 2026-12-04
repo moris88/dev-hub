@@ -2351,6 +2351,7 @@ describe('sezione Git', () => {
       removeBranch?: (name: string, force: boolean) => Promise<unknown>
       ghToken?: boolean
       ghRemote?: boolean
+      rebaseState?: Record<string, unknown>
     } = {},
   ) {
     calls.length = 0
@@ -2695,6 +2696,69 @@ describe('sezione Git', () => {
           ),
         },
       },
+      rebase: {
+        list: async (_id: string, range: Record<string, unknown>) => {
+          calls.push(`rebase-list:${range.kind}:${range.count ?? range.base ?? ''}`)
+          return {
+            branch: 'feature/x',
+            onto: 'f'.repeat(40),
+            commits: ['a', 'b', 'c'].map((ch, i) => ({
+              hash: ch.repeat(40),
+              shortHash: ch.repeat(7),
+              subject: ['feat: form', 'wip', 'fix typo'][i],
+              body: '',
+              published: false,
+            })),
+            publishedCount: 0,
+            protectedBranch: false,
+            dirty: false,
+          }
+        },
+        aiPreview: async (_id: string, _range: unknown, ex: string[]) => {
+          calls.push(`rebase-ai-preview:${ex.join(',')}`)
+          return {
+            included: [{ path: 'src/form.tsx', additions: 3, deletions: 0, truncated: false }],
+            excluded: [],
+            secrets: [],
+            tokens: 500,
+            commits: 3,
+          }
+        },
+        propose: async () => {
+          calls.push('rebase-propose')
+          return {
+            items: [
+              { hash: 'a'.repeat(40), action: 'pick', message: '' },
+              { hash: 'b'.repeat(40), action: 'drop', message: '' },
+              { hash: 'c'.repeat(40), action: 'fixup', message: '' },
+            ],
+            summary: 'Unisco il fix e tolgo il wip',
+            warnings: [],
+          }
+        },
+        start: async (_id: string, input: { plan: { action: string }[]; allowPublished: boolean }) => {
+          calls.push(`rebase-start:${input.plan.map((p) => p.action).join(',')}:${input.allowPublished}`)
+          return {
+            done: true,
+            conflicts: [],
+            message: 'Rebase completato.',
+            backupRef: 'refs/devhub/backup/feature-x-1',
+          }
+        },
+        state: async () =>
+          options.rebaseState ?? { inProgress: false, step: 0, total: 0, conflicts: [], backups: [] },
+        continue: async () => (
+          calls.push('rebase-continue'),
+          { done: true, conflicts: [], message: 'Rebase completato.', backupRef: null }
+        ),
+        skip: async () => (
+          calls.push('rebase-skip'), { done: true, conflicts: [], message: 'ok', backupRef: null }
+        ),
+        abort: async () => (
+          calls.push('rebase-abort'), { done: true, conflicts: [], message: 'Annullato', backupRef: null }
+        ),
+        openFile: async (_id: string, f: string) => void calls.push(`rebase-open:${f}`),
+      },
       review: {
         preview: async (_id: string, scope: Record<string, unknown>, o: Record<string, unknown>) => {
           calls.push(`review-preview:${scope.kind}:${scope.base ?? scope.hash ?? ''}:${o.includeFiles}`)
@@ -2969,6 +3033,68 @@ describe('sezione Git', () => {
     expect(saved).toHaveLength(1)
     expect(saved[0]?.tags).toEqual(['revisione-ai'])
     expect(String(saved[0]?.content)).toContain('Campo senza etichetta')
+  })
+
+  it('rebase: carica i commit, si fa proporre un piano dall’AI e lo esegue dopo conferma', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Rebase' }))
+    await click(screen.getByRole('button', { name: 'Carica commit' }))
+    await tick()
+    expect(calls).toContain('rebase-list:count:5')
+    expect(screen.getByText('wip')).toBeTruthy()
+    // senza modifiche il piano non parte
+    expect((screen.getByRole('button', { name: 'Riscrivi la storia' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    await click(screen.getByRole('button', { name: /Proponi con l’AI/ }))
+    await tick()
+    expect(calls).toContain('rebase-ai-preview:')
+    expect(calls).not.toContain('rebase-propose')
+    const dlg = screen.getByRole('dialog')
+    expect(within(dlg).getByText('src/form.tsx')).toBeTruthy()
+    await click(within(dlg).getByRole('button', { name: 'Invia e proponi' }))
+    await tick()
+    expect(calls).toContain('rebase-propose')
+    expect(screen.getByText('Unisco il fix e tolgo il wip')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Riscrivi la storia' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Riscrivi' }))
+    await tick()
+    expect(calls).toContain('rebase-start:pick,drop,fixup:false')
+    expect(screen.getByText(/git reset --hard refs\/devhub\/backup\/feature-x-1/)).toBeTruthy()
+  })
+
+  it('rebase: cambiare l’azione a mano e riordinare aggiorna il piano', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Rebase' }))
+    await click(screen.getByRole('button', { name: 'Carica commit' }))
+    await tick()
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Azione per bbbbbbb'), { target: { value: 'drop' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Sposta su ccccccc' }))
+    await click(screen.getByRole('button', { name: 'Riscrivi la storia' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Riscrivi' }))
+    await tick()
+    expect(calls).toContain('rebase-start:pick,pick,drop:false')
+  })
+
+  it('rebase: con un rebase in corso mostra i conflitti e permette di continuare, saltare o annullare', async () => {
+    await openGit({
+      rebaseState: { inProgress: true, step: 2, total: 3, conflicts: ['src/form.tsx'], backups: [] },
+    })
+    await click(screen.getByRole('button', { name: 'Rebase' }))
+    await tick()
+    expect(screen.getByText(/passo 2 di 3/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Apri' }))
+    expect(calls).toContain('rebase-open:src/form.tsx')
+    await click(screen.getByRole('button', { name: 'Continua' }))
+    await tick()
+    expect(calls).toContain('rebase-continue')
+    await click(screen.getByRole('button', { name: 'Annulla rebase' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla rebase' }))
+    await tick()
+    expect(calls).toContain('rebase-abort')
   })
 
   it('GitHub: senza token spiega come collegarlo', async () => {

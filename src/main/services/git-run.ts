@@ -15,6 +15,8 @@ export interface RunOptions {
    * usa un pathspec «magico» che in modalità letterale non trova niente e lascia i file non tracciati.
    */
   literalPathspecs?: boolean
+  /** Variabili d'ambiente in più (ad esempio l'editor del todo del rebase). */
+  env?: Record<string, string>
 }
 
 export interface RunResult {
@@ -78,6 +80,7 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
         GIT_TERMINAL_PROMPT: '0',
         LC_ALL: 'C',
         GIT_LITERAL_PATHSPECS: options.literalPathspecs === false ? '0' : '1',
+        ...options.env,
       },
     })
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT

@@ -41,6 +41,15 @@ import type {
   SyncOutcome,
 } from './git-branch'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
+import type {
+  ParsedRebasePlan,
+  RebaseAiPreview,
+  RebaseList,
+  RebaseOutcome,
+  RebaseRange,
+  RebaseStartInput,
+  RebaseState,
+} from './git-rebase'
 import type { ReviewOptions, ReviewPreview, ReviewResult, ReviewScope } from './git-review'
 import type {
   GithubComment,
@@ -154,6 +163,15 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    rebaseList: 'git:rebase-list',
+    rebaseAiPreview: 'git:rebase-ai-preview',
+    rebasePropose: 'git:rebase-propose',
+    rebaseStart: 'git:rebase-start',
+    rebaseState: 'git:rebase-state',
+    rebaseContinue: 'git:rebase-continue',
+    rebaseSkip: 'git:rebase-skip',
+    rebaseAbort: 'git:rebase-abort',
+    rebaseOpenFile: 'git:rebase-open-file',
     ghState: 'github:state',
     ghTokenStatus: 'github:token-status',
     ghTokenSave: 'github:token-save',
@@ -581,6 +599,22 @@ export interface DesktopApi {
         comment(id: string, number: number, body: string): Promise<GithubComment>
         draft(id: string, text: string): Promise<IssueDraft>
       }
+    }
+    rebase: {
+      /** Commit da riscrivere (dal più vecchio), con ramo, base e avvisi. */
+      list(id: string, range: RebaseRange): Promise<RebaseList>
+      /** Cosa verrebbe inviato all'AI per proporre il piano. */
+      aiPreview(id: string, range: RebaseRange, excludePaths: string[]): Promise<RebaseAiPreview>
+      /** Piano proposto dall'AI (da modificare prima di eseguirlo). */
+      propose(id: string, range: RebaseRange, excludePaths: string[]): Promise<ParsedRebasePlan>
+      /** Esegue il piano: backup ref, poi rebase. Può fermarsi su un conflitto. */
+      start(id: string, input: RebaseStartInput): Promise<RebaseOutcome>
+      state(id: string): Promise<RebaseState>
+      continue(id: string): Promise<RebaseOutcome>
+      skip(id: string): Promise<RebaseOutcome>
+      abort(id: string): Promise<RebaseOutcome>
+      /** Apre un file in conflitto col programma predefinito. */
+      openFile(id: string, path: string): Promise<void>
     }
     review: {
       /** Cosa verrebbe inviato all'AI per la revisione (file, segreti, gruppi, token). */
