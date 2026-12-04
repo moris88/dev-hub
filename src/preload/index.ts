@@ -121,6 +121,28 @@ const api: DesktopApi = {
     unstage: (id, paths) => invoke(IPC.git.unstage, id, paths),
     discard: (id, paths) => invoke(IPC.git.discard, id, paths),
     commit: (id, input) => invoke(IPC.git.commit, id, input),
+    sync: {
+      fetch: (id, runId) => invoke(IPC.git.fetch, id, runId),
+      pull: (id, input) => invoke(IPC.git.pull, id, input),
+      push: (id, input) => invoke(IPC.git.push, id, input),
+    },
+    branch: {
+      list: (id) => invoke(IPC.git.branchList, id),
+      create: (id, input) => invoke(IPC.git.branchCreate, id, input),
+      switch: (id, input) => invoke(IPC.git.branchSwitch, id, input),
+      rename: (id, from, to) => invoke(IPC.git.branchRename, id, from, to),
+      remove: (id, name, force) => invoke(IPC.git.branchDelete, id, name, force),
+      removeRemote: (id, remote, name, runId) => invoke(IPC.git.branchDeleteRemote, id, remote, name, runId),
+    },
+    stash: {
+      list: (id) => invoke(IPC.git.stashList, id),
+      push: (id, input) => invoke(IPC.git.stashPush, id, input),
+      apply: (id, index) => invoke(IPC.git.stashApply, id, index),
+      pop: (id, index) => invoke(IPC.git.stashPop, id, index),
+      drop: (id, index) => invoke(IPC.git.stashDrop, id, index),
+      show: (id, index) => invoke(IPC.git.stashShow, id, index),
+      branch: (id, index, name) => invoke(IPC.git.stashBranch, id, index, name),
+    },
     commitAi: {
       preview: (id, excludePaths) => invoke(IPC.git.commitAiPreview, id, excludePaths),
       suggest: (id, excludePaths) => invoke(IPC.git.commitAiSuggest, id, excludePaths),

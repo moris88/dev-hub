@@ -10,6 +10,11 @@ export interface RunOptions {
   exclusive?: boolean
   /** Riceve in diretta ciò che git scrive su stderr (avanzamento di clone, fetch…). */
   onStderr?: (text: string) => void
+  /**
+   * Predefinito vero (`GIT_LITERAL_PATHSPECS=1`). Va spento per `stash push -u`: il `git clean` interno
+   * usa un pathspec «magico» che in modalità letterale non trova niente e lascia i file non tracciati.
+   */
+  literalPathspecs?: boolean
 }
 
 export interface RunResult {
@@ -68,7 +73,12 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
     const child = spawn(gitCommand, [...BASE_ARGS, ...args], {
       cwd,
       windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_LITERAL_PATHSPECS: '1' },
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+        LC_ALL: 'C',
+        GIT_LITERAL_PATHSPECS: options.literalPathspecs === false ? '0' : '1',
+      },
     })
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT
     const out: Buffer[] = []

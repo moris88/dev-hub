@@ -15,6 +15,7 @@ import type {
   HookStage,
   LogQuery,
 } from '@shared/git'
+import type { BranchCreateInput, PullInput, PushInput, StashPushInput, SwitchInput } from '@shared/git-branch'
 import {
   type BackupResult,
   type EmailAiRequest,
@@ -212,6 +213,43 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.discard, (_event, id: string, paths: string[]) =>
     git.discard(String(id ?? ''), [...paths].map(String)),
+  )
+  const sid = (id: unknown) => String(id ?? '')
+  ipcMain.handle(IPC.git.fetch, (_e, id: string, runId: string) =>
+    git.fetchRepo(sid(id), String(runId ?? '')),
+  )
+  ipcMain.handle(IPC.git.pull, (_e, id: string, input: PullInput) => git.pullRepo(sid(id), input))
+  ipcMain.handle(IPC.git.push, (_e, id: string, input: PushInput) => git.pushRepo(sid(id), input))
+  ipcMain.handle(IPC.git.branchList, (_e, id: string) => git.branchList(sid(id)))
+  ipcMain.handle(IPC.git.branchCreate, (_e, id: string, input: BranchCreateInput) =>
+    git.branchCreate(sid(id), input),
+  )
+  ipcMain.handle(IPC.git.branchSwitch, (_e, id: string, input: SwitchInput) =>
+    git.branchSwitch(sid(id), input),
+  )
+  ipcMain.handle(IPC.git.branchRename, (_e, id: string, from: string, to: string) =>
+    git.branchRename(sid(id), String(from ?? ''), String(to ?? '')),
+  )
+  ipcMain.handle(IPC.git.branchDelete, (_e, id: string, name: string, force: boolean) =>
+    git.branchDelete(sid(id), String(name ?? ''), force === true),
+  )
+  ipcMain.handle(IPC.git.branchDeleteRemote, (_e, id: string, remote: string, name: string, runId: string) =>
+    git.branchDeleteRemote(sid(id), String(remote ?? ''), String(name ?? ''), String(runId ?? '')),
+  )
+  ipcMain.handle(IPC.git.stashList, (_e, id: string) => git.stashListOf(sid(id)))
+  ipcMain.handle(IPC.git.stashPush, (_e, id: string, input: StashPushInput) => git.stashSave(sid(id), input))
+  ipcMain.handle(IPC.git.stashApply, (_e, id: string, index: number) =>
+    git.stashApplyOf(sid(id), Number(index)),
+  )
+  ipcMain.handle(IPC.git.stashPop, (_e, id: string, index: number) => git.stashPopOf(sid(id), Number(index)))
+  ipcMain.handle(IPC.git.stashDrop, (_e, id: string, index: number) =>
+    git.stashDropOf(sid(id), Number(index)),
+  )
+  ipcMain.handle(IPC.git.stashShow, (_e, id: string, index: number) =>
+    git.stashShowOf(sid(id), Number(index)),
+  )
+  ipcMain.handle(IPC.git.stashBranch, (_e, id: string, index: number, name: string) =>
+    git.stashBranchOf(sid(id), Number(index), String(name ?? '')),
   )
   ipcMain.handle(IPC.git.commitAiPreview, (_event, id: string, excludes: string[]) =>
     git.commitAiPreview(String(id ?? ''), excludes),

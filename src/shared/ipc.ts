@@ -28,6 +28,18 @@ import type {
   HookStage,
   LogQuery,
 } from './git'
+import type {
+  BranchCreateInput,
+  BranchInfo,
+  PullInput,
+  PushInput,
+  StashEntry,
+  StashOutcome,
+  StashPushInput,
+  SwitchInput,
+  SwitchOutcome,
+  SyncOutcome,
+} from './git-branch'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
@@ -125,6 +137,22 @@ export const IPC = {
     commit: 'git:commit',
     commitAiPreview: 'git:commit-ai-preview',
     commitAiSuggest: 'git:commit-ai-suggest',
+    fetch: 'git:fetch',
+    pull: 'git:pull',
+    push: 'git:push',
+    branchList: 'git:branch-list',
+    branchCreate: 'git:branch-create',
+    branchSwitch: 'git:branch-switch',
+    branchRename: 'git:branch-rename',
+    branchDelete: 'git:branch-delete',
+    branchDeleteRemote: 'git:branch-delete-remote',
+    stashList: 'git:stash-list',
+    stashPush: 'git:stash-push',
+    stashApply: 'git:stash-apply',
+    stashPop: 'git:stash-pop',
+    stashDrop: 'git:stash-drop',
+    stashShow: 'git:stash-show',
+    stashBranch: 'git:stash-branch',
     hooksSave: 'git:hooks-save',
     hooksTrust: 'git:hooks-trust',
     hooksTest: 'git:hooks-test',
@@ -454,6 +482,28 @@ export interface DesktopApi {
     /** Scarta le modifiche non in stage (elimina i file non tracciati): irreversibile. */
     discard(id: string, paths: string[]): Promise<void>
     commit(id: string, input: CommitInput): Promise<CommitOutcome>
+    sync: {
+      fetch(id: string, runId: string): Promise<SyncOutcome>
+      pull(id: string, input: PullInput): Promise<SyncOutcome>
+      push(id: string, input: PushInput): Promise<SyncOutcome>
+    }
+    branch: {
+      list(id: string): Promise<BranchInfo[]>
+      create(id: string, input: BranchCreateInput): Promise<string>
+      switch(id: string, input: SwitchInput): Promise<SwitchOutcome>
+      rename(id: string, from: string, to: string): Promise<void>
+      remove(id: string, name: string, force: boolean): Promise<void>
+      removeRemote(id: string, remote: string, name: string, runId: string): Promise<void>
+    }
+    stash: {
+      list(id: string): Promise<StashEntry[]>
+      push(id: string, input: StashPushInput): Promise<string>
+      apply(id: string, index: number): Promise<StashOutcome>
+      pop(id: string, index: number): Promise<StashOutcome>
+      drop(id: string, index: number): Promise<void>
+      show(id: string, index: number): Promise<{ patch: string; truncated: boolean }>
+      branch(id: string, index: number, name: string): Promise<void>
+    }
     commitAi: {
       /** Cosa verrebbe inviato all'AI (file inclusi/esclusi, segreti sospetti, stima token). */
       preview(id: string, excludePaths: string[]): Promise<CommitAiPreview>

@@ -25,13 +25,16 @@ import {
   useToast,
 } from '../../components/ui'
 import { settingsAtom } from '../../store/atoms'
+import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
 import { CloneModal } from './CloneModal'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
+import { StashTab } from './StashTab'
+import { SyncBar } from './SyncBar'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
-type Tab = 'changes' | 'history'
+type Tab = 'changes' | 'history' | 'branches' | 'stash'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -300,6 +303,9 @@ export function GitView() {
                   </button>
                 </div>
               </div>
+              {!error && (
+                <SyncBar repo={active} status={status} onChanged={refresh} onRepoChanged={loadRepos} />
+              )}
               {error ? (
                 <div role="alert" className="space-y-3 border border-red-500/40 bg-red-950/20 p-4 text-sm">
                   <p className="text-red-200">{error}</p>
@@ -319,6 +325,8 @@ export function GitView() {
                     tabs={[
                       { id: 'changes', label: 'Modifiche', badge: changes || undefined },
                       { id: 'history', label: 'Cronologia' },
+                      { id: 'branches', label: 'Rami' },
+                      { id: 'stash', label: 'Stash' },
                     ]}
                   />
                   <div className="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -335,8 +343,12 @@ export function GitView() {
                       ) : (
                         <p className="text-slate-500 text-sm">Leggo lo stato…</p>
                       )
-                    ) : (
+                    ) : tab === 'history' ? (
                       <HistoryTab key={active.id} repoId={active.id} branches={branches} />
+                    ) : tab === 'branches' ? (
+                      <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
+                    ) : (
+                      <StashTab key={active.id} repoId={active.id} status={status} onChanged={refresh} />
                     )}
                   </div>
                 </>
