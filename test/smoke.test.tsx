@@ -1115,7 +1115,16 @@ describe('impostazioni per categorie e tema', () => {
   it('in Git imposta lingua e verifica dei messaggi di commit', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
-    d.git = { repos: { list: async () => [], update: async (r: unknown) => r } }
+    d.git = {
+      repos: { list: async () => [], update: async (r: unknown) => r },
+      github: {
+        token: {
+          status: async () => ({ available: true, configured: false, login: null }),
+          save: async () => ({ available: true, configured: true, login: 'maurizio' }),
+          clear: async () => ({ available: true, configured: false, login: null }),
+        },
+      },
+    }
     await act(async () => {
       fireEvent.click(
         within(screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })).getByRole('button', {
@@ -1125,6 +1134,16 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(screen.getByLabelText('Lingua dei messaggi di commit')).toBeTruthy()
     expect(screen.getByLabelText(/Verifica che i messaggi seguano/)).toBeTruthy()
+    // token di GitHub: si verifica e si salva, poi risulta collegato
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Token di GitHub'), {
+          target: { value: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789' },
+        }),
+    )
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Verifica e salva' })))
+    expect(screen.getByText(/Collegato come maurizio/)).toBeTruthy()
+    expect(screen.queryByLabelText('Token di GitHub')).toBeNull()
   })
 
   it('in Generale mostra l’autore con il link al sito', async () => {
@@ -2330,6 +2349,8 @@ describe('sezione Git', () => {
       pull?: (input: Record<string, unknown>) => Promise<unknown>
       push?: (input: Record<string, unknown>) => Promise<unknown>
       removeBranch?: (name: string, force: boolean) => Promise<unknown>
+      ghToken?: boolean
+      ghRemote?: boolean
     } = {},
   ) {
     calls.length = 0
@@ -2494,6 +2515,185 @@ describe('sezione Git', () => {
         drop: async (_id: string, n: number) => void calls.push(`stash-drop:${n}`),
         show: async () => ({ patch: '@@ -1 +1 @@\n-a\n+b', truncated: false }),
         branch: async (_id: string, n: number, name: string) => void calls.push(`stash-branch:${n}:${name}`),
+      },
+      github: {
+        state: async () => ({
+          remote: options.ghRemote === false ? null : { owner: 'o', repo: 'r' },
+          token: { available: true, configured: options.ghToken !== false, login: 'maurizio' },
+        }),
+        token: {
+          status: async () => ({ available: true, configured: false, login: null }),
+          save: async (t: string) => (
+            calls.push(`gh-token-save:${t}`), { available: true, configured: true, login: 'maurizio' }
+          ),
+          clear: async () => (
+            calls.push('gh-token-clear'), { available: true, configured: false, login: null }
+          ),
+        },
+        open: async (u: string) => void calls.push(`gh-open:${u}`),
+        repoInfo: async () => ({
+          fullName: 'o/r',
+          defaultBranch: 'main',
+          private: false,
+          url: 'https://github.com/o/r',
+          hasIssues: true,
+        }),
+        meta: async () => ({
+          labels: [
+            { name: 'bug', color: 'ff0000' },
+            { name: 'ui', color: '00ff00' },
+          ],
+          assignees: ['maurizio'],
+          milestones: [{ number: 2, title: 'v1.0' }],
+        }),
+        pulls: {
+          list: async (_id: string, state: string) => ({
+            items: [
+              {
+                number: 4,
+                title: 'Sistema il form',
+                state: 'open',
+                draft: false,
+                author: 'ann',
+                head: 'fix/form',
+                base: 'main',
+                url: 'https://github.com/o/r/pull/4',
+                updatedAt: '',
+              },
+            ],
+            hasMore: state === 'x',
+          }),
+          preview: async (_id: string, base: string) => {
+            calls.push(`pr-preview:${base}`)
+            return {
+              included: [{ path: 'src/a.ts', additions: 3, deletions: 1, truncated: false }],
+              excluded: [],
+              secrets: [],
+              tokens: 800,
+              base,
+              head: 'feature/x',
+              commits: 2,
+              hasTemplate: true,
+              published: true,
+              unpushed: 0,
+            }
+          },
+          draft: async (_id: string, base: string, ex: string[]) => {
+            calls.push(`pr-draft:${base}:${ex.join(',')}`)
+            return {
+              title: 'feat(ui): aggiunge il form',
+              body: '## Cosa cambia\nIl form.',
+              notes: 'Mancano i test',
+            }
+          },
+          create: async (_id: string, input: Record<string, unknown>) => {
+            calls.push(
+              `pr-create:${input.base}:${input.title}:${input.draft}:${(input.labels as string[]).join(',')}`,
+            )
+            return {
+              pull: {
+                number: 9,
+                title: String(input.title),
+                state: 'open',
+                draft: input.draft === true,
+                author: 'm',
+                head: 'feature/x',
+                base: String(input.base),
+                url: 'https://github.com/o/r/pull/9',
+                updatedAt: '',
+              },
+              warnings: [],
+            }
+          },
+        },
+        issues: {
+          list: async (_id: string, f: Record<string, unknown>) => {
+            calls.push(`issues:${f.state}:${f.label}:${f.text}`)
+            return {
+              items: [
+                {
+                  number: 3,
+                  title: 'Il pulsante non risponde',
+                  state: 'open',
+                  stateReason: null,
+                  body: 'Dettagli',
+                  author: 'ann',
+                  labels: [{ name: 'bug', color: 'ff0000' }],
+                  assignees: [],
+                  milestone: null,
+                  comments: 1,
+                  url: 'https://github.com/o/r/issues/3',
+                  createdAt: '2026-12-01T10:00:00Z',
+                  updatedAt: '',
+                },
+              ],
+              hasMore: false,
+            }
+          },
+          get: async (_id: string, n: number) => ({
+            issue: {
+              number: n,
+              title: 'Il pulsante non risponde',
+              state: 'open',
+              stateReason: null,
+              body: 'Dettagli del problema',
+              author: 'ann',
+              labels: [],
+              assignees: [],
+              milestone: null,
+              comments: 1,
+              url: 'https://github.com/o/r/issues/3',
+              createdAt: '2026-12-01T10:00:00Z',
+              updatedAt: '',
+            },
+            comments: [{ id: 1, author: 'bob', body: 'Confermo', createdAt: '2026-12-02T10:00:00Z' }],
+          }),
+          create: async (_id: string, input: Record<string, unknown>) => {
+            calls.push(
+              `issue-create:${input.title}:${(input.labels as string[]).join(',')}:${(input.assignees as string[]).join(',')}:${input.milestone}`,
+            )
+            return {
+              number: 11,
+              title: String(input.title),
+              state: 'open',
+              stateReason: null,
+              body: '',
+              author: 'm',
+              labels: [],
+              assignees: [],
+              milestone: null,
+              comments: 0,
+              url: '',
+              createdAt: '',
+              updatedAt: '',
+            }
+          },
+          setState: async (_id: string, n: number, state: string) => (
+            calls.push(`issue-state:${n}:${state}`),
+            {
+              number: n,
+              title: 't',
+              state: 'closed',
+              stateReason: state,
+              body: '',
+              author: 'a',
+              labels: [],
+              assignees: [],
+              milestone: null,
+              comments: 0,
+              url: '',
+              createdAt: '',
+              updatedAt: '',
+            }
+          ),
+          comment: async (_id: string, n: number, body: string) => (
+            calls.push(`issue-comment:${n}:${body}`), { id: 2, author: 'm', body, createdAt: '' }
+          ),
+          draft: async (_id: string, text: string) => (
+            calls.push(`issue-draft:${text}`),
+            { title: 'Il pulsante Salva non risponde', body: '## Problema\nNon fa nulla.', labels: ['bug'] }
+          ),
+        },
       },
       review: {
         preview: async (_id: string, scope: Record<string, unknown>, o: Record<string, unknown>) => {
@@ -2771,6 +2971,101 @@ describe('sezione Git', () => {
     expect(String(saved[0]?.content)).toContain('Campo senza etichetta')
   })
 
+  it('GitHub: senza token spiega come collegarlo', async () => {
+    await openGit({ ghToken: false })
+    await click(screen.getByRole('button', { name: 'Pull request' }))
+    await tick()
+    expect(screen.getByText(/Collega GitHub per usare questa scheda/)).toBeTruthy()
+  })
+
+  it('GitHub: se il remote non è GitHub.com lo dice', async () => {
+    await openGit({ ghRemote: false })
+    await click(screen.getByRole('button', { name: 'Issue' }))
+    await tick()
+    expect(screen.getByText(/non è un indirizzo di GitHub.com/)).toBeTruthy()
+  })
+
+  it('pull request: elenco, bozza con l’AI modificabile e creazione', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Pull request' }))
+    await tick()
+    const list = screen.getByRole('list', { name: 'Pull request' })
+    expect(within(list).getByText('Sistema il form')).toBeTruthy()
+    await click(within(list).getByText('Sistema il form'))
+    expect(calls).toContain('gh-open:https://github.com/o/r/pull/4')
+    await click(screen.getByRole('button', { name: /Nuova pull request/ }))
+    await click(screen.getByRole('button', { name: /Prepara con l’AI/ }))
+    await tick()
+    expect(calls).toContain('pr-preview:main')
+    expect(calls.some((c) => c.startsWith('pr-draft'))).toBe(false)
+    await click(screen.getByRole('button', { name: /Invia all’AI e scrivi/ }))
+    await tick()
+    expect(calls).toContain('pr-draft:main:')
+    expect(screen.getByText('Mancano i test')).toBeTruthy()
+    const title = screen.getByLabelText('Titolo') as HTMLInputElement
+    expect(title.value).toBe('feat(ui): aggiunge il form')
+    await act(async () => void fireEvent.change(title, { target: { value: 'feat(ui): form nuovo' } }))
+    await click(screen.getByLabelText('bug'))
+    await click(screen.getByLabelText('Crea come bozza'))
+    await click(screen.getByRole('button', { name: /Crea pull request/ }))
+    await tick()
+    expect(calls).toContain('pr-create:main:feat(ui): form nuovo:true:bug')
+    const done = screen.getByRole('region', { name: 'Pull request creata' })
+    await click(within(done).getByRole('button', { name: /Apri su GitHub/ }))
+    expect(calls).toContain('gh-open:https://github.com/o/r/pull/9')
+  })
+
+  it('issue: filtri, dettaglio, commento, chiusura e creazione da testo libero con l’AI', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Issue' }))
+    await tick()
+    expect(calls).toContain('issues:open::')
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Etichetta'), { target: { value: 'bug' } }),
+    )
+    await tick()
+    expect(calls).toContain('issues:open:bug:')
+    await click(within(screen.getByRole('list', { name: 'Issue' })).getByText('Il pulsante non risponde'))
+    await tick()
+    const detail = screen.getByRole('article', { name: 'Issue #3' })
+    expect(within(detail).getByText('Confermo')).toBeTruthy()
+    await act(
+      async () =>
+        void fireEvent.change(within(detail).getByLabelText('Nuovo commento'), {
+          target: { value: 'Ci lavoro io' },
+        }),
+    )
+    await click(within(detail).getByRole('button', { name: 'Commenta' }))
+    await tick()
+    expect(calls).toContain('issue-comment:3:Ci lavoro io')
+    await click(
+      within(screen.getByRole('article', { name: 'Issue #3' })).getByRole('button', {
+        name: 'Chiudi come non pianificata',
+      }),
+    )
+    await tick()
+    expect(calls).toContain('issue-state:3:not_planned')
+
+    await click(screen.getByRole('button', { name: /Nuova issue/ }))
+    const form = screen.getByRole('region', { name: 'Nuova issue' })
+    await act(
+      async () =>
+        void fireEvent.change(within(form).getByLabelText(/Descrivi con parole tue/), {
+          target: { value: 'Il pulsante Salva non fa nulla' },
+        }),
+    )
+    await click(within(form).getByRole('button', { name: /Bozza con l’AI/ }))
+    await tick()
+    expect(calls).toContain('issue-draft:Il pulsante Salva non fa nulla')
+    expect((within(form).getByLabelText('Titolo') as HTMLInputElement).value).toBe(
+      'Il pulsante Salva non risponde',
+    )
+    expect((within(form).getByLabelText('bug') as HTMLInputElement).checked).toBe(true)
+    await click(within(form).getByRole('button', { name: 'Crea issue' }))
+    await tick()
+    expect(calls).toContain('issue-create:Il pulsante Salva non risponde:bug::null')
+  })
+
   it('se la cartella non esiste più propone di ricollegarla', async () => {
     await openGit({
       status: async () => {
@@ -2915,7 +3210,7 @@ describe('sezione Git', () => {
     await openGit()
     await click(screen.getByRole('button', { name: /^Fetch/ }))
     expect(calls).toContain('fetch')
-    await click(screen.getByRole('button', { name: /^Pull/ }))
+    await click(screen.getByRole('button', { name: /^Pull(?! request)/ }))
     expect(calls).toContain('pull:false')
     await click(screen.getByRole('button', { name: /^Push/ }))
     expect(calls).toContain('push:false')
@@ -2937,7 +3232,7 @@ describe('sezione Git', () => {
         return { ok: true, message: 'Pull completato.', hooks: [] }
       },
     })
-    await click(screen.getByRole('button', { name: /^Pull/ }))
+    await click(screen.getByRole('button', { name: /^Pull(?! request)/ }))
     await tick()
     await click(
       within(screen.getByRole('dialog', { name: 'Modifiche non committate' })).getByRole('button', {

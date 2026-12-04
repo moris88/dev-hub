@@ -1,8 +1,9 @@
 import { type GitRepo, type GitSettings, MAX_COMMIT_INSTRUCTIONS, normalizeGlobs } from '@shared/git'
+import type { GithubTokenStatus } from '@shared/github'
 import { useAtom } from 'jotai'
 import { FolderOpen, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { btnSecondary, iconBtn, SectionTitle, useToast } from '../../components/ui'
+import { btnPrimary, btnSecondary, field, iconBtn, SectionTitle, useToast } from '../../components/ui'
 import { settingsAtom } from '../../store/atoms'
 
 const cleanError = (e: unknown) =>
@@ -10,6 +11,92 @@ const cleanError = (e: unknown) =>
     /^Error invoking remote method '[^']+': (Error: )?/,
     '',
   )
+
+/** Token personale di GitHub: verificato con GitHub e salvato cifrato fuori dalla cartella dati. */
+function GithubTokenSection() {
+  const toast = useToast()
+  const [status, setStatus] = useState<GithubTokenStatus | null>(null)
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    window.desktop.git.github.token
+      .status()
+      .then(setStatus)
+      .catch(() => undefined)
+  }, [])
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      const next = await window.desktop.git.github.token.save(token)
+      setStatus(next)
+      setToken('')
+      toast('success', `GitHub collegato come ${next.login ?? 'utente'}.`)
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const clear = async () => {
+    try {
+      setStatus(await window.desktop.git.github.token.clear())
+      toast('info', 'Token rimosso.')
+    } catch (e) {
+      toast('error', cleanError(e))
+    }
+  }
+
+  return (
+    <section className="space-y-3" aria-label="GitHub">
+      <SectionTitle>GitHub</SectionTitle>
+      <p className="text-slate-400 text-sm">
+        Per pull request e issue serve un token personale (fine-grained): Pull requests e Issues in lettura e
+        scrittura, Contents e Metadata in lettura. Viene verificato con GitHub e salvato cifrato dal sistema
+        (su Windows con DPAPI), fuori dalla cartella dati e dai backup; non arriva mai alle pagine dell’app.
+      </p>
+      {status && !status.available && (
+        <p role="alert" className="text-amber-300 text-sm">
+          La cifratura di sistema non è disponibile su questo computer: per sicurezza il token non può essere
+          salvato.
+        </p>
+      )}
+      {status?.configured ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-emerald-300">Collegato{status.login ? ` come ${status.login}` : ''}</span>
+          <button type="button" className={btnSecondary} onClick={() => void clear()}>
+            Rimuovi il token
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1 text-slate-300 text-xs">
+            Token di GitHub
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              className={`${field} mt-1`}
+              placeholder="github_pat_…"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={busy || !token.trim() || status?.available === false}
+            onClick={() => void save()}
+          >
+            {busy ? 'Verifico…' : 'Verifica e salva'}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
 
 /** Note per l'AI e file da non inviarle, per una repo (salvati quando si esce dal campo). */
 function RepoAiDetails({ repo, onSave }: { repo: GitRepo; onSave: (repo: GitRepo) => Promise<void> }) {
@@ -167,6 +254,7 @@ export function GitSettingsPanel() {
           Con la verifica attiva il commit viene rifiutato se la prima riga non è «tipo(ambito): descrizione».
         </p>
       </section>
+      <GithubTokenSection />
       <section className="space-y-3" aria-label="Privacy delle repo">
         <SectionTitle>Repo non inviate all'AI</SectionTitle>
         <p className="text-slate-400 text-sm">

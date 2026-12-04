@@ -1,0 +1,358 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import type { GitRepo } from '@shared/git'
+import { prepareDiff, toSummary } from '@shared/git-diff'
+import {
+  buildIssuePrompt,
+  buildPrPrompt,
+  type GithubComment,
+  type GithubIssue,
+  type GithubMeta,
+  type GithubPage,
+  type GithubPull,
+  type GithubRemote,
+  type GithubRepoInfo,
+  type GithubTokenStatus,
+  ISSUE_SYSTEM,
+  type IssueDraft,
+  isGithubPageUrl,
+  PR_SYSTEM,
+  type PrCommit,
+  type PrDraft,
+  type PrPreview,
+  type PullCreateResult,
+  parseBaseBranch,
+  parseGithubRemote,
+  parseIssueDraft,
+  parseIssueFilter,
+  parseIssueInput,
+  parseNumber,
+  parsePrDraft,
+  parsePullInput,
+  validateTokenShape,
+} from '@shared/github'
+import { shell } from 'electron'
+import { callTool } from './ai'
+import { getStorage } from './app-config'
+import { findRepo, repoPath, status } from './git'
+import { runGit, runGitOk } from './git-run'
+import * as api from './github'
+import { clearToken, readToken, tokenStatus as storedTokenStatus, writeToken } from './github-token'
+
+const str = (description: string) => ({ type: 'string', description })
+const MAX_PATCH_BYTES = 8 * 1024 * 1024
+const TEMPLATES = [
+  '.github/pull_request_template.md',
+  '.github/PULL_REQUEST_TEMPLATE.md',
+  'pull_request_template.md',
+  'docs/pull_request_template.md',
+]
+
+const PR_TOOL = {
+  name: 'submit_pull_request',
+  description: 'Consegna titolo e descrizione della pull request.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      title: str('Titolo breve, al massimo 72 caratteri, senza punto finale'),
+      body: str('Descrizione in Markdown (segue il modello della repo se c’è)'),
+      notes: str(
+        'Osservazioni brevi per chi apre la PR (test mancanti, parti poco chiare); vuoto se non servono',
+      ),
+    },
+    required: ['title', 'body', 'notes'],
+  },
+}
+
+const ISSUE_TOOL = {
+  name: 'submit_issue',
+  description: 'Consegna la bozza dell’issue.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      title: str('Titolo breve e specifico'),
+      body: str('Corpo in Markdown'),
+      labels: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Etichette scelte tra quelle disponibili',
+      },
+    },
+    required: ['title', 'body', 'labels'],
+  },
+}
+
+// ───────── Token (globale, non per repo) ─────────
+
+export const githubTokenStatus = (): Promise<GithubTokenStatus> => storedTokenStatus()
+
+/** Verifica il token con GitHub e, se vale, lo salva cifrato. */
+export async function githubTokenSave(token: unknown): Promise<GithubTokenStatus> {
+  const problem = validateTokenShape(token)
+  if (problem) throw new Error(problem)
+  const clean = (token as string).trim()
+  const login = await api.whoami(clean)
+  await writeToken(clean, login)
+  return storedTokenStatus()
+}
+
+export async function githubTokenClear(): Promise<GithubTokenStatus> {
+  await clearToken()
+  return storedTokenStatus()
+}
+
+/** Apre nel browser solo pagine https di github.com. */
+export async function githubOpen(url: unknown): Promise<void> {
+  if (!isGithubPageUrl(url)) throw new Error('Si possono aprire solo pagine di github.com.')
+  await shell.openExternal(url)
+}
+
+// ───────── Contesto della repo ─────────
+
+async function remoteOf(cwd: string): Promise<GithubRemote | null> {
+  let r = await runGit(cwd, ['remote', 'get-url', 'origin'], { timeoutMs: 10_000 })
+  if (r.code !== 0) {
+    const names = await runGit(cwd, ['remote'], { timeoutMs: 10_000 })
+    const first = names.stdout.split('\n').find(Boolean)
+    if (!first) return null
+    r = await runGit(cwd, ['remote', 'get-url', first], { timeoutMs: 10_000 })
+  }
+  return r.code === 0 ? parseGithubRemote(r.stdout.trim()) : null
+}
+
+/** Senza rete: la repo ha un remote GitHub e c'è un token? Serve alle schede per mostrare cosa manca. */
+export async function githubState(
+  id: string,
+): Promise<{ remote: GithubRemote | null; token: GithubTokenStatus }> {
+  const cwd = await repoPath(id)
+  return { remote: await remoteOf(cwd), token: await storedTokenStatus() }
+}
+
+async function context(id: string): Promise<{ repo: GitRepo; cwd: string; gh: api.GhContext }> {
+  const repo = await findRepo(id)
+  const cwd = await repoPath(id)
+  const remote = await remoteOf(cwd)
+  if (!remote)
+    throw new Error(
+      'Il remote «origin» di questa repo non è un indirizzo di GitHub.com: la sezione funziona solo con GitHub.',
+    )
+  const token = await readToken()
+  if (!token) throw new Error('Collega GitHub: incolla il token in Impostazioni → Git.')
+  return { repo, cwd, gh: { token, ...remote } }
+}
+
+// ───────── Pull request ─────────
+
+export async function githubRepoInfo(id: string): Promise<GithubRepoInfo> {
+  return api.getRepoInfo((await context(id)).gh)
+}
+
+export async function githubMeta(id: string): Promise<GithubMeta> {
+  return api.getMeta((await context(id)).gh)
+}
+
+export async function githubPulls(
+  id: string,
+  state: unknown,
+  page: unknown,
+): Promise<GithubPage<GithubPull>> {
+  const st = state === 'closed' || state === 'all' ? state : 'open'
+  const p = typeof page === 'number' && Number.isInteger(page) && page >= 1 && page <= 100 ? page : 1
+  return api.listPulls((await context(id)).gh, st, p)
+}
+
+async function readTemplate(cwd: string): Promise<string | null> {
+  for (const rel of TEMPLATES) {
+    try {
+      const full = path.join(cwd, rel)
+      const stat = await fs.stat(full)
+      if (stat.isFile() && stat.size < 64 * 1024) return (await fs.readFile(full, 'utf-8')).slice(0, 8000)
+    } catch {
+      // prossimo modello
+    }
+  }
+  return null
+}
+
+/** Riferimento da confrontare: il remoto aggiornato se c'è, altrimenti il ramo locale. */
+async function baseRef(cwd: string, base: string): Promise<string> {
+  for (const ref of [`refs/remotes/origin/${base}`, `refs/heads/${base}`]) {
+    const r = await runGit(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+      timeoutMs: 10_000,
+    })
+    if (r.code === 0) return r.stdout.trim()
+  }
+  throw new Error(`Il ramo «${base}» non esiste: aggiorna con Fetch e riprova.`)
+}
+
+interface PrSource {
+  repo: GitRepo
+  cwd: string
+  base: string
+  head: string
+  commits: PrCommit[]
+  patch: string
+  published: boolean
+  unpushed: number
+}
+
+async function prSource(id: string, rawBase: unknown): Promise<PrSource> {
+  const repo = await findRepo(id)
+  const cwd = await repoPath(id)
+  const base = parseBaseBranch(rawBase)
+  const st = await status(id)
+  if (!st.branch) throw new Error('Sei su un HEAD staccato: passa a un ramo per aprire una pull request.')
+  if (st.branch === base)
+    throw new Error(`Sei già sul ramo di base «${base}»: passa al ramo con le modifiche.`)
+  const ref = await baseRef(cwd, base)
+  const log = await runGitOk(
+    cwd,
+    ['log', '--no-merges', '-n', '60', '--format=%h%x1f%s%x1f%b%x1e', `${ref}..HEAD`],
+    { timeoutMs: 20_000 },
+  )
+  const commits = log.stdout
+    .split('\x1e')
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((c) => {
+      const [shortHash = '', subject = '', body = ''] = c.split('\x1f')
+      return { shortHash, subject, body }
+    })
+  if (commits.length === 0) throw new Error(`Nessun commit rispetto a «${base}»: non c’è nulla da proporre.`)
+  const diff = await runGitOk(
+    cwd,
+    ['diff', '-U3', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', `${ref}...HEAD`],
+    { timeoutMs: 40_000, maxOutput: MAX_PATCH_BYTES },
+  )
+  return {
+    repo,
+    cwd,
+    base,
+    head: st.branch,
+    commits,
+    patch: diff.stdout,
+    published: !!st.upstream && st.ahead === 0,
+    unpushed: st.upstream ? st.ahead : commits.length,
+  }
+}
+
+function prepare(src: PrSource, excludePaths: unknown) {
+  if (src.repo.aiBlocked)
+    throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
+  const excludes = Array.isArray(excludePaths)
+    ? excludePaths.filter((p): p is string => typeof p === 'string').slice(0, 5000)
+    : []
+  const prepared = prepareDiff(src.patch, { aiExclude: src.repo.aiExclude, excludePaths: excludes })
+  if (prepared.included.length === 0)
+    throw new Error(
+      'Tutti i file sono esclusi dall’invio all’AI (lockfile, file generati, segreti o esclusioni).',
+    )
+  return prepared
+}
+
+/** Cosa verrebbe inviato all'AI per la PR, senza inviare nulla. */
+export async function githubPrPreview(id: string, base: unknown, excludePaths: unknown): Promise<PrPreview> {
+  const src = await prSource(id, base)
+  const prepared = prepare(src, excludePaths)
+  return {
+    ...toSummary(prepared),
+    base: src.base,
+    head: src.head,
+    commits: src.commits.length,
+    hasTemplate: (await readTemplate(src.cwd)) !== null,
+    published: src.published,
+    unpushed: src.unpushed,
+  }
+}
+
+/** Titolo e descrizione proposti dall'AI. */
+export async function githubPrDraft(id: string, base: unknown, excludePaths: unknown): Promise<PrDraft> {
+  const src = await prSource(id, base)
+  const prepared = prepare(src, excludePaths)
+  if (prepared.secrets.length)
+    throw new Error(
+      `Possibili segreti in: ${[...new Set(prepared.secrets.map((s) => s.path))].join(', ')}. Escludili dall’invio per continuare.`,
+    )
+  const settings = await getStorage().readSettings()
+  const { input } = await callTool(
+    PR_SYSTEM,
+    buildPrPrompt({
+      language: settings.git.commitLanguage,
+      base: src.base,
+      head: src.head,
+      commits: src.commits,
+      files: prepared.included,
+      omitted: prepared.excluded.map((e) => e.path),
+      diff: prepared.text,
+      template: await readTemplate(src.cwd),
+      instructions: src.repo.commitInstructions,
+    }),
+    PR_TOOL,
+    3_000,
+  )
+  const draft = parsePrDraft(input)
+  if (!draft.title) throw new Error('L’AI non ha proposto un titolo: riprova.')
+  return draft
+}
+
+/** Crea la PR dal ramo corrente, che deve essere già pubblicato. */
+export async function githubPrCreate(id: string, raw: unknown): Promise<PullCreateResult> {
+  const input = parsePullInput(raw)
+  const { gh } = await context(id)
+  const st = await status(id)
+  if (!st.branch) throw new Error('Sei su un HEAD staccato: passa a un ramo per aprire una pull request.')
+  if (st.branch === input.base) throw new Error(`Sei già sul ramo di base «${input.base}».`)
+  if (!st.upstream) throw new Error('Il ramo non è ancora pubblicato: fai Push e riprova.')
+  if (st.ahead > 0)
+    throw new Error(`Hai ${st.ahead} commit non pubblicati: fai Push per includerli nella pull request.`)
+  return api.createPull(gh, st.branch, input)
+}
+
+// ───────── Issue ─────────
+
+export async function githubIssues(id: string, filter: unknown): Promise<GithubPage<GithubIssue>> {
+  return api.listIssues((await context(id)).gh, parseIssueFilter(filter))
+}
+
+export async function githubIssue(
+  id: string,
+  number: unknown,
+): Promise<{ issue: GithubIssue; comments: GithubComment[] }> {
+  return api.getIssue((await context(id)).gh, parseNumber(number))
+}
+
+export async function githubIssueCreate(id: string, raw: unknown): Promise<GithubIssue> {
+  return api.createIssue((await context(id)).gh, parseIssueInput(raw))
+}
+
+export async function githubIssueState(id: string, number: unknown, state: unknown): Promise<GithubIssue> {
+  if (state !== 'open' && state !== 'completed' && state !== 'not_planned')
+    throw new Error('Stato non valido.')
+  return api.setIssueState((await context(id)).gh, parseNumber(number), state)
+}
+
+export async function githubIssueComment(id: string, number: unknown, body: unknown): Promise<GithubComment> {
+  const text = typeof body === 'string' ? body.trim() : ''
+  if (!text) throw new Error('Scrivi il commento.')
+  return api.addComment((await context(id)).gh, parseNumber(number), text.slice(0, 60_000))
+}
+
+/** Bozza di issue da un testo libero: all'AI va solo il testo scritto dall'utente e i nomi delle etichette. */
+export async function githubIssueDraft(id: string, text: unknown): Promise<IssueDraft> {
+  const input = typeof text === 'string' ? text.trim() : ''
+  if (!input) throw new Error('Descrivi il problema o l’idea con qualche riga.')
+  const { repo, gh } = await context(id)
+  if (repo.aiBlocked)
+    throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
+  const labels = (await api.getMeta(gh)).labels.map((l) => l.name)
+  const settings = await getStorage().readSettings()
+  const { input: raw } = await callTool(
+    ISSUE_SYSTEM,
+    buildIssuePrompt({ language: settings.git.commitLanguage, text: input.slice(0, 8000), labels }),
+    ISSUE_TOOL,
+    2_000,
+  )
+  const draft = parseIssueDraft(raw, labels)
+  if (!draft.title) throw new Error('L’AI non ha proposto un titolo: riprova.')
+  return draft
+}
