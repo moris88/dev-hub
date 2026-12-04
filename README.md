@@ -31,6 +31,7 @@ e note adesive. Electron + React 19 + Tailwind v4 + TypeScript. Solo API Anthrop
 - **Promemoria** nativi di Windows per scadenze dei task («Avvisami») e call; attivi finché l'app è in esecuzione (anche nell'area di notifica).
 - **Aggiornamenti automatici** dalle release GitHub (electron-updater): controllo all'avvio e ogni 6 ore, download in background, riavvio su conferma. Solo nell'app installata.
 - **Impostazioni per categorie** (Aspetto, Generale, Intelligenza artificiale (chiave, modello e istruzioni di sistema personalizzate inviate a ogni richiesta AI), Dati e backup, Notifiche, Calendario). In **Aspetto**: tema scuro, chiaro o come Windows, e colore primario (preset o colore libero) per bottoni, schede attive e link; la scelta vale per questo computer.
+- **Utilizzo token** (Impostazioni → Intelligenza artificiale): ogni chiamata AI di Dev Hub (stime, note → task, retrospettiva, piano settimanale, assistente, documenti, email e tutte le funzioni Git) registra i token riportati da Anthropic, per giorno, modello e funzione, in `ai-usage.json` (solo numeri: né testi né chiavi; storico di 400 giorni). Il pannello mostra i totali per oggi, 7 giorni, mese, 30 giorni o tutto, il grafico per giorno, le tabelle per funzione e per modello, la lettura dalla cache a parte (costa molto meno), l'esportazione CSV e l'azzeramento. Il **tetto mensile** è solo un avviso (barra verde, gialla da 80%, rossa oltre): non blocca le richieste. Non conta l'uso su claude.ai o altri strumenti.
 - **Esporta / Importa ZIP** di tutti i dati (allegati inclusi) da Impostazioni.
 
 ## Dati
@@ -38,7 +39,7 @@ e note adesive. Electron + React 19 + Tailwind v4 + TypeScript. Solo API Anthrop
 Tutto in JSON nella cartella scelta al primo avvio:
 
 ```
-settings.json  projects.json  sprints.json  tasks.json  estimates.json  chats/<id>.json
+settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json  chats/<id>.json
 notes/<id>.json   alarms/<id>.json   timers/<id>.json   documents/<id>.json   emails/<id>.json   snippets/<id>.json   gitrepos/<id>.json   requests/<id>.json   sqlconn/<id>.json   sqlcsv/<id>.json   sqlqueries/<id>.json   calendar/<lunedì>.json   attachments/<id>/…   backups/
 ```
 

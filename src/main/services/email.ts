@@ -12,6 +12,7 @@ import { createPrivacySession, type PrivacySession } from '@shared/email/redact'
 import type { EmailAiRequest, EmailAiResult } from '@shared/ipc'
 import { mergeSystem } from '@shared/system-prompt'
 import { client, explain } from './ai'
+import { recordUsage } from './ai-usage'
 
 const MAX_TOKENS = 4_096
 const MAX_FIELD_CHARS = 60_000
@@ -93,6 +94,7 @@ export async function runEmailAi(request: EmailAiRequest): Promise<EmailAiResult
         messages: [{ role: 'user', content: prompt }],
       })
       .finalMessage()
+    recordUsage('email', model, response.usage)
     let text = session.restore(textOf(response.content))
     if (request.kind === 'subject' || request.kind === 'title') text = cleanLine(text)
     if (!text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')

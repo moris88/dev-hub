@@ -29,7 +29,7 @@ export const snippetsAtom = atom<Snippet[]>([])
 export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
-  ai: { hasKey: false, model: '', systemPrompt: '' },
+  ai: { hasKey: false, model: '', systemPrompt: '', monthlyTokenBudget: 0 },
   git: DEFAULT_GIT_SETTINGS,
   planner: DEFAULT_SETTINGS,
   reminders: DEFAULT_REMINDERS,

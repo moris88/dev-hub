@@ -42,6 +42,7 @@ import type { CountdownTimer } from '@shared/timers'
 import type { ApiRequest, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
+import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
 import { appState, getStorage, setDataDir } from '../services/app-config'
 import {
@@ -680,6 +681,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return { hasKey: s.ai.apiKey.length > 0, model: s.ai.model }
   })
   ipcMain.handle(IPC.ai.testKey, () => ai.testKey())
+  ipcMain.handle(IPC.ai.usage, () => aiUsage.readUsage())
+  ipcMain.handle(IPC.ai.usageReset, () => aiUsage.resetUsage())
   ipcMain.handle(IPC.ai.estimate, (_event, input) => ai.estimateProject(input))
   ipcMain.handle(IPC.ai.refineEstimate, (_event, input) => ai.refineEstimate(input))
   ipcMain.handle(IPC.ai.noteToTask, (_event, input) => ai.noteToTask(input))

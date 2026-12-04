@@ -3,6 +3,7 @@ import { DOC_AI_MAX_CHARS, type DocAiRequest, type DocAiResult, docAiPrompt } fr
 import { createPrivacySession } from '@shared/email/redact'
 import { mergeSystem } from '@shared/system-prompt'
 import { client, explain } from './ai'
+import { recordUsage } from './ai-usage'
 
 const MAX_TOKENS = 8_192
 
@@ -44,6 +45,7 @@ export async function runDocAi(request: DocAiRequest): Promise<DocAiResult> {
         messages: [{ role: 'user', content: prompt }],
       })
       .finalMessage()
+    recordUsage('documents', model, response.usage)
     const answer = session.restore(textOf(response.content))
     if (!answer) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
     // Una riscrittura troncata sostituirebbe il testo con un pezzo: meglio fermarsi.

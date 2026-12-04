@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { featureFromTool } from '@shared/ai-usage'
 import { normalizeEstimateResult } from '@shared/estimate'
 import type {
   NoteToTaskInput,
@@ -10,6 +11,7 @@ import type {
 } from '@shared/ipc'
 import { mergeSystem } from '@shared/system-prompt'
 import type { EstimateInput, EstimateResult, Priority } from '@shared/types'
+import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { readAttachment } from './attachments'
 import { createEstimatePrompt } from './prompts'
@@ -150,6 +152,7 @@ export async function callTool(
         messages: [{ role: 'user', content: prompt }],
       })
       .finalMessage()
+    recordUsage(featureFromTool(tool.name), model, message.usage)
     const block = message.content.find((b) => b.type === 'tool_use')
     if (block?.type !== 'tool_use')
       throw new Error("L'AI non ha restituito un risultato strutturato: riprova.")
@@ -297,6 +300,7 @@ ${input.notes || '(nessuna)'}`
       ...(userSystem ? { system: userSystem } : {}),
       messages: [{ role: 'user', content: prompt }],
     })
+    recordUsage('retrospective', model, message.usage)
     return message.content
       .flatMap((b) => (b.type === 'text' ? [b.text] : []))
       .join('\n')

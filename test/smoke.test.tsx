@@ -1191,6 +1191,45 @@ describe('impostazioni per categorie e tema', () => {
     })
   }
 
+  it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const now = new Date()
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const saved: Record<string, unknown>[] = []
+    d.ai = {
+      status: async () => ({ hasKey: true, model: 'm' }),
+      usage: async () => ({
+        schemaVersion: 1,
+        days: {
+          [day]: { 'modello-x|chat': { calls: 3, input: 1000, output: 500, cacheWrite: 0, cacheRead: 9000 } },
+        },
+      }),
+    }
+    ;(d.data as Record<string, unknown>).saveSettings = async (p: Record<string, unknown>) => {
+      saved.push(p)
+      return snapshot.settings
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^intelligenza artificiale/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    const panel = screen.getByRole('region', { name: 'Utilizzo token' })
+    expect(within(panel).getAllByText('1,5 k').length).toBeGreaterThan(0)
+    expect(within(panel).getByText('Token usati')).toBeTruthy()
+    expect(within(panel).getByText('Assistente AI')).toBeTruthy()
+    expect(within(panel).getByText('modello-x')).toBeTruthy()
+    await act(async () => {
+      fireEvent.change(within(panel).getByRole('textbox'), { target: { value: '2000' } })
+    })
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Salva tetto' }))
+    })
+    expect(saved).toEqual([{ aiMonthlyTokenBudget: 2000 }])
+  })
+
   it('Generale mostra versione e data di build', async () => {
     await openSettings()
     await act(async () => {

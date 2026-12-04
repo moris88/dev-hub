@@ -318,7 +318,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 
 export interface AppSettings {
   schemaVersion: 1
-  ai: { apiKey: string; model: string; systemPrompt: string }
+  ai: { apiKey: string; model: string; systemPrompt: string; monthlyTokenBudget: number }
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
@@ -329,7 +329,7 @@ export interface AppSettings {
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
 export interface PublicSettings {
-  ai: { hasKey: boolean; model: string; systemPrompt: string }
+  ai: { hasKey: boolean; model: string; systemPrompt: string; monthlyTokenBudget: number }
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
@@ -342,6 +342,8 @@ export interface SettingsPatch {
   aiModel?: string
   /** Istruzioni di sistema inviate a ogni richiesta AI (stringa vuota = nessuna). */
   aiSystemPrompt?: string
+  /** Tetto mensile di token come avviso (0 = nessun tetto). */
+  aiMonthlyTokenBudget?: number
   git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings
