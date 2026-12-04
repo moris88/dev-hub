@@ -3245,6 +3245,15 @@ describe('sezione Git', () => {
     await click(within(dlg).getByRole('button', { name: 'Crea ramo' }))
     await tick()
     expect(calls.some((c) => c.startsWith('branch-create:fix/da-qui:aaa'))).toBe(true)
+    await click(within(actions).getByRole('button', { name: /Crea tag qui/ }))
+    const tdlg = screen.getByRole('dialog', { name: 'Crea un tag su questo commit' })
+    await act(
+      async () =>
+        void fireEvent.change(within(tdlg).getByLabelText(/Nome del tag/), { target: { value: 'v9.0.0' } }),
+    )
+    await click(within(tdlg).getByRole('button', { name: 'Crea tag' }))
+    await tick()
+    expect(calls.some((c) => c.startsWith('tag-create:v9.0.0'))).toBe(true)
   })
 
   it('revisione AI: mostra cosa parte, poi il report filtrabile e lo salva come documento', async () => {

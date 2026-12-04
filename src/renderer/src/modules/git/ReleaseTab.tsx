@@ -23,9 +23,11 @@ import {
   Modal,
   useToast,
 } from '../../components/ui'
+import { GithubGate } from './GithubGate'
+import { GithubReleases } from './GithubReleases'
 import { cleanError } from './HistoryTab'
 
-type View = 'tags' | 'release'
+type View = 'tags' | 'release' | 'github'
 
 const formatDate = (iso: string) => {
   const d = new Date(iso)
@@ -38,7 +40,7 @@ export function ReleaseTab({ repo, onChanged }: { repo: GitRepo; onChanged: () =
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-1" role="group" aria-label="Sezione release">
-        {(['release', 'tags'] as const).map((v) => (
+        {(['release', 'tags', 'github'] as const).map((v) => (
           <button
             key={v}
             type="button"
@@ -46,12 +48,14 @@ export function ReleaseTab({ repo, onChanged }: { repo: GitRepo; onChanged: () =
             className={view === v ? btnPrimary : btnSecondary}
             onClick={() => setView(v)}
           >
-            {v === 'release' ? 'Nuova release' : 'Tag'}
+            {v === 'release' ? 'Nuova release' : v === 'tags' ? 'Tag' : 'Release GitHub'}
           </button>
         ))}
       </div>
       {view === 'tags' ? (
         <TagsView repo={repo} onChanged={onChanged} />
+      ) : view === 'github' ? (
+        <GithubGate repoId={repo.id}>{() => <GithubReleases repoId={repo.id} />}</GithubGate>
       ) : (
         <ReleaseFlow repo={repo} onChanged={onChanged} />
       )}
