@@ -29,6 +29,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { RebaseHelp } from './RebaseHelp'
 
 type Kind = RebaseRange['kind']
 
@@ -237,6 +238,7 @@ export function RebaseTab({
 
   return (
     <div className="flex flex-col gap-3">
+      <RebaseHelp />
       {outcome?.done && (
         <div className="border border-emerald-700/50 bg-emerald-950/30 p-3 text-sm text-emerald-200">
           {outcome.message}
