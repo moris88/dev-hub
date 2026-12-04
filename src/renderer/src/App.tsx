@@ -69,7 +69,6 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
   { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
-  { id: 'chat', label: 'Assistente AI', icon: Bot },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
@@ -80,6 +79,11 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
+]
+
+/** Voci fissate in fondo alla sidebar, sopra il timer: restano sempre a portata anche con molte sezioni. */
+const NAV_BOTTOM: { id: View; label: string; icon: typeof Settings }[] = [
+  { id: 'chat', label: 'Assistente AI', icon: Bot },
 ]
 
 export function App() {
@@ -216,7 +220,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <Plus size={16} />
           </button>
         </div>
-        <ul className="flex-1 space-y-0.5 px-2">
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
           {NAV.map((n) => (
             <li key={n.id}>
               <button
@@ -229,6 +233,23 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                 {n.id === 'trash' && trashCount > 0 && (
                   <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
                 )}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <ul
+          aria-label="Sezioni fisse in fondo"
+          className="mt-1 shrink-0 space-y-0.5 border-slate-800 border-t px-2 pt-2"
+        >
+          {NAV_BOTTOM.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                aria-current={view === n.id ? 'page' : undefined}
+                onClick={() => setView(n.id)}
+                className={navItem(view === n.id)}
+              >
+                <n.icon size={16} /> {n.label}
               </button>
             </li>
           ))}

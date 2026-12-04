@@ -66,7 +66,10 @@ function desktop() {
   )
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 async function oldFormatSnapshot() {
   // Dati salvati da una versione precedente: task senza timeEntries/recurrence/attachments.
@@ -303,6 +306,8 @@ describe('priorità progetti', () => {
 
 describe('priorità progetti: scelta dei progetti', () => {
   it('qualsiasi progetto attivo è scegliibile in P1', async () => {
+    // Il venerdì sera la settimana corrente si chiude (sola lettura): si fissa un mercoledì a metà mattina.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
     const { newProject } = await import('../src/shared/factories')
     snap = { ...snapshot, projects: [{ ...newProject({ name: 'Sito' }), status: 'active' }] }
     ;(window as unknown as { desktop: unknown }).desktop = desktop()
@@ -1228,6 +1233,21 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(within(panel).getByRole('button', { name: 'Salva tetto' }))
     })
     expect(saved).toEqual([{ aiMonthlyTokenBudget: 2000 }])
+  })
+
+  it('sidebar: l’Assistente AI sta in fondo, le altre sezioni restano in alto', async () => {
+    await openSettings()
+    const nav = screen.getByRole('navigation', { name: 'Sezioni' })
+    const names = within(nav)
+      .getAllByRole('button')
+      .map((b) => b.textContent?.trim() ?? '')
+    const assistant = names.findIndex((n) => n.startsWith('Assistente AI'))
+    expect(assistant).toBeGreaterThan(names.findIndex((n) => n.startsWith('Cestino')))
+    expect(names.findIndex((n) => n.startsWith('Dashboard'))).toBeLessThan(
+      names.findIndex((n) => n.startsWith('Stime AI')),
+    )
+    const bottom = within(nav).getByRole('list', { name: 'Sezioni fisse in fondo' })
+    expect(within(bottom).getAllByRole('button')).toHaveLength(1)
   })
 
   it('Generale mostra versione e data di build', async () => {
