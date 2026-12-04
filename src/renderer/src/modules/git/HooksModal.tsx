@@ -211,7 +211,7 @@ export function HooksModal({
                         type="number"
                         min={1}
                         max={1800}
-                        className={`${field} !w-24`}
+                        className={`${field} w-24!`}
                         value={h.timeoutSec}
                         onChange={(e) =>
                           update(stage.id, h.id, {

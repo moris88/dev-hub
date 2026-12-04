@@ -10,7 +10,7 @@ vi.mock('../src/main/services/git-hooks', () => ({
   emitOutput: (e: { text: string }) => void store.output.push(e.text),
 }))
 
-import { packagesInfo, packagesRun, packagesSave } from '../src/main/services/git-packages'
+import { packagesInfo, packagesRun, packagesSave, scriptCommand } from '../src/main/services/git-packages'
 
 describe('pacchetti: logica', () => {
   const add = { kind: 'add' as const, specs: ['zod@3'], type: 'devDependencies' as const }
@@ -71,6 +71,17 @@ describe('pacchetti: servizio', () => {
     await packagesSave('r1', '{\n  "name": "x"\n}', initial)
     expect(await fs.readFile(file(), 'utf-8')).toBe('{\r\n  "name": "x"\r\n}\r\n')
     await expect(packagesSave('r1', '{}', initial)).rejects.toThrow(/cambiato su disco/)
+  })
+
+  it('prepara solo script esistenti e con un nome innocuo', async () => {
+    await fs.writeFile(file(), '{"scripts":{"test:unit":"vitest","a&b":"echo"}}')
+    expect((await packagesInfo('r1')).scripts.map((s) => s.name)).toEqual(['test:unit', 'a&b'])
+    expect(await scriptCommand('r1', 'test:unit')).toEqual({
+      cwd: store.root,
+      parts: ['pnpm', 'run', 'test:unit'],
+    })
+    await expect(scriptCommand('r1', 'a&b')).rejects.toThrow(/caratteri/)
+    await expect(scriptCommand('r1', 'manca')).rejects.toThrow(/non è più/)
   })
 
   it.skipIf(process.platform === 'win32')('esegue il gestore nella repo e ne mostra l’output', async () => {

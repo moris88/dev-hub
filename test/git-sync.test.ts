@@ -72,11 +72,15 @@ describe.skipIf(!hasGit)('git: fetch, pull, push, rami e stash con un remoto ver
 
   it('push: pubblica un ramo nuovo impostando l’upstream', async () => {
     sh(a, 'checkout', '-q', '-b', 'feature/x')
+    expect((await git.status('A')).unpublished).toBe(0)
     await commitIn(a, 'x.txt', 'x\n', 'feat: x')
+    // senza upstream si contano i commit che il remoto non ha
+    expect((await git.status('A')).unpublished).toBe(1)
     const out = await git.pushRepo('A', { ...run, forceWithLease: false, skipHooks: false })
     expect(out.ok).toBe(true)
     expect(sh(a, 'rev-parse', '--abbrev-ref', '@{u}').trim()).toBe('origin/feature/x')
     expect(sh(remote, 'branch', '--list', 'feature/x')).toContain('feature/x')
+    expect((await git.status('A')).unpublished).toBeUndefined()
     const again = await git.pushRepo('A', { ...run, forceWithLease: false, skipHooks: false })
     expect(again).toMatchObject({ ok: true, message: expect.stringMatching(/già tutto/) })
   })

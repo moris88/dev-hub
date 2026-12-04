@@ -40,6 +40,7 @@ import {
   type SqlCsvFile,
   type SqlQuery,
 } from '@shared/sql'
+import type { TerminalData, TerminalExit } from '@shared/terminal'
 import type { CountdownTimer } from '@shared/timers'
 import { TRAY_ITEMS } from '@shared/tray'
 import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
@@ -101,6 +102,7 @@ import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
 import {
   resizeTerminal,
+  startCommandTerminal,
   startTerminal,
   stopTerminal,
   stopTerminalsOf,
@@ -685,12 +687,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.docker.composeFile, (_e, id: string) => dockerComposeFile(gid(id)))
   ipcMain.handle(IPC.docker.compose, (_e, id: string, action: unknown) => dockerCompose(gid(id), action))
   const terminalOwners = new Set<number>()
-  ipcMain.handle(IPC.terminal.shells, () => terminalShells())
-  ipcMain.handle(IPC.terminal.pickFolder, (event) =>
-    pickDirectory(event, 'Scegli la cartella di partenza del terminale'),
-  )
-  ipcMain.handle(IPC.terminal.start, (event, input: unknown) => {
-    const { sender } = event
+  const terminalOwner = ({ sender }: Electron.IpcMainInvokeEvent) => {
     const ownerId = sender.id
     if (!terminalOwners.has(ownerId)) {
       terminalOwners.add(ownerId)
@@ -699,16 +696,24 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
         stopTerminalsOf(ownerId)
       })
     }
-    return startTerminal(input, {
+    return {
       id: ownerId,
-      data: (out) => {
+      data: (out: TerminalData) => {
         if (!sender.isDestroyed()) sender.send(IPC.events.terminalData, out)
       },
-      exit: (out) => {
+      exit: (out: TerminalExit) => {
         if (!sender.isDestroyed()) sender.send(IPC.events.terminalExit, out)
       },
-    })
-  })
+    }
+  }
+  ipcMain.handle(IPC.terminal.shells, () => terminalShells())
+  ipcMain.handle(IPC.terminal.pickFolder, (event) =>
+    pickDirectory(event, 'Scegli la cartella di partenza del terminale'),
+  )
+  ipcMain.handle(IPC.terminal.start, (event, input: unknown) => startTerminal(input, terminalOwner(event)))
+  ipcMain.handle(IPC.git.packagesScript, async (event, id: string, name: unknown, input: unknown) =>
+    startCommandTerminal(input, await packages.scriptCommand(gid(id), name), terminalOwner(event)),
+  )
   ipcMain.handle(IPC.terminal.write, (e, id: unknown, data: unknown) => writeTerminal(e.sender.id, id, data))
   ipcMain.handle(IPC.terminal.resize, (e, id: unknown, cols: unknown, rows: unknown) =>
     resizeTerminal(e.sender.id, id, cols, rows),

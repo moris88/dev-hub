@@ -115,7 +115,15 @@ export function SyncBar({
     }
   }
 
-  const ahead = status?.ahead ?? 0
+  // un ramo mai pubblicato non ha upstream: si contano i commit che il remoto non ha
+  const unpublished = status && !status.upstream ? status.unpublished : undefined
+  const ahead = unpublished ?? status?.ahead ?? 0
+  const pushTitle =
+    unpublished !== undefined
+      ? `Ramo non ancora pubblicato: ${ahead} commit da inviare`
+      : ahead > 0
+        ? `${ahead} commit da inviare`
+        : 'Nessun commit da inviare'
   const behind = status?.behind ?? 0
   const disabled = busy !== null || !status
 
@@ -144,10 +152,26 @@ export function SyncBar({
             ))}
           </select>
         </span>
-        <button type="button" className={btnSecondary} disabled={disabled} onClick={() => void push()}>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={disabled}
+          title={status ? pushTitle : undefined}
+          onClick={() => void push()}
+        >
           <ArrowUp size={14} /> {busy === 'push' ? 'Push…' : 'Push'}
-          {ahead > 0 && <span className="text-emerald-300">↑{ahead}</span>}
+          {ahead > 0 && (
+            <span className="min-w-5 rounded-full bg-emerald-400/20 px-1.5 text-center font-medium text-emerald-300 text-xs tabular-nums">
+              ↑{ahead}
+            </span>
+          )}
         </button>
+        {unpublished !== undefined && !busy && (
+          <p className="text-amber-300 text-xs">
+            Ramo non ancora pubblicato
+            {unpublished > 0 ? `: ${unpublished} commit da inviare` : ''}. Con «Push» lo crei sul remoto.
+          </p>
+        )}
         {busy && (
           <p role="status" className="min-w-0 flex-1 truncate font-mono text-sky-300 text-xs">
             {lastLine(live.sync) || 'In corso…'}

@@ -6,13 +6,17 @@ import { useSyncExternalStore } from 'react'
 export interface TerminalState {
   status: 'idle' | 'starting' | 'running' | 'exited'
   error: string
-  /** Cartella con cui è stato avviato il processo. */
+  /** Cartella (o nome dello script) con cui è stato avviato il processo. */
   cwd: string
 }
+
+type Launch = (terminal: { id: string; cols: number; rows: number }) => Promise<void>
 
 export interface TerminalController {
   useState(): TerminalState
   start(shell: TerminalShellId, cwd: string): Promise<void>
+  /** Avvia un processo preparato altrove: `launch` riceve l'id e le dimensioni del terminale. */
+  launch(label: string, launch: Launch): Promise<void>
   close(): void
   fit(): void
   /** Collega il terminale al riquadro della vista; la funzione restituita lo stacca senza chiuderlo. */
@@ -93,7 +97,7 @@ export function createTerminalController(options: { shiftEnterNewline?: boolean 
     current.host.remove()
   }
 
-  const start = async (shell: TerminalShellId, cwd: string): Promise<void> => {
+  const open = async (cwd: string, launch: Launch): Promise<void> => {
     if (state.status === 'starting') return
     discard()
     set({ status: 'starting', error: '', cwd })
@@ -161,7 +165,7 @@ export function createTerminalController(options: { shiftEnterNewline?: boolean 
         },
       }
       mount()
-      await api.start({ id, shell, cwd, cols: term.cols, rows: term.rows })
+      await launch({ id, cols: term.cols, rows: term.rows })
       // chiuso mentre la shell partiva: il processo appena nato va fermato
       if (session?.id !== id) return void api.stop(id).catch(() => undefined)
       // il riquadro può essere cambiato mentre la shell partiva
@@ -175,12 +179,16 @@ export function createTerminalController(options: { shiftEnterNewline?: boolean 
     }
   }
 
+  const start = (shell: TerminalShellId, cwd: string) =>
+    open(cwd, (size) => window.desktop.terminal.start({ ...size, shell, cwd }))
+
   // ricaricando la finestra la pagina si perde: il processo non deve restare orfano
   window.addEventListener('beforeunload', discard)
 
   return {
     useState: () => useSyncExternalStore(subscribe, () => state),
     start,
+    launch: open,
     close: () => {
       discard()
       set({ status: 'idle', error: '', cwd: '' })

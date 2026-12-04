@@ -81,6 +81,8 @@ export const focusSnippetAtom = atom<string | null>(null)
 export const focusRequestAtom = atom<string | null>(null)
 /** Domanda arrivata dalla cattura rapida: l'assistente la invia in una nuova conversazione. */
 export const pendingAskAtom = atom<string | null>(null)
+/** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
+export const pendingClaudeDirAtom = atom<string | null>(null)
 export const focusEstimateAtom = atom<string | null>(null)
 export const focusProjectAtom = atom<string | null>(null)
 export const searchOpenAtom = atom(false)

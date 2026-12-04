@@ -26,6 +26,7 @@ import {
 } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
+import { PackageScripts } from './PackageScripts'
 
 const problem = (check: () => unknown): string => {
   try {
@@ -44,7 +45,7 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
   const { live, begin } = useHookOutput()
   const [info, setInfo] = useState<PackagesInfo | null>(null)
   const [error, setError] = useState('')
-  const [view, setView] = useState<'list' | 'json'>('list')
+  const [view, setView] = useState<'list' | 'scripts' | 'json'>('list')
   const [draft, setDraft] = useState('')
   const [specs, setSpecs] = useState('')
   const [type, setType] = useState<DepType>('dependencies')
@@ -185,6 +186,7 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
         onChange={setView}
         tabs={[
           { id: 'list', label: `Dipendenze (${info.packages.length})` },
+          { id: 'scripts', label: `Script (${info.scripts.length})` },
           { id: 'json', label: dirty ? 'package.json •' : 'package.json' },
         ]}
       />
@@ -272,6 +274,8 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
             )}
           </div>
         </>
+      ) : view === 'scripts' ? (
+        <PackageScripts repoId={repo.id} pm={info.pm} scripts={info.scripts} />
       ) : info.packages.length === 0 ? (
         <Empty>Nessuna dipendenza nel package.json.</Empty>
       ) : (

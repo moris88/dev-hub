@@ -137,6 +137,30 @@ async function oldFormatSnapshot() {
   return storage.loadAll()
 }
 
+vi.mock('@xterm/xterm', () => ({
+  Terminal: class {
+    cols = 80
+    rows = 24
+    options = {}
+    element?: HTMLElement
+    loadAddon() {}
+    attachCustomKeyEventHandler() {}
+    onData() {}
+    onResize() {}
+    open(host: HTMLElement) {
+      this.element = host
+    }
+    write() {}
+    focus() {}
+    dispose() {}
+  },
+}))
+vi.mock('@xterm/addon-fit', () => ({
+  FitAddon: class {
+    fit() {}
+  },
+}))
+
 describe('smoke: l’app si avvia e mostra le viste', () => {
   it.each(['vuoto', 'dati vecchi'])('rende ogni vista senza errori (%s)', async (kind) => {
     snap = kind === 'vuoto' ? snapshot : await oldFormatSnapshot()
@@ -1200,14 +1224,58 @@ describe('impostazioni per categorie e tema', () => {
     })
   }
 
-  it('Claude: senza cartella non si avvia; scelta la cartella apre il terminale', async () => {
+  it('Strumenti → Terminale: parte da solo, mostra l’output e si chiude', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
-    const opened: string[] = []
+    const started: string[] = []
+    const stopped: string[] = []
+    d.terminal = {
+      shells: async () => [{ id: 'powershell', label: 'Windows PowerShell' }],
+      pickFolder: async () => null,
+      start: async (input: { id: string }) => void started.push(input.id),
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async (id: string) => void stopped.push(id),
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Strumenti' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(started).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /Riavvia/ })).toBeTruthy()
+    // uscendo e rientrando la shell resta quella
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+    })
+    expect(started).toHaveLength(1)
+    expect(stopped).toHaveLength(0)
+  })
+
+  it('Claude: senza cartella non si avvia; scelta la cartella parte nel terminale dell’app', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const started: { shell: string; cwd: string }[] = []
     d.claudeCode = {
       state: async () => ({ installed: true, version: '2.1.0' }),
       pickFolder: async () => 'E:/Progetti/app',
-      open: async (dir: string) => void opened.push(dir),
+    }
+    d.terminal = {
+      start: async (input: { shell: string; cwd: string }) => void started.push(input),
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
     }
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
@@ -1217,14 +1285,18 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.submit(start.closest('form') as HTMLFormElement)
     })
-    expect(opened).toEqual([])
+    expect(started).toEqual([])
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Scegli cartella/ }))
     })
+    // scegliere la cartella non avvia nulla: serve il pulsante
+    expect(started).toEqual([])
     await act(async () => {
       fireEvent.click(start)
+      await new Promise((r) => setTimeout(r, 50))
     })
-    expect(opened).toEqual(['E:/Progetti/app'])
+    expect(started).toMatchObject([{ shell: 'claude', cwd: 'E:/Progetti/app' }])
+    expect(screen.getByRole('button', { name: /Riavvia Claude Code/ })).toBeTruthy()
   })
 
   it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
@@ -4494,6 +4566,139 @@ describe('sezione Git', () => {
     expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('«Apri in Claude» passa alla sezione Claude e lo avvia nella cartella della repo', async () => {
+    await openGit()
+    await tick()
+    const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+    const started: { shell: string; cwd: string }[] = []
+    d.claudeCode = {
+      state: async () => ({ installed: true, version: '2.1.0' }),
+      pickFolder: async () => null,
+    }
+    d.terminal = {
+      start: async (input: { shell: string; cwd: string }) => void started.push(input),
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await click(screen.getByRole('button', { name: /Apri in Claude/ }))
+    await tick()
+    // una sessione rimasta aperta altrove chiede conferma prima di essere sostituita
+    const confirm = screen.queryByRole('button', { name: 'Riavviare' })
+    if (confirm) await click(confirm)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const input = screen.getByRole('textbox', { name: 'Cartella di avvio' }) as HTMLInputElement
+    expect(input.value).not.toBe('')
+    expect(started).toMatchObject([{ shell: 'claude', cwd: input.value }])
+  })
+
+  it('scheda Pacchetti: mostra gestore e dipendenze, aggiunge col tipo scelto e salva package.json', async () => {
+    await openGit()
+    await tick()
+    const git = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop.git
+    const runs: unknown[] = []
+    const saved: string[] = []
+    git.packages = {
+      info: async () => ({
+        pm: 'pnpm',
+        berry: false,
+        lockfile: 'pnpm-lock.yaml',
+        declared: '',
+        hasNodeModules: true,
+        packages: [{ name: 'react', type: 'dependencies', range: '^19', installed: '19.0.0' }],
+        content: '{ "name": "x" }',
+        scripts: [{ name: 'dev', command: 'vite' }],
+      }),
+      script: async (_id: string, name: string) => void runs.push(`script:${name}`),
+      save: async (_id: string, content: string) => void saved.push(content),
+      run: async (_id: string, _runId: string, action: unknown) => {
+        runs.push(action)
+        return { ok: true, stopped: false, note: '' }
+      },
+      stop: async () => undefined,
+    }
+    await click(screen.getByRole('button', { name: 'Pacchetti' }))
+    await tick()
+    expect(screen.getByText('pnpm-lock.yaml')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'react' }).getAttribute('href')).toBe(
+      'https://www.npmjs.com/package/react',
+    )
+    expect(screen.getByRole('link', { name: /Apri npmjs\.com/ }).getAttribute('target')).toBe('_blank')
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Pacchetti da aggiungere' }), {
+        target: { value: 'zod' },
+      })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Tipo di dipendenza' }), {
+        target: { value: 'devDependencies' },
+      })
+    })
+    await click(screen.getByRole('button', { name: /^Aggiungi$/ }))
+    await tick()
+    expect(runs).toEqual([{ kind: 'add', specs: ['zod'], type: 'devDependencies' }])
+    await click(screen.getByRole('button', { name: 'Script (1)' }))
+    const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+    d.terminal = {
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await click(screen.getByRole('button', { name: 'Esegui dev' }))
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(runs).toContain('script:dev')
+    expect(screen.getByText('pnpm run dev')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'package.json' }))
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'package.json' }), {
+        target: { value: '{ "name": "y" }' },
+      })
+    })
+    await click(screen.getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect(saved).toEqual(['{ "name": "y" }'])
+  })
+
+  it('modifiche: il commit sta sopra le liste e un tasto mette in stage modificati e non tracciati', async () => {
+    await openGit()
+    await tick()
+    const git = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop.git
+    const staged: unknown[] = []
+    git.stage = async (_id: string, paths: string[] | null) => void staged.push(paths)
+    const all = screen.getByRole('button', { name: /Inserisci tutto in stage \(\d+\)/ })
+    const list = screen.getByRole('region', { name: 'Non tracciati' })
+    const commit = screen.getByRole('region', { name: 'Commit' })
+    expect(commit.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(all.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await click(all)
+    expect(staged).toHaveLength(1)
+  })
+
+  it('un ramo mai pubblicato mostra nel tasto Push quanti commit sono da inviare', async () => {
+    await openGit({
+      status: async () => ({
+        branch: 'fix/hooks',
+        head: 'abc1234',
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+        unpublished: 8,
+        files: [],
+        operation: null,
+        truncated: false,
+      }),
+    })
+    await tick()
+    expect(screen.getByRole('button', { name: /Push.*↑8/ })).toBeTruthy()
+    expect(screen.getByText(/Ramo non ancora pubblicato: 8 commit da inviare/)).toBeTruthy()
+  })
+
   it('senza remote GitHub il pulsante «Apri GitHub» è disattivato', async () => {
     await openGit({ ghRemote: false })
     await tick()
@@ -4623,7 +4828,8 @@ describe('sezione Git', () => {
   })
 
   const openTab = async (name: string) => {
-    await click(screen.getByRole('button', { name }))
+    // l'ultima corrispondenza è la scheda: «Claude» è anche una voce del menu laterale
+    await click(screen.getAllByRole('button', { name }).at(-1) as HTMLElement)
     await tick()
   }
 

@@ -92,6 +92,31 @@ export async function startTerminal(input: unknown, owner: TerminalOwner): Promi
   if (!info) throw new Error('Questa shell non è disponibile su questo computer.')
   // Claude Code non parte mai senza una cartella; le shell, se manca, partono dalla cartella utente
   const folder = claude ? await prepareClaudeFolder(cwd) : cwd ? await checkFolder(cwd) : os.homedir()
+  await openSession(id, info, folder, { cols, rows }, owner)
+}
+
+/** Un comando preparato dal main (es. uno script del package.json), mai dal renderer. */
+export async function startCommandTerminal(
+  input: unknown,
+  command: { cwd: string; parts: string[] },
+  owner: TerminalOwner,
+): Promise<void> {
+  const o = (input ?? {}) as Record<string, unknown>
+  if (!isTerminalId(o.id)) throw new Error('Richiesta del terminale non valida.')
+  const line =
+    process.platform === 'win32'
+      ? { file: path.join(system32(), 'cmd.exe'), args: ['/d', '/c', ...command.parts] }
+      : { file: process.env.SHELL || '/bin/sh', args: ['-l', '-c', command.parts.join(' ')] }
+  await openSession(o.id, line, command.cwd, terminalSize(o.cols, o.rows), owner)
+}
+
+async function openSession(
+  id: string,
+  info: { file: string; args: string[] },
+  folder: string,
+  { cols, rows }: { cols: number; rows: number },
+  owner: TerminalOwner,
+): Promise<void> {
   const { spawn } = await loadPty()
   if (sessions.has(id)) throw new Error('Terminale già avviato.')
   if (sessions.size >= MAX_TERMINALS) throw new Error('Troppi terminali aperti: chiudine uno.')

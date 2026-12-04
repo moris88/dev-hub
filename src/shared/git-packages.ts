@@ -30,6 +30,22 @@ export interface PackageEntry {
   installed: string | null
 }
 
+export interface PackageScript {
+  name: string
+  command: string
+}
+
+/** Il nome finisce sulla riga di comando (su Windows passa da cmd): solo caratteri innocui. */
+export const isScriptName = (name: string): boolean => name.length <= 100 && /^[\w][\w:.@/-]*$/.test(name)
+
+export function listScripts(pkg: Record<string, unknown>): PackageScript[] {
+  const scripts = pkg.scripts
+  if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts)) return []
+  return Object.entries(scripts)
+    .filter((e): e is [string, string] => typeof e[1] === 'string')
+    .map(([name, command]) => ({ name, command }))
+}
+
 export interface PackagesInfo {
   pm: PackageManager
   berry: boolean
@@ -39,6 +55,7 @@ export interface PackagesInfo {
   declared: string
   hasNodeModules: boolean
   packages: PackageEntry[]
+  scripts: PackageScript[]
   /** Il package.json così com'è su disco. */
   content: string
 }

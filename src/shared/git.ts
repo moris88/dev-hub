@@ -406,6 +406,11 @@ export interface GitStatus {
   upstream: string | null
   ahead: number
   behind: number
+  /**
+   * Solo per un ramo senza upstream in una repo con un remoto: quanti suoi commit non sono su
+   * nessun ramo remoto. Con un upstream (o senza remoti) manca e vale `ahead`.
+   */
+  unpublished?: number
   files: FileChange[]
   /** Operazione lasciata a metà (merge, rebase…), se c'è. */
   operation: GitOperation | null

@@ -407,7 +407,17 @@ export async function status(id: string): Promise<GitStatus> {
   )
   const parsed = parseStatus(result.stdout)
   parsed.operation = await currentOperation(cwd)
+  if (parsed.branch && !parsed.upstream && parsed.head) parsed.unpublished = await unpublishedCount(cwd)
   return parsed
+}
+
+/** Commit del ramo corrente che nessun ramo remoto contiene; undefined se la repo non ha remoti. */
+async function unpublishedCount(cwd: string): Promise<number | undefined> {
+  const remotes = await runGit(cwd, ['remote'])
+  if (remotes.code !== 0 || !remotes.stdout.trim()) return undefined
+  const result = await runGit(cwd, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])
+  const count = Number(result.stdout.trim())
+  return result.code === 0 && Number.isInteger(count) ? count : undefined
 }
 
 /** Rami locali e remoti, per il filtro della cronologia. */

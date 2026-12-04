@@ -27,7 +27,7 @@ export interface TerminalExit {
   code: number
 }
 
-export const MAX_TERMINALS = 5
+export const MAX_TERMINALS = 10
 export const MAX_TERMINAL_INPUT = 1024 * 1024
 const SHELL_IDS: readonly TerminalShellId[] = ['powershell', 'pwsh', 'cmd', 'shell', 'claude']
 

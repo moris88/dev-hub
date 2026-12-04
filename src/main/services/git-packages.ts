@@ -4,7 +4,9 @@ import path from 'node:path'
 import { stripAnsi } from '@shared/ansi'
 import { detectPackageManager, isPackageName, type PmDetection } from '@shared/git-audit'
 import {
+  isScriptName,
   listDependencies,
+  listScripts,
   MAX_PACKAGE_JSON,
   type PackageEntry,
   type PackagesInfo,
@@ -81,6 +83,7 @@ export async function packagesInfo(id: string): Promise<PackagesInfo> {
     declared: declaredPm(pkg),
     hasNodeModules: !!modules?.isDirectory(),
     packages,
+    scripts: listScripts(pkg),
     content,
   }
 }
@@ -101,6 +104,31 @@ export async function packagesSave(id: string, content: unknown, expected: unkno
   const tmp = `${current.file}.devhub-tmp`
   await fs.writeFile(tmp, text, 'utf-8')
   await fs.rename(tmp, current.file)
+}
+
+/**
+ * Su Windows cmd cerca i programmi prima nella cartella corrente: un `pnpm.cmd` nella repo verrebbe
+ * eseguito al posto del gestore vero.
+ */
+async function refuseShadow(root: string, pm: string): Promise<void> {
+  if (process.platform !== 'win32') return
+  const names = ['exe', 'cmd', 'bat', 'com'].map((ext) => `${pm}.${ext}`)
+  const shadow = (await fs.readdir(root)).find((f) => names.includes(f.toLowerCase()))
+  if (shadow) throw new Error(`Nella repo c’è un file «${shadow}» che verrebbe eseguito al posto di ${pm}.`)
+}
+
+/** Cosa lanciare nel terminale per uno script: il nome deve esistere nel package.json salvato. */
+export async function scriptCommand(id: string, rawName: unknown): Promise<{ cwd: string; parts: string[] }> {
+  const name = typeof rawName === 'string' ? rawName : ''
+  const { root, content } = await packageFile(id)
+  const pkg = parsePackageJson(content)
+  if (!listScripts(pkg).some((s) => s.name === name))
+    throw new Error('Questo script non è più nel package.json: ricarica l’elenco.')
+  if (!isScriptName(name))
+    throw new Error('Il nome dello script contiene caratteri che non posso passare al terminale.')
+  const { pm } = await detect(root, declaredPm(pkg))
+  await refuseShadow(root, pm)
+  return { cwd: root, parts: [pm, 'run', name] }
 }
 
 interface Run {
@@ -138,6 +166,7 @@ export async function packagesRun(
     const workspace = await fs.readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf-8').catch(() => '')
     const isRoot = d.pm === 'pnpm' ? /^packages\s*:/m.test(workspace) : pkg.workspaces !== undefined
     const args = packageArgs(d, action, isRoot)
+    await refuseShadow(root, d.pm)
     const emit = (text: string, stream: 'stdout' | 'stderr') =>
       emitOutput({ repoId: id, runId, hookId: 'packages', stream, text })
     emit(`$ ${d.pm} ${args.join(' ')}\n`, 'stdout')
