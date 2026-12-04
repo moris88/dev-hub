@@ -255,4 +255,83 @@ describe.skipIf(!hasGit)('git: fetch, pull, push, rami e stash con un remoto ver
     expect(out.conflicts).toBe(true)
     expect(await git.stashListOf('B')).toHaveLength(1)
   })
+  describe('merge locale', () => {
+    const rev = (cwd: string, ref: string) => sh(cwd, 'rev-parse', ref).trim()
+    let c = ''
+    beforeAll(async () => {
+      c = path.join(tmp, 'c')
+      sh(tmp, 'clone', '-q', remote, c)
+      sh(c, 'config', 'user.email', 'c@t.it')
+      sh(c, 'config', 'user.name', 'Ci')
+      store.repos.set('C', normalizeGitRepo({ id: 'C', name: 'c', path: c }))
+    })
+
+    it('anteprima e merge --ff-only: avanza il ramo corrente', async () => {
+      sh(c, 'checkout', '-q', '-b', 'ff-base', 'main')
+      sh(c, 'checkout', '-q', '-b', 'ff-src', 'ff-base')
+      await commitIn(c, 'ff1.txt', '1\n', 'feat: ff uno')
+      await commitIn(c, 'ff2.txt', '2\n', 'feat: ff due')
+      sh(c, 'checkout', '-q', 'ff-base')
+      const p = await git.branchMergePreview('C', 'ff-src')
+      expect(p).toMatchObject({
+        target: 'ff-base',
+        source: 'ff-src',
+        count: 2,
+        fastForward: true,
+        upToDate: false,
+        blocked: null,
+      })
+      expect(p.commits.map((x) => x.subject)).toEqual(['feat: ff due', 'feat: ff uno'])
+      const r = await git.branchMerge('C', { source: 'ff-src', mode: 'ff-only' })
+      expect(r).toMatchObject({ ok: true, fastForward: true })
+      expect(rev(c, 'ff-base')).toBe(rev(c, 'ff-src'))
+      expect(sh(c, 'log', '-1', '--format=%P', 'ff-base').trim().split(' ')).toHaveLength(1)
+      const again = await git.branchMerge('C', { source: 'ff-src', mode: 'ff-only' })
+      expect(again).toMatchObject({ ok: false, reason: 'up-to-date' })
+    })
+
+    it('rami divergenti: --ff-only è rifiutato, --no-ff crea il commit di merge', async () => {
+      sh(c, 'checkout', '-q', '-b', 'dv-base', 'main')
+      sh(c, 'checkout', '-q', '-b', 'dv-src', 'dv-base')
+      await commitIn(c, 'dv-src.txt', 's\n', 'feat: sorgente')
+      sh(c, 'checkout', '-q', 'dv-base')
+      await commitIn(c, 'dv-base.txt', 'b\n', 'feat: base')
+      const before = rev(c, 'dv-base')
+      expect((await git.branchMergePreview('C', 'dv-src')).fastForward).toBe(false)
+      const refused = await git.branchMerge('C', { source: 'dv-src', mode: 'ff-only' })
+      expect(refused).toMatchObject({ ok: false, reason: 'diverged' })
+      expect(rev(c, 'dv-base')).toBe(before)
+      const merged = await git.branchMerge('C', { source: 'dv-src', mode: 'no-ff' })
+      expect(merged).toMatchObject({ ok: true, fastForward: false })
+      expect(sh(c, 'log', '-1', '--format=%P', 'dv-base').trim().split(' ')).toHaveLength(2)
+    })
+
+    it('rifiuta con modifiche non committate, su se stesso e su un ramo inesistente', async () => {
+      sh(c, 'checkout', '-q', '-b', 'chk-base', 'main')
+      sh(c, 'checkout', '-q', '-b', 'chk-src', 'chk-base')
+      await commitIn(c, 'chk.txt', 'x\n', 'feat: chk')
+      sh(c, 'checkout', '-q', 'chk-base')
+      await fs.writeFile(path.join(c, 'base.txt'), 'sporco\n')
+      const dirty = await git.branchMerge('C', { source: 'chk-src', mode: 'ff-only' })
+      expect(dirty).toMatchObject({ ok: false, reason: 'dirty' })
+      sh(c, 'checkout', '-q', '--', 'base.txt')
+      await expect(git.branchMergePreview('C', 'chk-base')).rejects.toThrow(/con se stesso/)
+      await expect(git.branchMergePreview('C', 'non-esiste')).rejects.toThrow(/non esiste/)
+      await expect(git.branchMergePreview('C', '--evil')).rejects.toThrow(/non valido/)
+      await expect(git.branchMergeAbort('C')).rejects.toThrow(/nessun merge/)
+    })
+
+    it('su conflitto il merge resta in corso e si può annullare', async () => {
+      sh(c, 'checkout', '-q', '-b', 'cf-base', 'main')
+      sh(c, 'checkout', '-q', '-b', 'cf-src', 'cf-base')
+      await commitIn(c, 'cf.txt', 'sorgente\n', 'feat: cf sorgente')
+      sh(c, 'checkout', '-q', 'cf-base')
+      await commitIn(c, 'cf.txt', 'base\n', 'feat: cf base')
+      const r = await git.branchMerge('C', { source: 'cf-src', mode: 'no-ff' })
+      expect(r).toMatchObject({ ok: false, reason: 'conflicts' })
+      expect((await git.branchMergePreview('C', 'cf-src')).blocked).toMatch(/merge in corso/)
+      await git.branchMergeAbort('C')
+      expect(sh(c, 'status', '--porcelain').trim()).toBe('')
+    })
+  })
 })

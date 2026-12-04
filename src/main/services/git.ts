@@ -32,6 +32,9 @@ import {
 import {
   type BranchCreateInput,
   type BranchInfo,
+  type MergeOutcome,
+  type MergePreview,
+  normalizeMergeMode,
   normalizePullStrategy,
   type PullInput,
   type PushInput,
@@ -276,6 +279,21 @@ export async function branchSwitch(id: string, input: SwitchInput): Promise<Swit
     stash: input?.stash === true,
     reapply: input?.reapply === true,
   })
+}
+export async function branchMergePreview(id: string, source: string): Promise<MergePreview> {
+  return sync.mergePreview(await repoPath(id), text(source, 250))
+}
+export async function branchMerge(
+  id: string,
+  input: { source: string; mode: string },
+): Promise<MergeOutcome> {
+  return sync.mergeBranch(await repoPath(id), {
+    source: text(input?.source, 250),
+    mode: normalizeMergeMode(input?.mode),
+  })
+}
+export async function branchMergeAbort(id: string): Promise<void> {
+  return sync.mergeAbort(await repoPath(id))
 }
 export async function branchRename(id: string, from: string, to: string): Promise<void> {
   return sync.renameBranch(await repoPath(id), text(from, 250), text(to, 250).trim())

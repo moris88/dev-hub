@@ -15,7 +15,14 @@ import type {
   HookStage,
   LogQuery,
 } from '@shared/git'
-import type { BranchCreateInput, PullInput, PushInput, StashPushInput, SwitchInput } from '@shared/git-branch'
+import type {
+  BranchCreateInput,
+  MergeInput,
+  PullInput,
+  PushInput,
+  StashPushInput,
+  SwitchInput,
+} from '@shared/git-branch'
 import {
   type BackupResult,
   type EmailAiRequest,
@@ -247,6 +254,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.branchRename, (_e, id: string, from: string, to: string) =>
     git.branchRename(sid(id), String(from ?? ''), String(to ?? '')),
   )
+  ipcMain.handle(IPC.git.branchMergePreview, (_e, id: string, source: string) =>
+    git.branchMergePreview(sid(id), String(source ?? '')),
+  )
+  ipcMain.handle(IPC.git.branchMerge, (_e, id: string, input: MergeInput) => git.branchMerge(sid(id), input))
+  ipcMain.handle(IPC.git.branchMergeAbort, (_e, id: string) => git.branchMergeAbort(sid(id)))
   ipcMain.handle(IPC.git.branchDelete, (_e, id: string, name: string, force: boolean) =>
     git.branchDelete(sid(id), String(name ?? ''), force === true),
   )

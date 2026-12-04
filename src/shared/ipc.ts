@@ -34,6 +34,9 @@ import type {
 import type {
   BranchCreateInput,
   BranchInfo,
+  MergeInput,
+  MergeOutcome,
+  MergePreview,
   PullInput,
   PushInput,
   StashEntry,
@@ -226,6 +229,9 @@ export const IPC = {
     branchCreate: 'git:branch-create',
     branchSwitch: 'git:branch-switch',
     branchRename: 'git:branch-rename',
+    branchMergePreview: 'git:branch-merge-preview',
+    branchMerge: 'git:branch-merge',
+    branchMergeAbort: 'git:branch-merge-abort',
     branchDelete: 'git:branch-delete',
     branchDeleteRemote: 'git:branch-delete-remote',
     stashList: 'git:stash-list',
@@ -590,6 +596,9 @@ export interface DesktopApi {
       create(id: string, input: BranchCreateInput): Promise<string>
       switch(id: string, input: SwitchInput): Promise<SwitchOutcome>
       rename(id: string, from: string, to: string): Promise<void>
+      mergePreview(id: string, source: string): Promise<MergePreview>
+      merge(id: string, input: MergeInput): Promise<MergeOutcome>
+      mergeAbort(id: string): Promise<void>
       remove(id: string, name: string, force: boolean): Promise<void>
       removeRemote(id: string, remote: string, name: string, runId: string): Promise<void>
     }

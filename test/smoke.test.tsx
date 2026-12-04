@@ -2519,6 +2519,23 @@ describe('sezione Git', () => {
         },
         rename: async (_id: string, from: string, to: string) =>
           void calls.push(`branch-rename:${from}:${to}`),
+        mergePreview: async (_id: string, source: string) => ({
+          target: 'main',
+          source,
+          count: 2,
+          commits: [
+            { hash: 'aaa1111', subject: 'feat: uno' },
+            { hash: 'bbb2222', subject: 'fix: due' },
+          ],
+          fastForward: true,
+          upToDate: false,
+          blocked: null,
+        }),
+        merge: async (_id: string, i: Record<string, unknown>) => {
+          calls.push(`branch-merge:${i.source}:${i.mode}`)
+          return { ok: true, fastForward: true, message: `«${i.source}» integrato in «main».` }
+        },
+        mergeAbort: async () => void calls.push('branch-merge-abort'),
         remove: async (_id: string, name: string, force: boolean) => {
           calls.push(`branch-remove:${name}:${force}`)
           if (options.removeBranch) await options.removeBranch(name, force)
@@ -3847,6 +3864,30 @@ describe('sezione Git', () => {
     await click(within(choice).getByRole('button', { name: 'Accantona, cambia e riapplica' }))
     await tick()
     expect(calls).toContain('branch-switch:feature/x:true:true')
+  })
+
+  it('rami: copia il nome negli appunti e unisce un ramo in quello corrente', async () => {
+    const written: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (t: string) => void written.push(t) },
+    })
+    await openGit()
+    await openTab('Rami')
+    await click(screen.getByRole('button', { name: 'Copia il nome di feature/x' }))
+    expect(written).toEqual(['feature/x'])
+
+    await click(screen.getByRole('button', { name: 'Unisci feature/x in main' }))
+    await tick()
+    const dlg = screen.getByRole('dialog', { name: 'Unisci ramo' })
+    expect(within(dlg).getByText(/2 commit da integrare/)).toBeTruthy()
+    expect(within(dlg).getByText(/fix: due/)).toBeTruthy()
+    expect((within(dlg).getByLabelText(/Solo avanzamento/) as HTMLInputElement).checked).toBe(true)
+    await click(within(dlg).getByLabelText(/Con commit di merge/))
+    await click(within(dlg).getByRole('button', { name: 'Unisci' }))
+    await tick()
+    expect(calls).toContain('branch-merge:feature/x:no-ff')
+    expect(screen.queryByRole('dialog', { name: 'Unisci ramo' })).toBeNull()
   })
 
   it('rami: eliminare uno non integrato chiede una seconda conferma', async () => {

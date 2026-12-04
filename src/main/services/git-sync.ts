@@ -5,6 +5,9 @@ import {
   type BranchCreateInput,
   type BranchInfo,
   isProtectedBranch,
+  type MergeInput,
+  type MergeOutcome,
+  type MergePreview,
   type PullInput,
   type PushInput,
   parseBranches,
@@ -181,6 +184,86 @@ export async function switchBranch(cwd: string, input: SwitchInput): Promise<Swi
       message: `Ora sei su «${branch}», ma riapplicare le modifiche ha dato conflitti: lo stash è rimasto salvo (scheda Stash).`,
     }
   return { branch, stashKept: false, message: `Ora sei su «${branch}», modifiche riapplicate.` }
+}
+
+// ───────── Merge locale ─────────
+
+async function mergeInProgress(cwd: string): Promise<boolean> {
+  return ok(cwd, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])
+}
+
+/** Cosa succederebbe unendo `source` nel ramo corrente, senza toccare niente. */
+export async function mergePreview(cwd: string, source: string): Promise<MergePreview> {
+  assertRef(source)
+  const target = await currentBranch(cwd)
+  if (!target) throw new Error('HEAD è staccato: passa a un ramo prima di unire.')
+  if (source === target) throw new Error('Non puoi unire un ramo con se stesso.')
+  if (!(await ok(cwd, ['rev-parse', '--verify', '--quiet', `${source}^{commit}`])))
+    throw new Error(`Il ramo «${source}» non esiste.`)
+  const count =
+    Number((await runGitOk(cwd, ['rev-list', '--count', `${target}..${source}`])).stdout.trim()) || 0
+  const log = await runGitOk(cwd, ['log', '-n', '10', '--format=%h%x1f%s', `${target}..${source}`])
+  const commits = log.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => {
+      const [hash = '', subject = ''] = l.split('\x1f')
+      return { hash, subject }
+    })
+  const fastForward = await ok(cwd, ['merge-base', '--is-ancestor', target, source])
+  let blocked: string | null = null
+  if (await mergeInProgress(cwd)) blocked = 'C’è già un merge in corso: portalo a termine o annullalo.'
+  else {
+    const dirty = await runGitOk(cwd, ['status', '--porcelain=v1', '--untracked-files=no'])
+    if (dirty.stdout.trim())
+      blocked = 'Ci sono modifiche non committate: fai un commit o accantonale prima di unire.'
+  }
+  return { target, source, count, commits, fastForward, upToDate: count === 0, blocked }
+}
+
+/** Unisce `source` nel ramo corrente (`--ff-only` oppure `--no-ff`); su conflitto il merge resta in corso. */
+export async function mergeBranch(cwd: string, input: MergeInput): Promise<MergeOutcome> {
+  const p = await mergePreview(cwd, input.source)
+  const fail = (reason: Extract<MergeOutcome, { ok: false }>['reason'], message: string): MergeOutcome => ({
+    ok: false,
+    reason,
+    message,
+  })
+  if (p.blocked) return fail('dirty', p.blocked)
+  if (p.upToDate) return fail('up-to-date', `«${p.target}» contiene già tutto ciò che c’è in «${p.source}».`)
+  if (input.mode === 'ff-only' && !p.fastForward)
+    return fail(
+      'diverged',
+      `«${p.target}» e «${p.source}» sono divergenti: non si può solo avanzare. Scegli «con commit di merge».`,
+    )
+  const r = await runGit(
+    cwd,
+    ['merge', input.mode === 'ff-only' ? '--ff-only' : '--no-ff', '--no-edit', p.source],
+    {
+      exclusive: true,
+      timeoutMs: 120_000,
+    },
+  )
+  if (r.code === 0) {
+    const ff = input.mode === 'ff-only'
+    return {
+      ok: true,
+      fastForward: ff,
+      message: `«${p.source}» integrato in «${p.target}»${ff ? ' (solo avanzamento)' : ' con un commit di merge'}.`,
+    }
+  }
+  if (await mergeInProgress(cwd))
+    return fail(
+      'conflicts',
+      'Il merge ha dei conflitti: risolvili e fai il commit dalla scheda Modifiche, oppure annulla il merge.',
+    )
+  return fail('error', explainGitError(out(r)))
+}
+
+/** Annulla un merge rimasto in corso (per esempio dopo dei conflitti). */
+export async function mergeAbort(cwd: string): Promise<void> {
+  if (!(await mergeInProgress(cwd))) throw new Error('Non c’è nessun merge in corso.')
+  await runGitOk(cwd, ['merge', '--abort'], { exclusive: true, timeoutMs: 60_000 })
 }
 
 // ───────── Fetch, pull, push ─────────
