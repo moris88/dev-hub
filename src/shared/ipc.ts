@@ -26,6 +26,7 @@ import type {
   GitStatus,
   HookRun,
   HookStage,
+  InitRequest,
   LogQuery,
   RepoReadme,
 } from './git'
@@ -157,6 +158,8 @@ export const IPC = {
     reposList: 'git:repos-list',
     reposAdd: 'git:repos-add',
     reposClone: 'git:repos-clone',
+    reposInit: 'git:repos-init',
+    globalIdentity: 'git:global-identity',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
     reposRemove: 'git:repos-remove',
@@ -542,6 +545,10 @@ export interface DesktopApi {
       add(): Promise<GitRepo | null>
       /** Clona da un indirizzo in `parentDir/name` e salva la repo; l'avanzamento arriva da `onGitOutput`. */
       clone(request: CloneRequest): Promise<GitRepo>
+      /** Crea la cartella, esegue `git init` e imposta autore e origin della sola repo. */
+      init(request: InitRequest): Promise<GitRepo>
+      /** Nome ed email globali di git, se impostati. */
+      globalIdentity(): Promise<{ name: string; email: string }>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
       remove(id: string): Promise<void>

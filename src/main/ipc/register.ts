@@ -69,6 +69,7 @@ import * as git from '../services/git'
 import { gitInfo } from '../services/git'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
+import * as gitInit from '../services/git-init'
 import * as gitOpen from '../services/git-open'
 import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
@@ -187,6 +188,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     const dir = await pickDirectory(event, 'Scegli la cartella della repo git')
     return dir ? git.addRepo(dir) : null
   })
+  ipcMain.handle(IPC.git.reposInit, (_e, req: unknown) => gitInit.initRepo(req))
+  ipcMain.handle(IPC.git.globalIdentity, () => gitInit.globalIdentity())
   ipcMain.handle(IPC.git.reposClone, (_event, req: CloneRequest) => git.cloneRepo(req))
   ipcMain.handle(IPC.git.reposRelink, async (event, id: string) => {
     const dir = await pickDirectory(event, 'Scegli la nuova cartella della repo')

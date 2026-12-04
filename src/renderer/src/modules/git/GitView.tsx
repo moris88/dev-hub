@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   FolderOpen,
+  FolderPlus,
   GitBranch,
   Link2,
   Pencil,
@@ -40,6 +41,7 @@ import { CloneModal } from './CloneModal'
 import { GithubGate } from './GithubGate'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
+import { InitModal } from './InitModal'
 import { IssuesTab } from './IssuesTab'
 import { PullRequestTab } from './PullRequestTab'
 import { ReadmeModal } from './ReadmeModal'
@@ -73,6 +75,7 @@ export function GitView() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
+  const [initOpen, setInitOpen] = useState(false)
   const [readmeOpen, setReadmeOpen] = useState(false)
   const [detailsFor, setDetailsFor] = useState<GitRepo | null>(null)
   const [query, setQuery] = useState('')
@@ -256,6 +259,9 @@ export function GitView() {
           }
         >
           <ExternalLink size={15} /> Apri GitHub
+        </button>
+        <button type="button" className={btnSecondary} onClick={() => setInitOpen(true)}>
+          <FolderPlus size={15} /> Nuova repo
         </button>
         <button type="button" className={btnSecondary} onClick={() => setCloneOpen(true)}>
           <Download size={15} /> Clona
@@ -523,6 +529,17 @@ export function GitView() {
           )}
         </section>
       </div>
+      {initOpen && (
+        <InitModal
+          defaultDir={settings.git.cloneDir}
+          onClose={() => setInitOpen(false)}
+          onCreated={async (repo) => {
+            await loadRepos()
+            select(repo.id)
+            await window.desktop.git.repos.open(repo.id)
+          }}
+        />
+      )}
       {cloneOpen && (
         <CloneModal
           defaultDir={settings.git.cloneDir}

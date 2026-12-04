@@ -2420,6 +2420,7 @@ describe('sezione Git', () => {
               }
             : options.readme
         },
+        globalIdentity: async () => ({ name: 'Maurizio', email: 'm@example.it' }),
         openTerminal: async (id: string) => void calls.push(`terminal:${id}`),
         openVscode: async (id: string) => void calls.push(`vscode:${id}`),
       },
@@ -3510,6 +3511,59 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('clone:https://github.com/u/progetto.git:C:/progetti:progetto')
     expect(screen.queryByRole('dialog', { name: 'Clona una repo' })).toBeNull()
+  })
+
+  it('nuova repo: propone l’autore globale, valida e crea con git init', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    ;(d.git.repos as Record<string, unknown>).init = async (r: Record<string, unknown>) => {
+      calls.push(`init:${r.parentDir}:${r.name}:${r.branch}:${r.userName}:${r.userEmail}:${r.remoteUrl}`)
+      return repo('r8', String(r.name))
+    }
+    await click(screen.getByRole('button', { name: /Nuova repo/ }))
+    await tick()
+    const dialog = screen.getByRole('dialog', { name: 'Nuova repo' })
+    const go = within(dialog).getByRole('button', { name: 'Crea repo' }) as HTMLButtonElement
+    expect(go.disabled).toBe(true)
+    expect((within(dialog).getByLabelText('Nome autore') as HTMLInputElement).value).toBe('Maurizio')
+    expect((within(dialog).getByLabelText('Email autore') as HTMLInputElement).value).toBe('m@example.it')
+    expect((within(dialog).getByLabelText('Ramo iniziale') as HTMLInputElement).value).toBe('main')
+    d.archive = { pickFolder: async () => 'C:/progetti' }
+    await click(within(dialog).getByRole('button', { name: /Scegli/ }))
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Nome della cartella'), {
+          target: { value: 'a/b' },
+        }),
+    )
+    expect(within(dialog).getByText(/caratteri non validi/)).toBeTruthy()
+    expect(go.disabled).toBe(true)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Nome della cartella'), {
+          target: { value: 'nuovo' },
+        }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'ext::boom' },
+        }),
+    )
+    expect(go.disabled).toBe(true)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'https://github.com/u/nuovo.git' },
+        }),
+    )
+    expect(go.disabled).toBe(false)
+    await click(go)
+    await tick()
+    expect(calls).toContain(
+      'init:C:/progetti:nuovo:main:Maurizio:m@example.it:https://github.com/u/nuovo.git',
+    )
+    expect(screen.queryByRole('dialog', { name: 'Nuova repo' })).toBeNull()
   })
 
   it('suggerisce il messaggio con l’AI, mostrando prima cosa viene inviato', async () => {
