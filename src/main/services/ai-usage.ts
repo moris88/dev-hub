@@ -1,8 +1,20 @@
 import { addUsage, normalizeUsage, pruneUsage, tokensFromUsage, type UsageData } from '@shared/ai-usage'
 
-// app-config (e quindi electron) si carica solo quando serve: chi importa questo modulo senza registrare nulla,
-// come i test dei servizi con l'AI simulata, non deve richiedere Electron.
-const storage = async () => (await import('./app-config')).getStorage()
+interface UsageStore {
+  readUsage(): Promise<UsageData>
+  writeUsage(data: UsageData): Promise<void>
+}
+
+// Il main collega qui la cartella dati all'avvio. Il modulo non importa `app-config` (e quindi Electron): i test
+// dei servizi con l'AI simulata lo caricano senza doverlo simulare, e senza collegamento non registrano nulla.
+let provider: (() => UsageStore) | null = null
+export const setUsageStore = (fn: () => UsageStore): void => {
+  provider = fn
+}
+const storage = async (): Promise<UsageStore> => {
+  if (!provider) throw new Error('Cartella dati non collegata.')
+  return provider()
+}
 
 const today = () => {
   const d = new Date()

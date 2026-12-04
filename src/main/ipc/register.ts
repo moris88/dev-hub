@@ -114,6 +114,7 @@ async function pickDirectory(event: Electron.IpcMainInvokeEvent, title: string):
 
 /** Collega i canali IPC ai servizi. Il main è l'unico punto di accesso al filesystem. */
 export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
+  aiUsage.setUsageStore(getStorage)
   setGitOutputSink((event) => {
     for (const win of BrowserWindow.getAllWindows())
       if (!win.isDestroyed()) win.webContents.send(IPC.events.gitOutput, event)
