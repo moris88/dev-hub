@@ -7,16 +7,14 @@ import {
   STRUCTURES,
   TONES,
 } from '@shared/email/options'
-import { findPlaceholders } from '@shared/email/placeholders'
 import { REDACTION_LABELS } from '@shared/email/redact'
-import { buildMailto, parseRecipients } from '@shared/email/text'
 import type { EmailAiRequest, EmailAiResult } from '@shared/ipc'
 import type { EmailDraft } from '@shared/types'
 import {
+  ChevronRight,
   ClipboardPaste,
   Copy,
   Loader2,
-  Mail,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -28,7 +26,6 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import {
   btnPrimary,
   btnSecondary,
-  Confirm,
   chip,
   field,
   fieldFixed,
@@ -76,14 +73,38 @@ function Select({
   )
 }
 
-function Block({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function Block({
+  title,
+  children,
+  action,
+  collapsible = false,
+}: {
+  title: string
+  children: ReactNode
+  action?: ReactNode
+  /** Sezione a fisarmonica, chiusa all'apertura. */
+  collapsible?: boolean
+}) {
+  const [open, setOpen] = useState(!collapsible)
   return (
     <section className="space-y-3 border border-slate-800 bg-slate-900/40 p-4" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
-        <SectionTitle>{title}</SectionTitle>
+        {collapsible ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            className="flex items-center gap-1.5 text-left"
+            onClick={() => setOpen((o) => !o)}
+          >
+            <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+            <SectionTitle>{title}</SectionTitle>
+          </button>
+        ) : (
+          <SectionTitle>{title}</SectionTitle>
+        )}
         {action}
       </div>
-      {children}
+      {open && children}
     </section>
   )
 }
@@ -139,9 +160,6 @@ export function EmailEditor({
   const [reviseText, setReviseText] = useState('')
   const [editingResult, setEditingResult] = useState(false)
   const [history, setHistory] = useState<string[]>([])
-  const [to, setTo] = useState('')
-  const [cc, setCc] = useState('')
-  const [confirmSend, setConfirmSend] = useState<string[] | null>(null)
 
   // I controlli valgono per il testo attuale: se cambia, il risultato vecchio non è più vero.
   // biome-ignore lint/correctness/useExhaustiveDependencies: si azzerano solo quando cambia il testo
@@ -267,25 +285,6 @@ export function EmailEditor({
     }
   }
 
-  const send = (skipPlaceholders = false) => {
-    if (!local.result.trim() || !local.subject.trim()) {
-      toast('error', 'Servono sia l’oggetto sia il testo dell’email.')
-      return
-    }
-    const found = findPlaceholders(`${local.subject}\n${local.result}`)
-    if (found.length > 0 && !skipPlaceholders) {
-      setConfirmSend(found)
-      return
-    }
-    // Apre il client di posta predefinito con la bozza pronta (mailto: solo testo semplice).
-    window.location.href = buildMailto({
-      to: parseRecipients(to),
-      cc: parseRecipients(cc),
-      subject: local.subject,
-      body: local.result,
-    })
-  }
-
   const working = busy !== ''
   const redactionText = Object.entries(redactions)
     .map(([type, n]) => `${n} ${REDACTION_LABELS[type] ?? type}`)
@@ -318,6 +317,7 @@ export function EmailEditor({
 
       <Block
         title="Email ricevuta"
+        collapsible
         action={
           <button type="button" className={btnSecondary} onClick={() => void paste()}>
             <ClipboardPaste size={14} /> Incolla
@@ -356,8 +356,8 @@ export function EmailEditor({
         {local.mode === 'refine' ? (
           <textarea
             aria-label="Bozza"
-            className={`${field} min-h-32 resize-y`}
-            rows={7}
+            className={`${field} min-h-80 resize-y`}
+            rows={16}
             placeholder="Scrivi la bozza: l'AI la rifinisce nel tono e nella lingua scelti"
             value={local.draft}
             onChange={(e) => update({ draft: e.target.value })}
@@ -559,39 +559,7 @@ export function EmailEditor({
               Applica
             </button>
           </div>
-          <div className="grid gap-3 border-slate-800 border-t pt-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Label text="A (separati da virgola)">
-              <input
-                aria-label="Destinatari"
-                className={field}
-                placeholder="nome@azienda.it"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </Label>
-            <Label text="Cc">
-              <input
-                aria-label="Copia conoscenza"
-                className={field}
-                value={cc}
-                onChange={(e) => setCc(e.target.value)}
-              />
-            </Label>
-            <button type="button" className={btnPrimary} onClick={() => send()}>
-              <Mail size={14} /> Apri nel client di posta
-            </button>
-          </div>
         </Block>
-      )}
-
-      {confirmSend && (
-        <Confirm
-          title="Segnaposto ancora presenti"
-          confirmLabel="Apri comunque"
-          text={`Nel testo ci sono ancora: ${confirmSend.slice(0, 6).join(', ')}. Vuoi aprire lo stesso il client di posta?`}
-          onConfirm={() => send(true)}
-          onClose={() => setConfirmSend(null)}
-        />
       )}
     </div>
   )
