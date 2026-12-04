@@ -85,6 +85,8 @@ try {
 }
 const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString()
 
+// Git vero: sul runner Windows della CI processi lenti e file in parallelo superano i limiti predefiniti.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 })
 describe.skipIf(!hasGit)('clone con una repo vera', () => {
   let tmp = ''
   let source = ''
