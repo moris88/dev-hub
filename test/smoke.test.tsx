@@ -1200,6 +1200,33 @@ describe('impostazioni per categorie e tema', () => {
     })
   }
 
+  it('Claude: senza cartella non si avvia; scelta la cartella apre il terminale', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const opened: string[] = []
+    d.claudeCode = {
+      state: async () => ({ installed: true, version: '2.1.0' }),
+      pickFolder: async () => 'E:/Progetti/app',
+      open: async (dir: string) => void opened.push(dir),
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
+    })
+    const start = screen.getByRole('button', { name: /Avvia Claude Code/ }) as HTMLButtonElement
+    expect(start.disabled).toBe(true)
+    await act(async () => {
+      fireEvent.submit(start.closest('form') as HTMLFormElement)
+    })
+    expect(opened).toEqual([])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Scegli cartella/ }))
+    })
+    await act(async () => {
+      fireEvent.click(start)
+    })
+    expect(opened).toEqual(['E:/Progetti/app'])
+  })
+
   it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
@@ -4803,6 +4830,35 @@ describe('sezione Git', () => {
     )
     await click(within(dialog).getByRole('button', { name: 'Salva' }))
     expect(calls).toContain('hooks-save:pnpm lint')
+    // La finestra resta aperta, pronta per provare il comando.
+    expect(screen.getByRole('dialog', { name: /Hook di dev-hub/ })).toBeTruthy()
+    expect(within(dialog).getByText('Chiudi')).toBeTruthy()
+  })
+
+  it('hook: «Salva e prova» salva ed esegue senza chiudere la finestra', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: { git: { hooks: Record<string, unknown> } } }).desktop
+    d.git.hooks.test = async (_id: string, stage: string) => {
+      calls.push(`hooks-test:${stage}`)
+      return { stage, ok: true, results: [] }
+    }
+    await click(screen.getByRole('button', { name: /Hook/ }))
+    const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
+    await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText(/^Comando 1 di pre-commit/), {
+          target: { value: 'pnpm test' },
+        }),
+    )
+    await click(
+      within(within(dialog).getByRole('region', { name: 'pre-commit' })).getByRole('button', {
+        name: 'Salva e prova',
+      }),
+    )
+    expect(calls.indexOf('hooks-save:pnpm test')).toBeGreaterThanOrEqual(0)
+    expect(calls.indexOf('hooks-test:preCommit')).toBeGreaterThan(calls.indexOf('hooks-save:pnpm test'))
+    expect(screen.getByRole('dialog', { name: /Hook di dev-hub/ })).toBeTruthy()
   })
 
   it('avvisa se git non è installato', async () => {

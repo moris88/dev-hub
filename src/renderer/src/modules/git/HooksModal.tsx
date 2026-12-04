@@ -46,29 +46,42 @@ export function HooksModal({
   const [testing, setTesting] = useState<HookStage | null>(null)
   const [runs, setRuns] = useState<Partial<Record<HookStage, HookRun>>>({})
   const { live, begin } = useHookOutput()
-  const dirty = JSON.stringify(draft) !== JSON.stringify(repo.hooks)
+  // `saved` è ciò che l'utente vedeva all'ultimo salvataggio; `stored` i comandi come li ha registrati il main.
+  const [saved, setSaved] = useState<GitHooks>(() => clone(repo.hooks))
+  const [stored, setStored] = useState<GitHooks>(repo.hooks)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
 
   const update = (stage: HookStage, id: string, patch: Partial<HookCommand>) =>
     setDraft((d) => ({ ...d, [stage]: d[stage].map((h) => (h.id === id ? { ...h, ...patch } : h)) }))
 
-  const save = async () => {
+  /** Salva senza chiudere la finestra; null se non è riuscito. */
+  const persist = async (): Promise<GitHooks | null> => {
+    const sent = clone(draft)
     setSaving(true)
     try {
-      await window.desktop.git.hooks.save(repo.id, draft)
-      toast('success', 'Hook salvati.')
+      const next = await window.desktop.git.hooks.save(repo.id, sent)
+      setSaved(sent)
+      setStored(next.hooks)
       onSaved()
-      onClose()
+      return next.hooks
     } catch (e) {
       toast('error', cleanError(e))
+      return null
     } finally {
       setSaving(false)
     }
   }
 
+  const save = async () => {
+    if (await persist()) toast('success', 'Hook salvati.')
+  }
+
+  /** Prova i comandi di una fase; se ci sono modifiche le salva prima (è anche la loro approvazione). */
   const test = async (stage: HookStage) => {
     setTesting(stage)
     setRuns((r) => ({ ...r, [stage]: undefined }))
     try {
+      if (dirty && !(await persist())) return
       const run = await window.desktop.git.hooks.test(repo.id, stage, begin())
       setRuns((r) => ({ ...r, [stage]: run }))
     } catch (e) {
@@ -86,12 +99,12 @@ export function HooksModal({
       footer={
         <>
           <button type="button" className={btnSecondary} onClick={onClose}>
-            Annulla
+            {dirty ? 'Annulla' : 'Chiudi'}
           </button>
           <button
             type="button"
             className={btnPrimary}
-            disabled={saving || !dirty}
+            disabled={saving || testing !== null || !dirty}
             onClick={() => void save()}
           >
             Salva
@@ -124,11 +137,17 @@ export function HooksModal({
                 <button
                   type="button"
                   className={btnSecondary}
-                  disabled={dirty || testing !== null || !repo.hooks[stage.id].some((h) => h.enabled)}
-                  title={dirty ? 'Salva prima di provare' : 'Esegue i comandi senza creare commit'}
+                  disabled={
+                    saving || testing !== null || !draft[stage.id].some((h) => h.enabled && h.command.trim())
+                  }
+                  title={
+                    dirty
+                      ? 'Salva le modifiche ed esegue i comandi senza creare commit'
+                      : 'Esegue i comandi senza creare commit'
+                  }
                   onClick={() => void test(stage.id)}
                 >
-                  <Play size={14} /> Prova
+                  <Play size={14} /> {dirty ? 'Salva e prova' : 'Prova'}
                 </button>
               </div>
             </div>
@@ -206,7 +225,7 @@ export function HooksModal({
               ))}
             </ul>
             {testing === stage.id && (
-              <HookLive items={repo.hooks[stage.id].filter((h) => h.enabled)} live={live} />
+              <HookLive items={stored[stage.id].filter((h) => h.enabled)} live={live} />
             )}
             {runs[stage.id] && <HookResults results={runs[stage.id]?.results ?? []} />}
           </section>
