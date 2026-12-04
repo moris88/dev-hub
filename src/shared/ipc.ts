@@ -107,6 +107,7 @@ import type {
   ReleaseUpdateInput,
 } from './github'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
+import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -247,6 +248,9 @@ export const IPC = {
     ghRepoInfo: 'github:repo-info',
     ghMeta: 'github:meta',
     ghPulls: 'github:pulls',
+    ghPullReview: 'github:pull-review',
+    ghPullReviewSubmit: 'github:pull-review-submit',
+    ghPullReply: 'github:pull-reply',
     ghPrPreview: 'github:pr-preview',
     ghPrDraft: 'github:pr-draft',
     ghPrCreate: 'github:pr-create',
@@ -699,6 +703,12 @@ export interface DesktopApi {
         preview(id: string, base: string, excludePaths: string[]): Promise<PrPreview>
         draft(id: string, base: string, excludePaths: string[]): Promise<PrDraft>
         create(id: string, input: PullCreateInput): Promise<PullCreateResult>
+        /** Dettaglio per la review: file con diff e commenti sulle righe. */
+        review(id: string, number: number): Promise<PrReviewDetail>
+        /** Invia la review (commenti in sospeso + commenta / approva / richiedi modifiche). */
+        submitReview(id: string, input: ReviewSubmitInput, headSha: string): Promise<void>
+        /** Risponde a una conversazione di commenti. */
+        reply(id: string, number: number, commentId: number, body: string): Promise<PrReviewComment>
       }
       issues: {
         list(id: string, filter: IssueFilter): Promise<GithubPage<GithubIssue>>

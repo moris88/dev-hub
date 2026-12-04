@@ -3,6 +3,7 @@ import { ExternalLink, GitPullRequest, Plus, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { PrReviewPanel } from './PrReviewPanel'
 
 type Filter = 'open' | 'closed' | 'all'
 
@@ -278,6 +279,7 @@ export function PullRequestTab({ repoId, branches }: { repoId: string; branches:
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState('')
   const [composing, setComposing] = useState(false)
+  const [reviewing, setReviewing] = useState<number | null>(null)
 
   const load = useCallback(
     async (page: number) => {
@@ -297,6 +299,9 @@ export function PullRequestTab({ repoId, branches }: { repoId: string; branches:
     setPulls(null)
     void load(1)
   }, [load])
+
+  if (reviewing !== null)
+    return <PrReviewPanel repoId={repoId} number={reviewing} onBack={() => setReviewing(null)} />
 
   return (
     <div className="space-y-4">
@@ -335,11 +340,12 @@ export function PullRequestTab({ repoId, branches }: { repoId: string; branches:
       {pulls && pulls.length > 0 && (
         <ul aria-label="Pull request" className="divide-y divide-slate-800 border border-slate-800">
           {pulls.map((p) => (
-            <li key={p.number}>
+            <li key={p.number} className="flex items-center hover:bg-slate-800/60">
               <button
                 type="button"
-                onClick={() => void window.desktop.git.github.open(p.url)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-800/60"
+                aria-label={`Rivedi #${p.number}`}
+                onClick={() => setReviewing(p.number)}
+                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left"
               >
                 <span className={`border px-1.5 py-px text-[11px] ${STATE_TONE[p.state]}`}>
                   {p.draft && p.state === 'open' ? 'Bozza' : STATE_LABEL[p.state]}
@@ -350,7 +356,15 @@ export function PullRequestTab({ repoId, branches }: { repoId: string; branches:
                     #{p.number} · {p.author} · {p.head} → {p.base}
                   </span>
                 </span>
-                <ExternalLink size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="Apri su GitHub"
+                aria-label={`Apri #${p.number} su GitHub`}
+                onClick={() => void window.desktop.git.github.open(p.url)}
+                className="shrink-0 px-3 py-2 text-slate-500 hover:text-slate-200"
+              >
+                <ExternalLink size={14} aria-hidden="true" />
               </button>
             </li>
           ))}

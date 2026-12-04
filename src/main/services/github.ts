@@ -21,6 +21,15 @@ import {
   type ReleaseNotesRequest,
   type ReleaseUpdateInput,
 } from '@shared/github'
+import {
+  mapPrDetail,
+  mapPrFile,
+  mapReviewComment,
+  type PrReviewComment,
+  type PrReviewDetail,
+  type ReviewSubmitInput,
+  reviewRequestBody,
+} from '@shared/pr-review'
 import { explainNetworkError } from './http'
 
 /** Client REST minimale di GitHub.com. Il token non compare mai in messaggi d'errore né nei log. */
@@ -255,6 +264,63 @@ export async function setIssueState(
 
 export async function addComment(c: GhContext, number: number, body: string): Promise<GithubComment> {
   return mapComment((await call(c.token, 'POST', `${repoPath(c)}/issues/${number}/comments`, { body })).data)
+}
+
+// ───────── Review di una pull request ─────────
+
+const REVIEW_PAGES = 5
+
+/** Tutte le pagine (100 per pagina, al massimo `REVIEW_PAGES`) di un elenco di GitHub. */
+async function allPages(c: GhContext, apiPath: string): Promise<unknown[]> {
+  const out: unknown[] = []
+  for (let page = 1; page <= REVIEW_PAGES; page++) {
+    const { data } = await call(
+      c.token,
+      'GET',
+      `${apiPath}${apiPath.includes('?') ? '&' : '?'}per_page=100&page=${page}`,
+    )
+    const items = list(data)
+    out.push(...items)
+    if (items.length < 100) break
+  }
+  return out
+}
+
+/** Dettaglio della PR con i file (e i loro diff) e i commenti sulle righe. */
+export async function getPullReview(c: GhContext, number: number): Promise<PrReviewDetail> {
+  const base = `${repoPath(c)}/pulls/${number}`
+  const [pull, files, comments] = await Promise.all([
+    call(c.token, 'GET', base),
+    allPages(c, `${base}/files`),
+    allPages(c, `${base}/comments`),
+  ])
+  return mapPrDetail(pull.data, files.map(mapPrFile), comments.map(mapReviewComment))
+}
+
+/** Invia la review: commenti in sospeso + esito (commenta, approva, richiedi modifiche) in un'unica richiesta. */
+export async function submitPullReview(
+  c: GhContext,
+  input: ReviewSubmitInput,
+  headSha: string,
+): Promise<void> {
+  await call(
+    c.token,
+    'POST',
+    `${repoPath(c)}/pulls/${input.number}/reviews`,
+    reviewRequestBody(input, headSha),
+  )
+}
+
+export async function replyToReviewComment(
+  c: GhContext,
+  number: number,
+  commentId: number,
+  body: string,
+): Promise<PrReviewComment> {
+  return mapReviewComment(
+    (await call(c.token, 'POST', `${repoPath(c)}/pulls/${number}/comments/${commentId}/replies`, { body }))
+      .data,
+  )
 }
 
 // ───────── Release ─────────

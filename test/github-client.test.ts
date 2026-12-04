@@ -219,3 +219,79 @@ describe('token cifrato', () => {
     expect(calls[3]?.body).toEqual({ tag_name: 'v1.1.0', previous_tag_name: 'v1.0.0' })
   })
 })
+
+describe('review di una pull request', () => {
+  it('legge dettaglio, file e commenti; invia la review e risponde a una conversazione', async () => {
+    calls.length = 0
+    queue = [
+      {
+        body: {
+          number: 9,
+          title: 'T',
+          state: 'open',
+          head: { ref: 'f', sha: 'a'.repeat(40) },
+          base: { ref: 'main' },
+          user: { login: 'm' },
+        },
+      },
+      {
+        body: [
+          { filename: 'a.ts', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1 @@\n-a\n+b' },
+        ],
+      },
+      {
+        body: [
+          {
+            id: 5,
+            user: { login: 'x' },
+            body: 'dubbio',
+            path: 'a.ts',
+            line: 1,
+            side: 'RIGHT',
+            created_at: '2026-12-01',
+          },
+        ],
+      },
+    ]
+    const d = await gh.getPullReview(ctx, 9)
+    expect(d).toMatchObject({ number: 9, headSha: 'a'.repeat(40), head: 'f' })
+    expect(d.files[0]).toMatchObject({ path: 'a.ts', status: 'modified' })
+    expect(d.comments[0]).toMatchObject({ id: 5, line: 1, author: 'x' })
+    expect(calls.map((c) => c.url).sort()).toEqual([
+      'https://api.github.com/repos/o/r/pulls/9',
+      'https://api.github.com/repos/o/r/pulls/9/comments?per_page=100&page=1',
+      'https://api.github.com/repos/o/r/pulls/9/files?per_page=100&page=1',
+    ])
+    calls.length = 0
+    queue = [{ body: {} }]
+    await gh.submitPullReview(
+      ctx,
+      {
+        number: 9,
+        event: 'REQUEST_CHANGES',
+        body: 'Rivedi',
+        comments: [{ path: 'a.ts', line: 1, side: 'RIGHT', body: 'nome?' }],
+      },
+      'a'.repeat(40),
+    )
+    expect(calls[0]).toMatchObject({
+      url: 'https://api.github.com/repos/o/r/pulls/9/reviews',
+      method: 'POST',
+    })
+    expect(calls[0]?.body).toEqual({
+      commit_id: 'a'.repeat(40),
+      event: 'REQUEST_CHANGES',
+      body: 'Rivedi',
+      comments: [{ path: 'a.ts', line: 1, side: 'RIGHT', body: 'nome?' }],
+    })
+    queue = [
+      { body: { id: 6, user: { login: 'm' }, body: 'fatto', in_reply_to_id: 5, path: 'a.ts', line: 1 } },
+    ]
+    const r = await gh.replyToReviewComment(ctx, 9, 5, 'fatto')
+    expect(r).toMatchObject({ id: 6, inReplyTo: 5 })
+    expect(calls[1]).toMatchObject({
+      url: 'https://api.github.com/repos/o/r/pulls/9/comments/5/replies',
+      method: 'POST',
+    })
+  })
+})

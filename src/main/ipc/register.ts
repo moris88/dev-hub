@@ -302,6 +302,15 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghOpen, (_e, url: unknown) => ghub.githubOpen(url))
   ipcMain.handle(IPC.git.ghRepoInfo, (_e, id: string) => ghub.githubRepoInfo(gid(id)))
   ipcMain.handle(IPC.git.ghMeta, (_e, id: string) => ghub.githubMeta(gid(id)))
+  ipcMain.handle(IPC.git.ghPullReview, (_e, id: string, number: unknown) =>
+    ghub.githubPullReview(gid(id), number),
+  )
+  ipcMain.handle(IPC.git.ghPullReviewSubmit, (_e, id: string, input: unknown, headSha: unknown) =>
+    ghub.githubPullReviewSubmit(gid(id), input, headSha),
+  )
+  ipcMain.handle(IPC.git.ghPullReply, (_e, id: string, number: unknown, commentId: unknown, body: unknown) =>
+    ghub.githubPullReply(gid(id), number, commentId, body),
+  )
   ipcMain.handle(IPC.git.ghPulls, (_e, id: string, state: unknown, page: unknown) =>
     ghub.githubPulls(gid(id), state, page),
   )

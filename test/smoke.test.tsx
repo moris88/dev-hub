@@ -2931,6 +2931,51 @@ describe('sezione Git', () => {
           milestones: [{ number: 2, title: 'v1.0' }],
         }),
         pulls: {
+          review: async (_id: string, n: number) => {
+            calls.push(`pr-review:${n}`)
+            return {
+              number: n,
+              title: 'Sistema il form',
+              state: 'open',
+              draft: false,
+              author: 'ann',
+              head: 'fix/form',
+              base: 'main',
+              headSha: 'a'.repeat(40),
+              body: '',
+              url: 'https://github.com/o/r/pull/4',
+              files: [
+                {
+                  path: 'src/form.ts',
+                  previousPath: '',
+                  status: 'modified',
+                  additions: 1,
+                  deletions: 1,
+                  patch: '@@ -1,2 +1,2 @@\n uno\n-due\n+DUE',
+                },
+              ],
+              comments: [
+                {
+                  id: 5,
+                  author: 'bob',
+                  body: 'Perché maiuscolo?',
+                  createdAt: '2026-12-01T10:00:00Z',
+                  path: 'src/form.ts',
+                  line: 2,
+                  side: 'RIGHT',
+                  inReplyTo: null,
+                },
+              ],
+            }
+          },
+          submitReview: async (
+            _id: string,
+            input: { event: string; body: string; comments: unknown[] },
+            sha: string,
+          ) =>
+            void calls.push(`pr-submit:${input.event}:${input.body}:${input.comments.length}:${sha.length}`),
+          reply: async (_id: string, n: number, c: number, body: string) =>
+            void calls.push(`pr-reply:${n}:${c}:${body}`),
           list: async (_id: string, state: string) => ({
             items: [
               {
@@ -3962,7 +4007,7 @@ describe('sezione Git', () => {
     await tick()
     const list = screen.getByRole('list', { name: 'Pull request' })
     expect(within(list).getByText('Sistema il form')).toBeTruthy()
-    await click(within(list).getByText('Sistema il form'))
+    await click(within(list).getByRole('button', { name: 'Apri #4 su GitHub' }))
     expect(calls).toContain('gh-open:https://github.com/o/r/pull/4')
     await click(screen.getByRole('button', { name: /Nuova pull request/ }))
     await click(screen.getByRole('button', { name: /Prepara con l’AI/ }))
@@ -3984,6 +4029,36 @@ describe('sezione Git', () => {
     const done = screen.getByRole('region', { name: 'Pull request creata' })
     await click(within(done).getByRole('button', { name: /Apri su GitHub/ }))
     expect(calls).toContain('gh-open:https://github.com/o/r/pull/9')
+  })
+
+  it('pull request: review nell’app con commento sulla riga, risposta e invio', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Pull request' }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Rivedi #4' }))
+    await tick()
+    expect(calls).toContain('pr-review:4')
+    expect(screen.getByText('Perché maiuscolo?')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Commenta la riga 2' }))
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Nuovo commento'), {
+          target: { value: 'Meglio minuscolo' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Aggiungi alla review' }))
+    expect(screen.getByText('in sospeso')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Rispondi alla conversazione' }))
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Risposta'), { target: { value: 'Giusto' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Rispondi' }))
+    await tick()
+    expect(calls).toContain('pr-reply:4:5:Giusto')
+    await click(screen.getByLabelText('Richiedi modifiche'))
+    await click(screen.getByRole('button', { name: 'Invia la review' }))
+    await tick()
+    expect(calls).toContain(`pr-submit:REQUEST_CHANGES::1:40`)
   })
 
   it('issue: filtri, dettaglio, commento, chiusura e creazione da testo libero con l’AI', async () => {
