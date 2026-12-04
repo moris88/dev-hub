@@ -1,0 +1,43 @@
+import { spawn } from 'node:child_process'
+import { repoFolder } from './git'
+
+/** Avvia un programma staccato e aspetta di sapere se è partito (un `ENOENT` arriva in modo asincrono). */
+function launch(command: string, args: string[], cwd: string, shell = false): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, detached: true, stdio: 'ignore', shell, windowsHide: false })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
+
+/** Apre un terminale nella cartella della repo: Windows Terminal se c'è, altrimenti la console di sistema. */
+export async function openTerminal(id: string): Promise<void> {
+  const cwd = await repoFolder(id)
+  if (process.platform === 'win32') {
+    try {
+      await launch('wt.exe', ['-d', '.'], cwd)
+    } catch {
+      await launch('cmd.exe', ['/c', 'start', 'cmd.exe'], cwd)
+    }
+  } else if (process.platform === 'darwin') {
+    await launch('open', ['-a', 'Terminal', '.'], cwd)
+  } else {
+    await launch('x-terminal-emulator', [], cwd).catch(() => {
+      throw new Error('Non trovo un terminale da aprire.')
+    })
+  }
+}
+
+/** Apre la cartella della repo in VS Code (serve il comando `code` nel PATH). */
+export async function openVscode(id: string): Promise<void> {
+  const cwd = await repoFolder(id)
+  // su Windows `code` è uno script .cmd: serve la shell; argomenti fissi, il percorso resta nel cwd
+  await launch('code', ['.'], cwd, process.platform === 'win32').catch(() => {
+    throw new Error(
+      'Non riesco ad avviare VS Code: serve il comando «code» nel PATH (in VS Code: «Shell Command: Install code command in PATH»).',
+    )
+  })
+}

@@ -111,6 +111,8 @@ const api: DesktopApi = {
       remove: (id) => invoke(IPC.git.reposRemove, id),
       open: (id) => invoke(IPC.git.reposOpen, id),
       reveal: (id) => invoke(IPC.git.reposReveal, id),
+      openTerminal: (id) => invoke(IPC.git.reposTerminal, id),
+      openVscode: (id) => invoke(IPC.git.reposVscode, id),
     },
     status: (id) => invoke(IPC.git.status, id),
     log: (id, query) => invoke(IPC.git.log, id, query),

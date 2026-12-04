@@ -1,13 +1,19 @@
-import type { GitInfo, GitRepo, GitStatus } from '@shared/git'
+import { filterRepos, type GitInfo, type GitRepo, type GitStatus, tagCounts } from '@shared/git'
+import type { GithubRemote } from '@shared/github'
 import { useAtomValue } from 'jotai'
 import {
+  Code2,
   Download,
+  ExternalLink,
   FolderOpen,
   GitBranch,
   Link2,
+  Pencil,
   Plus,
   RefreshCw,
+  Search,
   ShieldOff,
+  SquareTerminal,
   Terminal,
   Trash2,
 } from 'lucide-react'
@@ -17,7 +23,9 @@ import {
   Badge,
   btnPrimary,
   btnSecondary,
+  chip,
   Empty,
+  field,
   iconBtn,
   iconBtnDanger,
   PageHeader,
@@ -34,6 +42,7 @@ import { HooksModal } from './HooksModal'
 import { IssuesTab } from './IssuesTab'
 import { PullRequestTab } from './PullRequestTab'
 import { RebaseTab } from './RebaseTab'
+import { RepoDetailsModal } from './RepoDetailsModal'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncBar } from './SyncBar'
@@ -61,6 +70,10 @@ export function GitView() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
+  const [detailsFor, setDetailsFor] = useState<GitRepo | null>(null)
+  const [query, setQuery] = useState('')
+  const [tagFilter, setTagFilter] = useState<string | null>(null)
+  const [remote, setRemote] = useState<GithubRemote | null>(null)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(readLast)
@@ -182,6 +195,20 @@ export function GitView() {
       }
     })
 
+  // il remote GitHub della repo attiva decide se «Apri GitHub» è attivo
+  useEffect(() => {
+    setRemote(null)
+    if (!activeId) return
+    let live = true
+    window.desktop.git.github
+      .state(activeId)
+      .then((s) => live && setRemote(s.remote))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [activeId])
+
   const toggleBlock = (repo: GitRepo) =>
     run(async () => {
       await window.desktop.git.repos.update({ ...repo, aiBlocked: !repo.aiBlocked })
@@ -199,6 +226,8 @@ export function GitView() {
     )
 
   const changes = status?.files.length ?? 0
+  const tags = tagCounts(repos ?? [])
+  const shown = filterRepos(repos ?? [], query, tagFilter)
   const hookCount = active
     ? Object.values(active.hooks).reduce((n, list) => n + list.filter((h) => h.enabled).length, 0)
     : 0
@@ -206,6 +235,24 @@ export function GitView() {
   return (
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
       <PageHeader title="Git" text="Le tue repo locali: stato e cronologia dei commit.">
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={!remote}
+          title={
+            remote
+              ? `Apri ${remote.owner}/${remote.repo} su GitHub`
+              : 'La repo non ha un remote su GitHub.com'
+          }
+          onClick={() =>
+            remote &&
+            void run(() =>
+              window.desktop.git.github.open(`https://github.com/${remote.owner}/${remote.repo}`),
+            )
+          }
+        >
+          <ExternalLink size={15} /> Apri GitHub
+        </button>
         <button type="button" className={btnSecondary} onClick={() => setCloneOpen(true)}>
           <Download size={15} /> Clona
         </button>
@@ -216,7 +263,46 @@ export function GitView() {
       <div className="mt-4 grid min-h-0 flex-1 gap-5 md:grid-cols-[16rem_1fr]">
         <nav aria-label="Repo salvate" className="min-h-0 space-y-1 overflow-y-auto">
           {repos?.length === 0 && <Empty>Aggiungi la prima repo con «Aggiungi repo» o «Clona».</Empty>}
-          {repos?.map((repo) => (
+          {(repos?.length ?? 0) > 0 && (
+            <div className="space-y-2 pb-1">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2 text-slate-500"
+                />
+                <input
+                  type="search"
+                  aria-label="Cerca repository"
+                  placeholder="Cerca per nome, percorso, tag…"
+                  className={`${field} pl-7`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              {tags.length > 0 && (
+                <ul aria-label="Filtra per tag" className="flex flex-wrap gap-1">
+                  {tags.map(({ tag, count }) => (
+                    <li key={tag}>
+                      <button
+                        type="button"
+                        aria-pressed={tagFilter?.toLowerCase() === tag.toLowerCase()}
+                        className={chip(tagFilter?.toLowerCase() === tag.toLowerCase(), true)}
+                        onClick={() =>
+                          setTagFilter(tagFilter?.toLowerCase() === tag.toLowerCase() ? null : tag)
+                        }
+                      >
+                        {tag} <span className="text-slate-500">{count}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {(repos?.length ?? 0) > 0 && shown.length === 0 && (
+            <Empty>Nessuna repo corrisponde ai filtri.</Empty>
+          )}
+          {shown.map((repo) => (
             <div
               key={repo.id}
               className={`group flex items-center gap-1 border ${repo.id === activeId ? 'border-emerald-400/60 bg-slate-800' : 'border-slate-800 hover:bg-slate-800/50'}`}
@@ -238,6 +324,25 @@ export function GitView() {
                 <span className="block truncate text-slate-500 text-xs" title={repo.path}>
                   {repo.path}
                 </span>
+                {repo.description && (
+                  <span className="mt-0.5 line-clamp-2 text-slate-400 text-xs">{repo.description}</span>
+                )}
+                {repo.tags.length > 0 && (
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {repo.tags.map((t) => (
+                      <Badge key={t}>{t}</Badge>
+                    ))}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className={iconBtn}
+                title="Descrizione e tag"
+                aria-label={`Descrizione e tag di ${repo.name}`}
+                onClick={() => setDetailsFor(repo)}
+              >
+                <Pencil size={14} />
               </button>
               <button
                 type="button"
@@ -299,6 +404,24 @@ export function GitView() {
                   <button
                     type="button"
                     className={iconBtn}
+                    title="Apri un terminale nella cartella"
+                    aria-label="Apri il terminale"
+                    onClick={() => void run(() => window.desktop.git.repos.openTerminal(active.id))}
+                  >
+                    <SquareTerminal size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title="Apri la cartella in VS Code"
+                    aria-label="Apri in VS Code"
+                    onClick={() => void run(() => window.desktop.git.repos.openVscode(active.id))}
+                  >
+                    <Code2 size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className={iconBtn}
                     title="Aggiorna"
                     aria-label="Aggiorna"
                     disabled={loading}
@@ -328,7 +451,12 @@ export function GitView() {
                     value={tab}
                     onChange={setTab}
                     tabs={[
-                      { id: 'changes', label: 'Modifiche', badge: changes || undefined },
+                      {
+                        id: 'changes',
+                        label: 'Modifiche',
+                        badge: changes || undefined,
+                        badgeLabel: `${changes} ${changes === 1 ? 'file modificato' : 'file modificati'}`,
+                      },
                       { id: 'history', label: 'Cronologia' },
                       { id: 'branches', label: 'Rami' },
                       { id: 'stash', label: 'Stash' },
@@ -393,6 +521,20 @@ export function GitView() {
             await loadRepos()
             select(repo.id)
             await window.desktop.git.repos.open(repo.id)
+          }}
+        />
+      )}
+      {detailsFor && (
+        <RepoDetailsModal
+          repo={detailsFor}
+          known={tags.map((t) => t.tag)}
+          onClose={() => setDetailsFor(null)}
+          onSave={async (description, newTags) => {
+            await run(async () => {
+              await window.desktop.git.repos.update({ ...detailsFor, description, tags: newTags })
+              await loadRepos()
+              setDetailsFor(null)
+            })
           }}
         />
       )}

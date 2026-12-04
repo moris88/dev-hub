@@ -39,6 +39,10 @@ export interface GitRepo {
   /** Radice della repo, assoluta. */
   path: string
   lastOpenedAt: string | null
+  /** Descrizione libera, per ritrovare la repo nell'elenco. */
+  description: string
+  /** Etichette per raggruppare e filtrare le repo. */
+  tags: string[]
   /** Se vero, nessun dato di questa repo viene mai inviato all'AI (progetti dei clienti). */
   aiBlocked: boolean
   /** Note per l'AI quando scrive i messaggi di commit (lingua, ambiti ammessi, ticket…). */
@@ -57,6 +61,49 @@ export interface GitRepo {
 export const MAX_REPO_NAME = 100
 export const MAX_COMMIT_INSTRUCTIONS = 2000
 export const MAX_AI_EXCLUDES = 50
+export const MAX_DESCRIPTION = 300
+export const MAX_TAGS = 10
+export const MAX_TAG_LENGTH = 30
+
+/** Tag puliti: senza `#` iniziali né spazi doppi, senza doppioni (maiuscole ignorate), limitati in numero e lunghezza. */
+export function normalizeTags(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,\n]/) : []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of list) {
+    if (typeof item !== 'string') continue
+    const tag = item.trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH).trim()
+    const key = tag.toLowerCase()
+    if (!tag || seen.has(key)) continue
+    seen.add(key)
+    out.push(tag)
+    if (out.length === MAX_TAGS) break
+  }
+  return out
+}
+
+/** Tutti i tag usati nell'elenco, in ordine alfabetico, con quante repo li usano. */
+export function tagCounts(repos: GitRepo[]): { tag: string; count: number }[] {
+  const map = new Map<string, { tag: string; count: number }>()
+  for (const r of repos)
+    for (const tag of r.tags) {
+      const entry = map.get(tag.toLowerCase())
+      if (entry) entry.count++
+      else map.set(tag.toLowerCase(), { tag, count: 1 })
+    }
+  return [...map.values()].sort((a, b) => a.tag.localeCompare(b.tag, 'it'))
+}
+
+/** Filtra per testo (nome, percorso, descrizione, tag: tutte le parole devono comparire) e per tag. */
+export function filterRepos(repos: GitRepo[], query: string, tag: string | null): GitRepo[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const wanted = tag?.toLowerCase() ?? null
+  return repos.filter((r) => {
+    if (wanted && !r.tags.some((t) => t.toLowerCase() === wanted)) return false
+    const hay = `${r.name} ${r.path} ${r.description} ${r.tags.join(' ')}`.toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}
 
 /** Elenco di glob ripulito: niente vuoti né doppioni, lunghezze limitate. */
 export function normalizeGlobs(raw: unknown): string[] {
@@ -198,6 +245,8 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     name: (text(raw.name, '').trim() || baseName(path) || 'Repo').slice(0, MAX_REPO_NAME),
     path,
     lastOpenedAt: typeof raw.lastOpenedAt === 'string' ? raw.lastOpenedAt : null,
+    description: text(raw.description, '').trim().slice(0, MAX_DESCRIPTION),
+    tags: normalizeTags(raw.tags),
     aiBlocked: raw.aiBlocked === true,
     commitInstructions: text(raw.commitInstructions, '').trim().slice(0, MAX_COMMIT_INSTRUCTIONS),
     aiExclude: normalizeGlobs(raw.aiExclude),
@@ -216,6 +265,8 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     name,
     path,
     lastOpenedAt: null,
+    description: '',
+    tags: [],
     aiBlocked: false,
     commitInstructions: '',
     aiExclude: [],

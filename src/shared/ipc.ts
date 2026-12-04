@@ -150,6 +150,8 @@ export const IPC = {
     reposRemove: 'git:repos-remove',
     reposOpen: 'git:repos-open',
     reposReveal: 'git:repos-reveal',
+    reposTerminal: 'git:repos-terminal',
+    reposVscode: 'git:repos-vscode',
     status: 'git:status',
     log: 'git:log',
     show: 'git:show',
@@ -523,6 +525,10 @@ export interface DesktopApi {
       open(id: string): Promise<GitRepo>
       /** Apre la cartella nell'Esplora risorse. */
       reveal(id: string): Promise<void>
+      /** Apre un terminale nella cartella della repo. */
+      openTerminal(id: string): Promise<void>
+      /** Apre la cartella della repo in VS Code. */
+      openVscode(id: string): Promise<void>
     }
     status(id: string): Promise<GitStatus>
     log(id: string, query: LogQuery): Promise<GitLogPage>
