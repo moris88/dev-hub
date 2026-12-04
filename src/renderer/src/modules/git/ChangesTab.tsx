@@ -244,6 +244,8 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
   const [aiBusy, setAiBusy] = useState(false)
   const [pending, setPending] = useState<CommitAiPreview | null>(null)
   const [suggestion, setSuggestion] = useState<CommitSuggestion | null>(null)
+  // Gruppo proposto dall'AI messo in stage con «Prepara il commit»: dopo il commit si toglie solo lui.
+  const [prepared, setPrepared] = useState<CommitSplit | null>(null)
   const seenKey = `devhub.git.ai-ok.${repo.id}`
 
   const requestSuggestion = async (excludePaths: string[]) => {
@@ -252,6 +254,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       const result = await window.desktop.git.commitAi.suggest(repo.id, excludePaths)
       onMessage(result.message)
       setSuggestion(result)
+      setPrepared(null)
       setFailure(null)
       try {
         localStorage.setItem(seenKey, '1')
@@ -293,6 +296,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       await window.desktop.git.unstage(repo.id, null)
       await window.desktop.git.stage(repo.id, group.files)
       onMessage(group.message)
+      setPrepared(group)
       onDone()
     } catch (e) {
       toast('error', cleanError(e))
@@ -357,7 +361,9 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         toast('success', `Commit ${outcome.hash.slice(0, 7)} creato: ${outcome.subject}`)
         setLastHooks(outcome.hooks)
         onMessage('')
-        setSuggestion(null)
+        const rest = prepared ? (suggestion?.split ?? []).filter((g) => g !== prepared) : []
+        setSuggestion(suggestion && rest.length ? { ...suggestion, split: rest } : null)
+        setPrepared(null)
         setSkip(false)
       } else setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
       onDone()
