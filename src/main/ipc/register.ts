@@ -70,6 +70,7 @@ import { gitInfo } from '../services/git'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitOpen from '../services/git-open'
+import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
@@ -196,6 +197,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
   ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
+  ipcMain.handle(IPC.git.reposReadme, (_e, id: string) => gitReadme.readReadme(String(id ?? '')))
   ipcMain.handle(IPC.git.reposReveal, async (_event, id: string) => {
     const error = await shell.openPath(await git.repoFolder(String(id ?? '')))
     if (error) throw new Error(error)

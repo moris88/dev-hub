@@ -2354,6 +2354,7 @@ describe('sezione Git', () => {
       ghToken?: boolean
       ghRemote?: boolean
       rebaseState?: Record<string, unknown>
+      readme?: Record<string, unknown> | null
     } = {},
   ) {
     calls.length = 0
@@ -2392,6 +2393,17 @@ describe('sezione Git', () => {
         },
         open: async (id: string) => repos.find((r) => r.id === id),
         reveal: async () => undefined,
+        readme: async (id: string) => (
+          calls.push(`readme:${id}`),
+          options.readme === undefined
+            ? {
+                name: 'README.md',
+                content: '# Dev Hub\n\nApp desktop **personale**.\n\n![logo](x.png)',
+                truncated: false,
+                markdown: true,
+              }
+            : options.readme
+        ),
         openTerminal: async (id: string) => void calls.push(`terminal:${id}`),
         openVscode: async (id: string) => void calls.push(`vscode:${id}`),
       },
@@ -3212,6 +3224,26 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('release-step:push:v1.1.0:cl:false')
     expect(screen.getAllByText('fatto')).toHaveLength(3)
+  })
+
+  it('README: si apre in un popup in sola lettura e rende il Markdown', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: /README/ }))
+    await tick()
+    expect(calls).toContain('readme:r1')
+    const dlg = screen.getByRole('dialog')
+    expect(within(dlg).getByRole('heading', { name: 'Dev Hub' })).toBeTruthy()
+    expect(within(dlg).getByText('personale')).toBeTruthy()
+    expect(within(dlg).getByText('[logo]')).toBeTruthy()
+    await click(within(dlg).getAllByRole('button', { name: /Chiudi/ })[0] as HTMLElement)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('README: se la repo non ne ha uno lo dice', async () => {
+    await openGit({ readme: null })
+    await click(screen.getByRole('button', { name: /README/ }))
+    await tick()
+    expect(screen.getByText(/non ha un README/)).toBeTruthy()
   })
 
   it('rebase: carica i commit, si fa proporre un piano dall’AI e lo esegue dopo conferma', async () => {

@@ -27,6 +27,7 @@ import type {
   HookRun,
   HookStage,
   LogQuery,
+  RepoReadme,
 } from './git'
 import type {
   BranchCreateInput,
@@ -161,6 +162,7 @@ export const IPC = {
     reposRemove: 'git:repos-remove',
     reposOpen: 'git:repos-open',
     reposReveal: 'git:repos-reveal',
+    reposReadme: 'git:repos-readme',
     reposTerminal: 'git:repos-terminal',
     reposVscode: 'git:repos-vscode',
     status: 'git:status',
@@ -545,6 +547,8 @@ export interface DesktopApi {
       open(id: string): Promise<GitRepo>
       /** Apre la cartella nell'Esplora risorse. */
       reveal(id: string): Promise<void>
+      /** README della radice della repo, null se non c'è. */
+      readme(id: string): Promise<RepoReadme | null>
       /** Apre un terminale nella cartella della repo. */
       openTerminal(id: string): Promise<void>
       /** Apre la cartella della repo in VS Code. */

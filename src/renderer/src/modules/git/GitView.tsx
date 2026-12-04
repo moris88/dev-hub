@@ -2,6 +2,7 @@ import { filterRepos, type GitInfo, type GitRepo, type GitStatus, tagCounts } fr
 import type { GithubRemote } from '@shared/github'
 import { useAtomValue } from 'jotai'
 import {
+  BookOpen,
   Code2,
   Download,
   ExternalLink,
@@ -41,6 +42,7 @@ import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
 import { IssuesTab } from './IssuesTab'
 import { PullRequestTab } from './PullRequestTab'
+import { ReadmeModal } from './ReadmeModal'
 import { RebaseTab } from './RebaseTab'
 import { ReleaseTab } from './ReleaseTab'
 import { RepoDetailsModal } from './RepoDetailsModal'
@@ -71,6 +73,7 @@ export function GitView() {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
+  const [readmeOpen, setReadmeOpen] = useState(false)
   const [detailsFor, setDetailsFor] = useState<GitRepo | null>(null)
   const [query, setQuery] = useState('')
   const [tagFilter, setTagFilter] = useState<string | null>(null)
@@ -389,6 +392,9 @@ export function GitView() {
                   >
                     <ShieldOff size={14} /> {active.aiBlocked ? 'AI bloccata' : 'Blocca AI'}
                   </button>
+                  <button type="button" className={btnSecondary} onClick={() => setReadmeOpen(true)}>
+                    <BookOpen size={14} /> README
+                  </button>
                   <button type="button" className={btnSecondary} onClick={() => setHooksOpen(true)}>
                     <Terminal size={14} /> Hook
                     {hookCount > 0 && <Badge>{hookCount}</Badge>}
@@ -541,6 +547,9 @@ export function GitView() {
             })
           }}
         />
+      )}
+      {readmeOpen && active && (
+        <ReadmeModal repoId={active.id} repoName={active.name} onClose={() => setReadmeOpen(false)} />
       )}
       {hooksOpen && active && (
         <HooksModal repo={active} onClose={() => setHooksOpen(false)} onSaved={() => void loadRepos()} />
