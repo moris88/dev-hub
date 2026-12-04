@@ -13,6 +13,7 @@ import type {
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   ArrowRight,
+  Calculator,
   Download,
   FileText,
   ListChecks,
@@ -34,6 +35,7 @@ import {
   Empty,
   field,
   Label,
+  listItem,
   Markdown,
   Modal,
   PageHeader,
@@ -151,6 +153,7 @@ function ContextFiles({
 export function EstimatorView() {
   const work = useWork()
   const [selectedId, setSelectedId] = useState<string | 'new' | null>(null)
+  const [query, setQuery] = useState('')
   const [focusEstimate, setFocusEstimate] = useAtom(focusEstimateAtom)
   useEffect(() => {
     if (!focusEstimate) return
@@ -162,42 +165,62 @@ export function EstimatorView() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const current = estimates.find((e) => e.id === selectedId)
   const mode: 'new' | 'detail' = selectedId === 'new' || !current ? 'new' : 'detail'
+  const q = query.trim().toLowerCase()
+  const visible = q ? estimates.filter((e) => e.name.toLowerCase().includes(q)) : estimates
 
   return (
-    <div className="flex h-full min-h-0">
-      <aside className="flex w-72 shrink-0 flex-col border-slate-800 border-r bg-panel">
-        <div className="border-slate-800 border-b p-3">
-          <button type="button" className={`${btnPrimary} w-full`} onClick={() => setSelectedId('new')}>
-            <Plus size={16} /> Nuova stima
-          </button>
-        </div>
-        <ul className="min-h-0 flex-1 overflow-y-auto">
-          {estimates.length === 0 && <li className="p-4 text-slate-500 text-sm">Nessuna stima salvata.</li>}
-          {estimates.map((e) => (
-            <li key={e.id}>
+    <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
+      <PageHeader
+        title="Stime AI"
+        text="L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali."
+      >
+        <button type="button" className={btnPrimary} onClick={() => setSelectedId('new')}>
+          <Plus size={14} /> Nuova stima
+        </button>
+      </PageHeader>
+      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[16rem_1fr]">
+        <div className="flex min-h-0 flex-col gap-2">
+          <input
+            aria-label="Cerca nelle stime"
+            placeholder="Cerca nelle stime…"
+            className={field}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <nav aria-label="Elenco stime" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+            {estimates.length === 0 && <p className="text-slate-500 text-sm">Nessuna stima salvata.</p>}
+            {estimates.length > 0 && visible.length === 0 && (
+              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+            )}
+            {visible.map((e) => (
               <button
+                key={e.id}
                 type="button"
+                aria-current={mode === 'detail' && current?.id === e.id ? 'true' : undefined}
                 onClick={() => setSelectedId(e.id)}
-                className={`w-full border-slate-800 border-b px-4 py-3 text-left hover:bg-slate-900 ${mode === 'detail' && current?.id === e.id ? 'bg-slate-900' : ''}`}
+                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(mode === 'detail' && current?.id === e.id)}`}
               >
-                <p className="truncate font-medium text-sm">{e.name}</p>
-                <p className="mt-0.5 text-slate-500 text-xs">
-                  {e.result.totalHours} h · {new Date(e.createdAt).toLocaleDateString('it-IT')}
-                  {e.appliedSprintIds.length > 0 && ' · applicata'}
-                </p>
+                <Calculator size={14} className="shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate">{e.name}</span>
+                  <span className="block truncate text-slate-500 text-xs">
+                    {e.result.totalHours} h · {new Date(e.createdAt).toLocaleDateString('it-IT')}
+                    {e.appliedSprintIds.length > 0 && ' · applicata'}
+                  </span>
+                </span>
               </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
-        {mode === 'new' ? (
-          <NewEstimate onCreated={(id) => setSelectedId(id)} />
-        ) : (
-          current && (
-            <EstimateDetail key={current.id} estimate={current} onDeleted={() => setSelectedId(null)} />
-          )
-        )}
+            ))}
+          </nav>
+        </div>
+        <article className="min-h-0 min-w-0 overflow-y-auto border border-slate-800 p-5">
+          {mode === 'new' ? (
+            <NewEstimate onCreated={(id) => setSelectedId(id)} />
+          ) : (
+            current && (
+              <EstimateDetail key={current.id} estimate={current} onDeleted={() => setSelectedId(null)} />
+            )
+          )}
+        </article>
       </div>
     </div>
   )
@@ -282,10 +305,7 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
 
   return (
     <div className="max-w-3xl space-y-5">
-      <PageHeader
-        title="Nuova stima"
-        text="L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali."
-      />
+      <h2 className="font-semibold text-lg">Nuova stima</h2>
       {!hasKey && (
         <div className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm">
           Manca la chiave API Anthropic.{' '}

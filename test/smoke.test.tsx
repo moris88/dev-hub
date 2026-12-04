@@ -506,6 +506,53 @@ describe('stime: nuovi campi', () => {
   })
 })
 
+describe('stime: elenco allineato alle altre sezioni', () => {
+  it('ha intestazione con azione, ricerca e elenco filtrabile', async () => {
+    const est = (id: string, name: string, hours: number) => ({
+      id,
+      name,
+      projectId: null,
+      input: {},
+      result: { totalHours: hours, sprints: [], tasks: [] },
+      model: 'm',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      appliedSprintIds: id === 'e1' ? ['s1'] : [],
+      deletedAt: null,
+    })
+    snap = { ...snapshot, estimates: [est('e1', 'Widget ordini Zoho', 120), est('e2', 'Sito vetrina', 40)] }
+    ;(window as unknown as { desktop: unknown }).desktop = desktop()
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^stime/i })[0] as HTMLElement)
+    })
+    expect(screen.getByRole('heading', { name: 'Stime AI' })).toBeTruthy()
+    const list = screen.getByRole('navigation', { name: 'Elenco stime' })
+    expect(within(list).getByText('Widget ordini Zoho')).toBeTruthy()
+    expect(within(list).getByText(/120 h .* applicata/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Cerca nelle stime'), { target: { value: 'vetrina' } })
+    })
+    expect(within(list).queryByText('Widget ordini Zoho')).toBeNull()
+    expect(within(list).getByText('Sito vetrina')).toBeTruthy()
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Cerca nelle stime'), { target: { value: 'zzz' } })
+    })
+    expect(within(list).getByText('Nessun risultato.')).toBeTruthy()
+  })
+})
+
 describe('strumenti', () => {
   it('la sezione Strumenti formatta un JSON', async () => {
     snap = snapshot
