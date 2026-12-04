@@ -84,6 +84,7 @@ import type {
   GithubMeta,
   GithubPage,
   GithubPull,
+  GithubRelease,
   GithubRemote,
   GithubRepoInfo,
   GithubTokenStatus,
@@ -94,6 +95,8 @@ import type {
   PrPreview,
   PullCreateInput,
   PullCreateResult,
+  ReleaseInput,
+  ReleaseUpdateInput,
 } from './github'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
@@ -236,6 +239,12 @@ export const IPC = {
     ghIssueState: 'github:issue-state',
     ghIssueComment: 'github:issue-comment',
     ghIssueDraft: 'github:issue-draft',
+    ghReleases: 'github:releases',
+    ghReleaseCreate: 'github:release-create',
+    ghReleaseUpdate: 'github:release-update',
+    ghReleaseDelete: 'github:release-delete',
+    ghReleaseNotes: 'github:release-notes',
+    ghReleaseRewrite: 'github:release-rewrite',
     cherryPick: 'git:cherry-pick',
     revert: 'git:revert',
     fetch: 'git:fetch',
@@ -663,6 +672,20 @@ export interface DesktopApi {
         ): Promise<GithubIssue>
         comment(id: string, number: number, body: string): Promise<GithubComment>
         draft(id: string, text: string): Promise<IssueDraft>
+      }
+      releases: {
+        list(id: string, page: number): Promise<GithubPage<GithubRelease>>
+        create(id: string, input: ReleaseInput): Promise<GithubRelease>
+        update(id: string, input: ReleaseUpdateInput): Promise<GithubRelease>
+        /** Elimina la release su GitHub; il tag resta. */
+        remove(id: string, releaseId: number): Promise<void>
+        /** Note generate da GitHub tra due tag (previousTag vuoto = ultima release). */
+        generateNotes(
+          id: string,
+          input: { tag: string; previousTag: string; target: string },
+        ): Promise<{ name: string; body: string }>
+        /** Riscrive le note per chi usa il prodotto (all'AI va solo il testo delle note). */
+        rewrite(id: string, name: string, body: string): Promise<string>
       }
     }
     claude: {

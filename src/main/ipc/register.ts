@@ -328,6 +328,22 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.claudePlan, (_e, id: string, input: unknown) =>
     claude.claudePlanStep(gid(id), input),
   )
+  ipcMain.handle(IPC.git.ghReleases, (_e, id: string, page: unknown) => ghub.githubReleases(gid(id), page))
+  ipcMain.handle(IPC.git.ghReleaseCreate, (_e, id: string, input: unknown) =>
+    ghub.githubReleaseCreate(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.ghReleaseUpdate, (_e, id: string, input: unknown) =>
+    ghub.githubReleaseUpdate(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.ghReleaseDelete, (_e, id: string, releaseId: unknown) =>
+    ghub.githubReleaseDelete(gid(id), releaseId),
+  )
+  ipcMain.handle(IPC.git.ghReleaseNotes, (_e, id: string, input: unknown) =>
+    ghub.githubReleaseNotes(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.ghReleaseRewrite, (_e, id: string, name: unknown, body: unknown) =>
+    ghub.githubReleaseRewrite(gid(id), name, body),
+  )
   ipcMain.handle(IPC.git.tagList, (_e, id: string, remote: unknown) => release.tagList(gid(id), remote))
   ipcMain.handle(IPC.git.tagCreate, (_e, id: string, input: unknown) => release.tagCreate(gid(id), input))
   ipcMain.handle(IPC.git.tagDelete, (_e, id: string, name: unknown, remote: unknown) =>

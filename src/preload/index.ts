@@ -179,6 +179,14 @@ const api: DesktopApi = {
         comment: (id, number, body) => invoke(IPC.git.ghIssueComment, id, number, body),
         draft: (id, text) => invoke(IPC.git.ghIssueDraft, id, text),
       },
+      releases: {
+        list: (id, page) => invoke(IPC.git.ghReleases, id, page),
+        create: (id, input) => invoke(IPC.git.ghReleaseCreate, id, input),
+        update: (id, input) => invoke(IPC.git.ghReleaseUpdate, id, input),
+        remove: (id, releaseId) => invoke(IPC.git.ghReleaseDelete, id, releaseId),
+        generateNotes: (id, input) => invoke(IPC.git.ghReleaseNotes, id, input),
+        rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
+      },
     },
     claude: {
       list: (id) => invoke(IPC.git.claudeList, id),

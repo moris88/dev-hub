@@ -5,11 +5,13 @@ import { prepareDiff, toSummary } from '@shared/git-diff'
 import {
   buildIssuePrompt,
   buildPrPrompt,
+  buildReleaseRewritePrompt,
   type GithubComment,
   type GithubIssue,
   type GithubMeta,
   type GithubPage,
   type GithubPull,
+  type GithubRelease,
   type GithubRemote,
   type GithubRepoInfo,
   type GithubTokenStatus,
@@ -26,9 +28,14 @@ import {
   parseIssueDraft,
   parseIssueFilter,
   parseIssueInput,
+  parseNotesRequest,
   parseNumber,
   parsePrDraft,
   parsePullInput,
+  parseReleaseInput,
+  parseReleaseRewrite,
+  parseReleaseUpdate,
+  RELEASE_REWRITE_SYSTEM,
   validateTokenShape,
 } from '@shared/github'
 import { shell } from 'electron'
@@ -61,6 +68,16 @@ const PR_TOOL = {
       ),
     },
     required: ['title', 'body', 'notes'],
+  },
+}
+
+const RELEASE_REWRITE_TOOL = {
+  name: 'submit_release_notes',
+  description: 'Consegna le note della release riscritte.',
+  input_schema: {
+    type: 'object' as const,
+    properties: { body: str('Note della release in Markdown') },
+    required: ['body'],
   },
 }
 
@@ -355,4 +372,50 @@ export async function githubIssueDraft(id: string, text: unknown): Promise<Issue
   const draft = parseIssueDraft(raw, labels)
   if (!draft.title) throw new Error('L’AI non ha proposto un titolo: riprova.')
   return draft
+}
+
+// ───────── Release ─────────
+
+export async function githubReleases(id: string, page: unknown): Promise<GithubPage<GithubRelease>> {
+  const p = typeof page === 'number' && Number.isInteger(page) && page >= 1 && page <= 100 ? page : 1
+  return api.listReleases((await context(id)).gh, p)
+}
+
+export async function githubReleaseCreate(id: string, raw: unknown): Promise<GithubRelease> {
+  return api.createRelease((await context(id)).gh, parseReleaseInput(raw))
+}
+
+export async function githubReleaseUpdate(id: string, raw: unknown): Promise<GithubRelease> {
+  return api.updateRelease((await context(id)).gh, parseReleaseUpdate(raw))
+}
+
+export async function githubReleaseDelete(id: string, releaseId: unknown): Promise<void> {
+  return api.deleteRelease((await context(id)).gh, parseNumber(releaseId))
+}
+
+export async function githubReleaseNotes(id: string, raw: unknown): Promise<{ name: string; body: string }> {
+  return api.generateReleaseNotes((await context(id)).gh, parseNotesRequest(raw))
+}
+
+/** Riscrive le note per chi usa il prodotto: all'AI va solo il testo delle note, mai codice o diff. */
+export async function githubReleaseRewrite(id: string, name: unknown, body: unknown): Promise<string> {
+  const text = typeof body === 'string' ? body.trim() : ''
+  if (!text) throw new Error('Scrivi o genera prima le note da riscrivere.')
+  const { repo } = await context(id)
+  if (repo.aiBlocked)
+    throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
+  const settings = await getStorage().readSettings()
+  const { input } = await callTool(
+    RELEASE_REWRITE_SYSTEM,
+    buildReleaseRewritePrompt({
+      language: settings.git.commitLanguage,
+      name: typeof name === 'string' ? name.slice(0, 200) : '',
+      body: text.slice(0, 20_000),
+    }),
+    RELEASE_REWRITE_TOOL,
+    3_000,
+  )
+  const out = parseReleaseRewrite(input)
+  if (!out) throw new Error('L’AI non ha restituito le note: riprova.')
+  return out
 }
