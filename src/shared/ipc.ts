@@ -350,6 +350,8 @@ export interface AppState {
   /** Cartella proposta al primo avvio (Documenti\DevHub). */
   suggestedDir: string
   version: string
+  /** Data (ISO) in cui è stata fatta la build; vuota se non disponibile. */
+  buildDate: string
 }
 
 export interface RefineEstimateInput {

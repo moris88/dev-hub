@@ -44,7 +44,23 @@ const CATEGORIES: { id: Category; label: string; icon: typeof Palette }[] = [
   { id: 'calendar', label: 'Calendario', icon: CalendarDays },
 ]
 
-export function SettingsView({ dataDir }: { dataDir: string | null }) {
+/** Data di build in italiano (es. «4 dicembre 2026»); vuota se manca o non è valida. */
+export function formatBuildDate(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+export function SettingsView({
+  dataDir,
+  version,
+  buildDate,
+}: {
+  dataDir: string | null
+  version?: string
+  buildDate?: string
+}) {
   const toast = useToast()
   const [settings, setSettings] = useAtom(settingsAtom)
   const [plannerData, setPlannerData] = useAtom(plannerDataAtom)
@@ -168,6 +184,15 @@ export function SettingsView({ dataDir }: { dataDir: string | null }) {
                     <FolderOpen size={15} /> Apri in Esplora file
                   </button>
                 </div>
+              </section>
+              <section className="space-y-3" aria-label="Informazioni">
+                <SectionTitle>Informazioni</SectionTitle>
+                <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
+                  <dt className="text-slate-500">Versione</dt>
+                  <dd className="text-slate-200">{version || '—'}</dd>
+                  <dt className="text-slate-500">Data di build</dt>
+                  <dd className="text-slate-200">{(buildDate && formatBuildDate(buildDate)) || '—'}</dd>
+                </dl>
               </section>
               <section className="space-y-3" aria-label="Aggiornamenti">
                 <SectionTitle>Aggiornamenti</SectionTitle>

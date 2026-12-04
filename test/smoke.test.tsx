@@ -37,7 +37,13 @@ function desktop() {
   return new Proxy(
     {
       app: {
-        getState: async () => ({ dataDir: 'C:/x', dataDirOk: true, suggestedDir: 'C:/y', version: '0' }),
+        getState: async () => ({
+          dataDir: 'C:/x',
+          dataDirOk: true,
+          suggestedDir: 'C:/y',
+          version: '0.1.0',
+          buildDate: '2026-12-04T10:00:00.000Z',
+        }),
       },
       data: {
         loadAll: async () => snap,
@@ -1094,6 +1100,16 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^impostazioni/i })[0] as HTMLElement)
     })
   }
+
+  it('Generale mostra versione e data di build', async () => {
+    await openSettings()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^generale/i }))
+    })
+    const info = screen.getByRole('region', { name: 'Informazioni' })
+    expect(within(info).getByText('0.1.0')).toBeTruthy()
+    expect(within(info).getByText('4 dicembre 2026')).toBeTruthy()
+  })
 
   it('mostra le categorie e cambia contenuto', async () => {
     await openSettings()

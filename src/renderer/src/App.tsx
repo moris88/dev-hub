@@ -140,12 +140,12 @@ export function App() {
 
   return (
     <DataSync>
-      <Shell dataDir={state.dataDir} />
+      <Shell dataDir={state.dataDir} version={state.version} buildDate={state.buildDate} />
     </DataSync>
   )
 }
 
-function Shell({ dataDir }: { dataDir: string }) {
+function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
   const [toasts, setToasts] = useAtom(toastsAtom)
@@ -273,7 +273,7 @@ function Shell({ dataDir }: { dataDir: string }) {
           ) : view === 'trash' ? (
             <TrashView />
           ) : (
-            <SettingsView dataDir={dataDir} />
+            <SettingsView dataDir={dataDir} version={version} buildDate={buildDate} />
           )}
         </div>
       </main>
