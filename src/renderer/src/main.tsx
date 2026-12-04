@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { startTheme } from './lib/theme'
+import { RegionOverlay } from './modules/capture/RegionOverlay'
 import { StickyWindow } from './modules/notes/StickyWindow'
 import { QuickCapture } from './modules/quick/QuickCapture'
 import { ColorPickerOverlay } from './modules/tools/ColorPickerOverlay'
@@ -13,15 +14,18 @@ const stickyId = params.get('mode') === 'sticky' ? params.get('id') : null
 
 const quick = params.get('mode') === 'quick'
 const picker = params.get('mode') === 'picker'
+const region = params.get('mode') === 'region'
 
 // Tema prima del primo rendering (niente lampo); la barra del titolo si aggiorna solo nella finestra principale.
-startTheme(!picker && !quick && !stickyId)
+startTheme(!picker && !region && !quick && !stickyId)
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <ErrorBoundary>
       {picker ? (
         <ColorPickerOverlay />
+      ) : region ? (
+        <RegionOverlay />
       ) : quick ? (
         <QuickCapture />
       ) : stickyId ? (

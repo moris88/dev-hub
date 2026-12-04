@@ -9,6 +9,7 @@ import type {
   ExtractResult,
   FolderEntry,
 } from './archive'
+import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
@@ -327,6 +328,7 @@ export const IPC = {
     detach: 'chat:detach',
   },
   colorPicker: { pick: 'colorpicker:pick', shot: 'colorpicker:shot', done: 'colorpicker:done' },
+  capture: { screens: 'capture:screens', take: 'capture:take', shot: 'capture:shot', done: 'capture:done' },
   sticky: {
     open: 'sticky:open',
     toggleCollapse: 'sticky:toggle-collapse',
@@ -866,6 +868,19 @@ export interface DesktopApi {
     shot(): Promise<string | null>
     /** Solo per la finestra overlay: comunica il colore scelto (null = annullato). */
     done(hex: string | null): Promise<void>
+  }
+  capture: {
+    /** Schermi collegati, per scegliere quale catturare. */
+    screens(): Promise<CaptureScreen[]>
+    /**
+     * Cattura (le finestre di Dev Hub si nascondono un attimo) e salva i PNG tra gli allegati di `ownerId`.
+     * Per «porzione» si sceglie il rettangolo sullo schermo sotto il puntatore; annullando la lista è vuota.
+     */
+    take(ownerId: string, mode: CaptureMode): Promise<Attachment[]>
+    /** Solo per la finestra di selezione: istantanea (URL dati) e dimensioni reali in pixel. */
+    shot(): Promise<{ url: string; width: number; height: number } | null>
+    /** Solo per la finestra di selezione: rettangolo scelto in pixel dell'immagine, o null (annullato). */
+    done(rect: CaptureRect | null): Promise<void>
   }
   sticky: {
     open(id: string): Promise<void>

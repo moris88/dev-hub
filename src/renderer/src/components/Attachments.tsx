@@ -1,6 +1,8 @@
-import { type Attachment, isImageAttachment, MAX_ATTACHMENT_BYTES } from '@shared/types'
+import { type Attachment, isImageAttachment } from '@shared/types'
 import { ChevronLeft, ChevronRight, ExternalLink, File as FileIcon, Paperclip, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { attachFiles } from '../lib/attach-files'
+import { CaptureMenu } from './CaptureMenu'
 import { btnSecondary } from './ui'
 
 const formatSize = (bytes: number): string =>
@@ -11,7 +13,7 @@ const formatSize = (bytes: number): string =>
       : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
 /** Carica l'immagine dal disco (tramite il main) e ne fa un URL temporaneo, liberato alla chiusura. */
-function useImageUrl(taskId: string, attachment: Attachment | undefined): string | null {
+export function useImageUrl(taskId: string, attachment: Attachment | undefined): string | null {
   const [url, setUrl] = useState<string | null>(null)
   const id = attachment?.id
   const mime = attachment?.mime
@@ -208,22 +210,8 @@ export function AttachmentsField({
 
   const addFiles = useCallback(
     async (files: File[]) => {
-      setError('')
-      const added: Attachment[] = []
-      for (const file of files) {
-        if (file.size > MAX_ATTACHMENT_BYTES) {
-          setError(`«${file.name}» supera il limite di ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.`)
-          continue
-        }
-        try {
-          const name = file.name || `incollato-${Date.now()}.${file.type.split('/')[1] ?? 'png'}`
-          added.push(
-            await window.desktop.attachments.addData(taskId, name, new Uint8Array(await file.arrayBuffer())),
-          )
-        } catch (e) {
-          setError(e instanceof Error ? e.message : 'Allegato non aggiunto.')
-        }
-      }
+      const { added, errors } = await attachFiles(taskId, files)
+      setError(errors.at(-1) ?? '')
       if (added.length) onAdd(added)
     },
     [taskId, onAdd],
@@ -277,14 +265,18 @@ export function AttachmentsField({
           {value.length > 0 && <span className="text-slate-500">({value.length})</span>}
         </h3>
         {!readOnly && (
-          <button type="button" className={btnSecondary} onClick={() => void pick()}>
-            <Paperclip size={14} /> Aggiungi file
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <CaptureMenu ownerId={taskId} buttonClass={btnSecondary} onAdd={onAdd} onError={setError} />
+            <button type="button" className={btnSecondary} onClick={() => void pick()}>
+              <Paperclip size={14} /> Aggiungi file
+            </button>
+          </div>
         )}
       </div>
       {value.length === 0 && (
         <p className="text-slate-500 text-xs">
-          Trascina qui i file, incolla uno screenshot (Ctrl+V) o usa «Aggiungi file». Massimo 50 MB per file.
+          Trascina qui i file, incolla uno screenshot (Ctrl+V), usa «Cattura schermo» o «Aggiungi file».
+          Massimo 50 MB per file.
         </p>
       )}
       {error && (
