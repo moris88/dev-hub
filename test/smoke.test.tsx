@@ -1228,6 +1228,34 @@ describe('impostazioni per categorie e tema', () => {
     expect(saved[1]).toEqual({ tray: { items: ['quick'] } })
   })
 
+  it('«+» della sidebar: crea un elemento al volo, avvia un timer, apre l’aggiunta rapida', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const ran: string[] = []
+    d.quick = { run: async (id: string) => void ran.push(id) }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
+    })
+    const menu = screen.getByRole('menu', { name: 'Aggiunta rapida' })
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole('menuitem', { name: 'Nuovo documento' }))
+    })
+    expect(screen.queryByRole('menu', { name: 'Aggiunta rapida' })).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Timer di 25 minuti' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: /Con testo, task o domanda/ }))
+    })
+    expect(ran).toEqual(['new-doc', 'timer-25', 'quick'])
+  })
+
   it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop

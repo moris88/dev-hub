@@ -31,6 +31,9 @@ export const TRAY_ITEMS: TrayItemDef[] = [
   ),
   { id: 'new-note', label: 'Nuova nota adesiva', group: 'Crea' },
   { id: 'new-doc', label: 'Nuovo documento', group: 'Crea' },
+  { id: 'new-code', label: 'Nuovo snippet di codice', group: 'Crea' },
+  { id: 'new-api', label: 'Nuova richiesta API', group: 'Crea' },
+  { id: 'new-email', label: 'Nuova bozza email', group: 'Crea' },
   { id: 'capture-region', label: 'Cattura una porzione dello schermo', group: 'Strumenti' },
   { id: 'capture-all', label: 'Cattura tutti gli schermi', group: 'Strumenti' },
   {

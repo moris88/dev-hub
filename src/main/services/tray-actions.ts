@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { newDoc, newNote } from '@shared/factories'
+import { newApiRequest, newDoc, newEmail, newNote, newSnippet } from '@shared/factories'
 import { IPC } from '@shared/ipc'
 import { startTimer } from '@shared/timers'
 import { TRAY_SECTIONS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
@@ -79,6 +79,20 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
       }).show()
   }
 
+  /** Crea un elemento vuoto, aggiorna le finestre e apre la sezione su di lui. */
+  const createEmpty = async (view: 'code' | 'api' | 'email') => {
+    if (!needsData()) return
+    const storage = getStorage()
+    const saved =
+      view === 'code'
+        ? await storage.saveSnippet(newSnippet())
+        : view === 'api'
+          ? await storage.saveRequest(newApiRequest())
+          : await storage.saveEmail(newEmail())
+    broadcast(IPC.events.dataDirChanged)
+    showMainWindow().webContents.send(IPC.events.quickOpen, { view, id: saved.id })
+  }
+
   return (id) => {
     const view = sections.get(id)
     if (view) {
@@ -99,6 +113,15 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
         return
       case 'new-note':
         void newStickyNote().catch(() => undefined)
+        return
+      case 'new-code':
+        void createEmpty('code').catch(() => undefined)
+        return
+      case 'new-api':
+        void createEmpty('api').catch(() => undefined)
+        return
+      case 'new-email':
+        void createEmpty('email').catch(() => undefined)
         return
       case 'new-doc':
         void newDocument().catch(() => undefined)

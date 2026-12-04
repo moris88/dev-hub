@@ -347,6 +347,7 @@ export const IPC = {
     open: 'quick:open',
     create: 'quick:create',
     ask: 'quick:ask',
+    run: 'quick:run',
   },
   events: {
     notesChanged: 'events:notes-changed',
@@ -915,6 +916,8 @@ export interface DesktopApi {
     create(input: QuickCreateInput): Promise<void>
     /** Apre l'assistente in una nuova conversazione e vi invia la domanda. */
     ask(text: string): Promise<void>
+    /** Esegue una voce del menu rapido (nuova nota, documento, cattura, timer, apri una sezione…): stesso elenco dell'icona nell'area di notifica. */
+    run(id: string): Promise<void>
     close(): Promise<void>
     open(): Promise<void>
   }

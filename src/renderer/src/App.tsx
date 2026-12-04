@@ -13,7 +13,6 @@ import {
   Globe,
   LayoutDashboard,
   Mail,
-  Plus,
   Search,
   Settings,
   Sparkles,
@@ -26,6 +25,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
+import { QuickMenu } from './components/QuickMenu'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
@@ -210,15 +210,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <span className="truncate">Cerca…</span>
             <kbd className="ml-auto text-[10px] text-slate-600">Ctrl K</kbd>
           </button>
-          <button
-            type="button"
-            title="Aggiunta rapida: nota, task, documento, codice, API, email o domanda all'AI (Ctrl+Alt+N)"
-            aria-label="Aggiunta rapida"
-            onClick={() => void window.desktop.quick.open()}
-            className="grid w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
-          >
-            <Plus size={16} />
-          </button>
+          <QuickMenu />
         </div>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
           {NAV.map((n) => (

@@ -1,0 +1,95 @@
+import { TRAY_ITEMS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { cleanError } from '../modules/git/HistoryTab'
+import { useToast } from './ui'
+
+const CREATE = TRAY_ITEMS.filter((i) => i.group === 'Crea' && i.id !== 'quick')
+const CAPTURE = TRAY_ITEMS.filter((i) => i.id.startsWith('capture-'))
+
+const item =
+  'flex w-full items-center gap-2 px-3 py-1.5 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50'
+
+/** Il «+» della sidebar: crea al volo un elemento vuoto, cattura lo schermo, avvia un timer o apre la finestra di aggiunta rapida. */
+export function QuickMenu() {
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const run = (id: string) => {
+    setOpen(false)
+    window.desktop.quick.run(id).catch((e) => toast('error', cleanError(e)))
+  }
+
+  return (
+    <div ref={ref} className="relative flex shrink-0">
+      <button
+        type="button"
+        title="Crea al volo: nota, documento, codice, API, email, cattura schermo, timer (Ctrl+Alt+N per l'aggiunta rapida)"
+        aria-label="Aggiunta rapida"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="grid h-full w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
+      >
+        <Plus size={16} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Aggiunta rapida"
+          className="absolute top-full right-0 z-30 mt-1 w-60 border border-slate-700 bg-slate-950 py-1 shadow-xl"
+        >
+          <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">Crea</div>
+          {CREATE.map((i) => (
+            <button key={i.id} type="button" role="menuitem" className={item} onClick={() => run(i.id)}>
+              {i.label}
+            </button>
+          ))}
+          <button type="button" role="menuitem" className={item} onClick={() => run('quick')}>
+            Con testo, task o domanda all'AI…
+          </button>
+          <div className="mt-1 border-slate-800 border-t px-3 pt-2 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
+            Cattura schermo
+          </div>
+          {CAPTURE.map((i) => (
+            <button key={i.id} type="button" role="menuitem" className={item} onClick={() => run(i.id)}>
+              {i.label}
+            </button>
+          ))}
+          <div className="mt-1 border-slate-800 border-t px-3 pt-2 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
+            Timer (minuti)
+          </div>
+          <div className="flex flex-wrap gap-1 px-3 pb-2">
+            {TRAY_TIMER_MINUTES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="menuitem"
+                aria-label={`Timer di ${m} minuti`}
+                className="border border-slate-700 px-2 py-0.5 text-slate-300 text-xs hover:border-emerald-400 hover:text-emerald-300"
+                onClick={() => run(trayTimerId(m))}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

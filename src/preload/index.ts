@@ -343,6 +343,7 @@ const api: DesktopApi = {
     saveTask: (title) => invoke(IPC.quick.saveTask, title),
     create: (input) => invoke(IPC.quick.create, input),
     ask: (text) => invoke(IPC.quick.ask, text),
+    run: (id) => invoke(IPC.quick.run, id),
     close: () => invoke(IPC.quick.close),
     open: () => invoke(IPC.quick.open),
   },

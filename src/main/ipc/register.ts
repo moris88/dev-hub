@@ -40,6 +40,7 @@ import {
   type SqlQuery,
 } from '@shared/sql'
 import type { CountdownTimer } from '@shared/timers'
+import { TRAY_ITEMS } from '@shared/tray'
 import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
@@ -93,6 +94,7 @@ import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
 import { refreshTimers } from '../services/timers'
+import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
 import { refreshTrayMenu } from '../tray'
 
@@ -639,6 +641,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       broadcast(IPC.events.dataDirChanged)
       openMain({ view: 'email', id: saved.id })
     }
+  })
+  const runTray = createTrayRunner(showMainWindow)
+  const trayIds = new Set(TRAY_ITEMS.map((i) => i.id))
+  ipcMain.handle(IPC.quick.run, (_event, id: string) => {
+    if (typeof id === 'string' && trayIds.has(id)) runTray(id)
   })
   ipcMain.handle(IPC.quick.ask, (_event, text: string) => {
     const question = String(text ?? '').trim()
