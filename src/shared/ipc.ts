@@ -1,3 +1,4 @@
+import type { UsageData } from './ai-usage'
 import type { Alarm } from './alarms'
 import type { ApiResponse } from './api'
 import type {
@@ -145,6 +146,8 @@ export const IPC = {
     planWeek: 'ai:plan-week',
     retrospective: 'ai:retrospective',
     testKey: 'ai:test-key',
+    usage: 'ai:usage',
+    usageReset: 'ai:usage-reset',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -524,6 +527,9 @@ export interface DesktopApi {
   ai: {
     status(): Promise<{ hasKey: boolean; model: string }>
     testKey(): Promise<{ ok: boolean; message: string }>
+    /** Token consumati dalle chiamate AI, per giorno, modello e funzione. */
+    usage(): Promise<UsageData>
+    resetUsage(): Promise<void>
     estimate(input: EstimateInput): Promise<{ result: EstimateResult; model: string }>
     /** Modifica una stima già generata seguendo un'istruzione; restituisce la stima intera aggiornata. */
     refineEstimate(input: RefineEstimateInput): Promise<{ result: EstimateResult; model: string }>

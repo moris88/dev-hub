@@ -35,6 +35,8 @@ const api: DesktopApi = {
   ai: {
     status: () => invoke(IPC.ai.status),
     testKey: () => invoke(IPC.ai.testKey),
+    usage: () => invoke(IPC.ai.usage),
+    resetUsage: () => invoke(IPC.ai.usageReset),
     estimate: (input) => invoke(IPC.ai.estimate, input),
     refineEstimate: (input) => invoke(IPC.ai.refineEstimate, input),
     noteToTask: (input) => invoke(IPC.ai.noteToTask, input),

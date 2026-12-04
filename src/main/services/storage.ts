@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { normalizeBudget, normalizeUsage, type UsageData } from '@shared/ai-usage'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { normalizeApiRequest } from '@shared/api'
 import {
@@ -56,7 +57,7 @@ const todayKey = (): string => new Date().toISOString().slice(0, 10)
 
 export const defaultSettings = (): AppSettings => ({
   schemaVersion: SCHEMA_VERSION,
-  ai: { apiKey: '', model: DEFAULT_MODEL, systemPrompt: '' },
+  ai: { apiKey: '', model: DEFAULT_MODEL, systemPrompt: '', monthlyTokenBudget: 0 },
   git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
   reminders: { ...DEFAULT_REMINDERS },
@@ -65,7 +66,12 @@ export const defaultSettings = (): AppSettings => ({
 })
 
 export const toPublicSettings = (s: AppSettings): PublicSettings => ({
-  ai: { hasKey: s.ai.apiKey.length > 0, model: s.ai.model, systemPrompt: s.ai.systemPrompt },
+  ai: {
+    hasKey: s.ai.apiKey.length > 0,
+    model: s.ai.model,
+    systemPrompt: s.ai.systemPrompt,
+    monthlyTokenBudget: s.ai.monthlyTokenBudget,
+  },
   git: s.git,
   planner: s.planner,
   reminders: s.reminders,
@@ -200,6 +206,17 @@ export class DataStorage {
     await this.writeJson(this.file(`${name}.json`), { schemaVersion: SCHEMA_VERSION, items })
   }
 
+  // ───────── Consumo di token ─────────
+
+  async readUsage(): Promise<UsageData> {
+    return normalizeUsage(await this.readJson<unknown>(this.file('ai-usage.json')))
+  }
+
+  /** Statistiche, non dati dell'utente: niente copia giornaliera in backups/. */
+  async writeUsage(data: UsageData): Promise<void> {
+    await this.writeAtomic(this.file('ai-usage.json'), `${JSON.stringify(data)}\n`)
+  }
+
   // ───────── Impostazioni ─────────
 
   async readSettings(): Promise<AppSettings> {
@@ -207,7 +224,12 @@ export class DataStorage {
     const base = defaultSettings()
     return {
       schemaVersion: SCHEMA_VERSION,
-      ai: { ...base.ai, ...stored?.ai, systemPrompt: normalizeSystemPrompt(stored?.ai?.systemPrompt) },
+      ai: {
+        ...base.ai,
+        ...stored?.ai,
+        systemPrompt: normalizeSystemPrompt(stored?.ai?.systemPrompt),
+        monthlyTokenBudget: normalizeBudget(stored?.ai?.monthlyTokenBudget),
+      },
       git: normalizeGitSettings(stored?.git),
       planner: { ...base.planner, ...stored?.planner },
       reminders: { ...base.reminders, ...stored?.reminders },
@@ -227,6 +249,10 @@ export class DataStorage {
           patch.aiSystemPrompt !== undefined
             ? normalizeSystemPrompt(patch.aiSystemPrompt)
             : current.ai.systemPrompt,
+        monthlyTokenBudget:
+          patch.aiMonthlyTokenBudget !== undefined
+            ? normalizeBudget(patch.aiMonthlyTokenBudget)
+            : current.ai.monthlyTokenBudget,
       },
       git: patch.git ? normalizeGitSettings(patch.git) : current.git,
       planner: patch.planner ?? current.planner,

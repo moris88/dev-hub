@@ -35,6 +35,7 @@ import { ATTACH_MAX_FILES, ATTACH_TOTAL_MAX_CHARS, normalizeAttachments } from '
 import { newDoc, newEmail, newId, newNote, newTask, nowIso } from '@shared/factories'
 import { mergeSystem } from '@shared/system-prompt'
 import { client, explain } from './ai'
+import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { readAttachment } from './chat-files'
 import { runEmailAi } from './email'
@@ -209,6 +210,7 @@ async function compact(file: ChatFile, instructions: string): Promise<ChatFile> 
         ],
       })
       .finalMessage()
+    recordUsage('chat', model, response.usage)
     const summary = textOf(response.content)
     if (!summary) throw new Error('Il riassunto è vuoto: riprova.')
     const compacted = applyCompact(file, summary, nowIso())
@@ -391,6 +393,7 @@ export async function sendChat(id: string, rawText: string, notify?: () => void)
           messages: history.map((m) => ({ role: m.role, content: m.content })),
         })
         .finalMessage()
+      recordUsage('chat', model, response.usage)
       answer = textOf(response.content) || '(nessuna risposta)'
       if (response.stop_reason === 'max_tokens') answer += '\n\n_(risposta troncata: chiedi di continuare)_'
     } catch (error) {

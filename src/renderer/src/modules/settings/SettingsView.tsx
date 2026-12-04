@@ -30,6 +30,7 @@ import { CalendarSettings } from '../planner/ManagementViews'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
+import { UsageSettings } from './UsageSettings'
 
 type Category = 'appearance' | 'general' | 'ai' | 'email' | 'git' | 'data' | 'notifications' | 'calendar'
 
@@ -350,6 +351,7 @@ export function SettingsView({
                   </span>
                 </div>
               </section>
+              <UsageSettings />
             </>
           )}
           {category === 'data' && (
