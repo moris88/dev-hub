@@ -10,16 +10,17 @@ import { app, safeStorage } from 'electron'
 const tokenFile = () => path.join(app.getPath('userData'), 'github-token.bin')
 const loginFile = () => path.join(app.getPath('userData'), 'github-login.txt')
 
-export const encryptionAvailable = (): boolean => {
+/** API asincrone di safeStorage (le sincrone sono deprecate da Electron 45; il formato dei dati è lo stesso). */
+export const encryptionAvailable = async (): Promise<boolean> => {
   try {
-    return safeStorage.isEncryptionAvailable()
+    return await safeStorage.isAsyncEncryptionAvailable()
   } catch {
     return false
   }
 }
 
 export async function tokenStatus(): Promise<GithubTokenStatus> {
-  const available = encryptionAvailable()
+  const available = await encryptionAvailable()
   let configured = false
   let login: string | null = null
   try {
@@ -34,9 +35,15 @@ export async function tokenStatus(): Promise<GithubTokenStatus> {
 
 /** Il token in chiaro, solo per il main process; null se non c'è o non si può decifrare. */
 export async function readToken(): Promise<string | null> {
-  if (!encryptionAvailable()) return null
+  if (!(await encryptionAvailable())) return null
   try {
-    return safeStorage.decryptString(await fs.readFile(tokenFile()))
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(await fs.readFile(tokenFile()))
+    // chiave ruotata o livello di sicurezza cambiato: si cifra di nuovo il token, se non riesce resta com'è
+    if (shouldReEncrypt)
+      await fs
+        .writeFile(tokenFile(), await safeStorage.encryptStringAsync(result), { mode: 0o600 })
+        .catch(() => undefined)
+    return result
   } catch {
     return null
   }
@@ -45,11 +52,11 @@ export async function readToken(): Promise<string | null> {
 export async function writeToken(token: string, login: string): Promise<void> {
   const problem = validateTokenShape(token)
   if (problem) throw new Error(problem)
-  if (!encryptionAvailable())
+  if (!(await encryptionAvailable()))
     throw new Error(
       'Su questo computer non è disponibile la cifratura di sistema (safeStorage): per sicurezza il token non viene salvato.',
     )
-  await fs.writeFile(tokenFile(), safeStorage.encryptString(token.trim()), { mode: 0o600 })
+  await fs.writeFile(tokenFile(), await safeStorage.encryptStringAsync(token.trim()), { mode: 0o600 })
   await fs.writeFile(loginFile(), login, 'utf-8')
 }
 
