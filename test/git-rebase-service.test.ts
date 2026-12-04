@@ -15,12 +15,20 @@ const store = vi.hoisted(() => ({
 }))
 vi.mock('electron', () => ({
   app: { getPath: () => os.tmpdir() },
-  shell: { openPath: async (p: string) => (store.opened.push(p), '') },
+  shell: {
+    openPath: async (p: string) => {
+      store.opened.push(p)
+      return ''
+    },
+  },
 }))
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
     listGitRepos: async () => [...store.repos.values()],
-    saveGitRepo: async (r: GitRepo) => (store.repos.set(r.id, r), r),
+    saveGitRepo: async (r: GitRepo) => {
+      store.repos.set(r.id, r)
+      return r
+    },
     removeGitRepo: async (id: string) => void store.repos.delete(id),
     readSettings: async () => store.settings,
   }),
