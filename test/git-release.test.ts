@@ -1,5 +1,6 @@
 import {
   buildNotesPrompt,
+  buildVersionPrompt,
   bumpVersion,
   changelogEntry,
   detectPrefix,
@@ -9,6 +10,7 @@ import {
   insertChangelog,
   latestVersionTag,
   notesToMarkdown,
+  parseAiVersion,
   parseConventional,
   parseReleaseNotes,
   parseStepInput,
@@ -225,5 +227,34 @@ describe('CHANGELOG e package.json', () => {
     expect(() => parseStepInput({ step: 'boh', version: 'v1' })).toThrow(/Passo non valido/)
     expect(() => parseStepInput({ step: 'tag', version: '--evil x' })).toThrow()
     expect(() => parseStepInput(null)).toThrow()
+  })
+})
+
+describe('versione proposta dall’AI', () => {
+  it('accetta una versione successiva e riallinea il prefisso', () => {
+    expect(
+      parseAiVersion({ version: '1.4.0', reason: 'Nuova funzione', message: 'x\ny' }, 'v1.3.2', 'v'),
+    ).toEqual({
+      version: 'v1.4.0',
+      reason: 'Nuova funzione',
+      message: 'x',
+    })
+  })
+  it('rifiuta versioni non valide o non successive', () => {
+    expect(parseAiVersion({ version: 'v1.3.2' }, 'v1.3.2', 'v')).toBeNull()
+    expect(parseAiVersion({ version: 'v1.0.0' }, 'v1.3.2', 'v')).toBeNull()
+    expect(parseAiVersion({ version: 'boh' }, null, 'v')).toBeNull()
+    expect(parseAiVersion(null, null, 'v')).toBeNull()
+  })
+  it('senza messaggio usa la versione; il prompt contiene solo i commit', () => {
+    expect(parseAiVersion({ version: 'v0.1.0' }, null, 'v')?.message).toBe('v0.1.0')
+    const p = buildVersionPrompt({
+      language: 'it',
+      last: 'v1.0.0',
+      prefix: 'v',
+      commits: [{ subject: 'feat: form', body: '' }],
+    })
+    expect(p).toContain('feat: form')
+    expect(p).toContain('v1.0.0')
   })
 })

@@ -23,24 +23,23 @@ import {
   Modal,
   useToast,
 } from '../../components/ui'
-import { GithubGate } from './GithubGate'
-import { GithubReleases } from './GithubReleases'
 import { cleanError } from './HistoryTab'
-
-type View = 'tags' | 'release' | 'github'
+import { TagsAndReleases } from './TagsAndReleases'
 
 const formatDate = (iso: string) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('it-IT')
 }
 
-/** Tag (elenco, creazione, pubblicazione, eliminazione) e flusso guidato «Nuova release» con le note scritte dall'AI. */
+type View = 'release' | 'tags'
+
+/** Due sezioni: «Rilascio guidato» (changelog, tag, push con note dell'AI) e «Tag e release» (un'unica lista). */
 export function ReleaseTab({ repo, onChanged }: { repo: GitRepo; onChanged: () => void | Promise<void> }) {
-  const [view, setView] = useState<View>('release')
+  const [view, setView] = useState<View>('tags')
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-1" role="group" aria-label="Sezione release">
-        {(['release', 'tags', 'github'] as const).map((v) => (
+        {(['tags', 'release'] as const).map((v) => (
           <button
             key={v}
             type="button"
@@ -48,188 +47,15 @@ export function ReleaseTab({ repo, onChanged }: { repo: GitRepo; onChanged: () =
             className={view === v ? btnPrimary : btnSecondary}
             onClick={() => setView(v)}
           >
-            {v === 'release' ? 'Nuova release' : v === 'tags' ? 'Tag' : 'Release GitHub'}
+            {v === 'tags' ? 'Tag e release' : 'Rilascio guidato'}
           </button>
         ))}
       </div>
       {view === 'tags' ? (
-        <TagsView repo={repo} onChanged={onChanged} />
-      ) : view === 'github' ? (
-        <GithubGate repoId={repo.id}>{() => <GithubReleases repoId={repo.id} />}</GithubGate>
+        <TagsAndReleases repo={repo} onChanged={onChanged} />
       ) : (
         <ReleaseFlow repo={repo} onChanged={onChanged} />
       )}
-    </div>
-  )
-}
-
-function TagsView({ repo, onChanged }: { repo: GitRepo; onChanged: () => void | Promise<void> }) {
-  const toast = useToast()
-  const [tags, setTags] = useState<TagInfo[] | null>(null)
-  const [checked, setChecked] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [name, setName] = useState('')
-  const [message, setMessage] = useState('')
-
-  const load = useCallback(
-    async (remote: boolean) => {
-      setBusy(true)
-      try {
-        setTags(await window.desktop.git.release.tags(repo.id, remote))
-        setChecked(remote)
-      } catch (e) {
-        toast('error', cleanError(e))
-      } finally {
-        setBusy(false)
-      }
-    },
-    [repo.id, toast],
-  )
-  useEffect(() => {
-    void load(false)
-  }, [load])
-
-  const act = async (fn: () => Promise<unknown>, ok: string) => {
-    setBusy(true)
-    try {
-      await fn()
-      toast('success', ok)
-      await load(checked)
-      await onChanged()
-    } catch (e) {
-      toast('error', cleanError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const create = async () => {
-    setBusy(true)
-    try {
-      const r = await window.desktop.git.release.createTag(repo.id, {
-        name: name.trim(),
-        commit: 'HEAD',
-        message,
-      })
-      toast('success', `Tag «${r.tag.name}» creato.`)
-      for (const w of r.warnings) toast('info', w)
-      setName('')
-      setMessage('')
-      await load(checked)
-    } catch (e) {
-      toast('error', cleanError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const remove = async (t: TagInfo, remote: boolean) => {
-    const ok = await askConfirm({
-      title: remote ? 'Eliminare il tag dal remoto?' : 'Eliminare il tag?',
-      text: remote
-        ? `«${t.name}» sparisce da origin: chi l'ha già scaricato lo vedrà sparire. Il tag locale resta.`
-        : `Elimino «${t.name}» da questa copia della repo.${t.pushed ? ' Su origin resta.' : ''}`,
-      confirmLabel: 'Elimina',
-      danger: true,
-    })
-    if (ok) await act(() => window.desktop.git.release.deleteTag(repo.id, t.name, remote), 'Tag eliminato.')
-  }
-
-  const nameProblem = name ? validateTagName(name) : null
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 border border-slate-800 p-3">
-        <div className="font-medium text-sm">Nuovo tag annotato su HEAD</div>
-        <input
-          className={field}
-          aria-label="Nome del tag"
-          placeholder="v1.2.0"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        {nameProblem && <p className="text-red-300 text-xs">{nameProblem}</p>}
-        <textarea
-          className={`${field} min-h-16`}
-          aria-label="Messaggio del tag"
-          placeholder="Messaggio del tag"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-        />
-        <div>
-          <button
-            type="button"
-            className={btnPrimary}
-            disabled={busy || !name.trim() || !!nameProblem || !message.trim()}
-            onClick={() => void create()}
-          >
-            <TagIcon size={14} className="mr-1 inline" />
-            Crea tag
-          </button>
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <button type="button" className={btnSecondary} disabled={busy} onClick={() => void load(true)}>
-          Controlla cosa è pubblicato
-        </button>
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={busy || !tags?.length}
-          onClick={() => void act(() => window.desktop.git.release.pushTag(repo.id, null), 'Tag pubblicati.')}
-        >
-          Pubblica tutti
-        </button>
-      </div>
-      {tags && tags.length === 0 && <Empty>Questa repo non ha ancora tag.</Empty>}
-      <ul aria-label="Tag" className="flex flex-col gap-1">
-        {tags?.map((t) => (
-          <li key={t.name} className="flex items-center gap-2 border border-slate-800 p-2 text-sm">
-            <span className="font-mono font-medium">{t.name}</span>
-            <Badge>{t.kind === 'annotated' ? 'annotato' : 'leggero'}</Badge>
-            {t.pushed === true && <Badge>pubblicato</Badge>}
-            {t.pushed === false && <Badge>solo locale</Badge>}
-            <code className="font-mono text-slate-500 text-xs">{t.shortCommit}</code>
-            <span className="text-slate-500 text-xs">{formatDate(t.date)}</span>
-            <span className="min-w-0 flex-1 truncate text-slate-400">{t.subject}</span>
-            {t.pushed !== true && (
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={busy}
-                aria-label={`Pubblica ${t.name}`}
-                onClick={() =>
-                  void act(
-                    () => window.desktop.git.release.pushTag(repo.id, t.name),
-                    `Tag «${t.name}» pubblicato.`,
-                  )
-                }
-              >
-                Pubblica
-              </button>
-            )}
-            <button
-              type="button"
-              className={btnDanger}
-              disabled={busy}
-              aria-label={`Elimina ${t.name}`}
-              onClick={() => void remove(t, false)}
-            >
-              Elimina
-            </button>
-            {t.pushed === true && (
-              <button
-                type="button"
-                className={btnDanger}
-                disabled={busy}
-                aria-label={`Elimina ${t.name} dal remoto`}
-                onClick={() => void remove(t, true)}
-              >
-                Dal remoto
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }
@@ -254,6 +80,22 @@ function ReleaseFlow({ repo, onChanged }: { repo: GitRepo; onChanged: () => void
   const [updatePkg, setUpdatePkg] = useState(false)
   const [done, setDone] = useState<Set<ReleaseStep>>(new Set())
   const [busy, setBusy] = useState(false)
+  const [aiReason, setAiReason] = useState('')
+
+  const suggestVersion = async () => {
+    setBusy(true)
+    try {
+      const v = await window.desktop.git.release.aiVersion(repo.id)
+      setVersion(v.version)
+      setAiReason(`AI: ${v.reason}`)
+      setMessageOverride(null)
+      setChangelog(await window.desktop.git.release.changelogInfo(repo.id, v.version))
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const date = new Date().toISOString().slice(0, 10)
   const entry = entryOverride ?? (notes ? changelogEntry(version, date, notes) : '')
@@ -391,9 +233,22 @@ function ReleaseFlow({ repo, onChanged }: { repo: GitRepo; onChanged: () => void
                 onChange={(e) => setVersion(e.target.value)}
               />
             </label>
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={busy || repo.aiBlocked}
+              title={
+                repo.aiBlocked
+                  ? 'Repo segnata «Non inviare all’AI»'
+                  : 'All’AI vanno solo i messaggi dei commit'
+              }
+              onClick={() => void suggestVersion()}
+            >
+              <Sparkles size={14} /> Suggerisci con AI
+            </button>
             <p className="max-w-md text-slate-400 text-xs">
-              {ctx.lastTag ? `Ultimo tag: ${ctx.lastTag}. ` : ''}
-              {ctx.suggestion.reason}
+              {aiReason || ''} {ctx.lastTag ? `Ultimo tag: ${ctx.lastTag}. ` : ''}
+              {aiReason ? '' : ctx.suggestion.reason}
             </p>
           </div>
           {versionProblem && version && <p className="text-red-300 text-xs">{versionProblem}</p>}
