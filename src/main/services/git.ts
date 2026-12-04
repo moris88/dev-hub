@@ -328,12 +328,14 @@ export async function relinkRepo(id: string, dir: string): Promise<GitRepo> {
   return getStorage().saveGitRepo({ ...repo, path: root })
 }
 
-/** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome e blocco AI. */
+/** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome, descrizione, tag e blocco AI. */
 export async function updateRepo(input: GitRepo): Promise<GitRepo> {
   const repo = await findRepo(input.id)
   return getStorage().saveGitRepo({
     ...repo,
     name: input.name,
+    description: input.description,
+    tags: input.tags,
     aiBlocked: input.aiBlocked,
     commitInstructions: input.commitInstructions,
     aiExclude: input.aiExclude,

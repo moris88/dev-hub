@@ -69,7 +69,7 @@ import * as git from '../services/git'
 import { gitInfo } from '../services/git'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
-import * as rebase from '../services/git-rebase'
+import * as gitOpen from '../services/git-open'
 import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -192,6 +192,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposUpdate, (_event, repo: GitRepo) => git.updateRepo(repo))
   ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
+  ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
+  ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
   ipcMain.handle(IPC.git.reposReveal, async (_event, id: string) => {
     const error = await shell.openPath(await git.repoFolder(String(id ?? '')))
     if (error) throw new Error(error)
@@ -294,19 +296,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
   )
-  ipcMain.handle(IPC.git.rebaseList, (_e, id: string, range: unknown) => rebase.rebaseList(gid(id), range))
-  ipcMain.handle(IPC.git.rebaseAiPreview, (_e, id: string, range: unknown, ex: unknown) =>
-    rebase.rebaseAiPreview(gid(id), range, ex),
-  )
-  ipcMain.handle(IPC.git.rebasePropose, (_e, id: string, range: unknown, ex: unknown) =>
-    rebase.rebasePropose(gid(id), range, ex),
-  )
-  ipcMain.handle(IPC.git.rebaseStart, (_e, id: string, input: unknown) => rebase.rebaseStart(gid(id), input))
-  ipcMain.handle(IPC.git.rebaseState, (_e, id: string) => rebase.rebaseState(gid(id)))
-  ipcMain.handle(IPC.git.rebaseContinue, (_e, id: string) => rebase.rebaseContinue(gid(id)))
-  ipcMain.handle(IPC.git.rebaseSkip, (_e, id: string) => rebase.rebaseSkip(gid(id)))
-  ipcMain.handle(IPC.git.rebaseAbort, (_e, id: string) => rebase.rebaseAbort(gid(id)))
-  ipcMain.handle(IPC.git.rebaseOpenFile, (_e, id: string, p: unknown) => rebase.rebaseOpenFile(gid(id), p))
   ipcMain.handle(IPC.git.reviewPreview, (_event, id: string, scope: unknown, options: unknown) =>
     git.reviewPreview(String(id ?? ''), scope, options),
   )

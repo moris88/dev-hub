@@ -185,7 +185,10 @@ export interface TabItem<T extends string> {
   id: T
   label: string
   icon?: ComponentType<{ size?: number }>
+  /** Un numero diventa una pillola (nascosta a zero, «99+» oltre il limite); altrimenti il nodo è mostrato com'è. */
   badge?: ReactNode
+  /** Etichetta accessibile della pillola numerica (es. «3 file modificati»). */
+  badgeLabel?: string
 }
 
 /** Schede orizzontali: stesso aspetto in Progetti e task, Planner e Stime. `inline` = dentro un contenuto. */
@@ -207,7 +210,7 @@ export function Tabs<T extends string>({
       aria-label={label}
       className={`flex gap-1 overflow-x-auto border-slate-800 border-b ${inline ? '' : 'bg-slate-900 px-6'}`}
     >
-      {tabs.map(({ id, label: text, icon: Icon, badge }) => (
+      {tabs.map(({ id, label: text, icon: Icon, badge, badgeLabel }) => (
         <button
           key={id}
           type="button"
@@ -221,7 +224,17 @@ export function Tabs<T extends string>({
         >
           {Icon && <Icon size={16} />}
           {text}
-          {badge}
+          {typeof badge === 'number'
+            ? badge > 0 && (
+                <span
+                  role="img"
+                  aria-label={badgeLabel}
+                  className="ml-0.5 min-w-5 rounded-full bg-emerald-400/20 px-1.5 text-center font-medium text-emerald-300 text-xs tabular-nums"
+                >
+                  {badge > 99 ? '99+' : badge}
+                </span>
+              )
+            : badge}
         </button>
       ))}
     </nav>

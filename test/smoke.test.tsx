@@ -2303,6 +2303,8 @@ describe('sezione Git', () => {
     name,
     path: `C:/repo/${name}`,
     lastOpenedAt: null,
+    description: '',
+    tags: [],
     aiBlocked: false,
     commitInstructions: '',
     aiExclude: [],
@@ -2376,6 +2378,7 @@ describe('sezione Git', () => {
         },
         update: async (r: Record<string, unknown>) => {
           calls.push(`update:${r.id}:${r.aiBlocked}`)
+          if (r.tags) calls.push(`details:${r.id}:${r.description}:${(r.tags as string[]).join('|')}`)
           const i = repos.findIndex((x) => x.id === r.id)
           repos[i] = r
           return r
@@ -2389,6 +2392,8 @@ describe('sezione Git', () => {
         },
         open: async (id: string) => repos.find((r) => r.id === id),
         reveal: async () => undefined,
+        openTerminal: async (id: string) => void calls.push(`terminal:${id}`),
+        openVscode: async (id: string) => void calls.push(`vscode:${id}`),
       },
       status:
         options.status ??
@@ -3304,6 +3309,88 @@ describe('sezione Git', () => {
     await click(within(dialog).getByRole('button', { name: 'Escludi questi file e invia' }))
     await tick()
     expect(calls).toContain('ai-suggest:src/b.ts')
+  })
+
+  it('elenco repo: ricerca per testo e filtro per tag', async () => {
+    await openGit({
+      repos: [
+        repo('r1', 'dev-hub', { description: 'App desktop personale', tags: ['personale'] }),
+        repo('r2', 'widget-zoho', { description: 'Widget per il cliente', tags: ['cliente', 'zoho'] }),
+        repo('r3', 'altro'),
+      ],
+    })
+    const nav = screen.getByRole('navigation', { name: 'Repo salvate' })
+    expect(within(nav).getByText('altro')).toBeTruthy()
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'cliente' } }),
+    )
+    expect(within(nav).queryByText('dev-hub')).toBeNull()
+    expect(within(nav).getByText('widget-zoho')).toBeTruthy()
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'zzz' } }),
+    )
+    expect(screen.getByText('Nessuna repo corrisponde ai filtri.')).toBeTruthy()
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: '' } }),
+    )
+    await click(
+      within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
+    )
+    expect(within(nav).getByText('dev-hub')).toBeTruthy()
+    expect(within(nav).queryByText('altro')).toBeNull()
+    await click(
+      within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
+    )
+    expect(within(nav).getByText('altro')).toBeTruthy()
+  })
+
+  it('descrizione e tag di una repo si modificano e si salvano', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Descrizione e tag di dev-hub' }))
+    const dlg = screen.getByRole('dialog')
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByRole('textbox', { name: 'Descrizione' }), {
+          target: { value: 'App desktop' },
+        }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByLabelText('Nuovo tag'), {
+          target: { value: '#personale, Cliente' },
+        }),
+    )
+    await click(within(dlg).getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect(calls).toContain('details:r1:App desktop:personale|Cliente')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Repo salvate' })).getByText('App desktop'),
+    ).toBeTruthy()
+  })
+
+  it('apre terminale e VS Code nella repo attiva e il pulsante GitHub dipende dal remote', async () => {
+    await openGit()
+    await tick()
+    await click(screen.getByRole('button', { name: 'Apri il terminale' }))
+    await click(screen.getByRole('button', { name: 'Apri in VS Code' }))
+    expect(calls).toContain('terminal:r1')
+    expect(calls).toContain('vscode:r1')
+    expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('senza remote GitHub il pulsante «Apri GitHub» è disattivato', async () => {
+    await openGit({ ghRemote: false })
+    await tick()
+    expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('il conteggio delle modifiche è una pillola accessibile accanto alla scheda', async () => {
+    await openGit()
+    await tick()
+    const badge = screen.getByRole('img', { name: /file modific/ })
+    expect(badge.textContent).toMatch(/^\d+$/)
   })
 
   it('con la repo bloccata il suggerimento AI è disattivato', async () => {
