@@ -7,8 +7,17 @@ import { createTerminalController, type TerminalController } from '../../lib/ter
 
 /** Un terminale per repo: lo script resta in esecuzione anche cambiando scheda o sezione. */
 const terminals = new Map<string, TerminalController>()
-const terminalOf = (repoId: string): TerminalController => {
-  const found = terminals.get(repoId) ?? createTerminalController()
+const names = new Map<string, string>()
+const terminalOf = (repoId: string, repoName: string): TerminalController => {
+  names.set(repoId, repoName)
+  const found =
+    terminals.get(repoId) ??
+    createTerminalController({
+      info: {
+        place: { view: 'git', repoId },
+        label: (script) => ({ title: `Script ${script}`, detail: names.get(repoId) ?? '' }),
+      },
+    })
   terminals.set(repoId, found)
   return found
 }
@@ -16,14 +25,16 @@ const terminalOf = (repoId: string): TerminalController => {
 /** Gli script del package.json e il terminale in cui girano. */
 export function PackageScripts({
   repoId,
+  repoName,
   pm,
   scripts,
 }: {
   repoId: string
+  repoName: string
   pm: string
   scripts: PackageScript[]
 }) {
-  const terminal = terminalOf(repoId)
+  const terminal = terminalOf(repoId, repoName)
   const { status, cwd: current, error } = terminal.useState()
 
   const confirmEnd = async (action: string) =>

@@ -5,7 +5,12 @@ import { TerminalPane } from '../../components/TerminalPane'
 import { askConfirm, btnPrimary, btnSecondary, field, fieldFixed, useToast } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
 
-const terminal = createTerminalController()
+const terminal = createTerminalController({
+  info: {
+    place: { view: 'tools' },
+    label: (cwd) => ({ title: 'Terminale', detail: cwd || 'cartella utente' }),
+  },
+})
 
 const FOLDER_KEY = 'devhub.terminal.dir'
 const SHELL_KEY = 'devhub.terminal.shell'

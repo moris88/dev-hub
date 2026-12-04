@@ -9,6 +9,7 @@ import {
   parsePackageJson,
   parsePackageList,
 } from '@shared/git-packages'
+import { useAtom } from 'jotai'
 import { Download, ExternalLink, Plus, RefreshCw, Square, Trash2 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
@@ -24,6 +25,7 @@ import {
   Tabs,
   useToast,
 } from '../../components/ui'
+import { pendingScriptsAtom } from '../../store/atoms'
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
 import { PackageScripts } from './PackageScripts'
@@ -52,6 +54,13 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState('')
   const [note, setNote] = useState('')
+  // si arriva dall'elenco dei terminali aperti: va mostrata la vista degli script
+  const [wanted, setWanted] = useAtom(pendingScriptsAtom)
+  useEffect(() => {
+    if (wanted !== repo.id) return
+    setView('scripts')
+    setWanted(null)
+  }, [wanted, repo.id, setWanted])
 
   const load = useCallback(async () => {
     setError('')
@@ -275,7 +284,7 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
           </div>
         </>
       ) : view === 'scripts' ? (
-        <PackageScripts repoId={repo.id} pm={info.pm} scripts={info.scripts} />
+        <PackageScripts repoName={repo.name} repoId={repo.id} pm={info.pm} scripts={info.scripts} />
       ) : info.packages.length === 0 ? (
         <Empty>Nessuna dipendenza nel package.json.</Empty>
       ) : (

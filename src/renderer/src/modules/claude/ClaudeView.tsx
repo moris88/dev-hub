@@ -7,7 +7,10 @@ import { askConfirm, Badge, btnPrimary, btnSecondary, field, PageHeader, useToas
 import { createTerminalController } from '../../lib/terminal-session'
 import { pendingClaudeDirAtom } from '../../store/atoms'
 
-const terminal = createTerminalController({ shiftEnterNewline: true })
+const terminal = createTerminalController({
+  shiftEnterNewline: true,
+  info: { place: { view: 'claude' }, label: (cwd) => ({ title: 'Claude Code', detail: cwd }) },
+})
 
 /** La cartella vale per questo computer, come il percorso a cui si riferisce. */
 const FOLDER_KEY = 'devhub.claude.dir'

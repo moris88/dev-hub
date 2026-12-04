@@ -28,6 +28,7 @@ import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { QuickMenu } from './components/QuickMenu'
+import { RunningTerminals } from './components/RunningTerminals'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
@@ -252,6 +253,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             </li>
           ))}
         </ul>
+        <RunningTerminals />
         <TimerWidget />
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">

@@ -10,6 +10,44 @@ export interface TerminalState {
   cwd: string
 }
 
+/** Dove si ritrova un terminale aperto. */
+export type TerminalPlace = { view: 'tools' } | { view: 'claude' } | { view: 'git'; repoId: string }
+
+export interface TerminalInfo {
+  place: TerminalPlace
+  /** Come presentarlo; `cwd` è la cartella (o lo script) con cui è partito. */
+  label(cwd: string): { title: string; detail: string }
+}
+
+export interface RunningTerminal {
+  key: number
+  title: string
+  detail: string
+  place: TerminalPlace
+  close(): void
+}
+
+// Elenco dei processi vivi di tutta la finestra, per mostrarli ovunque ci si trovi.
+const sources = new Set<() => RunningTerminal | null>()
+const watchers = new Set<() => void>()
+let running: RunningTerminal[] = []
+let nextKey = 0
+
+function publish() {
+  running = [...sources].map((read) => read()).filter((t): t is RunningTerminal => t !== null)
+  for (const watcher of watchers) watcher()
+}
+
+const watch = (watcher: () => void) => {
+  watchers.add(watcher)
+  return () => {
+    watchers.delete(watcher)
+  }
+}
+
+/** I terminali con un processo in esecuzione (quelli terminati non contano). */
+export const useRunningTerminals = (): RunningTerminal[] => useSyncExternalStore(watch, () => running)
+
 type Launch = (terminal: { id: string; cols: number; rows: number }) => Promise<void>
 
 export interface TerminalController {
@@ -53,7 +91,9 @@ const cleanError = (e: unknown): string =>
  * Una sessione di terminale che vive fuori da React: cambiando sezione il processo resta aperto e al
  * ritorno si ritrova lo stesso schermo. Con `shiftEnterNewline` Maiusc+Invio va a capo senza inviare.
  */
-export function createTerminalController(options: { shiftEnterNewline?: boolean } = {}): TerminalController {
+export function createTerminalController(
+  options: { shiftEnterNewline?: boolean; info?: TerminalInfo } = {},
+): TerminalController {
   let state: TerminalState = { status: 'idle', error: '', cwd: '' }
   let session: Session | null = null
   let container: HTMLElement | null = null
@@ -62,6 +102,7 @@ export function createTerminalController(options: { shiftEnterNewline?: boolean 
   const set = (next: Partial<TerminalState>) => {
     state = { ...state, ...next }
     for (const listener of listeners) listener()
+    publish()
   }
   const subscribe = (listener: () => void) => {
     listeners.add(listener)
@@ -185,14 +226,26 @@ export function createTerminalController(options: { shiftEnterNewline?: boolean 
   // ricaricando la finestra la pagina si perde: il processo non deve restare orfano
   window.addEventListener('beforeunload', discard)
 
+  const close = () => {
+    discard()
+    set({ status: 'idle', error: '', cwd: '' })
+  }
+
+  const { info } = options
+  if (info) {
+    const key = ++nextKey
+    sources.add(() =>
+      state.status === 'running' || state.status === 'starting'
+        ? { key, ...info.label(state.cwd), place: info.place, close }
+        : null,
+    )
+  }
+
   return {
     useState: () => useSyncExternalStore(subscribe, () => state),
     start,
     launch: open,
-    close: () => {
-      discard()
-      set({ status: 'idle', error: '', cwd: '' })
-    },
+    close,
     fit: refit,
     attach: (element) => {
       container = element

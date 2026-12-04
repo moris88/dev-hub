@@ -30,6 +30,7 @@ import {
   validateXml,
   validateYaml,
 } from '@shared/validators'
+import { useAtom } from 'jotai'
 import {
   Binary,
   Braces,
@@ -54,6 +55,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { JsonTree } from '../../components/JsonTree'
 import { btnSecondary, chip, diffTone, field, navItem, PageHeader, useToast } from '../../components/ui'
+import { pendingToolAtom } from '../../store/atoms'
 import { DockerTool } from './DockerTool'
 import { NodeTool } from './NodeTool'
 import { TerminalTool } from './TerminalTool'
@@ -1134,7 +1136,13 @@ const TOOLS: ToolItem[] = [
 
 /** Strumenti per sviluppatori: tutto avviene in locale, nessun dato lascia il computer. */
 export function ToolsView() {
-  const [active, setActive] = useState(TOOLS[0]?.id ?? 'json')
+  const [wanted, setWanted] = useAtom(pendingToolAtom)
+  const [active, setActive] = useState(wanted ?? TOOLS[0]?.id ?? 'json')
+  useEffect(() => {
+    if (wanted === null) return
+    setActive(wanted)
+    setWanted(null)
+  }, [wanted, setWanted])
   const tool = TOOLS.find((t) => t.id === active) ?? TOOLS[0]
   return (
     <div className="flex h-full min-h-0">

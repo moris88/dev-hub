@@ -83,6 +83,10 @@ export const focusRequestAtom = atom<string | null>(null)
 export const pendingAskAtom = atom<string | null>(null)
 /** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
 export const pendingClaudeDirAtom = atom<string | null>(null)
+/** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */
+export const pendingToolAtom = atom<string | null>(null)
+/** Repo di cui mostrare gli script entrando in Git (dall'elenco dei terminali aperti). */
+export const pendingScriptsAtom = atom<string | null>(null)
 export const focusEstimateAtom = atom<string | null>(null)
 export const focusProjectAtom = atom<string | null>(null)
 export const searchOpenAtom = atom(false)

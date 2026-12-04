@@ -35,7 +35,8 @@ import {
   Tabs,
   useToast,
 } from '../../components/ui'
-import { pendingClaudeDirAtom, settingsAtom, viewAtom } from '../../store/atoms'
+import { pendingClaudeDirAtom, pendingScriptsAtom, settingsAtom, viewAtom } from '../../store/atoms'
+import { ActionsTab } from './ActionsTab'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
@@ -71,6 +72,7 @@ type Tab =
   | 'packages'
   | 'env'
   | 'ignore'
+  | 'actions'
   | 'audit'
   | 'pulls'
   | 'issues'
@@ -144,6 +146,13 @@ export function GitView() {
   useEffect(() => {
     if (repos?.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
   }, [repos, activeId, select])
+
+  const scriptsOf = useAtomValue(pendingScriptsAtom)
+  useEffect(() => {
+    if (!scriptsOf || !repos?.some((r) => r.id === scriptsOf)) return
+    select(scriptsOf)
+    setTab('packages')
+  }, [scriptsOf, repos, select])
 
   const refresh = useCallback(async () => {
     if (!activeId || !repos?.some((r) => r.id === activeId)) return
@@ -516,6 +525,7 @@ export function GitView() {
                       { id: 'audit', label: 'Vulnerabilità' },
                       { id: 'pulls', label: 'Pull request' },
                       { id: 'issues', label: 'Issue' },
+                      { id: 'actions', label: 'Actions' },
                     ]}
                   />
                   <div className="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -557,6 +567,14 @@ export function GitView() {
                       <IgnoreTab key={active.id} repoId={active.id} onChanged={refresh} />
                     ) : tab === 'packages' ? (
                       <PackagesTab key={active.id} repo={active} onChanged={refresh} />
+                    ) : tab === 'actions' ? (
+                      <ActionsTab
+                        key={active.id}
+                        repoId={active.id}
+                        branch={status?.branch ?? ''}
+                        branches={branches}
+                        onChanged={refresh}
+                      />
                     ) : tab === 'audit' ? (
                       <AuditTab key={active.id} repo={active} onChanged={refresh} />
                     ) : (
