@@ -2701,6 +2701,105 @@ describe('sezione Git', () => {
           ),
         },
       },
+      release: {
+        tags: async (_id: string, remote: boolean) => {
+          calls.push(`tags:${remote}`)
+          return [
+            {
+              name: 'v1.0.0',
+              kind: 'annotated',
+              commit: 'a'.repeat(40),
+              shortCommit: 'aaaaaaa',
+              date: '2026-11-01T10:00:00Z',
+              subject: 'Prima versione',
+              pushed: remote ? true : null,
+            },
+            {
+              name: 'bozza',
+              kind: 'lightweight',
+              commit: 'b'.repeat(40),
+              shortCommit: 'bbbbbbb',
+              date: '2026-11-02T10:00:00Z',
+              subject: 'wip',
+              pushed: remote ? false : null,
+            },
+          ]
+        },
+        createTag: async (_id: string, i: Record<string, unknown>) => {
+          calls.push(`tag-create:${i.name}:${i.commit}:${i.message}`)
+          return {
+            tag: {
+              name: i.name,
+              kind: 'annotated',
+              commit: 'c'.repeat(40),
+              shortCommit: 'ccccccc',
+              date: '',
+              subject: '',
+              pushed: null,
+            },
+            warnings: ['Il commit non è ancora pubblicato'],
+          }
+        },
+        deleteTag: async (_id: string, name: string, remote: boolean) =>
+          void calls.push(`tag-delete:${name}:${remote}`),
+        pushTag: async (_id: string, name: string | null) => (calls.push(`tag-push:${name}`), 'ok'),
+        context: async () => ({
+          branch: 'main',
+          defaultBranch: 'main',
+          lastTag: 'v1.0.0',
+          prefix: 'v',
+          commits: [{ hash: 'a'.repeat(40), shortHash: 'aaaaaaa', subject: 'feat: form', body: '' }],
+          truncated: false,
+          suggestion: {
+            version: 'v1.1.0',
+            bump: 'minor',
+            reason: 'Ci sono nuove funzioni: sale il minor.',
+            conventional: true,
+          },
+          checks: [
+            { id: 'clean', ok: true, text: 'Albero di lavoro pulito.' },
+            { id: 'branch', ok: false, text: 'Sei su «feature/x».' },
+          ],
+        }),
+        aiPreview: async (_id: string, ex: string[]) => {
+          calls.push(`release-ai-preview:${ex.join(',')}`)
+          return {
+            commits: 1,
+            withDiff: 0,
+            included: [{ path: 'src/form.tsx', additions: 2, deletions: 0, truncated: false }],
+            excluded: [],
+            secrets: [],
+            tokens: 300,
+          }
+        },
+        notes: async (_id: string, i: { version: string }) => {
+          calls.push(`release-notes:${i.version}`)
+          return {
+            title: 'Nuovo form',
+            summary: 'Il form è nuovo.',
+            sections: [
+              {
+                key: 'feature',
+                label: 'Nuove funzioni',
+                items: [{ text: 'Nuovo form', commits: ['a'.repeat(40)], pr: null }],
+              },
+            ],
+            breaking: [],
+            warnings: [],
+            message: `${i.version} — Nuovo form`,
+          }
+        },
+        changelogInfo: async () => ({ exists: true, duplicate: false, entry: '' }),
+        step: async (
+          _id: string,
+          i: { step: string; version: string; changelogEntry: string; updatePackageJson: boolean },
+        ) => {
+          calls.push(
+            `release-step:${i.step}:${i.version}:${i.changelogEntry ? 'cl' : 'nocl'}:${i.updatePackageJson}`,
+          )
+          return { step: i.step, message: `fatto ${i.step}`, commit: null }
+        },
+      },
       rebase: {
         list: async (_id: string, range: Record<string, unknown>) => {
           calls.push(`rebase-list:${range.kind}:${range.count ?? range.base ?? ''}`)
@@ -3038,6 +3137,81 @@ describe('sezione Git', () => {
     expect(saved).toHaveLength(1)
     expect(saved[0]?.tags).toEqual(['revisione-ai'])
     expect(String(saved[0]?.content)).toContain('Campo senza etichetta')
+  })
+
+  it('release: elenco tag, controllo del remoto, creazione ed eliminazione con conferma', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Release' }))
+    await click(screen.getByRole('button', { name: 'Tag' }))
+    await tick()
+    const list = screen.getByRole('list', { name: 'Tag' })
+    expect(within(list).getByText('v1.0.0')).toBeTruthy()
+    expect(within(list).getByText('leggero')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Controlla cosa è pubblicato' }))
+    await tick()
+    expect(calls).toContain('tags:true')
+    expect(within(list).getByText('solo locale')).toBeTruthy()
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Nome del tag'), { target: { value: 'a b' } }),
+    )
+    expect(screen.getByText(/caratteri non ammessi/)).toBeTruthy()
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Nome del tag'), { target: { value: 'v1.1.0' } }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Messaggio del tag'), { target: { value: 'Novità' } }),
+    )
+    await click(screen.getByRole('button', { name: /Crea tag/ }))
+    await tick()
+    expect(calls).toContain('tag-create:v1.1.0:HEAD:Novità')
+    await click(screen.getByRole('button', { name: 'Elimina v1.0.0 dal remoto' }))
+    expect(screen.getByText(/chi l'ha già scaricato/)).toBeTruthy()
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }))
+    await tick()
+    expect(calls).toContain('tag-delete:v1.0.0:true')
+    await click(screen.getByRole('button', { name: 'Pubblica bozza' }))
+    expect(calls).toContain('tag-push:bozza')
+  })
+
+  it('release: versione suggerita, note con l’AI dopo il riepilogo e passi con conferma', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Release' }))
+    await click(screen.getByRole('button', { name: 'Prepara la release' }))
+    await tick()
+    expect((screen.getByLabelText('Versione') as HTMLInputElement).value).toBe('v1.1.0')
+    expect(screen.getByText(/Sei su «feature\/x»/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: /Scrivi le note con l’AI/ }))
+    await tick()
+    expect(calls).toContain('release-ai-preview:')
+    expect(calls.some((c) => c.startsWith('release-notes'))).toBe(false)
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Invia e scrivi le note' }))
+    await tick()
+    expect(calls).toContain('release-notes:v1.1.0')
+    expect(screen.getByDisplayValue(/v1\.1\.0 — Nuovo form/)).toBeTruthy()
+    expect(
+      within(screen.getByRole('region', { name: 'Anteprima di CHANGELOG.md' })).getByText(
+        /\+ ## \[1\.1\.0\]/,
+      ),
+    ).toBeTruthy()
+    // senza il commit del changelog il tag non parte
+    expect((screen.getByRole('button', { name: /2\. Tag annotato/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    await click(screen.getByRole('button', { name: /1\. Commit di CHANGELOG/ }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Esegui' }))
+    await tick()
+    expect(calls).toContain('release-step:changelog:v1.1.0:cl:false')
+    await click(screen.getByRole('button', { name: /2\. Tag annotato/ }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Esegui' }))
+    await tick()
+    expect(calls).toContain('release-step:tag:v1.1.0:cl:false')
+    await click(screen.getByRole('button', { name: /3\. Pubblica/ }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Esegui' }))
+    await tick()
+    expect(calls).toContain('release-step:push:v1.1.0:cl:false')
+    expect(screen.getAllByText('fatto')).toHaveLength(3)
   })
 
   it('rebase: carica i commit, si fa proporre un piano dall’AI e lo esegue dopo conferma', async () => {

@@ -50,6 +50,17 @@ import type {
   RebaseStartInput,
   RebaseState,
 } from './git-rebase'
+import type {
+  ChangelogPreview,
+  ReleaseAiPreview,
+  ReleaseContext,
+  ReleaseNotes,
+  ReleaseStepInput,
+  ReleaseStepResult,
+  TagCreateInput,
+  TagCreateResult,
+  TagInfo,
+} from './git-release'
 import type { ReviewOptions, ReviewPreview, ReviewResult, ReviewScope } from './git-review'
 import type {
   GithubComment,
@@ -165,6 +176,15 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    tagList: 'git:tag-list',
+    tagCreate: 'git:tag-create',
+    tagDelete: 'git:tag-delete',
+    tagPush: 'git:tag-push',
+    releaseContext: 'git:release-context',
+    releaseAiPreview: 'git:release-ai-preview',
+    releaseNotes: 'git:release-notes',
+    releaseChangelog: 'git:release-changelog',
+    releaseStep: 'git:release-step',
     rebaseList: 'git:rebase-list',
     rebaseAiPreview: 'git:rebase-ai-preview',
     rebasePropose: 'git:rebase-propose',
@@ -605,6 +625,23 @@ export interface DesktopApi {
         comment(id: string, number: number, body: string): Promise<GithubComment>
         draft(id: string, text: string): Promise<IssueDraft>
       }
+    }
+    release: {
+      /** Tag della repo; con `remote` controlla anche quali sono su origin. */
+      tags(id: string, remote: boolean): Promise<TagInfo[]>
+      createTag(id: string, input: TagCreateInput): Promise<TagCreateResult>
+      deleteTag(id: string, name: string, remote: boolean): Promise<void>
+      /** Pubblica un tag, o tutti con `null`. */
+      pushTag(id: string, name: string | null): Promise<string>
+      context(id: string): Promise<ReleaseContext>
+      aiPreview(id: string, excludePaths: string[]): Promise<ReleaseAiPreview>
+      notes(
+        id: string,
+        input: { version: string; excludePaths: string[] },
+      ): Promise<ReleaseNotes & { message: string }>
+      changelogInfo(id: string, version: string): Promise<ChangelogPreview>
+      /** Un passo del rilascio: changelog, tag o push. */
+      step(id: string, input: ReleaseStepInput): Promise<ReleaseStepResult>
     }
     rebase: {
       /** Commit da riscrivere (dal più vecchio), con ramo, base e avvisi. */
