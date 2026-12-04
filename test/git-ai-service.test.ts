@@ -50,6 +50,8 @@ const good = {
   split: [],
 }
 
+// Git vero: sul runner Windows della CI processi lenti e file in parallelo superano i limiti predefiniti.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 })
 describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () => {
   let tmp = ''
   let root = ''
