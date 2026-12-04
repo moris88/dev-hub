@@ -67,6 +67,7 @@ import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
 import { gitInfo } from '../services/git'
+import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
@@ -259,6 +260,38 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.commitAiPreview, (_event, id: string, excludes: string[]) =>
     git.commitAiPreview(String(id ?? ''), excludes),
+  )
+  const gid = (id: unknown) => String(id ?? '')
+  ipcMain.handle(IPC.git.ghState, (_e, id: string) => ghub.githubState(gid(id)))
+  ipcMain.handle(IPC.git.ghTokenStatus, () => ghub.githubTokenStatus())
+  ipcMain.handle(IPC.git.ghTokenSave, (_e, token: unknown) => ghub.githubTokenSave(token))
+  ipcMain.handle(IPC.git.ghTokenClear, () => ghub.githubTokenClear())
+  ipcMain.handle(IPC.git.ghOpen, (_e, url: unknown) => ghub.githubOpen(url))
+  ipcMain.handle(IPC.git.ghRepoInfo, (_e, id: string) => ghub.githubRepoInfo(gid(id)))
+  ipcMain.handle(IPC.git.ghMeta, (_e, id: string) => ghub.githubMeta(gid(id)))
+  ipcMain.handle(IPC.git.ghPulls, (_e, id: string, state: unknown, page: unknown) =>
+    ghub.githubPulls(gid(id), state, page),
+  )
+  ipcMain.handle(IPC.git.ghPrPreview, (_e, id: string, base: unknown, ex: unknown) =>
+    ghub.githubPrPreview(gid(id), base, ex),
+  )
+  ipcMain.handle(IPC.git.ghPrDraft, (_e, id: string, base: unknown, ex: unknown) =>
+    ghub.githubPrDraft(gid(id), base, ex),
+  )
+  ipcMain.handle(IPC.git.ghPrCreate, (_e, id: string, input: unknown) => ghub.githubPrCreate(gid(id), input))
+  ipcMain.handle(IPC.git.ghIssues, (_e, id: string, filter: unknown) => ghub.githubIssues(gid(id), filter))
+  ipcMain.handle(IPC.git.ghIssue, (_e, id: string, n: unknown) => ghub.githubIssue(gid(id), n))
+  ipcMain.handle(IPC.git.ghIssueCreate, (_e, id: string, input: unknown) =>
+    ghub.githubIssueCreate(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.ghIssueState, (_e, id: string, n: unknown, state: unknown) =>
+    ghub.githubIssueState(gid(id), n, state),
+  )
+  ipcMain.handle(IPC.git.ghIssueComment, (_e, id: string, n: unknown, body: unknown) =>
+    ghub.githubIssueComment(gid(id), n, body),
+  )
+  ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
+    ghub.githubIssueDraft(gid(id), text),
   )
   ipcMain.handle(IPC.git.reviewPreview, (_event, id: string, scope: unknown, options: unknown) =>
     git.reviewPreview(String(id ?? ''), scope, options),

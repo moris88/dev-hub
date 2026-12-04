@@ -147,6 +147,31 @@ const api: DesktopApi = {
       show: (id, index) => invoke(IPC.git.stashShow, id, index),
       branch: (id, index, name) => invoke(IPC.git.stashBranch, id, index, name),
     },
+    github: {
+      state: (id) => invoke(IPC.git.ghState, id),
+      token: {
+        status: () => invoke(IPC.git.ghTokenStatus),
+        save: (token) => invoke(IPC.git.ghTokenSave, token),
+        clear: () => invoke(IPC.git.ghTokenClear),
+      },
+      open: (url) => invoke(IPC.git.ghOpen, url),
+      repoInfo: (id) => invoke(IPC.git.ghRepoInfo, id),
+      meta: (id) => invoke(IPC.git.ghMeta, id),
+      pulls: {
+        list: (id, state, page) => invoke(IPC.git.ghPulls, id, state, page),
+        preview: (id, base, excludePaths) => invoke(IPC.git.ghPrPreview, id, base, excludePaths),
+        draft: (id, base, excludePaths) => invoke(IPC.git.ghPrDraft, id, base, excludePaths),
+        create: (id, input) => invoke(IPC.git.ghPrCreate, id, input),
+      },
+      issues: {
+        list: (id, filter) => invoke(IPC.git.ghIssues, id, filter),
+        get: (id, number) => invoke(IPC.git.ghIssue, id, number),
+        create: (id, input) => invoke(IPC.git.ghIssueCreate, id, input),
+        setState: (id, number, state) => invoke(IPC.git.ghIssueState, id, number, state),
+        comment: (id, number, body) => invoke(IPC.git.ghIssueComment, id, number, body),
+        draft: (id, text) => invoke(IPC.git.ghIssueDraft, id, text),
+      },
+    },
     review: {
       preview: (id, scope, options) => invoke(IPC.git.reviewPreview, id, scope, options),
       run: (id, scope, options) => invoke(IPC.git.reviewRun, id, scope, options),

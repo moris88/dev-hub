@@ -114,14 +114,14 @@ async function topLevel(dir: string): Promise<string> {
 
 export const listRepos = (): Promise<GitRepo[]> => getStorage().listGitRepos()
 
-async function findRepo(id: string): Promise<GitRepo> {
+export async function findRepo(id: string): Promise<GitRepo> {
   const repo = (await listRepos()).find((r) => r.id === id)
   if (!repo) throw new Error('Repo non trovata nell’elenco.')
   return repo
 }
 
 /** Percorso di una repo salvata; errore chiaro se la cartella non esiste più. */
-async function repoPath(id: string): Promise<string> {
+export async function repoPath(id: string): Promise<string> {
   const repo = await findRepo(id)
   if (!(await isDirectory(repo.path)))
     throw new Error(

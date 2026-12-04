@@ -28,14 +28,17 @@ import { settingsAtom } from '../../store/atoms'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
 import { CloneModal } from './CloneModal'
+import { GithubGate } from './GithubGate'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
+import { IssuesTab } from './IssuesTab'
+import { PullRequestTab } from './PullRequestTab'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncBar } from './SyncBar'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
-type Tab = 'changes' | 'history' | 'branches' | 'stash' | 'review'
+type Tab = 'changes' | 'history' | 'branches' | 'stash' | 'review' | 'pulls' | 'issues'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -329,6 +332,8 @@ export function GitView() {
                       { id: 'branches', label: 'Rami' },
                       { id: 'stash', label: 'Stash' },
                       { id: 'review', label: 'Revisione AI' },
+                      { id: 'pulls', label: 'Pull request' },
+                      { id: 'issues', label: 'Issue' },
                     ]}
                   />
                   <div className="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -356,8 +361,18 @@ export function GitView() {
                       <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
                     ) : tab === 'stash' ? (
                       <StashTab key={active.id} repoId={active.id} status={status} onChanged={refresh} />
-                    ) : (
+                    ) : tab === 'review' ? (
                       <ReviewTab key={active.id} repo={active} branches={branches} />
+                    ) : (
+                      <GithubGate key={`${active.id}-${tab}`} repoId={active.id}>
+                        {() =>
+                          tab === 'pulls' ? (
+                            <PullRequestTab repoId={active.id} branches={branches} />
+                          ) : (
+                            <IssuesTab repoId={active.id} />
+                          )
+                        }
+                      </GithubGate>
                     )}
                   </div>
                 </>

@@ -42,6 +42,23 @@ import type {
 } from './git-branch'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { ReviewOptions, ReviewPreview, ReviewResult, ReviewScope } from './git-review'
+import type {
+  GithubComment,
+  GithubIssue,
+  GithubMeta,
+  GithubPage,
+  GithubPull,
+  GithubRemote,
+  GithubRepoInfo,
+  GithubTokenStatus,
+  IssueCreateInput,
+  IssueDraft,
+  IssueFilter,
+  PrDraft,
+  PrPreview,
+  PullCreateInput,
+  PullCreateResult,
+} from './github'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -137,6 +154,23 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    ghState: 'github:state',
+    ghTokenStatus: 'github:token-status',
+    ghTokenSave: 'github:token-save',
+    ghTokenClear: 'github:token-clear',
+    ghOpen: 'github:open',
+    ghRepoInfo: 'github:repo-info',
+    ghMeta: 'github:meta',
+    ghPulls: 'github:pulls',
+    ghPrPreview: 'github:pr-preview',
+    ghPrDraft: 'github:pr-draft',
+    ghPrCreate: 'github:pr-create',
+    ghIssues: 'github:issues',
+    ghIssue: 'github:issue',
+    ghIssueCreate: 'github:issue-create',
+    ghIssueState: 'github:issue-state',
+    ghIssueComment: 'github:issue-comment',
+    ghIssueDraft: 'github:issue-draft',
     cherryPick: 'git:cherry-pick',
     revert: 'git:revert',
     fetch: 'git:fetch',
@@ -515,6 +549,38 @@ export interface DesktopApi {
       preview(id: string, excludePaths: string[]): Promise<CommitAiPreview>
       /** Messaggio di commit proposto per le modifiche in stage. */
       suggest(id: string, excludePaths: string[]): Promise<CommitSuggestion>
+    }
+    github: {
+      /** Senza rete: remote GitHub della repo e stato del token. */
+      state(id: string): Promise<{ remote: GithubRemote | null; token: GithubTokenStatus }>
+      token: {
+        status(): Promise<GithubTokenStatus>
+        /** Verifica il token con GitHub e lo salva cifrato. */
+        save(token: string): Promise<GithubTokenStatus>
+        clear(): Promise<GithubTokenStatus>
+      }
+      /** Apre nel browser una pagina di github.com. */
+      open(url: string): Promise<void>
+      repoInfo(id: string): Promise<GithubRepoInfo>
+      meta(id: string): Promise<GithubMeta>
+      pulls: {
+        list(id: string, state: 'open' | 'closed' | 'all', page: number): Promise<GithubPage<GithubPull>>
+        preview(id: string, base: string, excludePaths: string[]): Promise<PrPreview>
+        draft(id: string, base: string, excludePaths: string[]): Promise<PrDraft>
+        create(id: string, input: PullCreateInput): Promise<PullCreateResult>
+      }
+      issues: {
+        list(id: string, filter: IssueFilter): Promise<GithubPage<GithubIssue>>
+        get(id: string, number: number): Promise<{ issue: GithubIssue; comments: GithubComment[] }>
+        create(id: string, input: IssueCreateInput): Promise<GithubIssue>
+        setState(
+          id: string,
+          number: number,
+          state: 'open' | 'completed' | 'not_planned',
+        ): Promise<GithubIssue>
+        comment(id: string, number: number, body: string): Promise<GithubComment>
+        draft(id: string, text: string): Promise<IssueDraft>
+      }
     }
     review: {
       /** Cosa verrebbe inviato all'AI per la revisione (file, segreti, gruppi, token). */
