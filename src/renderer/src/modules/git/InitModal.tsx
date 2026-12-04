@@ -1,5 +1,10 @@
 import { type GitRepo, type InitRequest, validateFolderName, validateInitRequest } from '@shared/git'
-import { DEFAULT_SCAFFOLD, SCAFFOLD_TEMPLATES, type ScaffoldOptions } from '@shared/git-scaffold'
+import {
+  DEFAULT_SCAFFOLD,
+  SCAFFOLD_LINTERS,
+  SCAFFOLD_TEMPLATES,
+  type ScaffoldOptions,
+} from '@shared/git-scaffold'
 import { FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
@@ -203,7 +208,7 @@ export function InitModal({
               checked={useScaffold}
               onChange={(e) => setUseScaffold(e.target.checked)}
             />
-            Crea un progetto Vite + TypeScript e installa con pnpm
+            Crea un progetto TypeScript (Vite o Next.js) e installa con pnpm
           </label>
           {useScaffold && (
             <>
@@ -220,6 +225,23 @@ export function InitModal({
                   {SCAFFOLD_TEMPLATES.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block font-medium text-slate-300 text-sm">
+                Lint e formattazione
+                <select
+                  className={`${field} mt-1.5`}
+                  disabled={busy}
+                  value={scaffold.linter}
+                  onChange={(e) =>
+                    setScaffold({ ...scaffold, linter: e.target.value as ScaffoldOptions['linter'] })
+                  }
+                >
+                  {SCAFFOLD_LINTERS.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
                     </option>
                   ))}
                 </select>

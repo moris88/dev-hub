@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { type InitRequest, type InitResult, parseInitRequest, validateInitRequest } from '@shared/git'
-import { installCommands, scaffoldFiles, scaffoldPackages } from '@shared/git-scaffold'
+import { formatCommand, installCommands, scaffoldFiles, scaffoldPackages } from '@shared/git-scaffold'
 import { addRepo } from './git'
 import { emitOutput } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
@@ -71,6 +71,8 @@ async function scaffold(dir: string, req: InitRequest): Promise<string[]> {
     const r = await runPnpm(dir, args, emit)
     if (r.code !== 0) return manual('L’installazione delle dipendenze non è riuscita.')
   }
+  const fmt = formatCommand(o)
+  if (fmt) await runPnpm(dir, fmt, emit) // facoltativo: se fallisce restano solo file da riformattare
   if (o.husky) {
     await runPnpm(dir, ['pkg', 'set', 'scripts.prepare=husky'], emit)
     const h = await runPnpm(dir, ['exec', 'husky'], emit)

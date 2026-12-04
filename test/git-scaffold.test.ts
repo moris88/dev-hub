@@ -16,9 +16,13 @@ describe('git-scaffold', () => {
     expect(normalizeScaffold(null)).toBeNull()
     expect(normalizeScaffold('x')).toBeNull()
     expect(normalizeScaffold({})).toEqual(DEFAULT_SCAFFOLD)
-    expect(normalizeScaffold({ template: 'altro', vitest: false, husky: 'si' })).toEqual({
+    expect(normalizeScaffold({ template: 'altro', linter: 'boh', vitest: false, husky: 'si' })).toEqual({
       ...DEFAULT_SCAFFOLD,
       vitest: false,
+    })
+    expect(normalizeScaffold({ template: 'next', linter: 'eslint' })).toMatchObject({
+      template: 'next',
+      linter: 'eslint',
     })
     expect(normalizeScaffold({ template: 'vanilla' })?.template).toBe('vanilla')
   })
@@ -45,6 +49,7 @@ describe('git-scaffold', () => {
       expect(all.devDeps).toContain(p)
     const min = scaffoldPackages({
       template: 'vanilla',
+      linter: 'none',
       tailwind: false,
       vitest: false,
       commitlint: false,
@@ -94,6 +99,51 @@ describe('git-scaffold', () => {
     const vite = files.find((f) => f.path === 'vite.config.ts')?.content ?? ''
     expect(vite).toContain('react(), tailwindcss()')
     expect(vite).toContain("environment: 'jsdom'")
+  })
+
+  it('Next.js: pacchetti, file e script propri', () => {
+    const next = { ...DEFAULT_SCAFFOLD, template: 'next' as const }
+    const pk = scaffoldPackages(next)
+    expect(pk.deps).toEqual(['next', 'react', 'react-dom'])
+    expect(pk.devDeps).toContain('@tailwindcss/postcss')
+    expect(pk.devDeps).not.toContain('vite')
+    expect(pk.devDeps).toContain('@vitejs/plugin-react')
+    const p = paths(next)
+    for (const f of [
+      'next.config.ts',
+      'postcss.config.mjs',
+      'src/app/layout.tsx',
+      'src/app/page.tsx',
+      'src/app/page.test.tsx',
+      'vitest.config.mts',
+    ])
+      expect(p).toContain(f)
+    expect(p).not.toContain('vite.config.ts')
+    expect(scaffoldScripts(next)).toMatchObject({ dev: 'next dev', build: 'next build', start: 'next start' })
+    const page = scaffoldFiles('app', next).find((f) => f.path === 'src/app/page.tsx')?.content ?? ''
+    expect(page.startsWith("'use client'")).toBe(true)
+  })
+
+  it('un solo linter: Biome oppure ESLint + Prettier', () => {
+    const biome = paths({ ...DEFAULT_SCAFFOLD, linter: 'biome' })
+    expect(biome).toContain('biome.json')
+    expect(biome).not.toContain('eslint.config.mjs')
+    expect(scaffoldPackages(DEFAULT_SCAFFOLD).devDeps).toContain('@biomejs/biome')
+    const es = { ...DEFAULT_SCAFFOLD, linter: 'eslint' as const }
+    expect(paths(es)).toEqual(expect.arrayContaining(['eslint.config.mjs', '.prettierrc.json']))
+    expect(paths(es)).not.toContain('biome.json')
+    const d = scaffoldPackages(es).devDeps
+    expect(d).toEqual(
+      expect.arrayContaining(['eslint', 'prettier', 'eslint-config-prettier', 'typescript-eslint']),
+    )
+    expect(d).not.toContain('@biomejs/biome')
+    expect(scaffoldScripts(es)).toMatchObject({ lint: 'eslint .', format: 'prettier --write .' })
+    expect(scaffoldScripts({ ...DEFAULT_SCAFFOLD, linter: 'none' }).lint).toBeUndefined()
+    const nextEs =
+      scaffoldFiles('a', { ...es, template: 'next' }).find((f) => f.path === 'eslint.config.mjs')?.content ??
+      ''
+    expect(nextEs).toContain('eslint-config-next/core-web-vitals')
+    expect(scaffoldPackages({ ...es, template: 'next' }).devDeps).toContain('eslint-config-next')
   })
 
   it('comandi manuali', () => {

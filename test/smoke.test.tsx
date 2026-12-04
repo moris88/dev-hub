@@ -3560,16 +3560,22 @@ describe('sezione Git', () => {
     )
     expect(go.disabled).toBe(false)
     expect(within(dialog).queryByLabelText('Modello')).toBeNull()
-    await click(within(dialog).getByLabelText(/Crea un progetto Vite/))
+    await click(within(dialog).getByLabelText(/Crea un progetto TypeScript/))
     await act(
       async () =>
         void fireEvent.change(within(dialog).getByLabelText('Modello'), { target: { value: 'vanilla' } }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Lint e formattazione'), {
+          target: { value: 'eslint' },
+        }),
     )
     await click(within(dialog).getByLabelText('secretlint'))
     await click(go)
     await tick()
     expect(calls).toContain(
-      'init-scaffold:{"template":"vanilla","tailwind":true,"vitest":true,"commitlint":true,"secretlint":false,"husky":true}:run',
+      'init-scaffold:{"template":"vanilla","linter":"eslint","tailwind":true,"vitest":true,"commitlint":true,"secretlint":false,"husky":true}:run',
     )
     expect(calls).toContain(
       'init:C:/progetti:nuovo:main:Maurizio:m@example.it:https://github.com/u/nuovo.git',
