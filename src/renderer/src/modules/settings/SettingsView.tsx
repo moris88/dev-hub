@@ -30,6 +30,7 @@ import { CalendarSettings } from '../planner/ManagementViews'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
+import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
 
 type Category = 'appearance' | 'general' | 'ai' | 'email' | 'git' | 'data' | 'notifications' | 'calendar'
@@ -466,6 +467,7 @@ export function SettingsView({
               </div>
             </section>
           )}
+          {category === 'notifications' && <TraySettings />}
           {category === 'calendar' && (
             <section aria-label="Calendario">
               <CalendarSettings

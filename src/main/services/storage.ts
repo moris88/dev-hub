@@ -27,6 +27,7 @@ import {
 } from '@shared/sql'
 import { normalizeSystemPrompt } from '@shared/system-prompt'
 import { type CountdownTimer, normalizeTimer } from '@shared/timers'
+import { normalizeTray } from '@shared/tray'
 import {
   type ApiRequest,
   type AppSettings,
@@ -61,6 +62,7 @@ export const defaultSettings = (): AppSettings => ({
   git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
   reminders: { ...DEFAULT_REMINDERS },
+  tray: normalizeTray(null),
   autoUpdate: true,
   retrospectiveAlertWeek: '',
 })
@@ -75,6 +77,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   git: s.git,
   planner: s.planner,
   reminders: s.reminders,
+  tray: s.tray,
   autoUpdate: s.autoUpdate,
   retrospectiveAlertWeek: s.retrospectiveAlertWeek,
 })
@@ -233,6 +236,7 @@ export class DataStorage {
       git: normalizeGitSettings(stored?.git),
       planner: { ...base.planner, ...stored?.planner },
       reminders: { ...base.reminders, ...stored?.reminders },
+      tray: normalizeTray(stored?.tray),
       autoUpdate: stored?.autoUpdate ?? true,
       retrospectiveAlertWeek: stored?.retrospectiveAlertWeek ?? '',
     }
@@ -257,6 +261,7 @@ export class DataStorage {
       git: patch.git ? normalizeGitSettings(patch.git) : current.git,
       planner: patch.planner ?? current.planner,
       reminders: patch.reminders ?? current.reminders,
+      tray: patch.tray ? normalizeTray(patch.tray) : current.tray,
       autoUpdate: patch.autoUpdate ?? current.autoUpdate,
       retrospectiveAlertWeek: patch.retrospectiveAlertWeek ?? current.retrospectiveAlertWeek,
     }

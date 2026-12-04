@@ -1,5 +1,6 @@
 import { DEFAULT_GIT_SETTINGS } from '@shared/git'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import { DEFAULT_TRAY } from '@shared/tray'
 import type {
   ApiRequest,
   Doc,
@@ -33,6 +34,7 @@ export const settingsAtom = atom<PublicSettings>({
   git: DEFAULT_GIT_SETTINGS,
   planner: DEFAULT_SETTINGS,
   reminders: DEFAULT_REMINDERS,
+  tray: DEFAULT_TRAY,
   autoUpdate: true,
   retrospectiveAlertWeek: '',
 })

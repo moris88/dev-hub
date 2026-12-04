@@ -3,15 +3,16 @@ import { registerIpcHandlers } from './ipc/register'
 import { startAlarms, stopAlarms } from './services/alarms'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
-import { applyQuickShortcut, disposeQuickCapture, openQuickWindow } from './services/quick-capture'
+import { applyQuickShortcut, disposeQuickCapture } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
 import { stopAllSnippets } from './services/snippets-run'
 import { closeSqlDatabases } from './services/sql'
 import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
 import { startTimers, stopTimers } from './services/timers'
+import { createTrayRunner } from './services/tray-actions'
 import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
-import { createTray } from './tray'
+import { createTray, refreshTrayMenu } from './tray'
 import { APP_USER_MODEL_ID, createMainWindow } from './window'
 
 // Una sola istanza: due processi non devono scrivere gli stessi file.
@@ -53,7 +54,7 @@ if (!gotLock) {
     await loadWindowStates()
     registerIpcHandlers(showMainWindow)
     mainWindow = createMainWindow()
-    createTray(showMainWindow, () => void askToQuit(), openQuickWindow)
+    createTray(showMainWindow, () => void askToQuit(), createTrayRunner(showMainWindow))
 
     // I post-it aperti all'uscita precedente tornano sul desktop (solo se la cartella dati è disponibile).
     if (hasStorage()) {
@@ -67,6 +68,7 @@ if (!gotLock) {
     startTimers()
     if (hasStorage()) {
       const { reminders } = await getStorage().readSettings()
+      refreshTrayMenu((await getStorage().readSettings()).tray.items)
       applyQuickShortcut(reminders.quickCapture, reminders.quickShortcut)
       scheduleUpdateChecks((await getStorage().readSettings()).autoUpdate)
     }

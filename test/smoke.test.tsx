@@ -18,6 +18,7 @@ const snapshot = {
     ai: { hasKey: true, model: 'm', systemPrompt: '' },
     planner: DEFAULT_SETTINGS,
     reminders: DEFAULT_REMINDERS,
+    tray: { items: ['open-app', 'quick'] },
     retrospectiveAlertWeek: '',
     git: DEFAULT_GIT_SETTINGS,
   },
@@ -1198,6 +1199,34 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^impostazioni/i })[0] as HTMLElement)
     })
   }
+
+  it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const saved: Record<string, unknown>[] = []
+    ;(d.data as Record<string, unknown>).saveSettings = async (p: Record<string, unknown>) => {
+      saved.push(p)
+      return { ...snapshot.settings, tray: p.tray }
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^notifiche/i }))
+    })
+    const sec = screen.getByRole('region', { name: /Menu dell'icona/ })
+    await act(async () => {
+      fireEvent.click(within(sec).getByRole('button', { name: /^Sposta giù Apri Dev Hub/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(saved[0]).toEqual({ tray: { items: ['quick', 'open-app'] } })
+    await act(async () => {
+      fireEvent.click(within(sec).getByRole('button', { name: /^Togli Apri Dev Hub/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(saved[1]).toEqual({ tray: { items: ['quick'] } })
+  })
 
   it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {
     await openSettings()

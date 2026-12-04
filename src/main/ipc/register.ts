@@ -94,6 +94,7 @@ import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
 import { refreshTimers } from '../services/timers'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
+import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
 const RISKY_EXTENSIONS = /\.(exe|bat|cmd|com|msi|ps1|vbs|vbe|js|jse|jar|lnk|scr|hta|reg|wsf|cpl|dll)$/i
@@ -587,6 +588,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.data.saveSettings, async (_event, patch) => {
     const saved = await getStorage().patchSettings(patch)
     if (patch?.autoUpdate !== undefined) scheduleUpdateChecks(saved.autoUpdate)
+    if (patch?.tray) refreshTrayMenu(saved.tray.items)
     if (patch?.reminders) applyQuickShortcut(saved.reminders.quickCapture, saved.reminders.quickShortcut)
     return toPublicSettings(saved)
   })
