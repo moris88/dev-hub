@@ -7,6 +7,7 @@ export interface TrayItemDef {
 
 /** Sezioni apribili dal menu: id della voce → sezione dell'app. */
 export const TRAY_SECTIONS = [
+  { id: 'open-board', view: 'board', label: 'Apri bacheca' },
   { id: 'open-api', view: 'api', label: 'Apri API' },
   { id: 'open-git', view: 'git', label: 'Apri Git' },
   { id: 'open-docs', view: 'docs', label: 'Apri documenti' },

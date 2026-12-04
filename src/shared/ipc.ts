@@ -389,6 +389,7 @@ export interface QuickOpenTarget {
     | 'planner'
     | 'work'
     | 'settings'
+    | 'board'
   /** Id dell'elemento appena creato. */
   id?: string
   /** Domanda da inviare all'assistente (view = chat). */

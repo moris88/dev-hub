@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataStorage } from '../src/main/services/storage'
 import { App } from '../src/renderer/src/App'
 import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
-import { newTask } from '../src/shared/factories'
+import { newNote, newTask } from '../src/shared/factories'
 import { DEFAULT_GIT_SETTINGS } from '../src/shared/git'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
@@ -1310,6 +1310,43 @@ describe('impostazioni per categorie e tema', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(calls).toContain('fnm:uninstall:18.19.1')
+  })
+
+  it('Bacheca: task di oggi e post-it con scadenza; il post-it si trascina e la posizione resta', async () => {
+    const now = new Date()
+    const p2 = (n: number) => String(n).padStart(2, '0')
+    const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`
+    snap = {
+      ...snapshot,
+      tasks: [newTask({ title: 'Chiamare il cliente', dueDate: today })],
+      notes: [
+        newNote({ title: 'Rinnovo dominio', content: 'entro stasera', dueDate: today }),
+        newNote({ title: 'Senza scadenza' }),
+      ],
+    }
+    await openSettings()
+    snap = snapshot
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^bacheca/i })[0] as HTMLElement)
+    })
+    expect(
+      within(screen.getByRole('region', { name: 'Task di oggi' })).getByText('Chiamare il cliente'),
+    ).toBeTruthy()
+    const sticky = screen.getByRole('article', { name: 'Post-it Rinnovo dominio' })
+    expect(screen.queryByText('Senza scadenza')).toBeNull()
+    const before = sticky.style.left
+    const handle = within(sticky).getByText('Rinnovo dominio').closest('header') as HTMLElement
+    handle.setPointerCapture = () => undefined
+    await act(async () => {
+      const ptr = (type: string, x: number, y: number) =>
+        fireEvent(handle, new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }))
+      ptr('pointerdown', 10, 10)
+      ptr('pointermove', 60, 40)
+      ptr('pointerup', 60, 40)
+    })
+    const after = screen.getByRole('article', { name: 'Post-it Rinnovo dominio' }).style.left
+    expect(after).not.toBe(before)
+    expect(window.localStorage.getItem('dev-hub:board-layout')).toContain('"x"')
   })
 
   it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {

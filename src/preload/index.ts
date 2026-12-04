@@ -14,6 +14,7 @@ const QUICK_VIEWS = new Set([
   'planner',
   'work',
   'settings',
+  'board',
 ])
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)

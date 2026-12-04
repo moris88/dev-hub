@@ -13,6 +13,7 @@ import {
   Globe,
   LayoutDashboard,
   Mail,
+  Pin,
   Search,
   Settings,
   Sparkles,
@@ -31,6 +32,7 @@ import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
+import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
@@ -64,6 +66,7 @@ import { useWork } from './store/work'
 
 const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'board', label: 'Bacheca', icon: Pin },
   { id: 'estimates', label: 'Stime AI', icon: Sparkles },
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
@@ -255,6 +258,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <div className="p-6 text-slate-400">Caricamento dati…</div>
           ) : view === 'dashboard' ? (
             <Dashboard />
+          ) : view === 'board' ? (
+            <BoardView />
           ) : view === 'estimates' ? (
             <EstimatorView />
           ) : view === 'work' ? (
