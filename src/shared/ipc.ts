@@ -62,6 +62,8 @@ import type {
   PlanStep,
 } from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
+import type { EnvFileInfo } from './git-env'
+import type { IgnoreCheck, IgnoreInfo } from './git-ignore'
 import type { PackageAction, PackagesInfo, PackagesRunResult } from './git-packages'
 import type {
   ParsedRebasePlan,
@@ -213,6 +215,14 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    envList: 'git:env-list',
+    envRead: 'git:env-read',
+    envSave: 'git:env-save',
+    envIgnore: 'git:env-ignore',
+    ignoreInfo: 'git:ignore-info',
+    ignoreSave: 'git:ignore-save',
+    ignoreUntrack: 'git:ignore-untrack',
+    ignoreCheck: 'git:ignore-check',
     packagesInfo: 'git:packages-info',
     packagesSave: 'git:packages-save',
     packagesRun: 'git:packages-run',
@@ -770,6 +780,23 @@ export interface DesktopApi {
         /** Riscrive le note per chi usa il prodotto (all'AI va solo il testo delle note). */
         rewrite(id: string, name: string, body: string): Promise<string>
       }
+    }
+    env: {
+      /** File .env della radice, più quelli consueti ancora da creare. */
+      list(id: string): Promise<EnvFileInfo[]>
+      /** Testo del file (a capo `\n`); null se non esiste. */
+      read(id: string, name: string): Promise<string | null>
+      /** Crea (`expected` null) o salva; se il file è cambiato su disco rifiuta. */
+      save(id: string, name: string, content: string, expected: string | null): Promise<void>
+      /** Aggiunge a .gitignore la regola per quel file. */
+      ignore(id: string, name: string): Promise<void>
+    }
+    ignore: {
+      info(id: string): Promise<IgnoreInfo>
+      save(id: string, content: string, expected: string | null): Promise<void>
+      /** Toglie dall'indice file tracciati ma ignorati; restano su disco. */
+      untrack(id: string, paths: string[]): Promise<void>
+      check(id: string, path: string): Promise<IgnoreCheck>
     }
     packages: {
       /** Gestore, dipendenze e package.json della repo. */

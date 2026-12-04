@@ -83,6 +83,7 @@ import * as git from '../services/git'
 import { gitInfo } from '../services/git'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
+import * as envFiles from '../services/git-env'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitInit from '../services/git-init'
@@ -349,6 +350,20 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
   )
+  ipcMain.handle(IPC.git.envList, (_e, id: string) => envFiles.envList(gid(id)))
+  ipcMain.handle(IPC.git.envRead, (_e, id: string, name: unknown) => envFiles.envRead(gid(id), name))
+  ipcMain.handle(IPC.git.envSave, (_e, id: string, name: unknown, content: unknown, expected: unknown) =>
+    envFiles.envSave(gid(id), name, content, expected),
+  )
+  ipcMain.handle(IPC.git.envIgnore, (_e, id: string, name: unknown) => envFiles.envIgnore(gid(id), name))
+  ipcMain.handle(IPC.git.ignoreInfo, (_e, id: string) => envFiles.ignoreInfo(gid(id)))
+  ipcMain.handle(IPC.git.ignoreSave, (_e, id: string, content: unknown, expected: unknown) =>
+    envFiles.ignoreSave(gid(id), content, expected),
+  )
+  ipcMain.handle(IPC.git.ignoreUntrack, (_e, id: string, paths: unknown) =>
+    envFiles.ignoreUntrack(gid(id), paths),
+  )
+  ipcMain.handle(IPC.git.ignoreCheck, (_e, id: string, path: unknown) => envFiles.ignoreCheck(gid(id), path))
   ipcMain.handle(IPC.git.packagesInfo, (_e, id: string) => packages.packagesInfo(gid(id)))
   ipcMain.handle(IPC.git.packagesSave, (_e, id: string, content: unknown, expected: unknown) =>
     packages.packagesSave(gid(id), content, expected),

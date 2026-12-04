@@ -209,6 +209,18 @@ const api: DesktopApi = {
         rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
       },
     },
+    env: {
+      list: (id) => invoke(IPC.git.envList, id),
+      read: (id, name) => invoke(IPC.git.envRead, id, name),
+      save: (id, name, content, expected) => invoke(IPC.git.envSave, id, name, content, expected),
+      ignore: (id, name) => invoke(IPC.git.envIgnore, id, name),
+    },
+    ignore: {
+      info: (id) => invoke(IPC.git.ignoreInfo, id),
+      save: (id, content, expected) => invoke(IPC.git.ignoreSave, id, content, expected),
+      untrack: (id, paths) => invoke(IPC.git.ignoreUntrack, id, paths),
+      check: (id, path) => invoke(IPC.git.ignoreCheck, id, path),
+    },
     packages: {
       info: (id) => invoke(IPC.git.packagesInfo, id),
       save: (id, content, expected) => invoke(IPC.git.packagesSave, id, content, expected),

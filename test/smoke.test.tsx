@@ -4699,6 +4699,52 @@ describe('sezione Git', () => {
     expect(screen.getByText(/Ramo non ancora pubblicato: 8 commit da inviare/)).toBeTruthy()
   })
 
+  it('Environment: mostra le variabili nascoste, le modifica e salva', async () => {
+    await openGit()
+    const saved: string[] = []
+    let disk = 'API_KEY=segreto\n'
+    ;(window.desktop.git as unknown as Record<string, unknown>).env = {
+      list: async () => [{ name: '.env', exists: true, ignored: false, tracked: false }],
+      read: async () => disk,
+      save: async (_id: string, name: string, content: string) => {
+        saved.push(`${name}:${content}`)
+        disk = content
+      },
+      ignore: async () => void saved.push('ignore'),
+    }
+    await openTab('Environment')
+    const value = screen.getByLabelText('Valore di API_KEY') as HTMLInputElement
+    expect(value.type).toBe('password')
+    fireEvent.click(screen.getByRole('button', { name: 'Mostra o nascondi API_KEY' }))
+    expect(value.type).toBe('text')
+    fireEvent.change(value, { target: { value: 'nuovo' } })
+    fireEvent.change(screen.getByLabelText('Nome della nuova variabile'), { target: { value: 'PORT' } })
+    fireEvent.change(screen.getByLabelText('Valore della nuova variabile'), { target: { value: '3000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect(saved).toContain('.env:API_KEY=nuovo\nPORT=3000\n')
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi a .gitignore' }))
+    await tick()
+    expect(saved).toContain('ignore')
+  })
+
+  it('.gitignore: elenca le regole e ignora un file non tracciato', async () => {
+    await openGit()
+    const saved: string[] = []
+    ;(window.desktop.git as unknown as Record<string, unknown>).ignore = {
+      info: async () => ({ exists: true, content: 'dist/\n', untracked: ['note.txt'], trackedIgnored: [] }),
+      save: async (_id: string, content: string) => void saved.push(content),
+      untrack: async () => undefined,
+      check: async () => ({ ignored: true, source: '.gitignore', line: 1, pattern: 'dist/' }),
+    }
+    await openTab('.gitignore')
+    expect(screen.getByText('dist/')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ignora note.txt' }))
+    await tick()
+    expect(saved).toEqual(['dist/\n/note.txt\n'])
+  })
+
   it('senza remote GitHub il pulsante «Apri GitHub» è disattivato', async () => {
     await openGit({ ghRemote: false })
     await tick()
