@@ -74,10 +74,20 @@ export function ReleaseForm({
 
   const generate = () =>
     run('gen', async () => {
+      // Per un tag non ancora creato GitHub ha bisogno del commit di partenza: uso il ramo corrente,
+      // che deve essere pubblicato e allineato perché il tag nascerà su HEAD.
+      let target = ''
+      if (creating) {
+        const s = await window.desktop.git.status(repoId)
+        if (!s.branch || !s.upstream) throw new Error('Pubblica prima il ramo corrente per generare le note.')
+        if (s.ahead > 0)
+          throw new Error('Il ramo ha commit non pubblicati: fai push prima di generare le note.')
+        target = s.branch
+      }
       const r = await window.desktop.git.github.releases.generateNotes(repoId, {
         tag: effectiveTag,
         previousTag: previous,
-        target: '',
+        target,
       })
       setBody(r.body)
       if (!name.trim()) setName(r.name)
@@ -240,8 +250,7 @@ export function ReleaseForm({
           <button
             type="button"
             className={btnSecondary}
-            disabled={!!busy || !effectiveTag || creating}
-            title={creating ? 'Per un tag nuovo scrivi le note a mano o usa «Riscrivi con AI»' : undefined}
+            disabled={!!busy || !effectiveTag || !!newProblem}
             onClick={() => void generate()}
           >
             {busy === 'gen' ? 'Genero…' : 'Genera con GitHub'}
