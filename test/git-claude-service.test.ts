@@ -61,6 +61,8 @@ describe.skipIf(!hasGit)('scheda Claude su repo vere', () => {
     const root = path.join(tmp, `r${++n}`)
     await fs.mkdir(root)
     sh(root, 'init', '-q', '-b', 'main')
+    // ignora l'excludesFile globale della macchina: il test non deve dipenderne
+    sh(root, 'config', 'core.excludesFile', path.join(tmp, 'nessun-ignore'))
     const all = {
       'package.json': JSON.stringify({
         name: 'x',
