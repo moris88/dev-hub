@@ -12,6 +12,7 @@ import type {
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
+import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
 import type {
   CloneRequest,
@@ -64,6 +65,8 @@ import type {
   ParsedRebasePlan,
   RebaseAiPreview,
   RebaseList,
+  RebaseOntoInput,
+  RebaseOntoPreview,
   RebaseOutcome,
   RebaseRange,
   RebaseStartInput,
@@ -102,6 +105,8 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
+import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -227,6 +232,8 @@ export const IPC = {
     rebaseAiPreview: 'git:rebase-ai-preview',
     rebasePropose: 'git:rebase-propose',
     rebaseStart: 'git:rebase-start',
+    rebaseOntoPreview: 'git:rebase-onto-preview',
+    rebaseOnto: 'git:rebase-onto',
     rebaseState: 'git:rebase-state',
     rebaseContinue: 'git:rebase-continue',
     rebaseSkip: 'git:rebase-skip',
@@ -240,6 +247,9 @@ export const IPC = {
     ghRepoInfo: 'github:repo-info',
     ghMeta: 'github:meta',
     ghPulls: 'github:pulls',
+    ghPullReview: 'github:pull-review',
+    ghPullReviewSubmit: 'github:pull-review-submit',
+    ghPullReply: 'github:pull-reply',
     ghPrPreview: 'github:pr-preview',
     ghPrDraft: 'github:pr-draft',
     ghPrCreate: 'github:pr-create',
@@ -347,6 +357,19 @@ export const IPC = {
     open: 'quick:open',
     create: 'quick:create',
     ask: 'quick:ask',
+    run: 'quick:run',
+  },
+  docker: {
+    state: 'docker:state',
+    run: 'docker:run',
+    logs: 'docker:logs',
+    composeFile: 'docker:compose-file',
+    compose: 'docker:compose',
+  },
+  nodeVersions: {
+    state: 'node-versions:state',
+    available: 'node-versions:available',
+    run: 'node-versions:run',
   },
   events: {
     notesChanged: 'events:notes-changed',
@@ -370,7 +393,19 @@ export interface QuickCreateInput {
 
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
-  view: 'code' | 'api' | 'email' | 'docs' | 'chat' | 'alarms'
+  view:
+    | 'code'
+    | 'api'
+    | 'email'
+    | 'docs'
+    | 'chat'
+    | 'alarms'
+    | 'git'
+    | 'notes'
+    | 'planner'
+    | 'work'
+    | 'settings'
+    | 'board'
   /** Id dell'elemento appena creato. */
   id?: string
   /** Domanda da inviare all'assistente (view = chat). */
@@ -674,6 +709,12 @@ export interface DesktopApi {
         preview(id: string, base: string, excludePaths: string[]): Promise<PrPreview>
         draft(id: string, base: string, excludePaths: string[]): Promise<PrDraft>
         create(id: string, input: PullCreateInput): Promise<PullCreateResult>
+        /** Dettaglio per la review: file con diff e commenti sulle righe. */
+        review(id: string, number: number): Promise<PrReviewDetail>
+        /** Invia la review (commenti in sospeso + commenta / approva / richiedi modifiche). */
+        submitReview(id: string, input: ReviewSubmitInput, headSha: string): Promise<void>
+        /** Risponde a una conversazione di commenti. */
+        reply(id: string, number: number, commentId: number, body: string): Promise<PrReviewComment>
       }
       issues: {
         list(id: string, filter: IssueFilter): Promise<GithubPage<GithubIssue>>
@@ -760,6 +801,10 @@ export interface DesktopApi {
       aiPreview(id: string, range: RebaseRange, excludePaths: string[]): Promise<RebaseAiPreview>
       /** Piano proposto dall'AI (da modificare prima di eseguirlo). */
       propose(id: string, range: RebaseRange, excludePaths: string[]): Promise<ParsedRebasePlan>
+      /** Anteprima di «Rebase su un ramo»: commit da riapplicare, quanto è indietro, avvisi. */
+      ontoPreview(id: string, base: string): Promise<RebaseOntoPreview>
+      /** Sposta il ramo corrente sopra la base (come «Rebase current branch» di GitHub Desktop). */
+      onto(id: string, input: RebaseOntoInput): Promise<RebaseOutcome>
       /** Esegue il piano: backup ref, poi rebase. Può fermarsi su un conflitto. */
       start(id: string, input: RebaseStartInput): Promise<RebaseOutcome>
       state(id: string): Promise<RebaseState>
@@ -904,8 +949,25 @@ export interface DesktopApi {
     create(input: QuickCreateInput): Promise<void>
     /** Apre l'assistente in una nuova conversazione e vi invia la domanda. */
     ask(text: string): Promise<void>
+    /** Esegue una voce del menu rapido (nuova nota, documento, cattura, timer, apri una sezione…): stesso elenco dell'icona nell'area di notifica. */
+    run(id: string): Promise<void>
     close(): Promise<void>
     open(): Promise<void>
+  }
+  docker: {
+    /** Stato di Docker (solo CLI): disponibile o no, container, volumi e reti. */
+    state(): Promise<DockerState>
+    run(kind: DockerKind, action: DockerAction, ref: string): Promise<void>
+    logs(ref: string): Promise<string>
+    /** Nome del file compose della repo, null se manca. */
+    composeFile(repoId: string): Promise<string | null>
+    compose(repoId: string, action: ComposeAction): Promise<string>
+  }
+  nodeVersions: {
+    /** Gestori di versioni di Node trovati (nvm, fnm) con le versioni installate. */
+    state(): Promise<NodeVersionsState>
+    available(manager: NodeManagerId): Promise<string[]>
+    run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
   }
   onNotesChanged(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void

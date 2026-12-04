@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataStorage } from '../src/main/services/storage'
 import { App } from '../src/renderer/src/App'
 import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
-import { newTask } from '../src/shared/factories'
+import { newNote, newTask } from '../src/shared/factories'
 import { DEFAULT_GIT_SETTINGS } from '../src/shared/git'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
@@ -18,6 +18,7 @@ const snapshot = {
     ai: { hasKey: true, model: 'm', systemPrompt: '' },
     planner: DEFAULT_SETTINGS,
     reminders: DEFAULT_REMINDERS,
+    tray: { items: ['open-app', 'quick'] },
     retrospectiveAlertWeek: '',
     git: DEFAULT_GIT_SETTINGS,
   },
@@ -1198,6 +1199,226 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^impostazioni/i })[0] as HTMLElement)
     })
   }
+
+  it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const saved: Record<string, unknown>[] = []
+    ;(d.data as Record<string, unknown>).saveSettings = async (p: Record<string, unknown>) => {
+      saved.push(p)
+      return { ...snapshot.settings, tray: p.tray }
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^notifiche/i }))
+    })
+    const sec = screen.getByRole('region', { name: /Menu dell'icona/ })
+    await act(async () => {
+      fireEvent.click(within(sec).getByRole('button', { name: /^Sposta giù Apri Dev Hub/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(saved[0]).toEqual({ tray: { items: ['quick', 'open-app'] } })
+    await act(async () => {
+      fireEvent.click(within(sec).getByRole('button', { name: /^Togli Apri Dev Hub/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(saved[1]).toEqual({ tray: { items: ['quick'] } })
+  })
+
+  it('«+» della sidebar: crea un elemento al volo, avvia un timer, apre l’aggiunta rapida', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const ran: string[] = []
+    d.quick = { run: async (id: string) => void ran.push(id) }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
+    })
+    const menu = screen.getByRole('menu', { name: 'Aggiunta rapida' })
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole('menuitem', { name: 'Nuovo documento' }))
+    })
+    expect(screen.queryByRole('menu', { name: 'Aggiunta rapida' })).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Timer di 25 minuti' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: /Con testo, task o domanda/ }))
+    })
+    expect(ran).toEqual(['new-doc', 'timer-25', 'quick'])
+  })
+
+  it('Strumenti → Node.js: elenca le versioni, cambia, installa e rimuove con conferma', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const calls: string[] = []
+    const mgr = {
+      id: 'fnm',
+      label: 'fnm (Fast Node Manager)',
+      managerVersion: '1.37.0',
+      installed: [
+        { version: '20.11.0', current: true },
+        { version: '18.19.1', current: false },
+      ],
+    }
+    d.nodeVersions = {
+      state: async () => ({ managers: [mgr], active: '20.11.0' }),
+      available: async () => ['22.1.0', '20.11.0'],
+      run: async (m: string, a: string, v: string) => void calls.push(`${m}:${a}:${v}`),
+    }
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Node\.js/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    const card = screen.getByRole('region', { name: 'fnm (Fast Node Manager)' })
+    expect(within(card).getByText('in uso')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Usa 18.19.1' }))
+    })
+    expect(calls).toContain('fnm:use:18.19.1')
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Versioni disponibili' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect((within(card).getByLabelText('Versione da installare') as HTMLSelectElement).value).toBe('22.1.0')
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Installa' }))
+    })
+    expect(calls).toContain('fnm:install:22.1.0')
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Rimuovi 18.19.1' }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rimuovi' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(calls).toContain('fnm:uninstall:18.19.1')
+  })
+
+  it('Strumenti → Docker: disabilitato se manca, poi container con azioni e conferma di eliminazione', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const calls: string[] = []
+    let up = false
+    d.docker = {
+      state: async () =>
+        up
+          ? {
+              available: true,
+              reason: '',
+              version: '27.0.1',
+              containers: [
+                {
+                  id: 'abc123',
+                  name: 'web',
+                  image: 'nginx',
+                  state: 'running',
+                  status: 'Up',
+                  ports: '80/tcp',
+                },
+              ],
+              volumes: [{ name: 'dati', driver: 'local' }],
+              networks: [],
+            }
+          : {
+              available: false,
+              reason: 'Il comando «docker» non è installato o non è nel PATH.',
+              version: '',
+              containers: [],
+              volumes: [],
+              networks: [],
+            },
+      run: async (k: string, a: string, r: string) => void calls.push(`${k}:${a}:${r}`),
+      logs: async () => '',
+      composeFile: async () => null,
+      compose: async () => '',
+    }
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Docker/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(screen.getByText(/Docker non è disponibile/)).toBeTruthy()
+    up = true
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ferma web' }))
+    })
+    expect(calls).toContain('container:stop:abc123')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina web' }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(calls).toContain('container:remove:abc123')
+  })
+
+  it('Bacheca: task di oggi e post-it con scadenza; il post-it si trascina e la posizione resta', async () => {
+    const now = new Date()
+    const p2 = (n: number) => String(n).padStart(2, '0')
+    const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`
+    snap = {
+      ...snapshot,
+      tasks: [newTask({ title: 'Chiamare il cliente', dueDate: today })],
+      notes: [
+        newNote({ title: 'Rinnovo dominio', content: 'entro stasera', dueDate: today }),
+        newNote({ title: 'Senza scadenza' }),
+      ],
+    }
+    await openSettings()
+    snap = snapshot
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^bacheca/i })[0] as HTMLElement)
+    })
+    expect(
+      within(screen.getByRole('region', { name: 'Task di oggi' })).getByText('Chiamare il cliente'),
+    ).toBeTruthy()
+    const sticky = screen.getByRole('article', { name: 'Post-it Rinnovo dominio' })
+    expect(screen.queryByText('Senza scadenza')).toBeNull()
+    const before = sticky.style.left
+    const handle = within(sticky).getByText('Rinnovo dominio').closest('header') as HTMLElement
+    handle.setPointerCapture = () => undefined
+    await act(async () => {
+      const ptr = (type: string, x: number, y: number) =>
+        fireEvent(handle, new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }))
+      ptr('pointerdown', 10, 10)
+      ptr('pointermove', 60, 40)
+      ptr('pointerup', 60, 40)
+    })
+    const after = screen.getByRole('article', { name: 'Post-it Rinnovo dominio' }).style.left
+    expect(after).not.toBe(before)
+    expect(window.localStorage.getItem('dev-hub:board-layout')).toContain('"x"')
+  })
 
   it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {
     await openSettings()
@@ -2781,6 +3002,51 @@ describe('sezione Git', () => {
           milestones: [{ number: 2, title: 'v1.0' }],
         }),
         pulls: {
+          review: async (_id: string, n: number) => {
+            calls.push(`pr-review:${n}`)
+            return {
+              number: n,
+              title: 'Sistema il form',
+              state: 'open',
+              draft: false,
+              author: 'ann',
+              head: 'fix/form',
+              base: 'main',
+              headSha: 'a'.repeat(40),
+              body: '',
+              url: 'https://github.com/o/r/pull/4',
+              files: [
+                {
+                  path: 'src/form.ts',
+                  previousPath: '',
+                  status: 'modified',
+                  additions: 1,
+                  deletions: 1,
+                  patch: '@@ -1,2 +1,2 @@\n uno\n-due\n+DUE',
+                },
+              ],
+              comments: [
+                {
+                  id: 5,
+                  author: 'bob',
+                  body: 'Perché maiuscolo?',
+                  createdAt: '2026-12-01T10:00:00Z',
+                  path: 'src/form.ts',
+                  line: 2,
+                  side: 'RIGHT',
+                  inReplyTo: null,
+                },
+              ],
+            }
+          },
+          submitReview: async (
+            _id: string,
+            input: { event: string; body: string; comments: unknown[] },
+            sha: string,
+          ) =>
+            void calls.push(`pr-submit:${input.event}:${input.body}:${input.comments.length}:${sha.length}`),
+          reply: async (_id: string, n: number, c: number, body: string) =>
+            void calls.push(`pr-reply:${n}:${c}:${body}`),
           list: async (_id: string, state: string) => ({
             items: [
               {
@@ -3041,6 +3307,32 @@ describe('sezione Git', () => {
         },
       },
       rebase: {
+        ontoPreview: async (_id: string, base: string) => {
+          calls.push(`rebase-onto-preview:${base}`)
+          return {
+            branch: 'feature/x',
+            base,
+            commits: [
+              { hash: 'a'.repeat(40), shortHash: 'aaaaaaa', subject: 'feat: form' },
+              { hash: 'b'.repeat(40), shortHash: 'bbbbbbb', subject: 'fix typo' },
+            ],
+            behind: 3,
+            upToDate: false,
+            publishedCount: 1,
+            protectedBranch: false,
+            dirty: false,
+            hasMerges: false,
+          }
+        },
+        onto: async (_id: string, i: { base: string; allowPublished: boolean }) => {
+          calls.push(`rebase-onto:${i.base}:${i.allowPublished}`)
+          return {
+            done: true,
+            conflicts: [],
+            message: 'Rebase completato.',
+            backupRef: 'refs/devhub/backup/x',
+          }
+        },
         list: async (_id: string, range: Record<string, unknown>) => {
           calls.push(`rebase-list:${range.kind}:${range.count ?? range.base ?? ''}`)
           return {
@@ -3685,6 +3977,7 @@ describe('sezione Git', () => {
   it('rebase: carica i commit, si fa proporre un piano dall’AI e lo esegue dopo conferma', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Rebase' }))
+    await click(screen.getByRole('button', { name: 'Riordina i commit' }))
     await click(screen.getByRole('button', { name: 'Carica commit' }))
     await tick()
     expect(calls).toContain('rebase-list:count:5')
@@ -3713,6 +4006,7 @@ describe('sezione Git', () => {
   it('rebase: cambiare l’azione a mano e riordinare aggiorna il piano', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Rebase' }))
+    await click(screen.getByRole('button', { name: 'Riordina i commit' }))
     await click(screen.getByRole('button', { name: 'Carica commit' }))
     await tick()
     await act(
@@ -3724,6 +4018,26 @@ describe('sezione Git', () => {
     await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Riscrivi' }))
     await tick()
     expect(calls).toContain('rebase-start:pick,pick,drop:false')
+  })
+
+  it('rebase su un ramo: anteprima dei commit, conferma, e push forzato proposto a fine lavoro', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Rebase' }))
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Ramo su cui fare il rebase'), { target: { value: 'main' } })
+    })
+    await tick()
+    expect(calls).toContain('rebase-onto-preview:main')
+    const pre = screen.getByRole('region', { name: 'Anteprima del rebase' })
+    expect(within(pre).getByText(/commit verranno riapplicati/)).toBeTruthy()
+    expect(within(pre).getByText('fix typo')).toBeTruthy()
+    expect(within(pre).getByText(/1 commit sono già pubblicati/)).toBeTruthy()
+    await click(within(pre).getByRole('button', { name: 'Rebase su main' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Avvia il rebase' }))
+    await tick()
+    expect(calls).toContain('rebase-onto:main:true')
+    expect(screen.getByText(/git reset --hard refs\/devhub\/backup\/x/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Push forzato/ })).toBeTruthy()
   })
 
   it('rebase: con un rebase in corso mostra i conflitti e permette di continuare, saltare o annullare', async () => {
@@ -3764,7 +4078,7 @@ describe('sezione Git', () => {
     await tick()
     const list = screen.getByRole('list', { name: 'Pull request' })
     expect(within(list).getByText('Sistema il form')).toBeTruthy()
-    await click(within(list).getByText('Sistema il form'))
+    await click(within(list).getByRole('button', { name: 'Apri #4 su GitHub' }))
     expect(calls).toContain('gh-open:https://github.com/o/r/pull/4')
     await click(screen.getByRole('button', { name: /Nuova pull request/ }))
     await click(screen.getByRole('button', { name: /Prepara con l’AI/ }))
@@ -3786,6 +4100,36 @@ describe('sezione Git', () => {
     const done = screen.getByRole('region', { name: 'Pull request creata' })
     await click(within(done).getByRole('button', { name: /Apri su GitHub/ }))
     expect(calls).toContain('gh-open:https://github.com/o/r/pull/9')
+  })
+
+  it('pull request: review nell’app con commento sulla riga, risposta e invio', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Pull request' }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Rivedi #4' }))
+    await tick()
+    expect(calls).toContain('pr-review:4')
+    expect(screen.getByText('Perché maiuscolo?')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Commenta la riga 2' }))
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Nuovo commento'), {
+          target: { value: 'Meglio minuscolo' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Aggiungi alla review' }))
+    expect(screen.getByText('in sospeso')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Rispondi alla conversazione' }))
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Risposta'), { target: { value: 'Giusto' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Rispondi' }))
+    await tick()
+    expect(calls).toContain('pr-reply:4:5:Giusto')
+    await click(screen.getByLabelText('Richiedi modifiche'))
+    await click(screen.getByRole('button', { name: 'Invia la review' }))
+    await tick()
+    expect(calls).toContain(`pr-submit:REQUEST_CHANGES::1:40`)
   })
 
   it('issue: filtri, dettaglio, commento, chiusura e creazione da testo libero con l’AI', async () => {

@@ -13,7 +13,7 @@ import {
   Globe,
   LayoutDashboard,
   Mail,
-  Plus,
+  Pin,
   Search,
   Settings,
   Sparkles,
@@ -26,11 +26,13 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
+import { QuickMenu } from './components/QuickMenu'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
+import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
@@ -64,6 +66,7 @@ import { useWork } from './store/work'
 
 const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'board', label: 'Bacheca', icon: Pin },
   { id: 'estimates', label: 'Stime AI', icon: Sparkles },
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
@@ -200,7 +203,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           <img src={appIcon} alt="" width={28} height={28} className="shrink-0" />
           Dev Hub
         </div>
-        <div className="mx-2 mb-3 flex gap-1.5">
+        <div className="relative mx-2 mb-3 flex gap-1.5">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
@@ -210,15 +213,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <span className="truncate">Cerca…</span>
             <kbd className="ml-auto text-[10px] text-slate-600">Ctrl K</kbd>
           </button>
-          <button
-            type="button"
-            title="Aggiunta rapida: nota, task, documento, codice, API, email o domanda all'AI (Ctrl+Alt+N)"
-            aria-label="Aggiunta rapida"
-            onClick={() => void window.desktop.quick.open()}
-            className="grid w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
-          >
-            <Plus size={16} />
-          </button>
+          <QuickMenu />
         </div>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
           {NAV.map((n) => (
@@ -263,6 +258,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <div className="p-6 text-slate-400">Caricamento dati…</div>
           ) : view === 'dashboard' ? (
             <Dashboard />
+          ) : view === 'board' ? (
+            <BoardView />
           ) : view === 'estimates' ? (
             <EstimatorView />
           ) : view === 'work' ? (

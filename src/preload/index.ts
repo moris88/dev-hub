@@ -1,5 +1,21 @@
-import { type DesktopApi, IPC } from '@shared/ipc'
+import { type DesktopApi, IPC, type QuickOpenTarget } from '@shared/ipc'
 import { contextBridge, ipcRenderer } from 'electron'
+
+/** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
+const QUICK_VIEWS = new Set([
+  'code',
+  'api',
+  'email',
+  'docs',
+  'alarms',
+  'chat',
+  'git',
+  'notes',
+  'planner',
+  'work',
+  'settings',
+  'board',
+])
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)
 
@@ -172,6 +188,9 @@ const api: DesktopApi = {
         preview: (id, base, excludePaths) => invoke(IPC.git.ghPrPreview, id, base, excludePaths),
         draft: (id, base, excludePaths) => invoke(IPC.git.ghPrDraft, id, base, excludePaths),
         create: (id, input) => invoke(IPC.git.ghPrCreate, id, input),
+        review: (id, number) => invoke(IPC.git.ghPullReview, id, number),
+        submitReview: (id, input, headSha) => invoke(IPC.git.ghPullReviewSubmit, id, input, headSha),
+        reply: (id, number, commentId, body) => invoke(IPC.git.ghPullReply, id, number, commentId, body),
       },
       issues: {
         list: (id, filter) => invoke(IPC.git.ghIssues, id, filter),
@@ -220,6 +239,8 @@ const api: DesktopApi = {
       aiPreview: (id, range, excludePaths) => invoke(IPC.git.rebaseAiPreview, id, range, excludePaths),
       propose: (id, range, excludePaths) => invoke(IPC.git.rebasePropose, id, range, excludePaths),
       start: (id, input) => invoke(IPC.git.rebaseStart, id, input),
+      ontoPreview: (id, base) => invoke(IPC.git.rebaseOntoPreview, id, base),
+      onto: (id, input) => invoke(IPC.git.rebaseOnto, id, input),
       state: (id) => invoke(IPC.git.rebaseState, id),
       continue: (id) => invoke(IPC.git.rebaseContinue, id),
       skip: (id) => invoke(IPC.git.rebaseSkip, id),
@@ -328,8 +349,21 @@ const api: DesktopApi = {
     saveTask: (title) => invoke(IPC.quick.saveTask, title),
     create: (input) => invoke(IPC.quick.create, input),
     ask: (text) => invoke(IPC.quick.ask, text),
+    run: (id) => invoke(IPC.quick.run, id),
     close: () => invoke(IPC.quick.close),
     open: () => invoke(IPC.quick.open),
+  },
+  docker: {
+    state: () => invoke(IPC.docker.state),
+    run: (kind, action, ref) => invoke(IPC.docker.run, kind, action, ref),
+    logs: (ref) => invoke(IPC.docker.logs, ref),
+    composeFile: (repoId) => invoke(IPC.docker.composeFile, repoId),
+    compose: (repoId, action) => invoke(IPC.docker.compose, repoId, action),
+  },
+  nodeVersions: {
+    state: () => invoke(IPC.nodeVersions.state),
+    available: (manager) => invoke(IPC.nodeVersions.available, manager),
+    run: (manager, action, version) => invoke(IPC.nodeVersions.run, manager, action, version),
   },
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
@@ -354,17 +388,9 @@ const api: DesktopApi = {
   onQuickOpen: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
       const t = target as { view?: unknown; id?: unknown; text?: unknown } | null
-      if (
-        t &&
-        (t.view === 'code' ||
-          t.view === 'api' ||
-          t.view === 'email' ||
-          t.view === 'docs' ||
-          t.view === 'alarms' ||
-          t.view === 'chat')
-      )
+      if (t && typeof t.view === 'string' && QUICK_VIEWS.has(t.view))
         listener({
-          view: t.view,
+          view: t.view as QuickOpenTarget['view'],
           ...(typeof t.id === 'string' ? { id: t.id } : {}),
           ...(typeof t.text === 'string' ? { text: t.text } : {}),
         })

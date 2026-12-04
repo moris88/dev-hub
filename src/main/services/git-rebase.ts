@@ -10,6 +10,7 @@ import {
   defaultPlan,
   MAX_COMMITS,
   type ParsedRebasePlan,
+  parseOntoBase,
   parsePlanItems,
   parseRange,
   parseRebasePlan,
@@ -19,6 +20,7 @@ import {
   type RebaseAiPreview,
   type RebaseCommit,
   type RebaseList,
+  type RebaseOntoPreview,
   type RebaseOutcome,
   type RebaseRange,
   type RebaseState,
@@ -500,4 +502,109 @@ export async function rebaseOpenFile(id: string, rel: unknown): Promise<void> {
   if (!full.startsWith(path.resolve(cwd) + path.sep)) throw new Error('Il file non è dentro la repo.')
   const error = await shell.openPath(full)
   if (error) throw new Error(error)
+}
+
+// ───────── Rebase su un altro ramo ─────────
+
+async function ontoContext(id: string, rawBase: unknown) {
+  const base = parseOntoBase(rawBase)
+  const repo = await findRepo(id)
+  const cwd = await repoPath(id)
+  const st = await status(id)
+  if (st.operation)
+    throw new Error(
+      `C’è già un’operazione a metà (${st.operation}): concludila o annullala prima di fare il rebase.`,
+    )
+  if (!st.branch) throw new Error('Sei su un HEAD staccato: passa a un ramo prima di fare il rebase.')
+  if (!st.head) throw new Error('La repo non ha ancora commit.')
+  const tip = await runGit(cwd, ['rev-parse', '--verify', '--quiet', `${base}^{commit}`], {
+    timeoutMs: 10_000,
+  })
+  if (tip.code !== 0) throw new Error(`Il ramo «${base}» non esiste.`)
+  if (base === st.branch) throw new Error('Scegli un ramo diverso da quello su cui sei.')
+  const mb = await runGit(cwd, ['merge-base', 'HEAD', tip.stdout.trim()], { timeoutMs: 15_000 })
+  if (mb.code !== 0) throw new Error(`Il ramo non ha storia in comune con «${base}».`)
+  return { base, repo, cwd, st, tip: tip.stdout.trim(), mergeBase: mb.stdout.trim() }
+}
+
+/** Anteprima: cosa verrebbe riapplicato, di quanto il ramo è indietro, avvisi su pubblicati e modifiche non committate. */
+export async function rebaseOntoPreview(id: string, rawBase: unknown): Promise<RebaseOntoPreview> {
+  const { base, cwd, st, tip, mergeBase } = await ontoContext(id, rawBase)
+  const behind = Number(
+    (await runGitOk(cwd, ['rev-list', '--count', `HEAD..${tip}`], { timeoutMs: 20_000 })).stdout.trim() ||
+      '0',
+  )
+  const log = await runGitOk(cwd, ['log', '--reverse', '--format=%H%x1f%h%x1f%s%x1e', `${tip}..HEAD`], {
+    timeoutMs: 20_000,
+  })
+  const commits = log.stdout
+    .split('\x1e')
+    .map((c) => c.replace(/^\n+/, ''))
+    .filter((c) => c.trim())
+    .map((c) => {
+      const [hash = '', shortHash = '', subject = ''] = c.split('\x1f')
+      return { hash: hash.trim(), shortHash, subject }
+    })
+  const merges = (
+    await runGitOk(cwd, ['rev-list', '--merges', '--count', `${tip}..HEAD`], { timeoutMs: 20_000 })
+  ).stdout.trim()
+  const unpublished = st.upstream
+    ? new Set(
+        (await runGitOk(cwd, ['rev-list', `${st.upstream}..HEAD`], { timeoutMs: 20_000 })).stdout
+          .split('\n')
+          .filter(Boolean),
+      )
+    : null
+  return {
+    branch: st.branch as string,
+    base,
+    commits,
+    behind,
+    // È già sopra la base quando la base è un antenato del ramo.
+    upToDate: mergeBase === tip,
+    publishedCount: unpublished ? commits.filter((c) => !unpublished.has(c.hash)).length : 0,
+    protectedBranch: isProtectedBranch(st.branch as string, await defaultBranch(cwd)),
+    dirty: st.files.some(
+      (f) => f.conflict || f.index !== null || (f.worktree !== null && f.worktree !== 'untracked'),
+    ),
+    hasMerges: Number(merges || '0') > 0,
+  }
+}
+
+/** Sposta il ramo corrente sopra la base: backup ref, poi `git rebase`. Può fermarsi su un conflitto (si continua con le azioni di sempre). */
+export async function rebaseOnto(id: string, raw: unknown): Promise<RebaseOutcome> {
+  const input = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const preview = await rebaseOntoPreview(id, input.base)
+  const cwd = await repoPath(id)
+  if (preview.upToDate) throw new Error(`«${preview.branch}» è già aggiornato rispetto a «${preview.base}».`)
+  if (preview.publishedCount > 0) {
+    if (preview.protectedBranch)
+      throw new Error(
+        'Alcuni commit sono già pubblicati su un ramo protetto (main/master/predefinito): spostarli non è consentito da qui.',
+      )
+    if (input.allowPublished !== true)
+      throw new Error(
+        `${preview.publishedCount} commit sono già pubblicati: spostarli obbliga a un push forzato. Conferma esplicitamente per procedere.`,
+      )
+  }
+  const autostash = input.autostash === true
+  if (preview.dirty && !autostash)
+    throw new Error(
+      'Ci sono modifiche non committate: accantonale (e riapplicale alla fine) o committale prima.',
+    )
+
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+  const backupRef = `${BACKUP_PREFIX}${sanitizeRef(preview.branch)}-${stamp}`
+  await runGitOk(cwd, ['update-ref', backupRef, 'HEAD'], { timeoutMs: 15_000, exclusive: true })
+  const result = await runGit(
+    cwd,
+    ['rebase', '--rebase-merges', ...(autostash ? ['--autostash'] : []), preview.base],
+    { exclusive: true, timeoutMs: GIT_TIMEOUT, env: editorEnv() },
+  )
+  try {
+    return await outcome(cwd, result, backupRef)
+  } catch (error) {
+    await runGit(cwd, ['update-ref', '-d', backupRef], { timeoutMs: 15_000 })
+    throw error
+  }
 }

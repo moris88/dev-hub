@@ -1,5 +1,6 @@
 import type { GitSettings } from './git'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
+import type { TraySettings } from './tray'
 
 export type { EventType, ProjectPriority as PlannerPriority } from './planner/scheduler'
 export type { CalendarEvent, PlannerProject, PlannerSettings }
@@ -322,6 +323,8 @@ export interface AppSettings {
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
+  /** Voci del menu dell'icona nell'area di notifica. */
+  tray: TraySettings
   /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
   autoUpdate: boolean
   retrospectiveAlertWeek: string
@@ -333,6 +336,7 @@ export interface PublicSettings {
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
+  tray: TraySettings
   autoUpdate: boolean
   retrospectiveAlertWeek: string
 }
@@ -347,6 +351,7 @@ export interface SettingsPatch {
   git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings
+  tray?: TraySettings
   autoUpdate?: boolean
   retrospectiveAlertWeek?: string
 }

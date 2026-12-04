@@ -30,6 +30,7 @@ import {
 } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { RebaseHelp } from './RebaseHelp'
+import { RebaseModeSwitch, RebaseOntoPanel } from './RebaseOntoPanel'
 
 type Kind = RebaseRange['kind']
 
@@ -54,6 +55,7 @@ export function RebaseTab({
   const [state, setState] = useState<RebaseState | null>(null)
   const [outcome, setOutcome] = useState<RebaseOutcome | null>(null)
   const [autostash, setAutostash] = useState(false)
+  const [mode, setMode] = useState<'onto' | 'plan'>('onto')
   const [busy, setBusy] = useState(false)
   const [aiPreview, setAiPreview] = useState<RebaseAiPreview | null>(null)
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
@@ -236,9 +238,19 @@ export function RebaseTab({
     )
   }
 
+  if (mode === 'onto')
+    return (
+      <div className="flex flex-col gap-3">
+        <RebaseHelp />
+        <RebaseModeSwitch mode={mode} onChange={setMode} />
+        <RebaseOntoPanel repo={repo} branches={branches} onOutcome={finish} />
+      </div>
+    )
+
   return (
     <div className="flex flex-col gap-3">
       <RebaseHelp />
+      <RebaseModeSwitch mode={mode} onChange={setMode} />
       {outcome?.done && (
         <div className="border border-emerald-700/50 bg-emerald-950/30 p-3 text-sm text-emerald-200">
           {outcome.message}

@@ -38,6 +38,7 @@ import {
   RELEASE_REWRITE_SYSTEM,
   validateTokenShape,
 } from '@shared/github'
+import { MAX_COMMENT, type PrReviewComment, type PrReviewDetail, parseReviewInput } from '@shared/pr-review'
 import { shell } from 'electron'
 import { callTool } from './ai'
 import { getStorage } from './app-config'
@@ -323,6 +324,35 @@ export async function githubPrCreate(id: string, raw: unknown): Promise<PullCrea
   if (st.ahead > 0)
     throw new Error(`Hai ${st.ahead} commit non pubblicati: fai Push per includerli nella pull request.`)
   return api.createPull(gh, st.branch, input)
+}
+
+// ───────── Review di una pull request ─────────
+
+export async function githubPullReview(id: string, number: unknown): Promise<PrReviewDetail> {
+  return api.getPullReview((await context(id)).gh, parseNumber(number))
+}
+
+/** Invia la review. Il commit su cui si commenta è quello attuale della PR (così le righe combaciano col diff mostrato). */
+export async function githubPullReviewSubmit(id: string, raw: unknown, headSha: unknown): Promise<void> {
+  const input = parseReviewInput(raw)
+  const sha = typeof headSha === 'string' && /^[0-9a-f]{7,40}$/.test(headSha) ? headSha : ''
+  await api.submitPullReview((await context(id)).gh, input, sha)
+}
+
+export async function githubPullReply(
+  id: string,
+  number: unknown,
+  commentId: unknown,
+  body: unknown,
+): Promise<PrReviewComment> {
+  const text = typeof body === 'string' ? body.trim() : ''
+  if (!text) throw new Error('Scrivi la risposta.')
+  return api.replyToReviewComment(
+    (await context(id)).gh,
+    parseNumber(number),
+    parseNumber(commentId),
+    text.slice(0, MAX_COMMENT),
+  )
 }
 
 // ───────── Issue ─────────

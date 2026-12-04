@@ -31,6 +31,7 @@ import {
   type QuickCreateInput,
   type QuickOpenTarget,
 } from '@shared/ipc'
+import type { NodeVersionAction } from '@shared/node-versions'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -40,6 +41,7 @@ import {
   type SqlQuery,
 } from '@shared/sql'
 import type { CountdownTimer } from '@shared/timers'
+import { TRAY_ITEMS } from '@shared/tray'
 import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
@@ -72,6 +74,7 @@ import {
 } from '../services/chat'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { runDocAi } from '../services/doc-ai'
+import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
 import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
@@ -86,6 +89,7 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
+import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -93,7 +97,9 @@ import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
 import { refreshTimers } from '../services/timers'
+import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
+import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
 const RISKY_EXTENSIONS = /\.(exe|bat|cmd|com|msi|ps1|vbs|vbe|js|jse|jar|lnk|scr|hta|reg|wsf|cpl|dll)$/i
@@ -297,6 +303,15 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghOpen, (_e, url: unknown) => ghub.githubOpen(url))
   ipcMain.handle(IPC.git.ghRepoInfo, (_e, id: string) => ghub.githubRepoInfo(gid(id)))
   ipcMain.handle(IPC.git.ghMeta, (_e, id: string) => ghub.githubMeta(gid(id)))
+  ipcMain.handle(IPC.git.ghPullReview, (_e, id: string, number: unknown) =>
+    ghub.githubPullReview(gid(id), number),
+  )
+  ipcMain.handle(IPC.git.ghPullReviewSubmit, (_e, id: string, input: unknown, headSha: unknown) =>
+    ghub.githubPullReviewSubmit(gid(id), input, headSha),
+  )
+  ipcMain.handle(IPC.git.ghPullReply, (_e, id: string, number: unknown, commentId: unknown, body: unknown) =>
+    ghub.githubPullReply(gid(id), number, commentId, body),
+  )
   ipcMain.handle(IPC.git.ghPulls, (_e, id: string, state: unknown, page: unknown) =>
     ghub.githubPulls(gid(id), state, page),
   )
@@ -382,6 +397,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     rebase.rebasePropose(gid(id), range, ex),
   )
   ipcMain.handle(IPC.git.rebaseStart, (_e, id: string, input: unknown) => rebase.rebaseStart(gid(id), input))
+  ipcMain.handle(IPC.git.rebaseOntoPreview, (_e, id: string, base: unknown) =>
+    rebase.rebaseOntoPreview(gid(id), base),
+  )
+  ipcMain.handle(IPC.git.rebaseOnto, (_e, id: string, input: unknown) => rebase.rebaseOnto(gid(id), input))
   ipcMain.handle(IPC.git.rebaseState, (_e, id: string) => rebase.rebaseState(gid(id)))
   ipcMain.handle(IPC.git.rebaseContinue, (_e, id: string) => rebase.rebaseContinue(gid(id)))
   ipcMain.handle(IPC.git.rebaseSkip, (_e, id: string) => rebase.rebaseSkip(gid(id)))
@@ -587,6 +606,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.data.saveSettings, async (_event, patch) => {
     const saved = await getStorage().patchSettings(patch)
     if (patch?.autoUpdate !== undefined) scheduleUpdateChecks(saved.autoUpdate)
+    if (patch?.tray) refreshTrayMenu(saved.tray.items)
     if (patch?.reminders) applyQuickShortcut(saved.reminders.quickCapture, saved.reminders.quickShortcut)
     return toPublicSettings(saved)
   })
@@ -637,6 +657,23 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       broadcast(IPC.events.dataDirChanged)
       openMain({ view: 'email', id: saved.id })
     }
+  })
+  ipcMain.handle(IPC.docker.state, () => dockerState())
+  ipcMain.handle(IPC.docker.run, (_e, kind: unknown, action: unknown, ref: unknown) =>
+    dockerRun(kind, action, ref),
+  )
+  ipcMain.handle(IPC.docker.logs, (_e, ref: unknown) => dockerLogs(ref))
+  ipcMain.handle(IPC.docker.composeFile, (_e, id: string) => dockerComposeFile(gid(id)))
+  ipcMain.handle(IPC.docker.compose, (_e, id: string, action: unknown) => dockerCompose(gid(id), action))
+  ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
+  ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))
+  ipcMain.handle(IPC.nodeVersions.run, (_e, manager: unknown, action: NodeVersionAction, version: unknown) =>
+    nodeVersionsRun(manager, action, version),
+  )
+  const runTray = createTrayRunner(showMainWindow)
+  const trayIds = new Set(TRAY_ITEMS.map((i) => i.id))
+  ipcMain.handle(IPC.quick.run, (_event, id: string) => {
+    if (typeof id === 'string' && trayIds.has(id)) runTray(id)
   })
   ipcMain.handle(IPC.quick.ask, (_event, text: string) => {
     const question = String(text ?? '').trim()
