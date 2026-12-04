@@ -11,6 +11,7 @@ import type {
 } from './archive'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
+import type { ClaudeCodeState } from './claude-code'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
@@ -105,7 +106,6 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
-import type { ClaudeCodeState } from './claude-code'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'

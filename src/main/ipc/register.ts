@@ -72,6 +72,7 @@ import {
   sendChat,
   setChatSources,
 } from '../services/chat'
+import { claudeCodeState, openClaudeCode } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
@@ -89,7 +90,6 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
-import { claudeCodeState, openClaudeCode } from '../services/claude-terminal'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'

@@ -116,7 +116,8 @@ export function ClaudeView() {
         </div>
         {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
         <button type="submit" className={btnPrimary} disabled={!dir || !state?.installed || opening}>
-          {opening ? <Loader2 size={15} className="animate-spin" /> : <Terminal size={15} />} Avvia Claude Code
+          {opening ? <Loader2 size={15} className="animate-spin" /> : <Terminal size={15} />} Avvia Claude
+          Code
         </button>
       </form>
     </div>
