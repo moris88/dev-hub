@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sent: [string, unknown][] = []
-const saved: { notes: unknown[]; docs: unknown[] } = { notes: [], docs: [] }
+const saved: { notes: unknown[]; docs: unknown[]; timers: unknown[] } = { notes: [], docs: [], timers: [] }
 const sticky: string[] = []
 let hasData = true
 
@@ -27,6 +27,7 @@ vi.mock('../src/main/services/app-config', () => ({
   hasStorage: () => hasData,
   getStorage: () => ({
     saveNote: async (n: { id: string }) => (saved.notes.push(n), n),
+    saveTimer: async (t: unknown) => (saved.timers.push(t), t),
     saveDocument: async (d: { id: string }) => (saved.docs.push(d), d),
   }),
 }))
@@ -35,6 +36,7 @@ vi.mock('../src/main/services/screen-capture', () => ({
   capture: async (m: { kind: string }) =>
     m.kind === 'region' ? [] : [{ name: 'tray-test-cattura.png', png: Buffer.from([1, 2, 3]) }],
 }))
+vi.mock('../src/main/services/timers', () => ({ refreshTimers: async () => undefined }))
 vi.mock('../src/main/services/sticky-manager', () => ({ openStickyWindow: (id: string) => sticky.push(id) }))
 
 import { createTrayRunner } from '../src/main/services/tray-actions'
@@ -48,6 +50,7 @@ describe('azioni del menu dell’area di notifica', () => {
     sent.length = 0
     saved.notes = []
     saved.docs = []
+    saved.timers = []
     sticky.length = 0
     hasData = true
     run = createTrayRunner(() => main as never)
@@ -76,6 +79,15 @@ describe('azioni del menu dell’area di notifica', () => {
     run('capture-all')
     await new Promise((r) => setTimeout(r, 30))
     expect(sent.map(([c]) => c)).toEqual(expect.arrayContaining(['clipboard', 'notify']))
+  })
+  it('timer: parte un countdown della durata scelta e le finestre si aggiornano', async () => {
+    run('timer-15')
+    await flush()
+    await flush()
+    const t = saved.timers[0] as { durationSec: number; state: string }
+    expect(t.durationSec).toBe(900)
+    expect(t.state).toBe('running')
+    expect(sent.map(([c]) => c)).toContain('events:alarms-changed')
   })
   it('senza cartella dati non crea nulla', async () => {
     hasData = false

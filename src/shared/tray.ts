@@ -19,9 +19,16 @@ export const TRAY_SECTIONS = [
   { id: 'open-settings', view: 'settings', label: 'Apri impostazioni' },
 ] as const
 
+/** Timer rapidi: un clic e il countdown parte (minuti). */
+export const TRAY_TIMER_MINUTES = [5, 10, 15, 25, 30, 45, 60] as const
+export const trayTimerId = (min: number) => `timer-${min}`
+
 export const TRAY_ITEMS: TrayItemDef[] = [
   { id: 'open-app', label: 'Apri Dev Hub', group: 'App' },
   ...TRAY_SECTIONS.map((s): TrayItemDef => ({ id: s.id, label: s.label, group: 'Sezioni' })),
+  ...TRAY_TIMER_MINUTES.map(
+    (m): TrayItemDef => ({ id: trayTimerId(m), label: `Avvia un timer di ${m} minuti`, group: 'Strumenti' }),
+  ),
   { id: 'new-note', label: 'Nuova nota adesiva', group: 'Crea' },
   { id: 'new-doc', label: 'Nuovo documento', group: 'Crea' },
   { id: 'capture-region', label: 'Cattura una porzione dello schermo', group: 'Strumenti' },

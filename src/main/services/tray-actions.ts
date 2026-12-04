@@ -2,12 +2,14 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { newDoc, newNote } from '@shared/factories'
 import { IPC } from '@shared/ipc'
-import { TRAY_SECTIONS } from '@shared/tray'
+import { startTimer } from '@shared/timers'
+import { TRAY_SECTIONS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
 import { app, BrowserWindow, ClipboardItem, clipboard, Notification } from 'electron'
 import { getStorage, hasStorage } from './app-config'
 import { openQuickWindow } from './quick-capture'
 import { type CapturedFile, capture } from './screen-capture'
 import { openStickyWindow } from './sticky-manager'
+import { refreshTimers } from './timers'
 
 const broadcast = (channel: string) => {
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send(channel)
@@ -56,6 +58,19 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
         body: `${files.length === 1 ? 'Copiata negli appunti e salvata' : 'Salvate'} in ${dir}`,
       }).show()
   }
+  const timers = new Map<string, number>(TRAY_TIMER_MINUTES.map((m) => [trayTimerId(m), m]))
+  const startCountdown = async (minutes: number) => {
+    if (!needsData()) return
+    await getStorage().saveTimer(startTimer(minutes * 60, '', new Date()))
+    await refreshTimers()
+    broadcast(IPC.events.alarmsChanged)
+    if (Notification.isSupported())
+      new Notification({
+        title: 'Timer avviato',
+        body: `Ti avviso tra ${minutes} minuti.`,
+        silent: true,
+      }).show()
+  }
   const fail = (e: unknown) => {
     if (Notification.isSupported())
       new Notification({
@@ -68,6 +83,11 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     const view = sections.get(id)
     if (view) {
       showMainWindow().webContents.send(IPC.events.quickOpen, { view })
+      return
+    }
+    const minutes = timers.get(id)
+    if (minutes) {
+      void startCountdown(minutes).catch(fail)
       return
     }
     switch (id) {
