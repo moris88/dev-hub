@@ -1,14 +1,20 @@
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import { Sparkles } from 'lucide-react'
 import { btnPrimary, btnSecondary, Modal } from '../../components/ui'
+import { SecretFindings } from './SecretFindings'
 
 /** Riepilogo di ciò che sta per andare all'AI: si mostra la prima volta per repo e ogni volta che ci sono segreti. */
 export function AiSendDialog({
+  repoId,
   preview,
+  onRecheck,
   onCancel,
   onConfirm,
 }: {
+  repoId: string
   preview: CommitAiPreview
+  /** Rifà il riepilogo dopo un falso positivo. */
+  onRecheck: () => Promise<void>
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -40,16 +46,7 @@ export function AiSendDialog({
             className="space-y-1 border border-amber-400/50 bg-amber-950/30 p-3 text-amber-100"
           >
             <p className="font-medium">Possibili segreti: questi file non verranno inviati.</p>
-            <ul className="list-disc pl-5 text-xs">
-              {preview.secrets.map((s) => (
-                <li key={`${s.path}:${s.line}:${s.kind}`}>
-                  <span className="font-mono">
-                    {s.path}:{s.line}
-                  </span>{' '}
-                  — {s.kind}
-                </li>
-              ))}
-            </ul>
+            <SecretFindings repoId={repoId} secrets={preview.secrets} onAllowed={onRecheck} />
           </div>
         )}
         <section aria-label="File inviati">

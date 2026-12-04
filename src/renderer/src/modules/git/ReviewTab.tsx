@@ -22,6 +22,7 @@ import { btnPrimary, btnSecondary, diffTone, Empty, field, Modal, useToast } fro
 import { useDocs } from '../../store/documents'
 import { cleanError } from './HistoryTab'
 import { PatchView } from './PatchView'
+import { SecretFindings } from './SecretFindings'
 
 type Kind = ReviewScope['kind']
 interface CommitOption {
@@ -390,6 +391,7 @@ export function ReviewTab({ repo, branches }: { repo: GitRepo; branches: string[
                 <ShieldAlert size={14} /> Possibili segreti
               </p>
               <p className="text-xs">In {secretFiles.join(', ')}: questi file non verranno inviati.</p>
+              <SecretFindings repoId={repo.id} secrets={preview.secrets} onAllowed={prepare} />
             </div>
           )}
           {preview.notReviewed.length > 0 && (

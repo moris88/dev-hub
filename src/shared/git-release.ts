@@ -1,4 +1,5 @@
 import { stripSignatures } from './git-commit-prompt'
+import type { SecretFinding } from './git-diff'
 
 // ───────── Tipi condivisi con l'interfaccia ─────────
 
@@ -85,7 +86,7 @@ export interface ReleaseAiPreview {
   withDiff: number
   included: { path: string; additions: number; deletions: number; truncated: boolean }[]
   excluded: { path: string; reason: string }[]
-  secrets: { path: string; kind: string; line: number }[]
+  secrets: SecretFinding[]
   tokens: number
 }
 

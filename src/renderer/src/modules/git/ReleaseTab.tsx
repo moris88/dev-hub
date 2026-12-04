@@ -22,6 +22,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { SecretFindings } from './SecretFindings'
 import { TagsAndReleases } from './TagsAndReleases'
 
 const _formatDate = (iso: string) => {
@@ -370,10 +371,13 @@ function ReleaseFlow({ repo, onChanged }: { repo: GitRepo; onChanged: () => void
               </p>
             )}
             {aiPreview.secrets.length > 0 && (
-              <p className="text-red-300 text-xs">
-                Possibili segreti in {[...new Set(aiPreview.secrets.map((s) => s.path))].join(', ')}:
-                escludili per continuare.
-              </p>
+              <div className="space-y-1 text-red-300 text-xs">
+                <p>
+                  Possibili segreti in {[...new Set(aiPreview.secrets.map((s) => s.path))].join(', ')}:
+                  escludili per continuare, o segnala i falsi positivi.
+                </p>
+                <SecretFindings repoId={repo.id} secrets={aiPreview.secrets} onAllowed={openAiPreview} />
+              </div>
             )}
             <div className="flex justify-end gap-2">
               <button type="button" className={btnSecondary} onClick={() => setAiPreview(null)}>

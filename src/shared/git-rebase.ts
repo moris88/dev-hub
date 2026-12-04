@@ -1,5 +1,7 @@
 /** Rebase interattivo: piano (azioni per commit), validazione, todo di git, anteprima e prompt per l'AI. Codice puro. */
+
 import { type CommitStyle, stripSignatures } from './git-commit-prompt'
+import type { SecretFinding } from './git-diff'
 
 export const REBASE_ACTIONS = [
   { id: 'pick', label: 'Mantieni' },
@@ -346,7 +348,7 @@ export interface RebaseState {
 export interface RebaseAiPreview {
   included: { path: string; additions: number; deletions: number; truncated: boolean }[]
   excluded: { path: string; reason: string }[]
-  secrets: { path: string; kind: string; line: number }[]
+  secrets: SecretFinding[]
   tokens: number
   commits: number
 }

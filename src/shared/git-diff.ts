@@ -17,6 +17,8 @@ export interface SecretFinding {
   path: string
   kind: string
   line: number
+  /** Impronta di file, tipo e contenuto della riga: serve a ricordare i falsi positivi. */
+  mark: string
 }
 
 export interface PreparedFile {
@@ -166,6 +168,29 @@ const SECRET_PATTERNS: [string, RegExp][] = [
   ],
 ]
 
+/** Impronta FNV-1a: cambia se cambiano il file, il tipo o la riga. Il valore non si può rileggere. */
+export function secretMark(path: string, kind: string, text: string): string {
+  const source = `${path}\u0000${kind}\u0000${text.trim()}`
+  let hash = 0x811c9dc5
+  for (let i = 0; i < source.length; i++) {
+    hash ^= source.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+export const MAX_SECRET_ALLOW = 500
+
+export function normalizeSecretAllow(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const marks = raw.filter((m): m is string => typeof m === 'string' && /^[0-9a-f]{8}$/.test(m))
+  return [...new Set(marks)].slice(-MAX_SECRET_ALLOW)
+}
+
+/** Toglie le segnalazioni che l'utente ha indicato come falsi positivi. */
+export const withoutAllowed = (found: SecretFinding[], allow: string[] = []): SecretFinding[] =>
+  allow.length ? found.filter((f) => !allow.includes(f.mark)) : found
+
 /** Cerca segreti nelle sole righe aggiunte. Non restituisce mai il valore trovato. */
 export function scanSecrets(file: DiffFile): SecretFinding[] {
   const found: SecretFinding[] = []
@@ -180,7 +205,7 @@ export function scanSecrets(file: DiffFile): SecretFinding[] {
       line++
       for (const [kind, re] of SECRET_PATTERNS)
         if (re.test(raw) && !found.some((f) => f.line === line && f.kind === kind))
-          found.push({ path: file.path, kind, line })
+          found.push({ path: file.path, kind, line, mark: secretMark(file.path, kind, raw.slice(1)) })
     } else if (!raw.startsWith('-')) line++
   }
   return found
@@ -206,7 +231,7 @@ export function cut(patch: string, maxChars: number): string {
  */
 export function prepareDiff(
   patch: string,
-  options: { aiExclude?: string[]; excludePaths?: string[]; maxTokens?: number } = {},
+  options: { aiExclude?: string[]; secretAllow?: string[]; excludePaths?: string[]; maxTokens?: number } = {},
 ): PreparedDiff {
   const aiExclude = options.aiExclude ?? []
   const all = splitDiff(patch)
@@ -217,7 +242,7 @@ export function prepareDiff(
     if (reason) excluded.push({ path: f.path, reason })
     else usable.push(f)
   }
-  const secrets = usable.flatMap(scanSecrets)
+  const secrets = withoutAllowed(usable.flatMap(scanSecrets), options.secretAllow)
   let remaining = Math.floor((options.maxTokens ?? DEFAULT_DIFF_TOKENS) * CHARS_PER_TOKEN)
   const texts = new Map<string, { text: string; truncated: boolean }>()
   const bySize = [...usable].sort((a, b) => a.patch.length - b.patch.length)

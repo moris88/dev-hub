@@ -426,7 +426,15 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       )}
       {pending && (
         <AiSendDialog
+          repoId={repo.id}
           preview={pending}
+          onRecheck={async () => {
+            try {
+              setPending(await window.desktop.git.commitAi.preview(repo.id, []))
+            } catch (e) {
+              toast('error', cleanError(e))
+            }
+          }}
           onCancel={() => setPending(null)}
           onConfirm={() => {
             const secretFiles = [...new Set(pending.secrets.map((s) => s.path))]

@@ -47,6 +47,7 @@ import {
 } from '@shared/git-branch'
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
+import { normalizeSecretAllow } from '@shared/git-diff'
 import {
   explainGitError,
   isSupportedGit,
@@ -359,6 +360,18 @@ export async function updateRepo(input: GitRepo): Promise<GitRepo> {
     aiExclude: input.aiExclude,
     pullStrategy: normalizePullStrategy(input.pullStrategy),
   })
+}
+
+/** Segna righe come falsi positivi: da qui in poi non bloccano l'invio all'AI, finché non cambiano. */
+export async function allowSecrets(id: string, marks: unknown): Promise<GitRepo> {
+  const repo = await findRepo(id)
+  const secretAllow = normalizeSecretAllow([...repo.secretAllow, ...(Array.isArray(marks) ? marks : [])])
+  return getStorage().saveGitRepo({ ...repo, secretAllow })
+}
+
+export async function clearAllowedSecrets(id: string): Promise<GitRepo> {
+  const repo = await findRepo(id)
+  return getStorage().saveGitRepo({ ...repo, secretAllow: [] })
 }
 
 export async function removeRepo(id: string): Promise<void> {

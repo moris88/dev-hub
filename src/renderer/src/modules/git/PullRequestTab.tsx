@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { PrReviewPanel } from './PrReviewPanel'
+import { SecretFindings } from './SecretFindings'
 
 type Filter = 'open' | 'closed' | 'all'
 
@@ -191,9 +192,10 @@ function Composer({
             </p>
           )}
           {secretFiles.length > 0 && (
-            <p role="alert" className="text-amber-200 text-xs">
-              Possibili segreti in {secretFiles.join(', ')}: questi file non verranno inviati all’AI.
-            </p>
+            <div role="alert" className="space-y-1 text-amber-200 text-xs">
+              <p>Possibili segreti in {secretFiles.join(', ')}: questi file non verranno inviati all’AI.</p>
+              <SecretFindings repoId={repoId} secrets={preview.secrets} onAllowed={prepare} />
+            </div>
           )}
           {preview.excluded.length > 0 && (
             <p className="text-slate-500 text-xs">

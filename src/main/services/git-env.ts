@@ -14,8 +14,8 @@ import { runGit, runGitOk } from './git-run'
 
 const rootOf = async (id: string) => fs.realpath(await repoPath(id))
 
-/** Un file della radice: un link simbolico (o una cartella) non si legge né si scrive. */
-async function readRoot(root: string, name: string, max: number): Promise<string | null> {
+/** Un file di `root`: un link simbolico (o una cartella) non si legge né si scrive. */
+export async function readPlainFile(root: string, name: string, max: number): Promise<string | null> {
   const file = path.join(root, name)
   const stat = await fs.lstat(file).catch(() => null)
   if (!stat) return null
@@ -27,10 +27,10 @@ async function readRoot(root: string, name: string, max: number): Promise<string
 const unix = (text: string) => text.replace(/^﻿/, '').replace(/\r\n/g, '\n')
 
 /**
- * Scrive un file della radice. `expected` è il testo da cui si è partiti (`null` = il file non
+ * Scrive un file di `root`. `expected` è il testo da cui si è partiti (`null` = il file non
  * c'era): se nel frattempo è cambiato non si sovrascrive. A capo e BOM restano quelli del file.
  */
-async function writeRoot(
+export async function writePlainFile(
   root: string,
   name: string,
   content: unknown,
@@ -40,7 +40,7 @@ async function writeRoot(
   if (typeof content !== 'string' || (expected !== null && typeof expected !== 'string'))
     throw new Error('Contenuto non valido.')
   if (Buffer.byteLength(content) > max) throw new Error('Il contenuto è troppo grande.')
-  const current = await readRoot(root, name, max)
+  const current = await readPlainFile(root, name, max)
   if ((current === null ? null : unix(current)) !== (expected === null ? null : unix(expected as string)))
     throw new Error(`${name} è cambiato su disco: ricaricalo prima di salvare.`)
   let text = unix(content)
@@ -102,12 +102,12 @@ export async function envList(id: string): Promise<EnvFileInfo[]> {
 }
 
 export async function envRead(id: string, name: unknown): Promise<string | null> {
-  const content = await readRoot(await rootOf(id), envName(name), MAX_ENV_BYTES)
+  const content = await readPlainFile(await rootOf(id), envName(name), MAX_ENV_BYTES)
   return content === null ? null : unix(content)
 }
 
 export async function envSave(id: string, name: unknown, content: unknown, expected: unknown) {
-  await writeRoot(await rootOf(id), envName(name), content, expected, MAX_ENV_BYTES)
+  await writePlainFile(await rootOf(id), envName(name), content, expected, MAX_ENV_BYTES)
 }
 
 /** Aggiunge a .gitignore la regola per quel solo file. */
@@ -115,9 +115,9 @@ export async function envIgnore(id: string, name: unknown): Promise<void> {
   const file = envName(name)
   const root = await rootOf(id)
   if ((await checkIgnore(root, file)).ignored) return
-  const current = await readRoot(root, '.gitignore', MAX_GITIGNORE_BYTES)
+  const current = await readPlainFile(root, '.gitignore', MAX_GITIGNORE_BYTES)
   const next = addIgnorePatterns(unix(current ?? ''), [pathPattern(file)])
-  await writeRoot(root, '.gitignore', next, current, MAX_GITIGNORE_BYTES)
+  await writePlainFile(root, '.gitignore', next, current, MAX_GITIGNORE_BYTES)
 }
 
 // ───────── .gitignore ─────────
@@ -128,7 +128,7 @@ async function trackedIgnored(root: string): Promise<string[]> {
 
 export async function ignoreInfo(id: string): Promise<IgnoreInfo> {
   const root = await rootOf(id)
-  const content = await readRoot(root, '.gitignore', MAX_GITIGNORE_BYTES)
+  const content = await readPlainFile(root, '.gitignore', MAX_GITIGNORE_BYTES)
   const others = await runGitOk(root, [
     'ls-files',
     '-z',
@@ -146,7 +146,7 @@ export async function ignoreInfo(id: string): Promise<IgnoreInfo> {
 }
 
 export async function ignoreSave(id: string, content: unknown, expected: unknown): Promise<void> {
-  await writeRoot(await rootOf(id), '.gitignore', content, expected, MAX_GITIGNORE_BYTES)
+  await writePlainFile(await rootOf(id), '.gitignore', content, expected, MAX_GITIGNORE_BYTES)
 }
 
 /** Toglie dall'indice (il file resta su disco) solo percorsi che risultano tracciati e ignorati. */

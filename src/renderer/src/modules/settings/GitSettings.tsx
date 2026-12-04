@@ -99,7 +99,15 @@ function GithubTokenSection() {
 }
 
 /** Note per l'AI e file da non inviarle, per una repo (salvati quando si esce dal campo). */
-function RepoAiDetails({ repo, onSave }: { repo: GitRepo; onSave: (repo: GitRepo) => Promise<void> }) {
+function RepoAiDetails({
+  repo,
+  onSave,
+  onClearSecrets,
+}: {
+  repo: GitRepo
+  onSave: (repo: GitRepo) => Promise<void>
+  onClearSecrets: (id: string) => Promise<void>
+}) {
   const [instructions, setInstructions] = useState(repo.commitInstructions)
   const [excludes, setExcludes] = useState(repo.aiExclude.join('\n'))
   const commit = () => {
@@ -141,6 +149,14 @@ function RepoAiDetails({ repo, onSave }: { repo: GitRepo; onSave: (repo: GitRepo
       <p className="mt-1 text-slate-500 text-xs">
         Sempre esclusi: .env, chiavi, lockfile, file generati e binari.
       </p>
+      {repo.secretAllow.length > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-slate-400 text-xs">
+          Righe segnate come falsi positivi dei segreti: {repo.secretAllow.length}
+          <button type="button" className={btnSecondary} onClick={() => void onClearSecrets(repo.id)}>
+            Torna a segnalarle
+          </button>
+        </p>
+      )}
     </details>
   )
 }
@@ -165,6 +181,15 @@ export function GitSettingsPanel() {
   const save = async (git: GitSettings) => {
     try {
       setSettings(await window.desktop.data.saveSettings({ git }))
+    } catch (e) {
+      toast('error', cleanError(e))
+    }
+  }
+
+  const clearSecrets = async (id: string) => {
+    try {
+      await window.desktop.git.repos.clearAllowedSecrets(id)
+      await loadRepos()
     } catch (e) {
       toast('error', cleanError(e))
     }
@@ -272,7 +297,9 @@ export function GitSettingsPanel() {
                   <span className="font-medium">{repo.name}</span>
                   <span className="truncate text-slate-500 text-xs">{repo.path}</span>
                 </label>
-                {!repo.aiBlocked && <RepoAiDetails repo={repo} onSave={saveRepo} />}
+                {!repo.aiBlocked && (
+                  <RepoAiDetails repo={repo} onSave={saveRepo} onClearSecrets={clearSecrets} />
+                )}
               </li>
             ))}
           </ul>

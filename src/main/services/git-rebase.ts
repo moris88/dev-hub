@@ -212,7 +212,12 @@ async function digest(repo: GitRepo, cwd: string, list: RebaseList, excludePaths
         maxOutput: 4 * 1024 * 1024,
       },
     )
-    const p = prepareDiff(patch.stdout, { aiExclude: repo.aiExclude, excludePaths, maxTokens: share })
+    const p = prepareDiff(patch.stdout, {
+      aiExclude: repo.aiExclude,
+      secretAllow: repo.secretAllow,
+      excludePaths,
+      maxTokens: share,
+    })
     for (const f of p.included) {
       const prev = files.get(f.path)
       files.set(
