@@ -5,6 +5,7 @@ import { newDoc } from '@shared/factories'
 import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
 import {
+  Copy,
   FilePlus2,
   FileText,
   FileUp,
@@ -41,6 +42,16 @@ interface Draft {
   content: string
 }
 
+interface AiOutcome {
+  kind: DocAiKind
+  text: string
+  redactions: Record<string, number>
+  /** Parte del contenuto su cui si è lavorato (null = tutto il testo). */
+  range: [number, number] | null
+  /** Titolo del documento nuovo creato in automatico. */
+  created: string
+}
+
 const cleanError = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).replace(
     /^Error invoking remote method '[^']+': (Error: )?/,
@@ -57,14 +68,12 @@ function AiBar({
   hint,
   onHint,
   onRun,
-  editing,
 }: {
   hasKey: boolean
   busy: DocAiKind | null
   hint: string
   onHint: (v: string) => void
   onRun: (kind: DocAiKind) => void
-  editing: boolean
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-slate-800 border-b px-3 py-2">
@@ -96,9 +105,7 @@ function AiBar({
       />
       <span className="text-slate-500 text-xs">
         {hasKey
-          ? editing
-            ? 'Lavora sul testo selezionato, se c’è. Il risultato è un documento nuovo.'
-            : 'Lavora su tutto il documento. Il risultato è un documento nuovo.'
+          ? 'Lavora sul testo selezionato, se c’è. Il risultato è un documento nuovo.'
           : 'Serve la chiave API (Impostazioni).'}
       </span>
     </div>
@@ -118,6 +125,7 @@ export function DocsView() {
   const [hasKey, setHasKey] = useState(true)
   const [aiHint, setAiHint] = useState('')
   const [aiBusy, setAiBusy] = useState<DocAiKind | null>(null)
+  const [outcome, setOutcome] = useState<AiOutcome | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const aiRun = useRef(0)
 
@@ -157,33 +165,27 @@ export function DocsView() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: si azzera solo quando cambia il contesto
   useEffect(() => {
     aiRun.current++
+    setOutcome(null)
     setAiBusy(null)
   }, [current?.id, editing])
 
-  /** Testo su cui lavora l'AI: la selezione se c'è (solo in modifica), altrimenti tutto. */
-  const aiTarget = (): { text: string; range: [number, number] | null } => {
-    if (draft) {
-      const el = area.current
-      const start = el?.selectionStart ?? 0
-      const end = el?.selectionEnd ?? 0
-      if (el && end > start) return { text: draft.content.slice(start, end), range: [start, end] }
-      return { text: draft.content, range: null }
-    }
-    return { text: current?.content ?? '', range: null }
+  /** Testo su cui lavora l'AI (solo in modifica): la selezione se c'è, altrimenti tutto. */
+  const aiTarget = (d: Draft): { text: string; range: [number, number] | null } => {
+    const el = area.current
+    const start = el?.selectionStart ?? 0
+    const end = el?.selectionEnd ?? 0
+    if (el && end > start) return { text: d.content.slice(start, end), range: [start, end] }
+    return { text: d.content, range: null }
   }
 
   const runAi = async (kind: DocAiKind) => {
-    const { text, range } = aiTarget()
+    if (!draft) return
+    const { text, range } = aiTarget(draft)
     if (!text.trim()) {
       toast('error', 'Non c’è nessun testo su cui lavorare.')
       return
     }
-    const source = draft
-      ? { title: draft.title, tags: parseTags(draft.tags), content: draft.content }
-      : current
-        ? { title: docTitle(current), tags: current.tags, content: current.content }
-        : null
-    if (!source) return
+    const source = { title: draft.title, tags: parseTags(draft.tags), content: draft.content }
     const run = ++aiRun.current
     setAiBusy(kind)
     try {
@@ -194,21 +196,35 @@ export function DocsView() {
         ? source.content.slice(0, range[0]) + r.text + source.content.slice(range[1])
         : r.text
       const title = `${kind === 'summarize' ? 'Riassunto' : 'Riscrittura'}: ${source.title.trim() || 'Senza titolo'}`
-      const saved = await save(newDoc({ title, content, tags: source.tags }))
-      if (!draft) setSelected(saved.id)
-      const redacted = Object.entries(r.redactions)
-        .map(([type, n]) => `${n} ${REDACTION_LABELS[type] ?? type}`)
-        .join(', ')
-      toast(
-        'success',
-        `Creato «${title}»${draft ? ' (lo trovi nell’elenco)' : ''}: l’originale è rimasto invariato.${
-          redacted ? ` Prima dell'invio ho sostituito con segnaposto: ${redacted}.` : ''
-        }`,
-      )
+      await save(newDoc({ title, content, tags: source.tags }))
+      setOutcome({ kind, text: r.text, redactions: r.redactions, range, created: title })
+      toast('success', `Creato «${title}» (lo trovi nell’elenco): l’originale è rimasto invariato.`)
     } catch (e) {
       if (run === aiRun.current) toast('error', cleanError(e))
     } finally {
       if (run === aiRun.current) setAiBusy(null)
+    }
+  }
+
+  const applyReplace = () => {
+    if (!outcome || !draft) return
+    const [a, b] = outcome.range ?? [0, draft.content.length]
+    setDraft({ ...draft, content: draft.content.slice(0, a) + outcome.text + draft.content.slice(b) })
+    setOutcome(null)
+  }
+  const applyAppend = () => {
+    if (!outcome || !draft) return
+    const base = draft.content.trimEnd()
+    setDraft({ ...draft, content: `${base}${base ? '\n\n' : ''}${outcome.text}\n` })
+    setOutcome(null)
+  }
+  const copyOutcome = async () => {
+    if (!outcome) return
+    try {
+      await navigator.clipboard.writeText(outcome.text)
+      toast('success', 'Testo copiato.')
+    } catch {
+      toast('error', 'Copia non riuscita.')
     }
   }
 
@@ -264,6 +280,59 @@ export function DocsView() {
     } catch {
       toast('error', 'Importazione non riuscita.')
     }
+  }
+
+  const renderOutcome = (inEditor: boolean) => {
+    if (!outcome) return null
+    const redacted = Object.entries(outcome.redactions)
+      .map(([type, n]) => `${n} ${REDACTION_LABELS[type] ?? type}`)
+      .join(', ')
+    return (
+      <section
+        aria-label="Risultato dell'AI"
+        className="max-h-[45%] space-y-2 overflow-y-auto border-slate-800 border-b bg-slate-900/40 p-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-medium text-sm">
+            {outcome.kind === 'summarize' ? 'Riassunto' : 'Testo riscritto'}
+            {inEditor && outcome.range ? ' (della selezione)' : ''}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {inEditor ? (
+              <>
+                <button type="button" className={btnPrimary} onClick={applyReplace}>
+                  {outcome.range ? 'Sostituisci la selezione' : 'Sostituisci il testo'}
+                </button>
+                <button type="button" className={btnSecondary} onClick={applyAppend}>
+                  Aggiungi in fondo
+                </button>
+              </>
+            ) : null}
+            <button type="button" className={btnSecondary} onClick={() => void copyOutcome()}>
+              <Copy size={14} /> Copia
+            </button>
+            <button type="button" className={btnSecondary} onClick={() => setOutcome(null)}>
+              <X size={14} /> Scarta
+            </button>
+          </div>
+        </div>
+        <p className="text-slate-400 text-xs">
+          Creato anche come documento «{outcome.created}»: l’originale è rimasto invariato.
+        </p>
+        <div className="border border-slate-800 bg-slate-950 p-3">
+          <Markdown>{outcome.text}</Markdown>
+        </div>
+        {redacted && (
+          <p role="status" className="text-slate-500 text-xs">
+            Prima dell'invio ad Anthropic ho sostituito con segnaposto: {redacted}. Nel testo restituito i
+            valori veri sono stati rimessi.
+          </p>
+        )}
+        {inEditor && (
+          <p className="text-slate-500 text-xs">La modifica resta nella bozza: vale solo dopo «Salva».</p>
+        )}
+      </section>
+    )
   }
 
   return (
@@ -361,8 +430,8 @@ export function DocsView() {
                 hint={aiHint}
                 onHint={setAiHint}
                 onRun={(k) => void runAi(k)}
-                editing
               />
+              {outcome && renderOutcome(true)}
               <div className="flex min-h-0 flex-1">
                 <textarea
                   ref={area}
@@ -401,14 +470,6 @@ export function DocsView() {
                   </button>
                 </div>
               </div>
-              <AiBar
-                hasKey={hasKey}
-                busy={aiBusy}
-                hint={aiHint}
-                onHint={setAiHint}
-                onRun={(k) => void runAi(k)}
-                editing={false}
-              />
               <div className="min-h-0 flex-1 overflow-y-auto p-5">
                 {current.content.trim() ? (
                   <Markdown>{current.content}</Markdown>

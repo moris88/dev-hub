@@ -878,6 +878,10 @@ describe('sezione documenti', () => {
 
   it('riassume un documento creando una nuova versione e lasciando intatto l’originale', async () => {
     await openDocs([doc('a', 'Alfa', 'Testo lungo da riassumere')])
+    expect(screen.queryByRole('button', { name: /riassumi/i })).toBeNull() // in lettura non ci sono i pulsanti AI
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^modifica/i }))
+    })
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Indicazioni per l'AI"), { target: { value: 'max 3 punti' } })
     })
@@ -888,9 +892,13 @@ describe('sezione documenti', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(aiCalls).toEqual([{ kind: 'summarize', text: 'Testo lungo da riassumere', hint: 'max 3 punti' }])
-    expect(screen.queryByLabelText("Risultato dell'AI")).toBeNull()
-    expect(screen.getByText(/l’originale è rimasto invariato/)).toBeTruthy()
-    expect(screen.getByText(/1 email/)).toBeTruthy()
+    const panel = screen.getByLabelText("Risultato dell'AI")
+    expect(panel.textContent).toMatch(/Sintesi dei punti/)
+    expect(panel.textContent).toMatch(/1 email/)
+    expect(panel.textContent).toMatch(/Creato anche come documento «Riassunto: Alfa»/)
+    expect(screen.getByRole('button', { name: /sostituisci il testo/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /aggiungi in fondo/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /copia/i })).toBeTruthy()
     expect(store).toHaveLength(2)
     expect(store[0]).toMatchObject({
       title: 'Riassunto: Alfa',
@@ -922,10 +930,17 @@ describe('sezione documenti', () => {
       title: 'Riscrittura: Alfa',
       content: 'Prima parte. Testo riscritto meglio Fine.',
     })
-    // la bozza in corso e l'originale restano come prima
+    // finché non scegli, la bozza in corso e l'originale restano come prima
     expect((screen.getByLabelText('Contenuto Markdown') as HTMLTextAreaElement).value).toBe(
       'Prima parte. Seconda parte da migliorare. Fine.',
     )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /sostituisci la selezione/i }))
+    })
+    expect((screen.getByLabelText('Contenuto Markdown') as HTMLTextAreaElement).value).toBe(
+      'Prima parte. Testo riscritto meglio Fine.',
+    )
+    // la sostituzione vale nella bozza solo dopo «Salva»; l'originale è intatto
     expect(store.find((d) => d.id === 'a')?.content).toBe('Prima parte. Seconda parte da migliorare. Fine.')
   })
 
