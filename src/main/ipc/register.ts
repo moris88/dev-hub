@@ -81,6 +81,8 @@ import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
 import { gitInfo } from '../services/git'
+import * as workflows from '../services/git-actions'
+import * as actionsAi from '../services/git-actions-ai'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
 import * as envFiles from '../services/git-env'
@@ -229,6 +231,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return dir ? git.relinkRepo(String(id ?? ''), dir) : null
   })
   ipcMain.handle(IPC.git.reposUpdate, (_event, repo: GitRepo) => git.updateRepo(repo))
+  ipcMain.handle(IPC.git.secretsAllow, (_event, id: unknown, marks: unknown) =>
+    git.allowSecrets(String(id ?? ''), marks),
+  )
+  ipcMain.handle(IPC.git.secretsClear, (_event, id: unknown) => git.clearAllowedSecrets(String(id ?? '')))
   ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
@@ -349,6 +355,30 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
+  )
+  ipcMain.handle(IPC.git.workflowFiles, (_e, id: string) => workflows.workflowFiles(gid(id)))
+  ipcMain.handle(IPC.git.workflowRead, (_e, id: string, name: unknown) =>
+    workflows.workflowRead(gid(id), name),
+  )
+  ipcMain.handle(IPC.git.workflowSave, (_e, id: string, name: unknown, content: unknown, expected: unknown) =>
+    workflows.workflowSave(gid(id), name, content, expected),
+  )
+  ipcMain.handle(IPC.git.workflowGenerate, (_e, id: string, input: unknown) =>
+    actionsAi.workflowGenerate(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.jobExplainPreview, (_e, id: string, input: unknown) =>
+    actionsAi.explainPreview(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.jobExplain, (_e, id: string, input: unknown) => actionsAi.explainJob(gid(id), input))
+  ipcMain.handle(IPC.git.ghWorkflows, (_e, id: string) => ghub.githubWorkflows(gid(id)))
+  ipcMain.handle(IPC.git.ghRuns, (_e, id: string, query: unknown) => ghub.githubRuns(gid(id), query))
+  ipcMain.handle(IPC.git.ghJobs, (_e, id: string, runId: unknown) => ghub.githubJobs(gid(id), runId))
+  ipcMain.handle(IPC.git.ghJobLog, (_e, id: string, jobId: unknown) => ghub.githubJobLog(gid(id), jobId))
+  ipcMain.handle(IPC.git.ghRunControl, (_e, id: string, runId: unknown, action: unknown) =>
+    ghub.githubRunControl(gid(id), runId, action),
+  )
+  ipcMain.handle(IPC.git.ghDispatch, (_e, id: string, request: unknown) =>
+    ghub.githubDispatch(gid(id), request),
   )
   ipcMain.handle(IPC.git.envList, (_e, id: string) => envFiles.envList(gid(id)))
   ipcMain.handle(IPC.git.envRead, (_e, id: string, name: unknown) => envFiles.envRead(gid(id), name))

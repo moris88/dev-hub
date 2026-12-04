@@ -1259,6 +1259,25 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(started).toHaveLength(1)
     expect(stopped).toHaveLength(0)
+    // da un'altra sezione la barra laterale dice che è aperto, ci riporta e lo chiude
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^impostazioni/i }))
+    })
+    const open = screen.getByRole('region', { name: 'Terminali in esecuzione' })
+    expect(open.textContent).toContain('1 terminale aperto')
+    await act(async () => {
+      fireEvent.click(within(open).getByRole('button', { name: 'Vai a Terminale (cartella utente)' }))
+    })
+    expect(screen.getByLabelText('Shell')).toBeTruthy()
+    expect(started).toHaveLength(1)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Termina Terminale (cartella utente)' }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Termina' }))
+    })
+    expect(stopped).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: 'Terminali in esecuzione' })).toBeNull()
   })
 
   it('Claude: senza cartella non si avvia; scelta la cartella parte nel terminale dell’app', async () => {
@@ -1297,6 +1316,7 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(started).toMatchObject([{ shell: 'claude', cwd: 'E:/Progetti/app' }])
     expect(screen.getByRole('button', { name: /Riavvia Claude Code/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Vai a Claude Code (E:/Progetti/app)' })).toBeTruthy()
   })
 
   it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
@@ -4497,6 +4517,29 @@ describe('sezione Git', () => {
     expect(calls).toContain('ai-suggest:src/b.ts')
   })
 
+  it('un segreto segnalato come falso positivo, dopo conferma, rientra nell’invio', async () => {
+    await openGit({
+      aiPreview: { secrets: [{ path: 'src/b.ts', kind: 'chiave privata', line: 4, mark: '0000abcd' }] },
+    })
+    const allowed: string[] = []
+    window.desktop.git.repos.allowSecrets = async (_id, marks) => {
+      allowed.push(...marks)
+      const preview = window.desktop.git.commitAi.preview
+      window.desktop.git.commitAi.preview = async (...args) => ({ ...(await preview(...args)), secrets: [] })
+      return {} as never
+    }
+    await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Falso positivo: src/b.ts riga 4, chiave privata' }))
+    expect(allowed).toEqual([])
+    await click(screen.getByRole('button', { name: 'È un falso positivo' }))
+    await tick()
+    expect(allowed).toEqual(['0000abcd'])
+    await click(screen.getByRole('button', { name: 'Invia e suggerisci' }))
+    await tick()
+    expect(calls).toContain('ai-suggest:')
+  })
+
   it('elenco repo: ricerca per testo e filtro per tag', async () => {
     await openGit({
       repos: [
@@ -4878,6 +4921,143 @@ describe('sezione Git', () => {
     await click(screen.getAllByRole('button', { name }).at(-1) as HTMLElement)
     await tick()
   }
+
+  it('Actions: crea un workflow da un modello, lo controlla e lo salva', async () => {
+    await openGit()
+    const disk = new Map<string, string>()
+    ;(window.desktop.git as unknown as Record<string, unknown>).workflows = {
+      list: async () => [...disk.keys()],
+      read: async (_id: string, name: string) => disk.get(name) ?? null,
+      save: async (_id: string, name: string, content: string) => void disk.set(name, content),
+      generate: async (_id: string, i: { file: string }) => ({
+        content: `# ${i.file}\non: push\n`,
+        notes: 'Crea il segreto X',
+        issues: [],
+      }),
+    }
+    ;(window.desktop.git as unknown as Record<string, unknown>).packages = {
+      info: async () => ({ pm: 'pnpm' }),
+    }
+    await openTab('Actions')
+    expect(screen.getByText(/Nessun workflow in/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Nuovo workflow' }))
+    const editor = screen.getByLabelText('Contenuto di pullrequest.yml') as HTMLTextAreaElement
+    expect(editor.value).toContain('pull_request:')
+    expect(screen.getByText('Nessun problema trovato.')).toBeTruthy()
+    await act(async () => void fireEvent.change(editor, { target: { value: 'name: x\n' } }))
+    expect(screen.getByRole('list', { name: 'Problemi del workflow' }).textContent).toMatch(/Manca «on»/)
+    await act(
+      async () =>
+        void fireEvent.change(editor, {
+          target: { value: 'on: push\njobs:\n  a:\n    uses: o/r/w.yml@v1\n' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect([...disk.keys()]).toEqual(['pullrequest.yml'])
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Richiesta per l’AI'), { target: { value: 'deploy' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Crea con l’AI' }))
+    await tick()
+    expect((screen.getByLabelText('Contenuto di ai.yml') as HTMLTextAreaElement).value).toContain('# ai.yml')
+    expect(screen.getByText('Crea il segreto X')).toBeTruthy()
+    // resta nell’editor finché non si salva
+    expect([...disk.keys()]).toEqual(['pullrequest.yml'])
+  })
+
+  it('Actions: esecuzioni, job, log e rilancio dei falliti con conferma', async () => {
+    await openGit()
+    const done: string[] = []
+    const d = window.desktop.git as unknown as { github: Record<string, unknown> } & Record<string, unknown>
+    d.workflows = { list: async () => [], read: async () => null, save: async () => undefined }
+    d.packages = { info: async () => ({ pm: 'npm' }) }
+    d.github.actions = {
+      workflows: async () => [{ id: 7, name: 'CI', path: '.github/workflows/ci.yml', state: 'active' }],
+      runs: async () => ({
+        hasMore: false,
+        items: [
+          {
+            id: 5,
+            workflowId: 7,
+            name: 'CI',
+            title: 'Sistema i test',
+            branch: 'main',
+            sha: 'abcdef1234',
+            event: 'push',
+            status: 'completed',
+            conclusion: 'failure',
+            number: 12,
+            attempt: 1,
+            actor: 'maurizio',
+            startedAt: '2026-12-04T10:00:00Z',
+            updatedAt: '2026-12-04T10:01:00Z',
+            url: 'https://github.com/o/r/actions/runs/5',
+          },
+        ],
+      }),
+      jobs: async () => [
+        {
+          id: 9,
+          name: 'verify',
+          status: 'completed',
+          conclusion: 'failure',
+          startedAt: '2026-12-04T10:00:00Z',
+          completedAt: '2026-12-04T10:01:00Z',
+          url: '',
+          steps: [
+            {
+              number: 1,
+              name: 'Test',
+              status: 'completed',
+              conclusion: 'failure',
+              startedAt: '',
+              completedAt: '',
+            },
+          ],
+        },
+      ],
+      log: async () => ({ truncated: false, lines: [{ text: 'tutto rotto', kind: 'error' }] }),
+      control: async (_id: string, runId: number, action: string) => void done.push(`${action}:${runId}`),
+      explainPreview: async () => ({ payload: 'estratto', logLines: 3, omitted: 1, workflowIncluded: false }),
+      explain: async (_id: string, i: { jobId: number }) => {
+        done.push(`explain:${i.jobId}`)
+        return { summary: 'Un test non passa', cause: 'vedi riga', fix: 'correggi' }
+      },
+      dispatch: async (_id: string, r: { workflowId: number; ref: string }) =>
+        void done.push(`dispatch:${r.workflowId}:${r.ref}`),
+    }
+    await openTab('Actions')
+    await click(screen.getByRole('button', { name: 'Esecuzioni' }))
+    await tick()
+    await click(within(screen.getByRole('list', { name: 'Esecuzioni' })).getByRole('button'))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Log di verify' }))
+    await tick()
+    expect(screen.getByText('tutto rotto')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Spiega con l’AI il job verify' }))
+    await tick()
+    // niente parte finché non si conferma
+    expect(done).toEqual([])
+    expect(screen.getByText(/Righe omesse/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Invia all’AI' }))
+    await tick()
+    expect(screen.getByText('Un test non passa')).toBeTruthy()
+    expect(done.splice(0)).toEqual(['explain:9'])
+    await click(screen.getByRole('button', { name: 'Rilancia i falliti' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rilancia' }))
+    await tick()
+    expect(done).toEqual(['rerun-failed:5'])
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Workflow'), { target: { value: '7' } }),
+    )
+    await tick()
+    await click(screen.getByRole('button', { name: 'Avvia' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Avvia' }))
+    await tick()
+    expect(done[1]).toMatch(/^dispatch:7:/)
+  })
 
   it('rami: crea con controllo del nome, rinomina e passa a un altro ramo accantonando', async () => {
     await openGit()

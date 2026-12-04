@@ -126,6 +126,8 @@ const api: DesktopApi = {
       clone: (request) => invoke(IPC.git.reposClone, request),
       relink: (id) => invoke(IPC.git.reposRelink, id),
       update: (repo) => invoke(IPC.git.reposUpdate, repo),
+      allowSecrets: (id, marks) => invoke(IPC.git.secretsAllow, id, marks),
+      clearAllowedSecrets: (id) => invoke(IPC.git.secretsClear, id),
       remove: (id) => invoke(IPC.git.reposRemove, id),
       open: (id) => invoke(IPC.git.reposOpen, id),
       init: (request) => invoke(IPC.git.reposInit, request),
@@ -200,6 +202,16 @@ const api: DesktopApi = {
         comment: (id, number, body) => invoke(IPC.git.ghIssueComment, id, number, body),
         draft: (id, text) => invoke(IPC.git.ghIssueDraft, id, text),
       },
+      actions: {
+        workflows: (id) => invoke(IPC.git.ghWorkflows, id),
+        runs: (id, query) => invoke(IPC.git.ghRuns, id, query),
+        jobs: (id, runId) => invoke(IPC.git.ghJobs, id, runId),
+        log: (id, jobId) => invoke(IPC.git.ghJobLog, id, jobId),
+        control: (id, runId, action) => invoke(IPC.git.ghRunControl, id, runId, action),
+        explainPreview: (id, input) => invoke(IPC.git.jobExplainPreview, id, input),
+        explain: (id, input) => invoke(IPC.git.jobExplain, id, input),
+        dispatch: (id, request) => invoke(IPC.git.ghDispatch, id, request),
+      },
       releases: {
         list: (id, page) => invoke(IPC.git.ghReleases, id, page),
         create: (id, input) => invoke(IPC.git.ghReleaseCreate, id, input),
@@ -208,6 +220,12 @@ const api: DesktopApi = {
         generateNotes: (id, input) => invoke(IPC.git.ghReleaseNotes, id, input),
         rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
       },
+    },
+    workflows: {
+      list: (id) => invoke(IPC.git.workflowFiles, id),
+      read: (id, name) => invoke(IPC.git.workflowRead, id, name),
+      save: (id, name, content, expected) => invoke(IPC.git.workflowSave, id, name, content, expected),
+      generate: (id, input) => invoke(IPC.git.workflowGenerate, id, input),
     },
     env: {
       list: (id) => invoke(IPC.git.envList, id),

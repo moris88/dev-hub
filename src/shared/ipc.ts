@@ -35,6 +35,22 @@ import type {
   LogQuery,
   RepoReadme,
 } from './git'
+import type {
+  ActionsJob,
+  ActionsRun,
+  ActionsWorkflow,
+  DispatchRequest,
+  JobLog,
+  RunControl,
+  RunsQuery,
+} from './git-actions'
+import type {
+  Diagnosis,
+  ExplainInput,
+  ExplainPreview,
+  WorkflowAiInput,
+  WorkflowDraft,
+} from './git-actions-ai'
 import type { AuditReport } from './git-audit'
 import type {
   BranchCreateInput,
@@ -196,6 +212,8 @@ export const IPC = {
     globalIdentity: 'git:global-identity',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
+    secretsAllow: 'git:secrets-allow',
+    secretsClear: 'git:secrets-clear',
     reposRemove: 'git:repos-remove',
     reposOpen: 'git:repos-open',
     reposReveal: 'git:repos-reveal',
@@ -215,6 +233,12 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    workflowFiles: 'git:workflow-files',
+    workflowRead: 'git:workflow-read',
+    workflowSave: 'git:workflow-save',
+    workflowGenerate: 'git:workflow-generate',
+    jobExplainPreview: 'git:job-explain-preview',
+    jobExplain: 'git:job-explain',
     envList: 'git:env-list',
     envRead: 'git:env-read',
     envSave: 'git:env-save',
@@ -279,6 +303,12 @@ export const IPC = {
     ghIssueComment: 'github:issue-comment',
     ghIssueDraft: 'github:issue-draft',
     ghReleases: 'github:releases',
+    ghWorkflows: 'github:workflows',
+    ghRuns: 'github:runs',
+    ghJobs: 'github:jobs',
+    ghJobLog: 'github:job-log',
+    ghRunControl: 'github:run-control',
+    ghDispatch: 'github:dispatch',
     ghReleaseCreate: 'github:release-create',
     ghReleaseUpdate: 'github:release-update',
     ghReleaseDelete: 'github:release-delete',
@@ -670,6 +700,9 @@ export interface DesktopApi {
       globalIdentity(): Promise<{ name: string; email: string }>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
+      /** Segna righe sospette come falsi positivi (impronte delle segnalazioni). */
+      allowSecrets(id: string, marks: string[]): Promise<GitRepo>
+      clearAllowedSecrets(id: string): Promise<GitRepo>
       remove(id: string): Promise<void>
       /** Segna la repo come ultima usata. */
       open(id: string): Promise<GitRepo>
@@ -766,6 +799,19 @@ export interface DesktopApi {
         comment(id: string, number: number, body: string): Promise<GithubComment>
         draft(id: string, text: string): Promise<IssueDraft>
       }
+      actions: {
+        workflows(id: string): Promise<ActionsWorkflow[]>
+        runs(id: string, query: RunsQuery): Promise<{ items: ActionsRun[]; hasMore: boolean }>
+        jobs(id: string, runId: number): Promise<ActionsJob[]>
+        /** Log di un job concluso, già ripulito. */
+        log(id: string, jobId: number): Promise<JobLog>
+        control(id: string, runId: number, action: RunControl): Promise<void>
+        /** Cosa partirebbe verso l'AI per spiegare un job. */
+        explainPreview(id: string, input: ExplainInput): Promise<ExplainPreview>
+        explain(id: string, input: ExplainInput): Promise<Diagnosis>
+        /** Avvio manuale (`workflow_dispatch`). */
+        dispatch(id: string, request: DispatchRequest): Promise<void>
+      }
       releases: {
         list(id: string, page: number): Promise<GithubPage<GithubRelease>>
         create(id: string, input: ReleaseInput): Promise<GithubRelease>
@@ -780,6 +826,15 @@ export interface DesktopApi {
         /** Riscrive le note per chi usa il prodotto (all'AI va solo il testo delle note). */
         rewrite(id: string, name: string, body: string): Promise<string>
       }
+    }
+    workflows: {
+      /** Nomi dei file in `.github/workflows`. */
+      list(id: string): Promise<string[]>
+      read(id: string, name: string): Promise<string | null>
+      /** Crea (`expected` null) o salva; se il file è cambiato su disco rifiuta. */
+      save(id: string, name: string, content: string, expected: string | null): Promise<void>
+      /** Scrive o modifica un workflow con l'AI; non salva. */
+      generate(id: string, input: WorkflowAiInput): Promise<WorkflowDraft>
     }
     env: {
       /** File .env della radice, più quelli consueti ancora da creare. */

@@ -35,15 +35,15 @@ export function GithubGate({
   if (!state.remote)
     return (
       <Empty>
-        Il remote «origin» di questa repo non è un indirizzo di GitHub.com: pull request e issue funzionano
-        solo con GitHub.
+        Il remote «origin» di questa repo non è un indirizzo di GitHub.com: pull request, issue ed esecuzioni
+        delle Actions funzionano solo con GitHub.
       </Empty>
     )
   if (!state.token.configured)
     return (
       <Empty>
         Collega GitHub per usare questa scheda: in Impostazioni → Git incolla un token personale (fine-grained
-        con Pull requests e Issues in lettura e scrittura, Contents e Metadata in lettura).
+        con Pull requests, Issues e Actions in lettura e scrittura, Contents e Metadata in lettura).
         {!state.token.available &&
           ' La cifratura di sistema non è disponibile su questo computer, quindi il token non può essere salvato.'}
       </Empty>
