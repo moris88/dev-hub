@@ -1,3 +1,5 @@
+import { diffTone } from '../../components/ui'
+
 /** Diff unificato con righe colorate (aggiunte, tolte, intestazioni dei blocchi). */
 export function PatchView({ patch }: { patch: string }) {
   return (
@@ -7,9 +9,9 @@ export function PatchView({ patch }: { patch: string }) {
           line.startsWith('+++') || line.startsWith('---')
             ? 'text-slate-400'
             : line.startsWith('+')
-              ? 'bg-emerald-500/10 text-emerald-300'
+              ? diffTone.add
               : line.startsWith('-')
-                ? 'bg-red-500/10 text-red-300'
+                ? diffTone.del
                 : line.startsWith('@@')
                   ? 'text-sky-300'
                   : line.startsWith('diff ')

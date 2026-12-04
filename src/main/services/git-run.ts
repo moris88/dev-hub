@@ -10,6 +10,8 @@ export interface RunOptions {
   exclusive?: boolean
   /** Riceve in diretta ciò che git scrive su stderr (avanzamento di clone, fetch…). */
   onStderr?: (text: string) => void
+  /** Riceve in diretta lo stdout (es. quello degli hook di Git lanciati da `push`). */
+  onStdout?: (text: string) => void
   /**
    * Predefinito vero (`GIT_LITERAL_PATHSPECS=1`). Va spento per `stash push -u`: il `git clean` interno
    * usa un pathspec «magico» che in modalità letterale non trova niente e lascia i file non tracciati.
@@ -95,6 +97,7 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
     }, options.timeoutMs ?? DEFAULT_TIMEOUT)
     child.stdout.on('data', (chunk: Buffer) => {
       if (truncated) return
+      options.onStdout?.(chunk.toString('utf-8'))
       size += chunk.length
       if (size > maxOutput) {
         truncated = true

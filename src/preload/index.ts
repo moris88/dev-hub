@@ -126,6 +126,8 @@ const api: DesktopApi = {
       clone: (request) => invoke(IPC.git.reposClone, request),
       relink: (id) => invoke(IPC.git.reposRelink, id),
       update: (repo) => invoke(IPC.git.reposUpdate, repo),
+      allowSecrets: (id, marks) => invoke(IPC.git.secretsAllow, id, marks),
+      clearAllowedSecrets: (id) => invoke(IPC.git.secretsClear, id),
       remove: (id) => invoke(IPC.git.reposRemove, id),
       open: (id) => invoke(IPC.git.reposOpen, id),
       init: (request) => invoke(IPC.git.reposInit, request),
@@ -200,6 +202,16 @@ const api: DesktopApi = {
         comment: (id, number, body) => invoke(IPC.git.ghIssueComment, id, number, body),
         draft: (id, text) => invoke(IPC.git.ghIssueDraft, id, text),
       },
+      actions: {
+        workflows: (id) => invoke(IPC.git.ghWorkflows, id),
+        runs: (id, query) => invoke(IPC.git.ghRuns, id, query),
+        jobs: (id, runId) => invoke(IPC.git.ghJobs, id, runId),
+        log: (id, jobId) => invoke(IPC.git.ghJobLog, id, jobId),
+        control: (id, runId, action) => invoke(IPC.git.ghRunControl, id, runId, action),
+        explainPreview: (id, input) => invoke(IPC.git.jobExplainPreview, id, input),
+        explain: (id, input) => invoke(IPC.git.jobExplain, id, input),
+        dispatch: (id, request) => invoke(IPC.git.ghDispatch, id, request),
+      },
       releases: {
         list: (id, page) => invoke(IPC.git.ghReleases, id, page),
         create: (id, input) => invoke(IPC.git.ghReleaseCreate, id, input),
@@ -208,6 +220,31 @@ const api: DesktopApi = {
         generateNotes: (id, input) => invoke(IPC.git.ghReleaseNotes, id, input),
         rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
       },
+    },
+    workflows: {
+      list: (id) => invoke(IPC.git.workflowFiles, id),
+      read: (id, name) => invoke(IPC.git.workflowRead, id, name),
+      save: (id, name, content, expected) => invoke(IPC.git.workflowSave, id, name, content, expected),
+      generate: (id, input) => invoke(IPC.git.workflowGenerate, id, input),
+    },
+    env: {
+      list: (id) => invoke(IPC.git.envList, id),
+      read: (id, name) => invoke(IPC.git.envRead, id, name),
+      save: (id, name, content, expected) => invoke(IPC.git.envSave, id, name, content, expected),
+      ignore: (id, name) => invoke(IPC.git.envIgnore, id, name),
+    },
+    ignore: {
+      info: (id) => invoke(IPC.git.ignoreInfo, id),
+      save: (id, content, expected) => invoke(IPC.git.ignoreSave, id, content, expected),
+      untrack: (id, paths) => invoke(IPC.git.ignoreUntrack, id, paths),
+      check: (id, path) => invoke(IPC.git.ignoreCheck, id, path),
+    },
+    packages: {
+      info: (id) => invoke(IPC.git.packagesInfo, id),
+      save: (id, content, expected) => invoke(IPC.git.packagesSave, id, content, expected),
+      run: (id, runId, action) => invoke(IPC.git.packagesRun, id, runId, action),
+      stop: (id) => invoke(IPC.git.packagesStop, id),
+      script: (id, name, terminal) => invoke(IPC.git.packagesScript, id, name, terminal),
     },
     audit: {
       run: (id) => invoke(IPC.git.auditRun, id),
@@ -359,6 +396,38 @@ const api: DesktopApi = {
     logs: (ref) => invoke(IPC.docker.logs, ref),
     composeFile: (repoId) => invoke(IPC.docker.composeFile, repoId),
     compose: (repoId, action) => invoke(IPC.docker.compose, repoId, action),
+  },
+  terminal: {
+    shells: () => invoke(IPC.terminal.shells),
+    pickFolder: () => invoke(IPC.terminal.pickFolder),
+    start: (input) => invoke(IPC.terminal.start, input),
+    write: (id, data) => invoke(IPC.terminal.write, id, data),
+    resize: (id, cols, rows) => invoke(IPC.terminal.resize, id, cols, rows),
+    stop: (id) => invoke(IPC.terminal.stop, id),
+    onData: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const o = payload as { id?: unknown; data?: unknown }
+        if (typeof o?.id === 'string' && typeof o.data === 'string') listener({ id: o.id, data: o.data })
+      }
+      ipcRenderer.on(IPC.events.terminalData, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.terminalData, handler)
+      }
+    },
+    onExit: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const o = payload as { id?: unknown; code?: unknown }
+        if (typeof o?.id === 'string' && typeof o.code === 'number') listener({ id: o.id, code: o.code })
+      }
+      ipcRenderer.on(IPC.events.terminalExit, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.terminalExit, handler)
+      }
+    },
+  },
+  claudeCode: {
+    state: () => invoke(IPC.claudeCode.state),
+    pickFolder: () => invoke(IPC.claudeCode.pickFolder),
   },
   nodePackages: {
     install: (runId, spec) => invoke(IPC.nodePackages.install, runId, spec),

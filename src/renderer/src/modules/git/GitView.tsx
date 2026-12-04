@@ -1,8 +1,9 @@
 import { filterRepos, type GitInfo, type GitRepo, type GitStatus, tagCounts } from '@shared/git'
 import type { GithubRemote } from '@shared/github'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import {
   BookOpen,
+  Bot,
   Code2,
   Download,
   ExternalLink,
@@ -34,17 +35,21 @@ import {
   Tabs,
   useToast,
 } from '../../components/ui'
-import { settingsAtom } from '../../store/atoms'
+import { pendingClaudeDirAtom, pendingScriptsAtom, settingsAtom, viewAtom } from '../../store/atoms'
+import { ActionsTab } from './ActionsTab'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
 import { ClaudeTab } from './ClaudeTab'
 import { CloneModal } from './CloneModal'
+import { EnvTab } from './EnvTab'
 import { GithubGate } from './GithubGate'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
+import { IgnoreTab } from './IgnoreTab'
 import { InitModal } from './InitModal'
 import { IssuesTab } from './IssuesTab'
+import { PackagesTab } from './PackagesTab'
 import { PullRequestTab } from './PullRequestTab'
 import { ReadmeModal } from './ReadmeModal'
 import { RebaseTab } from './RebaseTab'
@@ -64,6 +69,10 @@ type Tab =
   | 'release'
   | 'review'
   | 'claude'
+  | 'packages'
+  | 'env'
+  | 'ignore'
+  | 'actions'
   | 'audit'
   | 'pulls'
   | 'issues'
@@ -85,6 +94,8 @@ function readLast(): string | null {
 export function GitView() {
   const toast = useToast()
   const settings = useAtomValue(settingsAtom)
+  const setView = useSetAtom(viewAtom)
+  const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
@@ -135,6 +146,13 @@ export function GitView() {
   useEffect(() => {
     if (repos?.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
   }, [repos, activeId, select])
+
+  const scriptsOf = useAtomValue(pendingScriptsAtom)
+  useEffect(() => {
+    if (!scriptsOf || !repos?.some((r) => r.id === scriptsOf)) return
+    select(scriptsOf)
+    setTab('packages')
+  }, [scriptsOf, repos, select])
 
   const refresh = useCallback(async () => {
     if (!activeId || !repos?.some((r) => r.id === activeId)) return
@@ -414,6 +432,17 @@ export function GitView() {
                   <button type="button" className={btnSecondary} onClick={() => setReadmeOpen(true)}>
                     <BookOpen size={14} /> README
                   </button>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    title="Avvia Claude Code in questa repo"
+                    onClick={() => {
+                      setClaudeDir(active.path)
+                      setView('claude')
+                    }}
+                  >
+                    <Bot size={14} /> Apri in Claude
+                  </button>
                   <button type="button" className={btnSecondary} onClick={() => setHooksOpen(true)}>
                     <Terminal size={14} /> Hook
                     {hookCount > 0 && <Badge>{hookCount}</Badge>}
@@ -490,9 +519,13 @@ export function GitView() {
                       { id: 'release', label: 'Release' },
                       { id: 'review', label: 'Revisione AI' },
                       { id: 'claude', label: 'Claude' },
+                      { id: 'packages', label: 'Pacchetti' },
+                      { id: 'env', label: 'Environment' },
+                      { id: 'ignore', label: '.gitignore' },
                       { id: 'audit', label: 'Vulnerabilità' },
                       { id: 'pulls', label: 'Pull request' },
                       { id: 'issues', label: 'Issue' },
+                      { id: 'actions', label: 'Actions' },
                     ]}
                   />
                   <div className="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -528,6 +561,20 @@ export function GitView() {
                       <ReviewTab key={active.id} repo={active} branches={branches} />
                     ) : tab === 'claude' ? (
                       <ClaudeTab key={active.id} repo={active} />
+                    ) : tab === 'env' ? (
+                      <EnvTab key={active.id} repoId={active.id} onChanged={refresh} />
+                    ) : tab === 'ignore' ? (
+                      <IgnoreTab key={active.id} repoId={active.id} onChanged={refresh} />
+                    ) : tab === 'packages' ? (
+                      <PackagesTab key={active.id} repo={active} onChanged={refresh} />
+                    ) : tab === 'actions' ? (
+                      <ActionsTab
+                        key={active.id}
+                        repoId={active.id}
+                        branch={status?.branch ?? ''}
+                        branches={branches}
+                        onChanged={refresh}
+                      />
                     ) : tab === 'audit' ? (
                       <AuditTab key={active.id} repo={active} onChanged={refresh} />
                     ) : (

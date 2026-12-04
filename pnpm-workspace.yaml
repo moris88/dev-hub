@@ -4,6 +4,8 @@ allowBuilds:
   electron: true
   electron-winstaller: false
   esbuild: true
+  # Terminale in Strumenti: usa i binari già pronti inclusi nel pacchetto.
+  node-pty: true
 minimumReleaseAgeExclude:
   - "@stablelib/ed25519@2.0.3"
   - minimatch@11.0.1

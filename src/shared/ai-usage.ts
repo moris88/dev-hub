@@ -19,6 +19,7 @@ export interface UsageData {
 export const USAGE_KEEP_DAYS = 400
 
 export const FEATURE_LABEL: Record<string, string> = {
+  actions: 'GitHub Actions',
   estimate: 'Stima progetto',
   task: 'Note → task',
   retrospective: 'Retrospettiva settimana',
@@ -53,6 +54,8 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_file: 'claude',
   submit_plan_step: 'claude',
   submit_migration_guide: 'migration',
+  submit_workflow: 'actions',
+  submit_job_diagnosis: 'actions',
 }
 
 /** Funzione (per il riepilogo) a partire dal nome dello strumento forzato della chiamata. */

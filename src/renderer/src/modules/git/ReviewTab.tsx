@@ -18,10 +18,11 @@ import {
 } from '@shared/git-review'
 import { Copy, FileText, ShieldAlert, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { btnPrimary, btnSecondary, Empty, field, Modal, useToast } from '../../components/ui'
+import { btnPrimary, btnSecondary, diffTone, Empty, field, Modal, useToast } from '../../components/ui'
 import { useDocs } from '../../store/documents'
 import { cleanError } from './HistoryTab'
 import { PatchView } from './PatchView'
+import { SecretFindings } from './SecretFindings'
 
 type Kind = ReviewScope['kind']
 interface CommitOption {
@@ -390,6 +391,7 @@ export function ReviewTab({ repo, branches }: { repo: GitRepo; branches: string[
                 <ShieldAlert size={14} /> Possibili segreti
               </p>
               <p className="text-xs">In {secretFiles.join(', ')}: questi file non verranno inviati.</p>
+              <SecretFindings repoId={repo.id} secrets={preview.secrets} onAllowed={prepare} />
             </div>
           )}
           {preview.notReviewed.length > 0 && (
@@ -401,8 +403,8 @@ export function ReviewTab({ repo, branches }: { repo: GitRepo; branches: string[
             {preview.included.map((f) => (
               <li key={f.path} className="flex gap-2 text-slate-300">
                 <span className="min-w-0 flex-1 truncate">{f.path}</span>
-                <span className="text-emerald-400">+{f.additions}</span>
-                <span className="text-red-400">−{f.deletions}</span>
+                <span className={diffTone.addText}>+{f.additions}</span>
+                <span className={diffTone.delText}>−{f.deletions}</span>
                 {f.truncated && <span className="text-amber-300">parziale</span>}
               </li>
             ))}

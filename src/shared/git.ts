@@ -1,6 +1,7 @@
 /** Tipi e funzioni pure della sezione Git (nessun accesso a disco o processi). */
 
 import { normalizePullStrategy, type PullStrategy } from './git-branch'
+import { normalizeSecretAllow } from './git-diff'
 
 import { normalizeScaffold, type ScaffoldOptions } from './git-scaffold'
 
@@ -51,6 +52,8 @@ export interface GitRepo {
   commitInstructions: string
   /** Glob in più (oltre a quelli predefiniti) dei file da non inviare mai all'AI. */
   aiExclude: string[]
+  /** Impronte delle righe segnalate come segreto che l'utente ha indicato come falsi positivi. */
+  secretAllow: string[]
   /** Come si aggiorna il ramo con «Pull». */
   pullStrategy: PullStrategy
   hooks: GitHooks
@@ -341,6 +344,7 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     aiBlocked: raw.aiBlocked === true,
     commitInstructions: text(raw.commitInstructions, '').trim().slice(0, MAX_COMMIT_INSTRUCTIONS),
     aiExclude: normalizeGlobs(raw.aiExclude),
+    secretAllow: normalizeSecretAllow(raw.secretAllow),
     pullStrategy: normalizePullStrategy(raw.pullStrategy),
     hooks: normalizeHooks(raw.hooks),
     hooksTrust: text(raw.hooksTrust, ''),
@@ -361,6 +365,7 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     aiBlocked: false,
     commitInstructions: '',
     aiExclude: [],
+    secretAllow: [],
     pullStrategy: 'ff-only',
     hooks: emptyHooks(),
     hooksTrust: '',
@@ -406,6 +411,11 @@ export interface GitStatus {
   upstream: string | null
   ahead: number
   behind: number
+  /**
+   * Solo per un ramo senza upstream in una repo con un remoto: quanti suoi commit non sono su
+   * nessun ramo remoto. Con un upstream (o senza remoti) manca e vale `ahead`.
+   */
+  unpublished?: number
   files: FileChange[]
   /** Operazione lasciata a metà (merge, rebase…), se c'è. */
   operation: GitOperation | null

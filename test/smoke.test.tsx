@@ -137,6 +137,30 @@ async function oldFormatSnapshot() {
   return storage.loadAll()
 }
 
+vi.mock('@xterm/xterm', () => ({
+  Terminal: class {
+    cols = 80
+    rows = 24
+    options = {}
+    element?: HTMLElement
+    loadAddon() {}
+    attachCustomKeyEventHandler() {}
+    onData() {}
+    onResize() {}
+    open(host: HTMLElement) {
+      this.element = host
+    }
+    write() {}
+    focus() {}
+    dispose() {}
+  },
+}))
+vi.mock('@xterm/addon-fit', () => ({
+  FitAddon: class {
+    fit() {}
+  },
+}))
+
 describe('smoke: l’app si avvia e mostra le viste', () => {
   it.each(['vuoto', 'dati vecchi'])('rende ogni vista senza errori (%s)', async (kind) => {
     snap = kind === 'vuoto' ? snapshot : await oldFormatSnapshot()
@@ -1199,6 +1223,101 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^impostazioni/i })[0] as HTMLElement)
     })
   }
+
+  it('Strumenti → Terminale: parte da solo, mostra l’output e si chiude', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const started: string[] = []
+    const stopped: string[] = []
+    d.terminal = {
+      shells: async () => [{ id: 'powershell', label: 'Windows PowerShell' }],
+      pickFolder: async () => null,
+      start: async (input: { id: string }) => void started.push(input.id),
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async (id: string) => void stopped.push(id),
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Strumenti' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(started).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /Riavvia/ })).toBeTruthy()
+    // uscendo e rientrando la shell resta quella
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+    })
+    expect(started).toHaveLength(1)
+    expect(stopped).toHaveLength(0)
+    // da un'altra sezione la barra laterale dice che è aperto, ci riporta e lo chiude
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^impostazioni/i }))
+    })
+    const open = screen.getByRole('region', { name: 'Terminali in esecuzione' })
+    expect(open.textContent).toContain('1 terminale aperto')
+    await act(async () => {
+      fireEvent.click(within(open).getByRole('button', { name: 'Vai a Terminale (cartella utente)' }))
+    })
+    expect(screen.getByLabelText('Shell')).toBeTruthy()
+    expect(started).toHaveLength(1)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Termina Terminale (cartella utente)' }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Termina' }))
+    })
+    expect(stopped).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: 'Terminali in esecuzione' })).toBeNull()
+  })
+
+  it('Claude: senza cartella non si avvia; scelta la cartella parte nel terminale dell’app', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const started: { shell: string; cwd: string }[] = []
+    d.claudeCode = {
+      state: async () => ({ installed: true, version: '2.1.0' }),
+      pickFolder: async () => 'E:/Progetti/app',
+    }
+    d.terminal = {
+      start: async (input: { shell: string; cwd: string }) => void started.push(input),
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
+    })
+    const start = screen.getByRole('button', { name: /Avvia Claude Code/ }) as HTMLButtonElement
+    expect(start.disabled).toBe(true)
+    await act(async () => {
+      fireEvent.submit(start.closest('form') as HTMLFormElement)
+    })
+    expect(started).toEqual([])
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Scegli cartella/ }))
+    })
+    // scegliere la cartella non avvia nulla: serve il pulsante
+    expect(started).toEqual([])
+    await act(async () => {
+      fireEvent.click(start)
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(started).toMatchObject([{ shell: 'claude', cwd: 'E:/Progetti/app' }])
+    expect(screen.getByRole('button', { name: /Riavvia Claude Code/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Vai a Claude Code (E:/Progetti/app)' })).toBeTruthy()
+  })
 
   it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
     await openSettings()
@@ -2768,6 +2887,7 @@ describe('sezione Git', () => {
       ghRemote?: boolean
       rebaseState?: Record<string, unknown>
       readme?: Record<string, unknown> | null
+      onGitOutput?: (listener: (e: Record<string, string>) => void) => () => void
     } = {},
   ) {
     calls.length = 0
@@ -3515,7 +3635,7 @@ describe('sezione Git', () => {
         truncated: false,
       }),
     }
-    d.onGitOutput = () => () => undefined
+    d.onGitOutput = options.onGitOutput ?? (() => () => undefined)
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -4397,6 +4517,29 @@ describe('sezione Git', () => {
     expect(calls).toContain('ai-suggest:src/b.ts')
   })
 
+  it('un segreto segnalato come falso positivo, dopo conferma, rientra nell’invio', async () => {
+    await openGit({
+      aiPreview: { secrets: [{ path: 'src/b.ts', kind: 'chiave privata', line: 4, mark: '0000abcd' }] },
+    })
+    const allowed: string[] = []
+    window.desktop.git.repos.allowSecrets = async (_id, marks) => {
+      allowed.push(...marks)
+      const preview = window.desktop.git.commitAi.preview
+      window.desktop.git.commitAi.preview = async (...args) => ({ ...(await preview(...args)), secrets: [] })
+      return {} as never
+    }
+    await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Falso positivo: src/b.ts riga 4, chiave privata' }))
+    expect(allowed).toEqual([])
+    await click(screen.getByRole('button', { name: 'È un falso positivo' }))
+    await tick()
+    expect(allowed).toEqual(['0000abcd'])
+    await click(screen.getByRole('button', { name: 'Invia e suggerisci' }))
+    await tick()
+    expect(calls).toContain('ai-suggest:')
+  })
+
   it('elenco repo: ricerca per testo e filtro per tag', async () => {
     await openGit({
       repos: [
@@ -4464,6 +4607,185 @@ describe('sezione Git', () => {
     expect(calls).toContain('terminal:r1')
     expect(calls).toContain('vscode:r1')
     expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('«Apri in Claude» passa alla sezione Claude e lo avvia nella cartella della repo', async () => {
+    await openGit()
+    await tick()
+    const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+    const started: { shell: string; cwd: string }[] = []
+    d.claudeCode = {
+      state: async () => ({ installed: true, version: '2.1.0' }),
+      pickFolder: async () => null,
+    }
+    d.terminal = {
+      start: async (input: { shell: string; cwd: string }) => void started.push(input),
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await click(screen.getByRole('button', { name: /Apri in Claude/ }))
+    await tick()
+    // una sessione rimasta aperta altrove chiede conferma prima di essere sostituita
+    const confirm = screen.queryByRole('button', { name: 'Riavviare' })
+    if (confirm) await click(confirm)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const input = screen.getByRole('textbox', { name: 'Cartella di avvio' }) as HTMLInputElement
+    expect(input.value).not.toBe('')
+    expect(started).toMatchObject([{ shell: 'claude', cwd: input.value }])
+  })
+
+  it('scheda Pacchetti: mostra gestore e dipendenze, aggiunge col tipo scelto e salva package.json', async () => {
+    await openGit()
+    await tick()
+    const git = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop.git
+    const runs: unknown[] = []
+    const saved: string[] = []
+    git.packages = {
+      info: async () => ({
+        pm: 'pnpm',
+        berry: false,
+        lockfile: 'pnpm-lock.yaml',
+        declared: '',
+        hasNodeModules: true,
+        packages: [{ name: 'react', type: 'dependencies', range: '^19', installed: '19.0.0' }],
+        content: '{ "name": "x" }',
+        scripts: [{ name: 'dev', command: 'vite' }],
+      }),
+      script: async (_id: string, name: string) => void runs.push(`script:${name}`),
+      save: async (_id: string, content: string) => void saved.push(content),
+      run: async (_id: string, _runId: string, action: unknown) => {
+        runs.push(action)
+        return { ok: true, stopped: false, note: '' }
+      },
+      stop: async () => undefined,
+    }
+    await click(screen.getByRole('button', { name: 'Pacchetti' }))
+    await tick()
+    expect(screen.getByText('pnpm-lock.yaml')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'react' }).getAttribute('href')).toBe(
+      'https://www.npmjs.com/package/react',
+    )
+    expect(screen.getByRole('link', { name: /Apri npmjs\.com/ }).getAttribute('target')).toBe('_blank')
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Pacchetti da aggiungere' }), {
+        target: { value: 'zod' },
+      })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Tipo di dipendenza' }), {
+        target: { value: 'devDependencies' },
+      })
+    })
+    await click(screen.getByRole('button', { name: /^Aggiungi$/ }))
+    await tick()
+    expect(runs).toEqual([{ kind: 'add', specs: ['zod'], type: 'devDependencies' }])
+    await click(screen.getByRole('button', { name: 'Script (1)' }))
+    const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+    d.terminal = {
+      write: async () => undefined,
+      resize: async () => undefined,
+      stop: async () => undefined,
+      onData: () => () => undefined,
+      onExit: () => () => undefined,
+    }
+    await click(screen.getByRole('button', { name: 'Esegui dev' }))
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(runs).toContain('script:dev')
+    expect(screen.getByText('pnpm run dev')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'package.json' }))
+    await act(async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'package.json' }), {
+        target: { value: '{ "name": "y" }' },
+      })
+    })
+    await click(screen.getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect(saved).toEqual(['{ "name": "y" }'])
+  })
+
+  it('modifiche: il commit sta sopra le liste e un tasto mette in stage modificati e non tracciati', async () => {
+    await openGit()
+    await tick()
+    const git = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop.git
+    const staged: unknown[] = []
+    git.stage = async (_id: string, paths: string[] | null) => void staged.push(paths)
+    const all = screen.getByRole('button', { name: /Inserisci tutto in stage \(\d+\)/ })
+    const list = screen.getByRole('region', { name: 'Non tracciati' })
+    const commit = screen.getByRole('region', { name: 'Commit' })
+    expect(commit.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(all.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await click(all)
+    expect(staged).toHaveLength(1)
+  })
+
+  it('un ramo mai pubblicato mostra nel tasto Push quanti commit sono da inviare', async () => {
+    await openGit({
+      status: async () => ({
+        branch: 'fix/hooks',
+        head: 'abc1234',
+        upstream: null,
+        ahead: 0,
+        behind: 0,
+        unpublished: 8,
+        files: [],
+        operation: null,
+        truncated: false,
+      }),
+    })
+    await tick()
+    expect(screen.getByRole('button', { name: /Push.*↑8/ })).toBeTruthy()
+    expect(screen.getByText(/Ramo non ancora pubblicato: 8 commit da inviare/)).toBeTruthy()
+  })
+
+  it('Environment: mostra le variabili nascoste, le modifica e salva', async () => {
+    await openGit()
+    const saved: string[] = []
+    let disk = 'API_KEY=segreto\n'
+    ;(window.desktop.git as unknown as Record<string, unknown>).env = {
+      list: async () => [{ name: '.env', exists: true, ignored: false, tracked: false }],
+      read: async () => disk,
+      save: async (_id: string, name: string, content: string) => {
+        saved.push(`${name}:${content}`)
+        disk = content
+      },
+      ignore: async () => void saved.push('ignore'),
+    }
+    await openTab('Environment')
+    const value = screen.getByLabelText('Valore di API_KEY') as HTMLInputElement
+    expect(value.type).toBe('password')
+    fireEvent.click(screen.getByRole('button', { name: 'Mostra o nascondi API_KEY' }))
+    expect(value.type).toBe('text')
+    fireEvent.change(value, { target: { value: 'nuovo' } })
+    fireEvent.change(screen.getByLabelText('Nome della nuova variabile'), { target: { value: 'PORT' } })
+    fireEvent.change(screen.getByLabelText('Valore della nuova variabile'), { target: { value: '3000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect(saved).toContain('.env:API_KEY=nuovo\nPORT=3000\n')
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi a .gitignore' }))
+    await tick()
+    expect(saved).toContain('ignore')
+  })
+
+  it('.gitignore: elenca le regole e ignora un file non tracciato', async () => {
+    await openGit()
+    const saved: string[] = []
+    ;(window.desktop.git as unknown as Record<string, unknown>).ignore = {
+      info: async () => ({ exists: true, content: 'dist/\n', untracked: ['note.txt'], trackedIgnored: [] }),
+      save: async (_id: string, content: string) => void saved.push(content),
+      untrack: async () => undefined,
+      check: async () => ({ ignored: true, source: '.gitignore', line: 1, pattern: 'dist/' }),
+    }
+    await openTab('.gitignore')
+    expect(screen.getByText('dist/')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ignora note.txt' }))
+    await tick()
+    expect(saved).toEqual(['dist/\n/note.txt\n'])
   })
 
   it('senza remote GitHub il pulsante «Apri GitHub» è disattivato', async () => {
@@ -4542,6 +4864,32 @@ describe('sezione Git', () => {
     expect(calls).toContain('pull:true')
   })
 
+  it('durante un push con hook pre-push di Git dice che un comando è in esecuzione', async () => {
+    const listeners = new Set<(e: Record<string, string>) => void>()
+    const emit = (runId: string, hookId: string, text: string) => {
+      for (const l of listeners) l({ repoId: 'r1', runId, hookId, stream: 'stderr', text })
+    }
+    let finish: () => void = () => undefined
+    await openGit({
+      onGitOutput: (l) => {
+        listeners.add(l)
+        return () => void listeners.delete(l)
+      },
+      push: (input) =>
+        new Promise((resolve) => {
+          emit(String(input.runId), 'native-pre-push', '')
+          emit(String(input.runId), 'sync', 'eseguo i test\n')
+          finish = () => resolve({ ok: true, message: 'Push completato.', hooks: [] })
+        }),
+    })
+    await click(screen.getByRole('button', { name: /^Push/ }))
+    const panel = screen.getByRole('region', { name: 'Avanzamento del push' })
+    expect(within(panel).getByRole('status').textContent).toContain('hook pre-push')
+    expect(within(panel).getByRole('log').textContent).toContain('eseguo i test')
+    await act(async () => finish())
+    expect(screen.queryByRole('region', { name: 'Avanzamento del push' })).toBeNull()
+  })
+
   it('un push rifiutato offre il push forzato solo dopo conferma', async () => {
     await openGit({
       push: async (input) =>
@@ -4569,9 +4917,147 @@ describe('sezione Git', () => {
   })
 
   const openTab = async (name: string) => {
-    await click(screen.getByRole('button', { name }))
+    // l'ultima corrispondenza è la scheda: «Claude» è anche una voce del menu laterale
+    await click(screen.getAllByRole('button', { name }).at(-1) as HTMLElement)
     await tick()
   }
+
+  it('Actions: crea un workflow da un modello, lo controlla e lo salva', async () => {
+    await openGit()
+    const disk = new Map<string, string>()
+    ;(window.desktop.git as unknown as Record<string, unknown>).workflows = {
+      list: async () => [...disk.keys()],
+      read: async (_id: string, name: string) => disk.get(name) ?? null,
+      save: async (_id: string, name: string, content: string) => void disk.set(name, content),
+      generate: async (_id: string, i: { file: string }) => ({
+        content: `# ${i.file}\non: push\n`,
+        notes: 'Crea il segreto X',
+        issues: [],
+      }),
+    }
+    ;(window.desktop.git as unknown as Record<string, unknown>).packages = {
+      info: async () => ({ pm: 'pnpm' }),
+    }
+    await openTab('Actions')
+    expect(screen.getByText(/Nessun workflow in/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Nuovo workflow' }))
+    const editor = screen.getByLabelText('Contenuto di pullrequest.yml') as HTMLTextAreaElement
+    expect(editor.value).toContain('pull_request:')
+    expect(screen.getByText('Nessun problema trovato.')).toBeTruthy()
+    await act(async () => void fireEvent.change(editor, { target: { value: 'name: x\n' } }))
+    expect(screen.getByRole('list', { name: 'Problemi del workflow' }).textContent).toMatch(/Manca «on»/)
+    await act(
+      async () =>
+        void fireEvent.change(editor, {
+          target: { value: 'on: push\njobs:\n  a:\n    uses: o/r/w.yml@v1\n' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Salva' }))
+    await tick()
+    expect([...disk.keys()]).toEqual(['pullrequest.yml'])
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Richiesta per l’AI'), { target: { value: 'deploy' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Crea con l’AI' }))
+    await tick()
+    expect((screen.getByLabelText('Contenuto di ai.yml') as HTMLTextAreaElement).value).toContain('# ai.yml')
+    expect(screen.getByText('Crea il segreto X')).toBeTruthy()
+    // resta nell’editor finché non si salva
+    expect([...disk.keys()]).toEqual(['pullrequest.yml'])
+  })
+
+  it('Actions: esecuzioni, job, log e rilancio dei falliti con conferma', async () => {
+    await openGit()
+    const done: string[] = []
+    const d = window.desktop.git as unknown as { github: Record<string, unknown> } & Record<string, unknown>
+    d.workflows = { list: async () => [], read: async () => null, save: async () => undefined }
+    d.packages = { info: async () => ({ pm: 'npm' }) }
+    d.github.actions = {
+      workflows: async () => [{ id: 7, name: 'CI', path: '.github/workflows/ci.yml', state: 'active' }],
+      runs: async () => ({
+        hasMore: false,
+        items: [
+          {
+            id: 5,
+            workflowId: 7,
+            name: 'CI',
+            title: 'Sistema i test',
+            branch: 'main',
+            sha: 'abcdef1234',
+            event: 'push',
+            status: 'completed',
+            conclusion: 'failure',
+            number: 12,
+            attempt: 1,
+            actor: 'maurizio',
+            startedAt: '2026-12-04T10:00:00Z',
+            updatedAt: '2026-12-04T10:01:00Z',
+            url: 'https://github.com/o/r/actions/runs/5',
+          },
+        ],
+      }),
+      jobs: async () => [
+        {
+          id: 9,
+          name: 'verify',
+          status: 'completed',
+          conclusion: 'failure',
+          startedAt: '2026-12-04T10:00:00Z',
+          completedAt: '2026-12-04T10:01:00Z',
+          url: '',
+          steps: [
+            {
+              number: 1,
+              name: 'Test',
+              status: 'completed',
+              conclusion: 'failure',
+              startedAt: '',
+              completedAt: '',
+            },
+          ],
+        },
+      ],
+      log: async () => ({ truncated: false, lines: [{ text: 'tutto rotto', kind: 'error' }] }),
+      control: async (_id: string, runId: number, action: string) => void done.push(`${action}:${runId}`),
+      explainPreview: async () => ({ payload: 'estratto', logLines: 3, omitted: 1, workflowIncluded: false }),
+      explain: async (_id: string, i: { jobId: number }) => {
+        done.push(`explain:${i.jobId}`)
+        return { summary: 'Un test non passa', cause: 'vedi riga', fix: 'correggi' }
+      },
+      dispatch: async (_id: string, r: { workflowId: number; ref: string }) =>
+        void done.push(`dispatch:${r.workflowId}:${r.ref}`),
+    }
+    await openTab('Actions')
+    await click(screen.getByRole('button', { name: 'Esecuzioni' }))
+    await tick()
+    await click(within(screen.getByRole('list', { name: 'Esecuzioni' })).getByRole('button'))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Log di verify' }))
+    await tick()
+    expect(screen.getByText('tutto rotto')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Spiega con l’AI il job verify' }))
+    await tick()
+    // niente parte finché non si conferma
+    expect(done).toEqual([])
+    expect(screen.getByText(/Righe omesse/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Invia all’AI' }))
+    await tick()
+    expect(screen.getByText('Un test non passa')).toBeTruthy()
+    expect(done.splice(0)).toEqual(['explain:9'])
+    await click(screen.getByRole('button', { name: 'Rilancia i falliti' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rilancia' }))
+    await tick()
+    expect(done).toEqual(['rerun-failed:5'])
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Workflow'), { target: { value: '7' } }),
+    )
+    await tick()
+    await click(screen.getByRole('button', { name: 'Avvia' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Avvia' }))
+    await tick()
+    expect(done[1]).toMatch(/^dispatch:7:/)
+  })
 
   it('rami: crea con controllo del nome, rinomina e passa a un altro ramo accantonando', async () => {
     await openGit()
@@ -4776,6 +5262,35 @@ describe('sezione Git', () => {
     )
     await click(within(dialog).getByRole('button', { name: 'Salva' }))
     expect(calls).toContain('hooks-save:pnpm lint')
+    // La finestra resta aperta, pronta per provare il comando.
+    expect(screen.getByRole('dialog', { name: /Hook di dev-hub/ })).toBeTruthy()
+    expect(within(dialog).getByText('Chiudi')).toBeTruthy()
+  })
+
+  it('hook: «Salva e prova» salva ed esegue senza chiudere la finestra', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: { git: { hooks: Record<string, unknown> } } }).desktop
+    d.git.hooks.test = async (_id: string, stage: string) => {
+      calls.push(`hooks-test:${stage}`)
+      return { stage, ok: true, results: [] }
+    }
+    await click(screen.getByRole('button', { name: /Hook/ }))
+    const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
+    await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText(/^Comando 1 di pre-commit/), {
+          target: { value: 'pnpm test' },
+        }),
+    )
+    await click(
+      within(within(dialog).getByRole('region', { name: 'pre-commit' })).getByRole('button', {
+        name: 'Salva e prova',
+      }),
+    )
+    expect(calls.indexOf('hooks-save:pnpm test')).toBeGreaterThanOrEqual(0)
+    expect(calls.indexOf('hooks-test:preCommit')).toBeGreaterThan(calls.indexOf('hooks-save:pnpm test'))
+    expect(screen.getByRole('dialog', { name: /Hook di dev-hub/ })).toBeTruthy()
   })
 
   it('avvisa se git non è installato', async () => {

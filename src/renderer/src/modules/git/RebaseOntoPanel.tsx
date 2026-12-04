@@ -1,8 +1,10 @@
-import type { GitRepo } from '@shared/git'
+import type { GitRepo, HookResult } from '@shared/git'
 import type { RebaseOntoPreview, RebaseOutcome } from '@shared/git-rebase'
 import { useEffect, useRef, useState } from 'react'
 import { askConfirm, btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { HookResults, useHookOutput } from './HookOutput'
+import { PushProgress } from './PushProgress'
 
 /**
  * «Rebase su un ramo», come «Rebase current branch» di GitHub Desktop: scegli il ramo su cui riappoggiare il tuo,
@@ -27,6 +29,9 @@ export function RebaseOntoPanel({
   const [done, setDone] = useState<{ message: string; backupRef: string | null; needsForce: boolean } | null>(
     null,
   )
+  const [pushing, setPushing] = useState(false)
+  const [pushFailure, setPushFailure] = useState<{ message: string; hooks: HookResult[] } | null>(null)
+  const { live, begin } = useHookOutput()
   const seq = useRef(0)
 
   useEffect(() => {
@@ -80,17 +85,22 @@ export function RebaseOntoPanel({
     })
     if (!ok) return
     setBusy(true)
+    setPushing(true)
+    setPushFailure(null)
     try {
       const r = await window.desktop.git.sync.push(repo.id, {
         forceWithLease: true,
         skipHooks: false,
-        runId: crypto.randomUUID(),
+        runId: begin(),
       })
-      toast('success', r.message || 'Push forzato completato.')
-      setDone((d) => (d ? { ...d, needsForce: false } : d))
+      if (r.ok) {
+        toast('success', r.message || 'Push forzato completato.')
+        setDone((d) => (d ? { ...d, needsForce: false } : d))
+      } else setPushFailure({ message: r.message, hooks: r.hooks })
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
+      setPushing(false)
       setBusy(false)
     }
   }
@@ -114,6 +124,13 @@ export function RebaseOntoPanel({
               </button>
             </div>
           )}
+        </div>
+      )}
+      {pushing && <PushProgress repo={repo} live={live} />}
+      {pushFailure && (
+        <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
+          <p className="text-red-200">{pushFailure.message}</p>
+          <HookResults results={pushFailure.hooks} />
         </div>
       )}
       <label className="flex max-w-sm flex-col gap-1 text-slate-400 text-xs">

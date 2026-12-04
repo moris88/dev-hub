@@ -47,6 +47,7 @@ import {
 } from '@shared/git-branch'
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
+import { normalizeSecretAllow } from '@shared/git-diff'
 import {
   explainGitError,
   isSupportedGit,
@@ -361,6 +362,18 @@ export async function updateRepo(input: GitRepo): Promise<GitRepo> {
   })
 }
 
+/** Segna righe come falsi positivi: da qui in poi non bloccano l'invio all'AI, finché non cambiano. */
+export async function allowSecrets(id: string, marks: unknown): Promise<GitRepo> {
+  const repo = await findRepo(id)
+  const secretAllow = normalizeSecretAllow([...repo.secretAllow, ...(Array.isArray(marks) ? marks : [])])
+  return getStorage().saveGitRepo({ ...repo, secretAllow })
+}
+
+export async function clearAllowedSecrets(id: string): Promise<GitRepo> {
+  const repo = await findRepo(id)
+  return getStorage().saveGitRepo({ ...repo, secretAllow: [] })
+}
+
 export async function removeRepo(id: string): Promise<void> {
   await getStorage().removeGitRepo(id)
 }
@@ -407,7 +420,17 @@ export async function status(id: string): Promise<GitStatus> {
   )
   const parsed = parseStatus(result.stdout)
   parsed.operation = await currentOperation(cwd)
+  if (parsed.branch && !parsed.upstream && parsed.head) parsed.unpublished = await unpublishedCount(cwd)
   return parsed
+}
+
+/** Commit del ramo corrente che nessun ramo remoto contiene; undefined se la repo non ha remoti. */
+async function unpublishedCount(cwd: string): Promise<number | undefined> {
+  const remotes = await runGit(cwd, ['remote'])
+  if (remotes.code !== 0 || !remotes.stdout.trim()) return undefined
+  const result = await runGit(cwd, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])
+  const count = Number(result.stdout.trim())
+  return result.code === 0 && Number.isInteger(count) ? count : undefined
 }
 
 /** Rami locali e remoti, per il filtro della cronologia. */

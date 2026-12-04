@@ -30,6 +30,7 @@ import {
   validateXml,
   validateYaml,
 } from '@shared/validators'
+import { useAtom } from 'jotai'
 import {
   Binary,
   Braces,
@@ -48,13 +49,16 @@ import {
   Pipette,
   Regex,
   ShieldCheck,
+  SquareTerminal,
   Type,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { JsonTree } from '../../components/JsonTree'
-import { btnSecondary, chip, field, navItem, PageHeader, useToast } from '../../components/ui'
+import { btnSecondary, chip, diffTone, field, navItem, PageHeader, useToast } from '../../components/ui'
+import { pendingToolAtom } from '../../store/atoms'
 import { DockerTool } from './DockerTool'
 import { NodeTool } from './NodeTool'
+import { TerminalTool } from './TerminalTool'
 
 const mono = `${field} font-mono`
 
@@ -655,11 +659,7 @@ function DiffTool() {
               <div
                 key={`${i}-${l.type}`}
                 className={
-                  l.type === 'add'
-                    ? 'bg-emerald-950/60 text-emerald-200'
-                    : l.type === 'del'
-                      ? 'bg-red-950/60 text-red-200'
-                      : 'text-slate-400'
+                  l.type === 'add' ? diffTone.add : l.type === 'del' ? diffTone.del : 'text-slate-400'
                 }
               >
                 {l.type === 'add' ? '+ ' : l.type === 'del' ? '− ' : '  '}
@@ -1001,7 +1001,17 @@ function LoremTool() {
   )
 }
 
-const TOOLS: { id: string; label: string; icon: typeof Braces; text: string; render: () => ReactNode }[] = [
+interface ToolItem {
+  id: string
+  label: string
+  icon: typeof Braces
+  text: string
+  /** Occupa tutto lo spazio disponibile e non promette l'elaborazione locale. */
+  fill?: boolean
+  render: () => ReactNode
+}
+
+const TOOLS: ToolItem[] = [
   {
     id: 'json',
     label: 'JSON',
@@ -1114,11 +1124,25 @@ const TOOLS: { id: string; label: string; icon: typeof Braces; text: string; ren
     text: 'Container, volumi, reti e compose con il solo comando docker.',
     render: () => <DockerTool />,
   },
+  {
+    id: 'terminal',
+    label: 'Terminale',
+    icon: SquareTerminal,
+    text: 'La shell del computer dentro Dev Hub: resta aperta anche cambiando sezione.',
+    fill: true,
+    render: () => <TerminalTool />,
+  },
 ]
 
 /** Strumenti per sviluppatori: tutto avviene in locale, nessun dato lascia il computer. */
 export function ToolsView() {
-  const [active, setActive] = useState(TOOLS[0]?.id ?? 'json')
+  const [wanted, setWanted] = useAtom(pendingToolAtom)
+  const [active, setActive] = useState(wanted ?? TOOLS[0]?.id ?? 'json')
+  useEffect(() => {
+    if (wanted === null) return
+    setActive(wanted)
+    setWanted(null)
+  }, [wanted, setWanted])
   const tool = TOOLS.find((t) => t.id === active) ?? TOOLS[0]
   return (
     <div className="flex h-full min-h-0">
@@ -1140,10 +1164,10 @@ export function ToolsView() {
       </nav>
       <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
         {tool && (
-          <div className="max-w-4xl space-y-5" key={tool.id}>
+          <div className={tool.fill ? 'flex h-full flex-col gap-4' : 'max-w-4xl space-y-5'} key={tool.id}>
             <PageHeader
               title={tool.label}
-              text={`${tool.text} Elaborazione locale: nessun dato viene inviato.`}
+              text={tool.fill ? tool.text : `${tool.text} Elaborazione locale: nessun dato viene inviato.`}
             />
             {tool.render()}
           </div>

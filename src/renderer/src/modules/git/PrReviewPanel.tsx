@@ -14,7 +14,16 @@ import {
 } from '@shared/pr-review'
 import { ArrowLeft, ExternalLink, MessageSquarePlus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Badge, btnPrimary, btnSecondary, Empty, field, Markdown, useToast } from '../../components/ui'
+import {
+  Badge,
+  btnPrimary,
+  btnSecondary,
+  diffTone,
+  Empty,
+  field,
+  Markdown,
+  useToast,
+} from '../../components/ui'
 import { cleanError } from './HistoryTab'
 
 const STATUS_LABEL: Record<PrReviewFile['status'], string> = {
@@ -26,8 +35,8 @@ const STATUS_LABEL: Record<PrReviewFile['status'], string> = {
 }
 
 const ROW: Record<string, string> = {
-  add: 'bg-emerald-500/10',
-  del: 'bg-red-500/10',
+  add: diffTone.add,
+  del: diffTone.del,
   hunk: 'bg-sky-500/5 text-sky-300',
   ctx: '',
   note: 'text-slate-500',
@@ -249,8 +258,8 @@ export function PrReviewPanel({
               >
                 <span className="break-all font-mono text-slate-200">{f.path}</span>
                 <span className="text-slate-500">
-                  {STATUS_LABEL[f.status]} · <span className="text-emerald-400">+{f.additions}</span>{' '}
-                  <span className="text-red-400">−{f.deletions}</span>
+                  {STATUS_LABEL[f.status]} · <span className={diffTone.addText}>+{f.additions}</span>{' '}
+                  <span className={diffTone.delText}>−{f.deletions}</span>
                   {countFor(f.path) > 0 && ` · ${countFor(f.path)} 💬`}
                 </span>
               </button>
@@ -312,9 +321,7 @@ export function PrReviewPanel({
                               </button>
                             )}
                           </span>
-                          <code
-                            className={`min-w-0 flex-1 whitespace-pre-wrap break-all ${l.kind === 'add' ? 'text-emerald-300' : l.kind === 'del' ? 'text-red-300' : ''}`}
-                          >
+                          <code className="min-w-0 flex-1 whitespace-pre-wrap break-all">
                             {l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : l.kind === 'ctx' ? ' ' : ''}
                             {l.text || ' '}
                           </code>

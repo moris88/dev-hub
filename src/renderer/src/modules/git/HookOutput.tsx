@@ -1,3 +1,4 @@
+import { stripAnsi } from '@shared/ansi'
 import type { HookResult } from '@shared/git'
 import { CircleCheck, CircleMinus, CircleX, Clock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -10,7 +11,8 @@ export function useHookOutput() {
     () =>
       window.desktop.onGitOutput((event) => {
         if (event.runId !== runId.current) return
-        setLive((all) => ({ ...all, [event.hookId]: (all[event.hookId] ?? '') + event.text }))
+        // Si ripulisce tutto il testo accumulato: un codice colore può arrivare spezzato in due eventi.
+        setLive((all) => ({ ...all, [event.hookId]: stripAnsi((all[event.hookId] ?? '') + event.text) }))
       }),
     [],
   )
@@ -34,7 +36,7 @@ const LABEL = { ok: 'riuscito', failed: 'fallito', timeout: 'tempo scaduto', ski
 function Output({ text }: { text: string }) {
   return (
     <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-slate-800 border-t bg-slate-950 px-3 py-2 font-mono text-slate-300 text-xs">
-      {text.trim() || '(nessun output)'}
+      {stripAnsi(text).trim() || '(nessun output)'}
     </pre>
   )
 }

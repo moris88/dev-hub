@@ -11,6 +11,7 @@ import type {
 } from './archive'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
+import type { ClaudeCodeState } from './claude-code'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
@@ -34,6 +35,22 @@ import type {
   LogQuery,
   RepoReadme,
 } from './git'
+import type {
+  ActionsJob,
+  ActionsRun,
+  ActionsWorkflow,
+  DispatchRequest,
+  JobLog,
+  RunControl,
+  RunsQuery,
+} from './git-actions'
+import type {
+  Diagnosis,
+  ExplainInput,
+  ExplainPreview,
+  WorkflowAiInput,
+  WorkflowDraft,
+} from './git-actions-ai'
 import type { AuditReport } from './git-audit'
 import type {
   BranchCreateInput,
@@ -61,6 +78,9 @@ import type {
   PlanStep,
 } from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
+import type { EnvFileInfo } from './git-env'
+import type { IgnoreCheck, IgnoreInfo } from './git-ignore'
+import type { PackageAction, PackagesInfo, PackagesRunResult } from './git-packages'
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
@@ -109,6 +129,7 @@ import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
+import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type {
   ApiRequest,
@@ -191,6 +212,8 @@ export const IPC = {
     globalIdentity: 'git:global-identity',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
+    secretsAllow: 'git:secrets-allow',
+    secretsClear: 'git:secrets-clear',
     reposRemove: 'git:repos-remove',
     reposOpen: 'git:repos-open',
     reposReveal: 'git:repos-reveal',
@@ -210,6 +233,25 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    workflowFiles: 'git:workflow-files',
+    workflowRead: 'git:workflow-read',
+    workflowSave: 'git:workflow-save',
+    workflowGenerate: 'git:workflow-generate',
+    jobExplainPreview: 'git:job-explain-preview',
+    jobExplain: 'git:job-explain',
+    envList: 'git:env-list',
+    envRead: 'git:env-read',
+    envSave: 'git:env-save',
+    envIgnore: 'git:env-ignore',
+    ignoreInfo: 'git:ignore-info',
+    ignoreSave: 'git:ignore-save',
+    ignoreUntrack: 'git:ignore-untrack',
+    ignoreCheck: 'git:ignore-check',
+    packagesInfo: 'git:packages-info',
+    packagesSave: 'git:packages-save',
+    packagesRun: 'git:packages-run',
+    packagesStop: 'git:packages-stop',
+    packagesScript: 'git:packages-script',
     auditRun: 'git:audit-run',
     auditFix: 'git:audit-fix',
     auditMigrate: 'git:audit-migrate',
@@ -261,6 +303,12 @@ export const IPC = {
     ghIssueComment: 'github:issue-comment',
     ghIssueDraft: 'github:issue-draft',
     ghReleases: 'github:releases',
+    ghWorkflows: 'github:workflows',
+    ghRuns: 'github:runs',
+    ghJobs: 'github:jobs',
+    ghJobLog: 'github:job-log',
+    ghRunControl: 'github:run-control',
+    ghDispatch: 'github:dispatch',
     ghReleaseCreate: 'github:release-create',
     ghReleaseUpdate: 'github:release-update',
     ghReleaseDelete: 'github:release-delete',
@@ -372,6 +420,18 @@ export const IPC = {
     available: 'node-versions:available',
     run: 'node-versions:run',
   },
+  terminal: {
+    shells: 'terminal:shells',
+    pickFolder: 'terminal:pick-folder',
+    start: 'terminal:start',
+    write: 'terminal:write',
+    resize: 'terminal:resize',
+    stop: 'terminal:stop',
+  },
+  claudeCode: {
+    state: 'claude-code:state',
+    pickFolder: 'claude-code:pick-folder',
+  },
   nodePackages: {
     install: 'node-packages:install',
     stop: 'node-packages:stop',
@@ -380,6 +440,8 @@ export const IPC = {
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
+    terminalData: 'events:terminal-data',
+    terminalExit: 'events:terminal-exit',
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
@@ -638,6 +700,9 @@ export interface DesktopApi {
       globalIdentity(): Promise<{ name: string; email: string }>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
+      /** Segna righe sospette come falsi positivi (impronte delle segnalazioni). */
+      allowSecrets(id: string, marks: string[]): Promise<GitRepo>
+      clearAllowedSecrets(id: string): Promise<GitRepo>
       remove(id: string): Promise<void>
       /** Segna la repo come ultima usata. */
       open(id: string): Promise<GitRepo>
@@ -734,6 +799,19 @@ export interface DesktopApi {
         comment(id: string, number: number, body: string): Promise<GithubComment>
         draft(id: string, text: string): Promise<IssueDraft>
       }
+      actions: {
+        workflows(id: string): Promise<ActionsWorkflow[]>
+        runs(id: string, query: RunsQuery): Promise<{ items: ActionsRun[]; hasMore: boolean }>
+        jobs(id: string, runId: number): Promise<ActionsJob[]>
+        /** Log di un job concluso, già ripulito. */
+        log(id: string, jobId: number): Promise<JobLog>
+        control(id: string, runId: number, action: RunControl): Promise<void>
+        /** Cosa partirebbe verso l'AI per spiegare un job. */
+        explainPreview(id: string, input: ExplainInput): Promise<ExplainPreview>
+        explain(id: string, input: ExplainInput): Promise<Diagnosis>
+        /** Avvio manuale (`workflow_dispatch`). */
+        dispatch(id: string, request: DispatchRequest): Promise<void>
+      }
       releases: {
         list(id: string, page: number): Promise<GithubPage<GithubRelease>>
         create(id: string, input: ReleaseInput): Promise<GithubRelease>
@@ -748,6 +826,43 @@ export interface DesktopApi {
         /** Riscrive le note per chi usa il prodotto (all'AI va solo il testo delle note). */
         rewrite(id: string, name: string, body: string): Promise<string>
       }
+    }
+    workflows: {
+      /** Nomi dei file in `.github/workflows`. */
+      list(id: string): Promise<string[]>
+      read(id: string, name: string): Promise<string | null>
+      /** Crea (`expected` null) o salva; se il file è cambiato su disco rifiuta. */
+      save(id: string, name: string, content: string, expected: string | null): Promise<void>
+      /** Scrive o modifica un workflow con l'AI; non salva. */
+      generate(id: string, input: WorkflowAiInput): Promise<WorkflowDraft>
+    }
+    env: {
+      /** File .env della radice, più quelli consueti ancora da creare. */
+      list(id: string): Promise<EnvFileInfo[]>
+      /** Testo del file (a capo `\n`); null se non esiste. */
+      read(id: string, name: string): Promise<string | null>
+      /** Crea (`expected` null) o salva; se il file è cambiato su disco rifiuta. */
+      save(id: string, name: string, content: string, expected: string | null): Promise<void>
+      /** Aggiunge a .gitignore la regola per quel file. */
+      ignore(id: string, name: string): Promise<void>
+    }
+    ignore: {
+      info(id: string): Promise<IgnoreInfo>
+      save(id: string, content: string, expected: string | null): Promise<void>
+      /** Toglie dall'indice file tracciati ma ignorati; restano su disco. */
+      untrack(id: string, paths: string[]): Promise<void>
+      check(id: string, path: string): Promise<IgnoreCheck>
+    }
+    packages: {
+      /** Gestore, dipendenze e package.json della repo. */
+      info(id: string): Promise<PackagesInfo>
+      /** Salva il package.json; `expected` è il testo di partenza (se il file è cambiato rifiuta). */
+      save(id: string, content: string, expected: string): Promise<void>
+      /** Installa, aggiunge o rimuove; l'output arriva da `onGitOutput` (hookId `packages`). */
+      run(id: string, runId: string, action: PackageAction): Promise<PackagesRunResult>
+      stop(id: string): Promise<void>
+      /** Avvia uno script del package.json in un terminale; input e output come per `terminal`. */
+      script(id: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
     }
     audit: {
       /** Audit delle dipendenze col gestore rilevato dal lockfile (serve la rete). */
@@ -974,6 +1089,20 @@ export interface DesktopApi {
     state(): Promise<NodeVersionsState>
     available(manager: NodeManagerId): Promise<string[]>
     run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
+  }
+  terminal: {
+    shells(): Promise<TerminalShell[]>
+    pickFolder(): Promise<string | null>
+    start(input: TerminalStartInput): Promise<void>
+    write(id: string, data: string): Promise<void>
+    resize(id: string, cols: number, rows: number): Promise<void>
+    stop(id: string): Promise<void>
+    onData(listener: (event: TerminalData) => void): () => void
+    onExit(listener: (event: TerminalExit) => void): () => void
+  }
+  claudeCode: {
+    state(): Promise<ClaudeCodeState>
+    pickFolder(): Promise<string | null>
   }
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */

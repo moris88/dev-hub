@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { GitRepo } from '@shared/git'
-import { CHARS_PER_TOKEN, type DiffFile, scanSecrets } from '@shared/git-diff'
+import { CHARS_PER_TOKEN, type DiffFile, scanSecrets, withoutAllowed } from '@shared/git-diff'
 import {
   buildReviewPrompt,
   buildSummaryPrompt,
@@ -147,7 +147,11 @@ async function prepare(repo: GitRepo, scope: ReviewScope, options: ReviewOptions
           ? 'Nessuna modifica da rivedere.'
           : 'Non ci sono differenze da rivedere.',
     )
-  const prepared = prepareReview(patch, { aiExclude: repo.aiExclude, excludePaths: options.excludePaths })
+  const prepared = prepareReview(patch, {
+    aiExclude: repo.aiExclude,
+    secretAllow: repo.secretAllow,
+    excludePaths: options.excludePaths,
+  })
   if (prepared.included.length === 0)
     throw new Error(
       'Tutti i file sono esclusi dall’invio all’AI (lockfile, file generati, segreti o esclusioni).',
@@ -204,7 +208,7 @@ async function readContent(repo: GitRepo, scope: ReviewScope, rel: string): Prom
     deletions: 0,
     binary: false,
   }
-  if (scanSecrets(fake).length) return null
+  if (withoutAllowed(scanSecrets(fake), repo.secretAllow).length) return null
   return content
     .slice(0, MAX_FILE_CHARS)
     .split('\n')

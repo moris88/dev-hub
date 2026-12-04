@@ -8,6 +8,7 @@ import {
   excludeReason,
   scanSecrets,
   splitDiff,
+  withoutAllowed,
 } from './git-diff'
 
 export const REVIEW_CATEGORIES = [
@@ -108,7 +109,13 @@ export interface PreparedReview extends AiDiffSummary {
  */
 export function prepareReview(
   patch: string,
-  options: { aiExclude?: string[]; excludePaths?: string[]; chunkTokens?: number; maxGroups?: number } = {},
+  options: {
+    aiExclude?: string[]
+    secretAllow?: string[]
+    excludePaths?: string[]
+    chunkTokens?: number
+    maxGroups?: number
+  } = {},
 ): PreparedReview {
   const budget = Math.floor((options.chunkTokens ?? CHUNK_TOKENS) * CHARS_PER_TOKEN)
   const maxGroups = options.maxGroups ?? MAX_GROUPS
@@ -119,7 +126,7 @@ export function prepareReview(
     if (reason) excluded.push({ path: f.path, reason })
     else usable.push(f)
   }
-  const secrets = usable.flatMap(scanSecrets)
+  const secrets = withoutAllowed(usable.flatMap(scanSecrets), options.secretAllow)
   const chunks: ReviewChunk[] = []
   const notReviewed: string[] = []
   const patches: Record<string, string> = {}

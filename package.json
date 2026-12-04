@@ -26,6 +26,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "adm-zip": "^0.6.1",
     "archiver": "^7.0.1",
     "archiver-zip-encryptable": "^1.0.10",
@@ -37,6 +39,7 @@
     "lucide-react": "^1.18.0",
     "mssql": "^12.8.4",
     "mysql2": "^3.26.0",
+    "node-pty": "^1.1.0",
     "node-sql-parser": "^5.4.0",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
@@ -72,6 +75,10 @@
   },
   "build": {
     "appId": "it.maurizio.devhub",
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
     "productName": "Dev Hub",
     "directories": {
       "output": "release"

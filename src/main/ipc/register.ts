@@ -40,6 +40,7 @@ import {
   type SqlCsvFile,
   type SqlQuery,
 } from '@shared/sql'
+import type { TerminalData, TerminalExit } from '@shared/terminal'
 import type { CountdownTimer } from '@shared/timers'
 import { TRAY_ITEMS } from '@shared/tray'
 import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
@@ -72,6 +73,7 @@ import {
   sendChat,
   setChatSources,
 } from '../services/chat'
+import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
@@ -79,12 +81,16 @@ import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
 import { gitInfo } from '../services/git'
+import * as workflows from '../services/git-actions'
+import * as actionsAi from '../services/git-actions-ai'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
+import * as envFiles from '../services/git-env'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitInit from '../services/git-init'
 import * as gitOpen from '../services/git-open'
+import * as packages from '../services/git-packages'
 import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
@@ -97,6 +103,15 @@ import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
+import {
+  resizeTerminal,
+  startCommandTerminal,
+  startTerminal,
+  stopTerminal,
+  stopTerminalsOf,
+  terminalShells,
+  writeTerminal,
+} from '../services/terminal'
 import { refreshTimers } from '../services/timers'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
@@ -216,6 +231,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return dir ? git.relinkRepo(String(id ?? ''), dir) : null
   })
   ipcMain.handle(IPC.git.reposUpdate, (_event, repo: GitRepo) => git.updateRepo(repo))
+  ipcMain.handle(IPC.git.secretsAllow, (_event, id: unknown, marks: unknown) =>
+    git.allowSecrets(String(id ?? ''), marks),
+  )
+  ipcMain.handle(IPC.git.secretsClear, (_event, id: unknown) => git.clearAllowedSecrets(String(id ?? '')))
   ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
@@ -337,6 +356,52 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
   )
+  ipcMain.handle(IPC.git.workflowFiles, (_e, id: string) => workflows.workflowFiles(gid(id)))
+  ipcMain.handle(IPC.git.workflowRead, (_e, id: string, name: unknown) =>
+    workflows.workflowRead(gid(id), name),
+  )
+  ipcMain.handle(IPC.git.workflowSave, (_e, id: string, name: unknown, content: unknown, expected: unknown) =>
+    workflows.workflowSave(gid(id), name, content, expected),
+  )
+  ipcMain.handle(IPC.git.workflowGenerate, (_e, id: string, input: unknown) =>
+    actionsAi.workflowGenerate(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.jobExplainPreview, (_e, id: string, input: unknown) =>
+    actionsAi.explainPreview(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.jobExplain, (_e, id: string, input: unknown) => actionsAi.explainJob(gid(id), input))
+  ipcMain.handle(IPC.git.ghWorkflows, (_e, id: string) => ghub.githubWorkflows(gid(id)))
+  ipcMain.handle(IPC.git.ghRuns, (_e, id: string, query: unknown) => ghub.githubRuns(gid(id), query))
+  ipcMain.handle(IPC.git.ghJobs, (_e, id: string, runId: unknown) => ghub.githubJobs(gid(id), runId))
+  ipcMain.handle(IPC.git.ghJobLog, (_e, id: string, jobId: unknown) => ghub.githubJobLog(gid(id), jobId))
+  ipcMain.handle(IPC.git.ghRunControl, (_e, id: string, runId: unknown, action: unknown) =>
+    ghub.githubRunControl(gid(id), runId, action),
+  )
+  ipcMain.handle(IPC.git.ghDispatch, (_e, id: string, request: unknown) =>
+    ghub.githubDispatch(gid(id), request),
+  )
+  ipcMain.handle(IPC.git.envList, (_e, id: string) => envFiles.envList(gid(id)))
+  ipcMain.handle(IPC.git.envRead, (_e, id: string, name: unknown) => envFiles.envRead(gid(id), name))
+  ipcMain.handle(IPC.git.envSave, (_e, id: string, name: unknown, content: unknown, expected: unknown) =>
+    envFiles.envSave(gid(id), name, content, expected),
+  )
+  ipcMain.handle(IPC.git.envIgnore, (_e, id: string, name: unknown) => envFiles.envIgnore(gid(id), name))
+  ipcMain.handle(IPC.git.ignoreInfo, (_e, id: string) => envFiles.ignoreInfo(gid(id)))
+  ipcMain.handle(IPC.git.ignoreSave, (_e, id: string, content: unknown, expected: unknown) =>
+    envFiles.ignoreSave(gid(id), content, expected),
+  )
+  ipcMain.handle(IPC.git.ignoreUntrack, (_e, id: string, paths: unknown) =>
+    envFiles.ignoreUntrack(gid(id), paths),
+  )
+  ipcMain.handle(IPC.git.ignoreCheck, (_e, id: string, path: unknown) => envFiles.ignoreCheck(gid(id), path))
+  ipcMain.handle(IPC.git.packagesInfo, (_e, id: string) => packages.packagesInfo(gid(id)))
+  ipcMain.handle(IPC.git.packagesSave, (_e, id: string, content: unknown, expected: unknown) =>
+    packages.packagesSave(gid(id), content, expected),
+  )
+  ipcMain.handle(IPC.git.packagesRun, (_e, id: string, runId: unknown, action: unknown) =>
+    packages.packagesRun(gid(id), runId, action),
+  )
+  ipcMain.handle(IPC.git.packagesStop, (_e, id: string) => packages.packagesStop(gid(id)))
   ipcMain.handle(IPC.git.auditRun, (_e, id: string) => audit.auditRun(gid(id)))
   ipcMain.handle(IPC.git.auditFix, (_e, id: string, runId: unknown, force: unknown) =>
     audit.auditFix(gid(id), runId, force === true),
@@ -666,6 +731,43 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.docker.logs, (_e, ref: unknown) => dockerLogs(ref))
   ipcMain.handle(IPC.docker.composeFile, (_e, id: string) => dockerComposeFile(gid(id)))
   ipcMain.handle(IPC.docker.compose, (_e, id: string, action: unknown) => dockerCompose(gid(id), action))
+  const terminalOwners = new Set<number>()
+  const terminalOwner = ({ sender }: Electron.IpcMainInvokeEvent) => {
+    const ownerId = sender.id
+    if (!terminalOwners.has(ownerId)) {
+      terminalOwners.add(ownerId)
+      sender.once('destroyed', () => {
+        terminalOwners.delete(ownerId)
+        stopTerminalsOf(ownerId)
+      })
+    }
+    return {
+      id: ownerId,
+      data: (out: TerminalData) => {
+        if (!sender.isDestroyed()) sender.send(IPC.events.terminalData, out)
+      },
+      exit: (out: TerminalExit) => {
+        if (!sender.isDestroyed()) sender.send(IPC.events.terminalExit, out)
+      },
+    }
+  }
+  ipcMain.handle(IPC.terminal.shells, () => terminalShells())
+  ipcMain.handle(IPC.terminal.pickFolder, (event) =>
+    pickDirectory(event, 'Scegli la cartella di partenza del terminale'),
+  )
+  ipcMain.handle(IPC.terminal.start, (event, input: unknown) => startTerminal(input, terminalOwner(event)))
+  ipcMain.handle(IPC.git.packagesScript, async (event, id: string, name: unknown, input: unknown) =>
+    startCommandTerminal(input, await packages.scriptCommand(gid(id), name), terminalOwner(event)),
+  )
+  ipcMain.handle(IPC.terminal.write, (e, id: unknown, data: unknown) => writeTerminal(e.sender.id, id, data))
+  ipcMain.handle(IPC.terminal.resize, (e, id: unknown, cols: unknown, rows: unknown) =>
+    resizeTerminal(e.sender.id, id, cols, rows),
+  )
+  ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
+  ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
+  ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>
+    pickDirectory(event, 'Scegli la cartella in cui avviare Claude Code'),
+  )
   ipcMain.handle(IPC.nodePackages.install, (event, runId: string, spec: unknown) =>
     installGlobalPackage(String(runId ?? ''), spec, (out) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.nodeInstallOutput, out)

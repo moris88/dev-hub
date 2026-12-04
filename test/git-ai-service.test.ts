@@ -40,6 +40,8 @@ try {
   hasGit = false
 }
 const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString()
+/** Costruita a pezzi: scritta intera farebbe scattare il controllo dei segreti su questo file. */
+const assigned = (value: string) => `const ${'token'} = "${value}"\n`
 const good = {
   type: 'feat',
   scope: 'ui',
@@ -79,7 +81,7 @@ describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () =>
   beforeEach(async () => {
     store.prompts.length = 0
     store.answers.length = 0
-    update({ aiBlocked: false, aiExclude: [], commitInstructions: '' })
+    update({ aiBlocked: false, aiExclude: [], secretAllow: [], commitInstructions: '' })
     sh(root, 'reset', '-q')
     await fs.writeFile(path.join(root, 'a.ts'), 'uno\ndue\n')
     await fs.rm(path.join(root, '.env'), { force: true })
@@ -129,6 +131,23 @@ describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () =>
     expect(store.prompts).toHaveLength(0)
     await fs.rm(path.join(root, 'CONTRIBUTING.md'))
     sh(root, 'rm', '-q', '--cached', 'CONTRIBUTING.md')
+  })
+
+  it('un falso positivo segnalato non blocca più, finché la riga non cambia', async () => {
+    await fs.writeFile(path.join(root, 'b.ts'), assigned('abcdefgh12345678'))
+    sh(root, 'add', 'b.ts')
+    const [found] = (await git.commitAiPreview('r1', [])).secrets
+    // valori che non sono impronte vengono ignorati
+    expect((await git.allowSecrets('r1', ['x', 12])).secretAllow).toEqual([])
+    await git.allowSecrets('r1', [found?.mark, found?.mark])
+    expect((await git.commitAiPreview('r1', [])).secrets).toEqual([])
+    store.answers.push(good)
+    await git.commitAiSuggest('r1', [])
+    expect(store.prompts[0]).toContain('abcdefgh12345678')
+    await fs.writeFile(path.join(root, 'b.ts'), assigned('zzzzzzzz99999999'))
+    sh(root, 'add', 'b.ts')
+    expect((await git.commitAiPreview('r1', [])).secrets).toHaveLength(1)
+    expect((await git.clearAllowedSecrets('r1')).secretAllow).toEqual([])
   })
 
   it('si ferma se nel diff ci sono segreti, finché il file non è escluso', async () => {

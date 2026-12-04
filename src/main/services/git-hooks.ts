@@ -66,6 +66,8 @@ function runOne(
         durationMs: Date.now() - started,
       })
     }
+    // Evento vuoto di avvio: l'interfaccia sa quale comando sta girando anche se non scrive nulla.
+    sink?.({ repoId: context.repoId, runId: context.runId, hookId: hook.id, stream: 'stdout', text: '' })
     const child = spawn(command, {
       cwd,
       shell: true,

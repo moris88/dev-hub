@@ -20,6 +20,7 @@ import {
   Square,
   SquareTerminal,
   StickyNote,
+  Terminal,
   Trash2,
   Wrench,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { QuickMenu } from './components/QuickMenu'
+import { RunningTerminals } from './components/RunningTerminals'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
@@ -34,6 +36,7 @@ import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
+import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
@@ -79,6 +82,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
+  { id: 'claude', label: 'Claude', icon: Terminal },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
@@ -249,6 +253,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             </li>
           ))}
         </ul>
+        <RunningTerminals />
         <TimerWidget />
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
@@ -286,6 +291,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <SqlView />
           ) : view === 'git' ? (
             <GitView />
+          ) : view === 'claude' ? (
+            <ClaudeView />
           ) : view === 'backup' ? (
             <BackupView />
           ) : view === 'trash' ? (

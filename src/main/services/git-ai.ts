@@ -129,7 +129,11 @@ async function prepare(repo: GitRepo, excludePaths: string[]): Promise<PreparedD
     { timeoutMs: 30_000, maxOutput: MAX_PATCH_BYTES },
   )
   if (!result.stdout.trim()) throw new Error('Nessun file in stage: scegli cosa includere nel commit.')
-  const prepared = prepareDiff(result.stdout, { aiExclude: repo.aiExclude, excludePaths })
+  const prepared = prepareDiff(result.stdout, {
+    aiExclude: repo.aiExclude,
+    secretAllow: repo.secretAllow,
+    excludePaths,
+  })
   if (prepared.included.length === 0)
     throw new Error(
       'Tutti i file in stage sono esclusi dall’invio all’AI (lockfile, file generati, segreti o esclusioni).',

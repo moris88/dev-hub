@@ -11,9 +11,19 @@ import {
 } from '@shared/git'
 import { splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
-import { Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
+import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { askConfirm, btnPrimary, Empty, field, iconBtn, iconBtnDanger, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnPrimary,
+  btnSecondary,
+  diffTone,
+  Empty,
+  field,
+  iconBtn,
+  iconBtnDanger,
+  useToast,
+} from '../../components/ui'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { HookLive, HookResults, useHookOutput } from './HookOutput'
 import { PatchView } from './PatchView'
@@ -38,7 +48,7 @@ const LABEL: Record<FileState, string> = {
 }
 const TONE: Record<FileState, string> = {
   modified: 'text-amber-300',
-  added: 'text-emerald-300',
+  added: diffTone.addText,
   deleted: 'text-red-300',
   renamed: 'text-sky-300',
   copied: 'text-sky-300',
@@ -416,7 +426,15 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       )}
       {pending && (
         <AiSendDialog
+          repoId={repo.id}
           preview={pending}
+          onRecheck={async () => {
+            try {
+              setPending(await window.desktop.git.commitAi.preview(repo.id, []))
+            } catch (e) {
+              toast('error', cleanError(e))
+            }
+          }}
           onCancel={() => setPending(null)}
           onConfirm={() => {
             const secretFiles = [...new Set(pending.secrets.map((s) => s.path))]
@@ -524,6 +542,9 @@ export function ChangesTab({
 
   const stage = (paths: string[] | null) => act(() => window.desktop.git.stage(repo.id, paths))
   const unstage = (paths: string[] | null) => act(() => window.desktop.git.unstage(repo.id, paths))
+  // modificati e non tracciati insieme; con dei conflitti si indicano i file, per non darli per risolti
+  const pending = [...unstaged, ...untracked]
+  const stageAll = () => void stage(conflicts.length > 0 ? pending.map((f) => f.path) : null)
   const discard = (file: FileChange) =>
     void askConfirm({
       title: 'Scarta le modifiche',
@@ -552,6 +573,19 @@ export function ChangesTab({
             C’è un <b>{OPERATION_LABEL[status.operation]}</b> in corso: portalo a termine (o annullalo) dal
             terminale.
           </p>
+        )}
+        <CommitBox
+          repo={repo}
+          settings={settings}
+          stagedCount={staged.length}
+          message={message}
+          onMessage={onMessage}
+          onDone={() => void onChanged()}
+        />
+        {pending.length > 0 && (
+          <button type="button" className={`${btnSecondary} w-full`} disabled={busy} onClick={stageAll}>
+            <ListPlus size={15} /> Inserisci tutto in stage ({pending.length})
+          </button>
         )}
         {status.files.length === 0 ? (
           <Empty>Nessuna modifica: l’albero di lavoro è pulito.</Empty>
@@ -648,14 +682,6 @@ export function ChangesTab({
         {status.truncated && (
           <p className="text-slate-500 text-xs">Elenco tagliato: ci sono più di 5000 file modificati.</p>
         )}
-        <CommitBox
-          repo={repo}
-          settings={settings}
-          stagedCount={staged.length}
-          message={message}
-          onMessage={onMessage}
-          onDone={() => void onChanged()}
-        />
       </div>
       <div className="min-w-0">
         <DiffPane repoId={repo.id} selection={selection} version={version} />
