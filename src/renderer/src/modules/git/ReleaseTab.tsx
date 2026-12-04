@@ -6,16 +6,14 @@ import {
   type ReleaseContext,
   type ReleaseNotes,
   type ReleaseStep,
-  type TagInfo,
   tagMessage,
   validateTagName,
 } from '@shared/git-release'
-import { Sparkles, Tag as TagIcon } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import {
   askConfirm,
   Badge,
-  btnDanger,
   btnPrimary,
   btnSecondary,
   Empty,
@@ -26,7 +24,7 @@ import {
 import { cleanError } from './HistoryTab'
 import { TagsAndReleases } from './TagsAndReleases'
 
-const formatDate = (iso: string) => {
+const _formatDate = (iso: string) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('it-IT')
 }
