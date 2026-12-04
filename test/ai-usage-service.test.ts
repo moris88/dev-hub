@@ -30,7 +30,7 @@ vi.mock('@anthropic-ai/sdk', () => {
 })
 
 import { callTool } from '../src/main/services/ai'
-import { readUsage, recordUsage, resetUsage } from '../src/main/services/ai-usage'
+import { readUsage, recordUsage, resetUsage, setUsageStore } from '../src/main/services/ai-usage'
 
 let dir = ''
 beforeAll(async () => {
@@ -39,6 +39,7 @@ beforeAll(async () => {
   await storage.init()
   await storage.patchSettings({ aiApiKey: 'sk-test', aiModel: 'modello-x' })
   h.storage = storage
+  setUsageStore(() => storage)
 })
 afterAll(() => fs.rm(dir, { recursive: true, force: true }))
 

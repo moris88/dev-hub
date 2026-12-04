@@ -42,8 +42,12 @@ export function UsageSettings() {
   const load = useCallback(async () => {
     try {
       setData(await window.desktop.ai.usage())
-    } catch {
-      toast('error', 'Impossibile leggere il consumo di token.')
+    } catch (e) {
+      const why = (e instanceof Error ? e.message : String(e)).replace(
+        /^Error invoking remote method '[^']+': (Error: )?/,
+        '',
+      )
+      toast('error', `Impossibile leggere il consumo di token: ${why}`)
     }
   }, [toast])
   useEffect(() => {
