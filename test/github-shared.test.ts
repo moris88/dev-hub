@@ -5,12 +5,16 @@ import {
   isGithubPageUrl,
   mapIssue,
   mapPull,
+  mapRelease,
   parseGithubRemote,
   parseIssueDraft,
   parseIssueFilter,
   parseIssueInput,
+  parseNotesRequest,
   parsePrDraft,
   parsePullInput,
+  parseReleaseInput,
+  parseReleaseUpdate,
   validateTokenShape,
 } from '../src/shared/github'
 
@@ -178,5 +182,45 @@ describe('prompt e bozze', () => {
     expect(buildIssuePrompt({ language: 'it', text: 'Il pulsante non risponde', labels: [] })).toContain(
       'non ha etichette',
     )
+  })
+})
+
+describe('release GitHub', () => {
+  it('mapRelease normalizza i campi', () => {
+    expect(
+      mapRelease({ id: 3, tag_name: 'v1', name: null, draft: true, author: { login: 'm' }, html_url: 'u' }),
+    ).toMatchObject({
+      id: 3,
+      tag: 'v1',
+      name: '',
+      draft: true,
+      prerelease: false,
+      author: 'm',
+      publishedAt: null,
+    })
+  })
+
+  it('parseReleaseInput: titolo di ripiego sul tag e tag non validi rifiutati', () => {
+    expect(parseReleaseInput({ tag: ' v1.2.0 ', draft: true })).toMatchObject({
+      tag: 'v1.2.0',
+      name: 'v1.2.0',
+      draft: true,
+      prerelease: false,
+    })
+    expect(() => parseReleaseInput({ tag: '' })).toThrow()
+    expect(() => parseReleaseInput({ tag: 'a b' })).toThrow()
+    expect(() => parseReleaseInput({ tag: 'a..b' })).toThrow()
+    expect(() => parseReleaseInput({ tag: '-x' })).toThrow()
+  })
+
+  it('parseReleaseUpdate e parseNotesRequest validano id e tag', () => {
+    expect(() => parseReleaseUpdate({ id: 0, name: 'x' })).toThrow()
+    expect(() => parseReleaseUpdate({ id: 1, name: ' ' })).toThrow()
+    expect(parseReleaseUpdate({ id: 1, name: 'x' }).id).toBe(1)
+    expect(() => parseNotesRequest({ tag: 'v1', previousTag: 'v1' })).toThrow()
+    expect(parseNotesRequest({ tag: 'v2', previousTag: 'v1' })).toMatchObject({
+      tag: 'v2',
+      previousTag: 'v1',
+    })
   })
 })

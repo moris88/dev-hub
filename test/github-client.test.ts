@@ -41,10 +41,13 @@ beforeAll(() => {
       auth: new Headers(init.headers).get('authorization'),
     })
     const next = queue.shift() ?? { status: 200, body: {} }
-    return new Response(next.body === undefined ? '' : JSON.stringify(next.body), {
-      status: next.status ?? 200,
-      headers: next.headers,
-    })
+    return new Response(
+      next.status === 204 ? null : next.body === undefined ? '' : JSON.stringify(next.body),
+      {
+        status: next.status ?? 200,
+        headers: next.headers,
+      },
+    )
   })
 })
 afterEach(() => {
@@ -189,5 +192,30 @@ describe('token cifrato', () => {
     env.available = true
     await expect(writeToken('corto', 'm')).rejects.toThrow(/Non sembra/)
     await fs.rm(env.dir, { recursive: true, force: true })
+  })
+
+  it('release: crea, aggiorna, elimina (204) e genera le note tra due tag', async () => {
+    const rel = { id: 7, tag_name: 'v1.0.0', name: 'v1', body: 'x', draft: true, html_url: 'u' }
+    queue.push({ status: 201, body: rel }, { body: { ...rel, draft: false } }, { status: 204 })
+    const created = await gh.createRelease(ctx, {
+      tag: 'v1.0.0',
+      name: 'v1',
+      body: 'x',
+      target: '',
+      draft: true,
+      prerelease: false,
+    })
+    expect(created).toMatchObject({ id: 7, tag: 'v1.0.0', draft: true })
+    expect(calls[0]).toMatchObject({ url: 'https://api.github.com/repos/o/r/releases', method: 'POST' })
+    expect(calls[0]?.body).not.toHaveProperty('target_commitish')
+    const upd = await gh.updateRelease(ctx, { id: 7, name: 'v1', body: 'x', draft: false, prerelease: false })
+    expect(upd.draft).toBe(false)
+    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/o/r/releases/7', method: 'PATCH' })
+    await gh.deleteRelease(ctx, 7)
+    expect(calls[2]).toMatchObject({ method: 'DELETE' })
+    queue.push({ body: { name: 'v1.1.0', body: '## Novità' } })
+    const notes = await gh.generateReleaseNotes(ctx, { tag: 'v1.1.0', previousTag: 'v1.0.0', target: '' })
+    expect(notes).toEqual({ name: 'v1.1.0', body: '## Novità' })
+    expect(calls[3]?.body).toEqual({ tag_name: 'v1.1.0', previous_tag_name: 'v1.0.0' })
   })
 })

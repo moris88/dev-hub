@@ -442,3 +442,133 @@ export function parseIssueDraft(raw: unknown, availableLabels: string[]): IssueD
     labels,
   }
 }
+
+// ───────── Release su GitHub ─────────
+
+export interface GithubRelease {
+  id: number
+  tag: string
+  name: string
+  body: string
+  draft: boolean
+  prerelease: boolean
+  /** Ramo o commit da cui GitHub crea il tag, se non esiste ancora. */
+  target: string
+  author: string
+  url: string
+  createdAt: string
+  publishedAt: string | null
+}
+
+export function mapRelease(raw: unknown): GithubRelease {
+  const o = obj(raw)
+  return {
+    id: n(o.id),
+    tag: s(o.tag_name),
+    name: s(o.name),
+    body: s(o.body),
+    draft: o.draft === true,
+    prerelease: o.prerelease === true,
+    target: s(o.target_commitish),
+    author: login(o.author),
+    url: s(o.html_url),
+    createdAt: s(o.created_at),
+    publishedAt: s(o.published_at) || null,
+  }
+}
+
+export interface ReleaseInput {
+  tag: string
+  name: string
+  body: string
+  /** Vuoto = ramo predefinito (conta solo se il tag non esiste ancora). */
+  target: string
+  draft: boolean
+  prerelease: boolean
+}
+
+export interface ReleaseUpdateInput {
+  id: number
+  name: string
+  body: string
+  draft: boolean
+  prerelease: boolean
+}
+
+export interface ReleaseNotesRequest {
+  tag: string
+  /** Tag precedente da cui contare le modifiche; vuoto = l'ultima release. */
+  previousTag: string
+  target: string
+}
+
+const TAG_NAME = /^[\w][\w./@+-]*$/
+
+function cleanTag(raw: unknown, what: string, required: boolean): string {
+  const v = s(raw).trim()
+  if (!v) {
+    if (required) throw new Error(`Scrivi ${what}.`)
+    return ''
+  }
+  if (v.length > 200 || !TAG_NAME.test(v) || v.includes('..') || v.endsWith('.') || v.endsWith('/'))
+    throw new Error(`${what[0]?.toUpperCase()}${what.slice(1)} non è valido.`)
+  return v
+}
+
+export function parseReleaseInput(raw: unknown): ReleaseInput {
+  const o = obj(raw)
+  const tag = cleanTag(o.tag, 'il nome del tag', true)
+  const name = s(o.name).trim().slice(0, MAX_TITLE)
+  return {
+    tag,
+    name: name || tag,
+    body: s(o.body).slice(0, MAX_BODY),
+    target: cleanTag(o.target, 'il ramo di partenza', false),
+    draft: o.draft === true,
+    prerelease: o.prerelease === true,
+  }
+}
+
+export function parseReleaseUpdate(raw: unknown): ReleaseUpdateInput {
+  const o = obj(raw)
+  const id = n(o.id)
+  if (!Number.isInteger(id) || id <= 0) throw new Error('Release non valida.')
+  const name = s(o.name).trim().slice(0, MAX_TITLE)
+  if (!name) throw new Error('Scrivi il titolo della release.')
+  return {
+    id,
+    name,
+    body: s(o.body).slice(0, MAX_BODY),
+    draft: o.draft === true,
+    prerelease: o.prerelease === true,
+  }
+}
+
+export function parseNotesRequest(raw: unknown): ReleaseNotesRequest {
+  const o = obj(raw)
+  const tag = cleanTag(o.tag, 'il nome del tag', true)
+  const previousTag = cleanTag(o.previousTag, 'il tag precedente', false)
+  if (previousTag && previousTag === tag) throw new Error('Il tag precedente deve essere diverso.')
+  return { tag, previousTag, target: cleanTag(o.target, 'il ramo di partenza', false) }
+}
+
+export const RELEASE_REWRITE_SYSTEM =
+  'Sei un technical writer. Riscrivi le note di una release software per chi usa il prodotto, non per chi lo sviluppa: ' +
+  'raggruppa per tema (Novità, Miglioramenti, Correzioni), frasi brevi e concrete, niente hash di commit né gergo interno. ' +
+  'Mantieni i link a pull request e issue e i nomi di chi ha contribuito. Non inventare cambiamenti che non compaiono nel testo. ' +
+  'Usa lo strumento fornito.'
+
+export function buildReleaseRewritePrompt(i: { language: 'it' | 'en'; name: string; body: string }): string {
+  return [
+    `Riscrivi in ${i.language === 'it' ? 'italiano' : 'inglese'} le note della release «${i.name}».`,
+    '',
+    'Note attuali:',
+    '"""',
+    i.body.trim(),
+    '"""',
+  ].join('\n')
+}
+
+export function parseReleaseRewrite(raw: unknown): string {
+  return s(obj(raw).body).trim().slice(0, MAX_BODY)
+}

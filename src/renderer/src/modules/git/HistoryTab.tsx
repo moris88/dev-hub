@@ -1,7 +1,8 @@
 import { type CommitDetail, type GitCommit, LOG_PAGE_SIZE } from '@shared/git'
 import { validateBranchName } from '@shared/git-branch'
 import { layoutGraph } from '@shared/git-graph'
-import { Cherry, Copy, GitBranch, Search, Undo2 } from 'lucide-react'
+import { validateTagName } from '@shared/git-release'
+import { Cherry, Copy, GitBranch, Search, Tag, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, btnSecondary, Empty, field, iconBtn, useToast } from '../../components/ui'
 import { GraphCell, ROW_HEIGHT } from './CommitGraph'
@@ -55,6 +56,7 @@ function Detail({
 }) {
   const toast = useToast()
   const [branching, setBranching] = useState(false)
+  const [tagging, setTagging] = useState(false)
   const [busy, setBusy] = useState(false)
   const [detail, setDetail] = useState<CommitDetail | null>(null)
   const [error, setError] = useState('')
@@ -132,6 +134,9 @@ function Detail({
         <button type="button" className={btnSecondary} disabled={busy} onClick={() => setBranching(true)}>
           <GitBranch size={14} /> Crea ramo qui…
         </button>
+        <button type="button" className={btnSecondary} disabled={busy} onClick={() => setTagging(true)}>
+          <Tag size={14} /> Crea tag qui…
+        </button>
         <button
           type="button"
           className={btnSecondary}
@@ -151,6 +156,32 @@ function Detail({
           <Undo2 size={14} /> Annulla (revert)
         </button>
       </div>
+      {tagging && (
+        <NameDialog
+          title="Crea un tag su questo commit"
+          label="Nome del tag (es. v1.2.0)"
+          confirmLabel="Crea tag"
+          validate={(v) => validateTagName(v)}
+          onClose={() => setTagging(false)}
+          onSubmit={async (name) => {
+            setTagging(false)
+            try {
+              await window.desktop.git.release.createTag(repoId, {
+                name,
+                commit: detail.hash,
+                message: detail.subject,
+              })
+              toast(
+                'success',
+                `Tag «${name}» creato su ${detail.shortHash}. Pubblicalo dalla scheda Release.`,
+              )
+              await onChanged()
+            } catch (e) {
+              toast('error', cleanError(e))
+            }
+          }}
+        />
+      )}
       {branching && (
         <NameDialog
           title="Crea un ramo da questo commit"

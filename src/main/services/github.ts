@@ -4,6 +4,7 @@ import {
   type GithubMeta,
   type GithubPage,
   type GithubPull,
+  type GithubRelease,
   type GithubRepoInfo,
   type IssueCreateInput,
   type IssueFilter,
@@ -11,10 +12,14 @@ import {
   mapIssue,
   mapLabel,
   mapPull,
+  mapRelease,
   mapRepo,
   PAGE_SIZE,
   type PullCreateInput,
   type PullCreateResult,
+  type ReleaseInput,
+  type ReleaseNotesRequest,
+  type ReleaseUpdateInput,
 } from '@shared/github'
 import { explainNetworkError } from './http'
 
@@ -44,7 +49,7 @@ export function explainGithubError(status: number, body: unknown, headers: Heade
   }
   if (status === 403)
     return new Error(
-      `GitHub ha rifiutato l’operazione (${message || 'permessi insufficienti'}). Controlla che il token abbia i permessi su questa repo (Pull requests e Issues in lettura e scrittura).`,
+      `GitHub ha rifiutato l’operazione (${message || 'permessi insufficienti'}). Controlla che il token abbia i permessi su questa repo (Pull requests, Issues e Contents in lettura e scrittura).`,
     )
   if (status === 404)
     return new Error(
@@ -250,4 +255,53 @@ export async function setIssueState(
 
 export async function addComment(c: GhContext, number: number, body: string): Promise<GithubComment> {
   return mapComment((await call(c.token, 'POST', `${repoPath(c)}/issues/${number}/comments`, { body })).data)
+}
+
+// ───────── Release ─────────
+
+export async function listReleases(c: GhContext, page: number): Promise<GithubPage<GithubRelease>> {
+  const { data } = await call(c.token, 'GET', `${repoPath(c)}/releases?per_page=${PAGE_SIZE}&page=${page}`)
+  const items = list(data).map(mapRelease)
+  return { items, hasMore: items.length === PAGE_SIZE }
+}
+
+export async function createRelease(c: GhContext, input: ReleaseInput): Promise<GithubRelease> {
+  const { data } = await call(c.token, 'POST', `${repoPath(c)}/releases`, {
+    tag_name: input.tag,
+    name: input.name,
+    body: input.body,
+    draft: input.draft,
+    prerelease: input.prerelease,
+    ...(input.target ? { target_commitish: input.target } : {}),
+  })
+  return mapRelease(data)
+}
+
+export async function updateRelease(c: GhContext, input: ReleaseUpdateInput): Promise<GithubRelease> {
+  const { data } = await call(c.token, 'PATCH', `${repoPath(c)}/releases/${input.id}`, {
+    name: input.name,
+    body: input.body,
+    draft: input.draft,
+    prerelease: input.prerelease,
+  })
+  return mapRelease(data)
+}
+
+/** Elimina la release; il tag resta dov'è. */
+export async function deleteRelease(c: GhContext, id: number): Promise<void> {
+  await call(c.token, 'DELETE', `${repoPath(c)}/releases/${id}`)
+}
+
+/** Note generate da GitHub (PR unite e contributori) tra due tag. */
+export async function generateReleaseNotes(
+  c: GhContext,
+  req: ReleaseNotesRequest,
+): Promise<{ name: string; body: string }> {
+  const { data } = await call(c.token, 'POST', `${repoPath(c)}/releases/generate-notes`, {
+    tag_name: req.tag,
+    ...(req.target ? { target_commitish: req.target } : {}),
+    ...(req.previousTag ? { previous_tag_name: req.previousTag } : {}),
+  })
+  const o = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  return { name: text(o.name), body: text(o.body) }
 }
