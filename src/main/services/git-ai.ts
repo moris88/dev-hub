@@ -81,7 +81,7 @@ async function readText(file: string, max: number): Promise<string | null> {
 }
 
 /** Regole sui commit scritte nella repo (solo le righe che parlano di commit) e note dell'utente. */
-async function collectRules(repo: GitRepo): Promise<{ rules: string[]; from: string[] }> {
+export async function collectRules(repo: GitRepo): Promise<{ rules: string[]; from: string[] }> {
   const rules: string[] = []
   const from: string[] = []
   if (repo.commitInstructions.trim())
@@ -109,7 +109,7 @@ async function collectRules(repo: GitRepo): Promise<{ rules: string[]; from: str
   return { rules, from }
 }
 
-async function recentMessages(cwd: string): Promise<string[]> {
+export async function recentMessages(cwd: string): Promise<string[]> {
   const result = await runGit(cwd, ['log', '-n', '30', '--no-merges', '--format=%B%x1e'], {
     timeoutMs: 15_000,
   })

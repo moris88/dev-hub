@@ -172,6 +172,17 @@ const api: DesktopApi = {
         draft: (id, text) => invoke(IPC.git.ghIssueDraft, id, text),
       },
     },
+    rebase: {
+      list: (id, range) => invoke(IPC.git.rebaseList, id, range),
+      aiPreview: (id, range, excludePaths) => invoke(IPC.git.rebaseAiPreview, id, range, excludePaths),
+      propose: (id, range, excludePaths) => invoke(IPC.git.rebasePropose, id, range, excludePaths),
+      start: (id, input) => invoke(IPC.git.rebaseStart, id, input),
+      state: (id) => invoke(IPC.git.rebaseState, id),
+      continue: (id) => invoke(IPC.git.rebaseContinue, id),
+      skip: (id) => invoke(IPC.git.rebaseSkip, id),
+      abort: (id) => invoke(IPC.git.rebaseAbort, id),
+      openFile: (id, path) => invoke(IPC.git.rebaseOpenFile, id, path),
+    },
     review: {
       preview: (id, scope, options) => invoke(IPC.git.reviewPreview, id, scope, options),
       run: (id, scope, options) => invoke(IPC.git.reviewRun, id, scope, options),
