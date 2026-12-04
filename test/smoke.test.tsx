@@ -2495,6 +2495,51 @@ describe('sezione Git', () => {
         show: async () => ({ patch: '@@ -1 +1 @@\n-a\n+b', truncated: false }),
         branch: async (_id: string, n: number, name: string) => void calls.push(`stash-branch:${n}:${name}`),
       },
+      review: {
+        preview: async (_id: string, scope: Record<string, unknown>, o: Record<string, unknown>) => {
+          calls.push(`review-preview:${scope.kind}:${scope.base ?? scope.hash ?? ''}:${o.includeFiles}`)
+          return {
+            included: [{ path: 'src/a.tsx', additions: 4, deletions: 1, truncated: false }],
+            excluded: [],
+            secrets: [],
+            tokens: 900,
+            scopeLabel: 'modifiche in stage',
+            groups: 1,
+            notReviewed: [],
+            withFiles: o.includeFiles === true,
+          }
+        },
+        run: async (_id: string, scope: Record<string, unknown>, o: Record<string, unknown>) => {
+          calls.push(`review-run:${scope.kind}:${(o.excludePaths as string[]).join(',')}`)
+          return {
+            summary: 'Cambia il form.',
+            verdict: 'Due rilievi',
+            groups: 1,
+            notReviewed: [],
+            patches: { 'src/a.tsx': '@@ -1 +1 @@\n-<input>\n+<input id="x">' },
+            findings: [
+              {
+                category: 'accessibility',
+                severity: 'high',
+                file: 'src/a.tsx',
+                line: 3,
+                title: 'Campo senza etichetta',
+                explanation: 'Manca la label.',
+                suggestion: '<label htmlFor="x">Nome</label>',
+              },
+              {
+                category: 'duplication',
+                severity: 'low',
+                file: 'src/a.tsx',
+                line: 9,
+                title: 'Blocco ripetuto',
+                explanation: 'Due blocchi uguali.',
+                suggestion: 'Estrai un componente.',
+              },
+            ],
+          }
+        },
+      },
       commitAi: {
         preview: async (_id: string, ex: string[]) => {
           calls.push(`ai-preview:${ex.join(',')}`)
@@ -2684,6 +2729,46 @@ describe('sezione Git', () => {
     await click(within(dlg).getByRole('button', { name: 'Crea ramo' }))
     await tick()
     expect(calls.some((c) => c.startsWith('branch-create:fix/da-qui:aaa'))).toBe(true)
+  })
+
+  it('revisione AI: mostra cosa parte, poi il report filtrabile e lo salva come documento', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+    const saved: Record<string, unknown>[] = []
+    d.documents = {
+      list: async () => [],
+      save: async (doc: Record<string, unknown>) => (saved.push(doc), doc),
+    }
+    await click(screen.getByRole('button', { name: 'Revisione AI' }))
+    await click(screen.getByRole('button', { name: /Prepara la revisione/ }))
+    await tick()
+    expect(calls).toContain('review-preview:staged::false')
+    const sent = screen.getByRole('region', { name: 'Cosa viene inviato all’AI' })
+    expect(within(sent).getByText('src/a.tsx')).toBeTruthy()
+    expect(calls.some((c) => c.startsWith('review-run'))).toBe(false)
+    await click(within(sent).getByRole('button', { name: /Invia all’AI e rivedi/ }))
+    await tick()
+    expect(calls).toContain('review-run:staged:')
+    expect(screen.getByText(/non un verdetto/)).toBeTruthy()
+    const list = screen.getByRole('list', { name: 'Segnalazioni' })
+    expect(within(list).getAllByRole('article')).toHaveLength(2)
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'duplication' } }),
+    )
+    expect(within(screen.getByRole('list', { name: 'Segnalazioni' })).getAllByRole('article')).toHaveLength(1)
+    expect(screen.getByText('Blocco ripetuto')).toBeTruthy()
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: '' } }),
+    )
+    await click(screen.getByRole('button', { name: 'src/a.tsx:3' }))
+    expect(screen.getByText('+<input id="x">')).toBeTruthy()
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: /Chiudi/ }))
+    await click(screen.getByRole('button', { name: /Salva come documento/ }))
+    await tick()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.tags).toEqual(['revisione-ai'])
+    expect(String(saved[0]?.content)).toContain('Campo senza etichetta')
   })
 
   it('se la cartella non esiste più propone di ricollegarla', async () => {

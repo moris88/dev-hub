@@ -30,11 +30,12 @@ import { ChangesTab } from './ChangesTab'
 import { CloneModal } from './CloneModal'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
+import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncBar } from './SyncBar'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
-type Tab = 'changes' | 'history' | 'branches' | 'stash'
+type Tab = 'changes' | 'history' | 'branches' | 'stash' | 'review'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -327,6 +328,7 @@ export function GitView() {
                       { id: 'history', label: 'Cronologia' },
                       { id: 'branches', label: 'Rami' },
                       { id: 'stash', label: 'Stash' },
+                      { id: 'review', label: 'Revisione AI' },
                     ]}
                   />
                   <div className="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -352,8 +354,10 @@ export function GitView() {
                       />
                     ) : tab === 'branches' ? (
                       <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
-                    ) : (
+                    ) : tab === 'stash' ? (
                       <StashTab key={active.id} repoId={active.id} status={status} onChanged={refresh} />
+                    ) : (
+                      <ReviewTab key={active.id} repo={active} branches={branches} />
                     )}
                   </div>
                 </>

@@ -187,7 +187,7 @@ export function scanSecrets(file: DiffFile): SecretFinding[] {
 }
 
 /** Taglia al limite di righe intere, dicendo quante ne mancano. */
-function cut(patch: string, maxChars: number): string {
+export function cut(patch: string, maxChars: number): string {
   const lines = patch.split('\n')
   const kept: string[] = []
   let size = 0

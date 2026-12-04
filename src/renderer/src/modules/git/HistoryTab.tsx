@@ -24,7 +24,7 @@ function RefBadge({ name }: { name: string }) {
   )
 }
 
-const cleanError = (e: unknown) =>
+export const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
     /^Error invoking remote method '[^']+': (Error: )?/,
     '',

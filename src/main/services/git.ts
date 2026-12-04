@@ -56,9 +56,11 @@ import {
   parseNumstat,
   parseStatus,
 } from '@shared/git-parse'
+import type { ReviewPreview, ReviewResult } from '@shared/git-review'
 import { getStorage } from './app-config'
 import { previewCommitAi, suggestCommitMessage } from './git-ai'
 import { emitOutput, runHooks } from './git-hooks'
+import { parseOptions, parseScope, previewReview, runReview } from './git-review'
 import { runGit, runGitOk } from './git-run'
 import * as sync from './git-sync'
 
@@ -178,6 +180,20 @@ export async function commitAiSuggest(id: string, excludePaths: string[]): Promi
   const repo = await findRepo(id)
   await repoPath(id)
   return suggestCommitMessage(repo, cleanPaths(excludePaths))
+}
+
+/** Cosa verrebbe inviato all'AI per la revisione (non invia nulla). */
+export async function reviewPreview(id: string, scope: unknown, options: unknown): Promise<ReviewPreview> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return previewReview(repo, parseScope(scope), parseOptions(options))
+}
+
+/** Revisione del codice con l'AI sull'ambito scelto. */
+export async function reviewRun(id: string, scope: unknown, options: unknown): Promise<ReviewResult> {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return runReview(repo, parseScope(scope), parseOptions(options))
 }
 
 const cleanPaths = (list: unknown): string[] =>

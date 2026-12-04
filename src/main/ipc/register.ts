@@ -260,6 +260,12 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.commitAiPreview, (_event, id: string, excludes: string[]) =>
     git.commitAiPreview(String(id ?? ''), excludes),
   )
+  ipcMain.handle(IPC.git.reviewPreview, (_event, id: string, scope: unknown, options: unknown) =>
+    git.reviewPreview(String(id ?? ''), scope, options),
+  )
+  ipcMain.handle(IPC.git.reviewRun, (_event, id: string, scope: unknown, options: unknown) =>
+    git.reviewRun(String(id ?? ''), scope, options),
+  )
   ipcMain.handle(IPC.git.commitAiSuggest, (_event, id: string, excludes: string[]) =>
     git.commitAiSuggest(String(id ?? ''), excludes),
   )
