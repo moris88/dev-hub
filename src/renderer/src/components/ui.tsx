@@ -191,6 +191,17 @@ export interface TabItem<T extends string> {
   badgeLabel?: string
 }
 
+/**
+ * Colori dei diff: verde = riga aggiunta, rosso = riga tolta. Fissi: non usano `emerald-*`,
+ * che segue il colore primario scelto nelle impostazioni (con un primario rosso si confonderebbero).
+ */
+export const diffTone = {
+  add: 'bg-green-500/15 text-green-300',
+  del: 'bg-red-500/15 text-red-300',
+  addText: 'text-green-300',
+  delText: 'text-red-300',
+}
+
 /** Schede orizzontali: stesso aspetto in Progetti e task, Planner e Stime. `inline` = dentro un contenuto. */
 export function Tabs<T extends string>({
   tabs,

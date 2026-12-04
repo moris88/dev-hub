@@ -4,7 +4,7 @@ import { layoutGraph } from '@shared/git-graph'
 import { validateTagName } from '@shared/git-release'
 import { Cherry, Copy, GitBranch, Search, Tag, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { askConfirm, btnSecondary, Empty, field, iconBtn, useToast } from '../../components/ui'
+import { askConfirm, btnSecondary, diffTone, Empty, field, iconBtn, useToast } from '../../components/ui'
 import { GraphCell, ROW_HEIGHT } from './CommitGraph'
 import { NameDialog } from './NameDialog'
 import { PatchView } from './PatchView'
@@ -218,8 +218,8 @@ function Detail({
                   <span className="text-slate-500">binario</span>
                 ) : (
                   <>
-                    <span className="text-emerald-300">+{f.additions}</span>{' '}
-                    <span className="text-red-300">−{f.deletions}</span>
+                    <span className={diffTone.addText}>+{f.additions}</span>{' '}
+                    <span className={diffTone.delText}>−{f.deletions}</span>
                   </>
                 )}
               </span>
