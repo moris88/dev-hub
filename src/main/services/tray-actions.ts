@@ -1,9 +1,12 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
 import { newDoc, newNote } from '@shared/factories'
 import { IPC } from '@shared/ipc'
 import { TRAY_SECTIONS } from '@shared/tray'
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow, ClipboardItem, clipboard, Notification } from 'electron'
 import { getStorage, hasStorage } from './app-config'
 import { openQuickWindow } from './quick-capture'
+import { type CapturedFile, capture } from './screen-capture'
 import { openStickyWindow } from './sticky-manager'
 
 const broadcast = (channel: string) => {
@@ -33,6 +36,34 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     showMainWindow().webContents.send(IPC.events.quickOpen, { view: 'docs', id: doc.id })
   }
 
+  /** Cattura dal menu: salva i PNG in Immagini/Dev Hub e copia la prima immagine negli appunti. */
+  const captureTo = async (kind: 'region' | 'all') => {
+    const files: CapturedFile[] = await capture({ kind })
+    if (!files.length) return
+    const dir = path.join(app.getPath('pictures'), 'Dev Hub')
+    await fs.mkdir(dir, { recursive: true })
+    for (const f of files) await fs.writeFile(path.join(dir, f.name), f.png)
+    const first = files[0]
+    if (first)
+      await clipboard
+        .write([
+          new ClipboardItem({ 'image/png': new Blob([new Uint8Array(first.png)], { type: 'image/png' }) }),
+        ])
+        .catch(() => undefined)
+    if (Notification.isSupported())
+      new Notification({
+        title: 'Cattura salvata',
+        body: `${files.length === 1 ? 'Copiata negli appunti e salvata' : 'Salvate'} in ${dir}`,
+      }).show()
+  }
+  const fail = (e: unknown) => {
+    if (Notification.isSupported())
+      new Notification({
+        title: 'Cattura non riuscita',
+        body: e instanceof Error ? e.message : String(e),
+      }).show()
+  }
+
   return (id) => {
     const view = sections.get(id)
     if (view) {
@@ -51,6 +82,12 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
         return
       case 'new-doc':
         void newDocument().catch(() => undefined)
+        return
+      case 'capture-region':
+        void captureTo('region').catch(fail)
+        return
+      case 'capture-all':
+        void captureTo('all').catch(fail)
         return
       default:
         return

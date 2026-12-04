@@ -24,6 +24,8 @@ export const TRAY_ITEMS: TrayItemDef[] = [
   ...TRAY_SECTIONS.map((s): TrayItemDef => ({ id: s.id, label: s.label, group: 'Sezioni' })),
   { id: 'new-note', label: 'Nuova nota adesiva', group: 'Crea' },
   { id: 'new-doc', label: 'Nuovo documento', group: 'Crea' },
+  { id: 'capture-region', label: 'Cattura una porzione dello schermo', group: 'Strumenti' },
+  { id: 'capture-all', label: 'Cattura tutti gli schermi', group: 'Strumenti' },
   {
     id: 'quick',
     label: 'Aggiunta rapida (nota, task, documento, codice, API, email, domanda AI)',

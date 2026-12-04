@@ -6,6 +6,17 @@ const sticky: string[] = []
 let hasData = true
 
 vi.mock('electron', () => ({
+  app: { getPath: () => require('node:os').tmpdir() },
+  clipboard: { write: async (i: unknown) => void sent.push(['clipboard', i]) },
+  ClipboardItem: class {},
+  Notification: Object.assign(
+    class {
+      show() {
+        sent.push(['notify', null])
+      }
+    },
+    { isSupported: () => true },
+  ),
   BrowserWindow: {
     getAllWindows: () => [
       { isDestroyed: () => false, webContents: { send: (c: string) => sent.push([c, null]) } },
@@ -20,6 +31,10 @@ vi.mock('../src/main/services/app-config', () => ({
   }),
 }))
 vi.mock('../src/main/services/quick-capture', () => ({ openQuickWindow: () => sent.push(['quick', null]) }))
+vi.mock('../src/main/services/screen-capture', () => ({
+  capture: async (m: { kind: string }) =>
+    m.kind === 'region' ? [] : [{ name: 'tray-test-cattura.png', png: Buffer.from([1, 2, 3]) }],
+}))
 vi.mock('../src/main/services/sticky-manager', () => ({ openStickyWindow: (id: string) => sticky.push(id) }))
 
 import { createTrayRunner } from '../src/main/services/tray-actions'
@@ -53,6 +68,14 @@ describe('azioni del menu dell’area di notifica', () => {
     await flush()
     const id = (saved.docs[0] as { id: string }).id
     expect(sent).toContainEqual(['events:quick-open', { view: 'docs', id }])
+  })
+  it('cattura: copia negli appunti e avvisa; se annulli non fa nulla', async () => {
+    run('capture-region')
+    await flush()
+    expect(sent.some(([c]) => c === 'notify')).toBe(false)
+    run('capture-all')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(sent.map(([c]) => c)).toEqual(expect.arrayContaining(['clipboard', 'notify']))
   })
   it('senza cartella dati non crea nulla', async () => {
     hasData = false
