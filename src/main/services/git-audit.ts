@@ -7,6 +7,7 @@ import {
   buildMigrationPrompt,
   detectPackageManager,
   fixArgs,
+  forceFixSteps,
   isPackageName,
   MIGRATION_SYSTEM,
   type PmDetection,
@@ -142,11 +143,11 @@ export interface AuditFixResult {
 }
 
 /**
- * Correzione automatica: `npm audit fix`, `pnpm audit --fix` o, con Yarn 1, l'aggiornamento dei pacchetti vulnerabili
+ * Correzione automatica: `npm audit fix`, `pnpm audit --fix=update` o, con Yarn 1, l'aggiornamento dei pacchetti vulnerabili
  * entro i loro range. Non forza mai salti di versione maggiore. Rifiuta se package.json o il lockfile hanno modifiche
  * non committate, così il risultato si vede (e si annulla) con un diff pulito.
  */
-export async function auditFix(id: string, rawRunId: unknown): Promise<AuditFixResult> {
+export async function auditFix(id: string, rawRunId: unknown, force = false): Promise<AuditFixResult> {
   const runId = typeof rawRunId === 'string' ? rawRunId.slice(0, 80) : ''
   const root = await fs.realpath(await repoPath(id))
   const d = await detect(root)
@@ -159,19 +160,41 @@ export async function auditFix(id: string, rawRunId: unknown): Promise<AuditFixR
     )
   const before = await runAudit(root, d)
   const safe = before.vulns.filter((v) => v.fix === 'safe' && isPackageName(v.name)).map((v) => v.name)
-  const args = fixArgs(d.pm, d.berry, safe)
-  if (!args)
+  const direct = before.vulns
+    .filter((v) => v.direct === true && v.fix !== 'none' && isPackageName(v.name))
+    .map((v) => v.name)
+  const steps = force
+    ? forceFixSteps(d.pm, d.berry, direct)
+    : ((a) => (a ? [a] : null))(fixArgs(d.pm, d.berry, safe))
+  if (!steps)
     throw new Error(
       d.pm === 'yarn' && d.berry
         ? 'Con Yarn 2+ la correzione automatica non c’è: aggiorna i pacchetti con «yarn up <pacchetto>».'
         : 'Nessuna correzione automatica da applicare.',
     )
-  if (safe.length === 0 && d.pm === 'yarn')
+  if (!force && safe.length === 0 && d.pm === 'yarn')
     return { before, after: before, ok: true, note: 'Nessun pacchetto ha una correzione compatibile.' }
   const emit = (text: string, stream: 'stdout' | 'stderr') =>
     emitOutput({ repoId: id, runId, hookId: 'audit', stream, text })
-  emit(`$ ${d.pm} ${args.join(' ')}\n`, 'stdout')
-  const r = await runPm(d.pm, root, args, FIX_TIMEOUT, emit)
+  let r: PmResult | null = null
+  for (const args of steps) {
+    emit(`$ ${d.pm} ${args.join(' ')}\n`, 'stdout')
+    r = await runPm(d.pm, root, args, FIX_TIMEOUT, emit)
+    // pnpm più vecchi non conoscono «--fix=<metodo>»: si riprova con il semplice «--fix»
+    const method = args.find((a) => a.startsWith('--fix='))
+    if (
+      d.pm === 'pnpm' &&
+      method &&
+      r.code !== 0 &&
+      /unknown option|invalid.*--fix|INVALID_FIX/i.test(`${r.stderr}${r.stdout}`)
+    ) {
+      const plain = args.map((a) => (a === method ? '--fix' : a))
+      emit(`$ ${d.pm} ${plain.join(' ')}\n`, 'stdout')
+      r = await runPm(d.pm, root, plain, FIX_TIMEOUT, emit)
+    }
+    if (r.missing || r.timedOut || r.code !== 0) break
+  }
+  if (!r) throw new Error('Nessuna correzione automatica da applicare.')
   const ok = !r.missing && !r.timedOut && r.code === 0
   let after: AuditReport | null = null
   try {
@@ -180,15 +203,20 @@ export async function auditFix(id: string, rawRunId: unknown): Promise<AuditFixR
     after = null
   }
   const left = after ? after.vulns.filter((v) => v.fix === 'major').length : 0
+  const remaining = after ? after.total : 0
   return {
     before,
     after,
     ok,
     note: !ok
       ? explainFailure(r, d.pm)
-      : left > 0
-        ? `${left} ${left === 1 ? 'pacchetto richiede' : 'pacchetti richiedono'} un salto di versione maggiore: non lo applico da solo (usa «Guida alla migrazione»).`
-        : '',
+      : force
+        ? remaining > 0
+          ? `Restano ${remaining} pacchetti vulnerabili (di solito indiretti o senza correzione). Controlla che l’app funzioni e rivedi le modifiche: la correzione forzata può rompere la compatibilità.`
+          : 'Correzione forzata applicata: controlla che l’app funzioni e rivedi le modifiche prima di committare.'
+        : left > 0
+          ? `${left} ${left === 1 ? 'pacchetto richiede' : 'pacchetti richiedono'} un salto di versione maggiore: non lo applico da solo (usa «Guida alla migrazione»).`
+          : '',
   }
 }
 

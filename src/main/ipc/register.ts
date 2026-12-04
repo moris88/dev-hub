@@ -318,7 +318,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     ghub.githubIssueDraft(gid(id), text),
   )
   ipcMain.handle(IPC.git.auditRun, (_e, id: string) => audit.auditRun(gid(id)))
-  ipcMain.handle(IPC.git.auditFix, (_e, id: string, runId: unknown) => audit.auditFix(gid(id), runId))
+  ipcMain.handle(IPC.git.auditFix, (_e, id: string, runId: unknown, force: unknown) =>
+    audit.auditFix(gid(id), runId, force === true),
+  )
   ipcMain.handle(IPC.git.auditMigrate, (_e, id: string, input: unknown) =>
     audit.auditMigration(gid(id), input),
   )

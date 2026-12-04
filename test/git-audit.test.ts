@@ -7,6 +7,7 @@ import {
   buildMigrationPrompt,
   detectPackageManager,
   fixArgs,
+  forceFixSteps,
   isPackageName,
   minVersion,
   parseAudit,
@@ -34,10 +35,19 @@ describe('gestore dal lockfile', () => {
     expect(auditArgs('npm', false)).toEqual(['audit', '--json'])
     expect(auditArgs('yarn', true)).toEqual(['npm', 'audit', '--json'])
     expect(fixArgs('npm', false, [])).toEqual(['audit', 'fix'])
-    expect(fixArgs('pnpm', false, [])).toEqual(['audit', '--fix'])
+    expect(fixArgs('pnpm', false, [])).toEqual(['audit', '--fix=update'])
     expect(fixArgs('yarn', false, ['a', 'b'])).toEqual(['upgrade', 'a', 'b'])
     expect(fixArgs('yarn', false, [])).toBeNull()
     expect(fixArgs('yarn', true, ['a'])).toBeNull()
+    expect(forceFixSteps('npm', false, [])).toEqual([['audit', 'fix', '--force']])
+    expect(forceFixSteps('pnpm', false, ['a'])).toEqual([
+      ['update', '--latest', 'a'],
+      ['audit', '--fix=override'],
+    ])
+    expect(forceFixSteps('pnpm', false, [])).toEqual([['audit', '--fix=override']])
+    expect(forceFixSteps('yarn', false, ['a'])).toEqual([['upgrade', '--latest', 'a']])
+    expect(forceFixSteps('yarn', false, [])).toBeNull()
+    expect(forceFixSteps('yarn', true, ['a'])).toBeNull()
   })
 
   it('nomi di pacchetto validi e niente opzioni camuffate', () => {

@@ -145,6 +145,14 @@ exit 0
     expect(await fs.readFile(log, 'utf-8')).toContain('audit fix')
   })
 
+  it('la correzione forzata esegue «npm audit fix --force»', async () => {
+    const { id } = await makeRepo()
+    const r = await au.auditFix(id, 'run1', true)
+    expect(r.ok).toBe(true)
+    expect(store.output.join('')).toContain('$ npm audit fix --force')
+    expect(r.note).toMatch(/forzata/)
+  })
+
   it('migrazione: manda solo le righe di import, non i file riservati né i segreti', async () => {
     const { id } = await makeRepo(
       {},

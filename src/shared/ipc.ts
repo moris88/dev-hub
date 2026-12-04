@@ -695,10 +695,11 @@ export interface DesktopApi {
     audit: {
       /** Audit delle dipendenze col gestore rilevato dal lockfile (serve la rete). */
       run(id: string): Promise<{ report: AuditReport; lockfile: string; fixAvailable: boolean }>
-      /** Correzione automatica senza salti di versione maggiore; l'output arriva da `onGitOutput` (hookId `audit`). */
+      /** Correzione automatica (con `force` anche salti di versione maggiore); l'output arriva da `onGitOutput` (hookId `audit`). */
       fix(
         id: string,
         runId: string,
+        force?: boolean,
       ): Promise<{ before: AuditReport; after: AuditReport | null; ok: boolean; note: string }>
       /** Guida alla migrazione scritta dall'AI (all'AI vanno solo il pacchetto e le righe che lo importano). */
       migrate(

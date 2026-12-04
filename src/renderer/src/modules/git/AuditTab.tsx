@@ -12,7 +12,7 @@ import { Copy, ExternalLink, FileText, ShieldAlert, Sparkles, Wrench } from 'luc
 import { useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { askConfirm, btnPrimary, btnSecondary, Empty, Modal, useToast } from '../../components/ui'
+import { askConfirm, btnDanger, btnPrimary, btnSecondary, Empty, Modal, useToast } from '../../components/ui'
 import { useDocs } from '../../store/documents'
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
@@ -64,17 +64,19 @@ export function AuditTab({ repo, onChanged }: { repo: GitRepo; onChanged: () => 
     }
   }
 
-  const fix = async () => {
+  const fix = async (force = false) => {
     const ok = await askConfirm({
-      title: 'Correzione automatica',
-      text: 'Aggiorno le dipendenze vulnerabili senza salti di versione maggiore. Il gestore modifica package.json e il lockfile e installa i pacchetti, eseguendo gli script di installazione come in una normale installazione. Le modifiche restano non committate nella scheda Modifiche.',
-      confirmLabel: 'Correggi',
+      title: force ? 'Correzione forzata' : 'Correzione automatica',
+      text: force
+        ? 'Ammetto anche salti di versione maggiore, che possono rompere la compatibilità. Con npm eseguo «audit fix --force»; con pnpm e Yarn 1 porto all’ultima versione le dipendenze dirette vulnerabili. Modifica package.json e il lockfile e installa i pacchetti (con gli script di installazione). Le modifiche restano non committate: provale prima di committare.'
+        : 'Aggiorno le dipendenze vulnerabili senza salti di versione maggiore. Il gestore modifica package.json e il lockfile e installa i pacchetti, eseguendo gli script di installazione come in una normale installazione. Le modifiche restano non committate nella scheda Modifiche.',
+      confirmLabel: force ? 'Correggi con --force' : 'Correggi',
     })
     if (!ok) return
     setBusy('fix')
     setError('')
     try {
-      const r = await window.desktop.git.audit.fix(repo.id, begin())
+      const r = await window.desktop.git.audit.fix(repo.id, begin(), force)
       if (r.after) setReport(r.after)
       setFixNote(r.note)
       toast(
@@ -141,8 +143,18 @@ export function AuditTab({ repo, onChanged }: { repo: GitRepo; onChanged: () => 
           {busy === 'audit' ? 'Controllo…' : report ? 'Ricontrolla' : 'Controlla le dipendenze'}
         </button>
         {report && fixAvailable && report.total > 0 && (
-          <button type="button" className={btnSecondary} disabled={busy !== null} onClick={() => void fix()}>
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy !== null}
+            onClick={() => void fix(false)}
+          >
             <Wrench size={14} /> {busy === 'fix' ? 'Correggo…' : 'Correggi automaticamente'}
+          </button>
+        )}
+        {report && fixAvailable && report.vulns.some((v) => v.fix === 'major' || v.fix === 'unknown') && (
+          <button type="button" className={btnDanger} disabled={busy !== null} onClick={() => void fix(true)}>
+            <Wrench size={14} /> Correzione forzata
           </button>
         )}
         {report && (
@@ -164,7 +176,7 @@ export function AuditTab({ repo, onChanged }: { repo: GitRepo; onChanged: () => 
       </div>
       <p className="text-slate-500 text-xs">
         Usa l’audit del gestore di pacchetti della repo (rilevato dal lockfile) e ha bisogno della rete. Non
-        modifica nulla finché non premi «Correggi automaticamente».
+        modifica nulla finché non premi «Correggi automaticamente» o «Correzione forzata».
       </p>
       {error && (
         <p role="alert" className="text-red-300 text-sm">

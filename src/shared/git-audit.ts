@@ -80,8 +80,27 @@ export function auditArgs(pm: PackageManager, berry: boolean): string[] {
 /** Correzione automatica compatibile: npm e pnpm correggono da soli; con yarn si aggiornano i pacchetti entro i loro range. */
 export function fixArgs(pm: PackageManager, berry: boolean, packages: string[]): string[] | null {
   if (pm === 'npm') return ['audit', 'fix']
-  if (pm === 'pnpm') return ['audit', '--fix']
+  if (pm === 'pnpm') return ['audit', '--fix=update']
   if (pm === 'yarn' && !berry && packages.length > 0) return ['upgrade', ...packages]
+  return null
+}
+
+/**
+ * Correzione forzata: ammette salti di versione maggiore (possibili rotture).
+ * npm: `audit fix --force`. pnpm e Yarn 1 non hanno un «force»: si porta all'ultima versione ogni dipendenza diretta
+ * vulnerabile (`update --latest` / `upgrade --latest`); pnpm poi sistema le indirette con `audit --fix=override`.
+ * Con Yarn 1 le indirette restano da sistemare a mano. Yarn 2+: nessuna automazione.
+ */
+export function forceFixSteps(pm: PackageManager, berry: boolean, direct: string[]): string[][] | null {
+  if (pm === 'npm') return [['audit', 'fix', '--force']]
+  if (pm === 'pnpm')
+    return direct.length > 0
+      ? [
+          ['update', '--latest', ...direct],
+          ['audit', '--fix=override'],
+        ]
+      : [['audit', '--fix=override']]
+  if (pm === 'yarn' && !berry && direct.length > 0) return [['upgrade', '--latest', ...direct]]
   return null
 }
 

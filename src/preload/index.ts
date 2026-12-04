@@ -190,7 +190,7 @@ const api: DesktopApi = {
     },
     audit: {
       run: (id) => invoke(IPC.git.auditRun, id),
-      fix: (id, runId) => invoke(IPC.git.auditFix, id, runId),
+      fix: (id, runId, force) => invoke(IPC.git.auditFix, id, runId, force === true),
       migrate: (id, input) => invoke(IPC.git.auditMigrate, id, input),
     },
     claude: {
