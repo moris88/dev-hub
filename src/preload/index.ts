@@ -147,6 +147,10 @@ const api: DesktopApi = {
       show: (id, index) => invoke(IPC.git.stashShow, id, index),
       branch: (id, index, name) => invoke(IPC.git.stashBranch, id, index, name),
     },
+    review: {
+      preview: (id, scope, options) => invoke(IPC.git.reviewPreview, id, scope, options),
+      run: (id, scope, options) => invoke(IPC.git.reviewRun, id, scope, options),
+    },
     commitAi: {
       preview: (id, excludePaths) => invoke(IPC.git.commitAiPreview, id, excludePaths),
       suggest: (id, excludePaths) => invoke(IPC.git.commitAiSuggest, id, excludePaths),

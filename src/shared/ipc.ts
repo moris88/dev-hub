@@ -41,6 +41,7 @@ import type {
   SyncOutcome,
 } from './git-branch'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
+import type { ReviewOptions, ReviewPreview, ReviewResult, ReviewScope } from './git-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -134,6 +135,8 @@ export const IPC = {
     commit: 'git:commit',
     commitAiPreview: 'git:commit-ai-preview',
     commitAiSuggest: 'git:commit-ai-suggest',
+    reviewPreview: 'git:review-preview',
+    reviewRun: 'git:review-run',
     cherryPick: 'git:cherry-pick',
     revert: 'git:revert',
     fetch: 'git:fetch',
@@ -512,6 +515,12 @@ export interface DesktopApi {
       preview(id: string, excludePaths: string[]): Promise<CommitAiPreview>
       /** Messaggio di commit proposto per le modifiche in stage. */
       suggest(id: string, excludePaths: string[]): Promise<CommitSuggestion>
+    }
+    review: {
+      /** Cosa verrebbe inviato all'AI per la revisione (file, segreti, gruppi, token). */
+      preview(id: string, scope: ReviewScope, options: ReviewOptions): Promise<ReviewPreview>
+      /** Revisione del codice sull'ambito scelto. */
+      run(id: string, scope: ReviewScope, options: ReviewOptions): Promise<ReviewResult>
     }
     hooks: {
       save(id: string, hooks: GitHooks): Promise<GitRepo>
