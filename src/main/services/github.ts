@@ -1,4 +1,14 @@
 import {
+  type ActionsJob,
+  type ActionsRun,
+  type ActionsWorkflow,
+  type DispatchRequest,
+  mapJob,
+  mapRun,
+  mapWorkflow,
+  type RunControl,
+} from '@shared/git-actions'
+import {
   type GithubComment,
   type GithubIssue,
   type GithubMeta,
@@ -58,7 +68,7 @@ export function explainGithubError(status: number, body: unknown, headers: Heade
   }
   if (status === 403)
     return new Error(
-      `GitHub ha rifiutato l’operazione (${message || 'permessi insufficienti'}). Controlla che il token abbia i permessi su questa repo (Pull requests, Issues e Contents in lettura e scrittura).`,
+      `GitHub ha rifiutato l’operazione (${message || 'permessi insufficienti'}). Controlla che il token abbia i permessi su questa repo (Pull requests, Issues, Contents e, per le Actions, Actions in lettura e scrittura).`,
     )
   if (status === 404)
     return new Error(
@@ -370,4 +380,94 @@ export async function generateReleaseNotes(
   })
   const o = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
   return { name: text(o.name), body: text(o.body) }
+}
+
+// ───────── Actions ─────────
+
+const MAX_LOG_BYTES = 4 * 1024 * 1024
+
+const field = (data: unknown, key: string): unknown =>
+  data && typeof data === 'object' ? (data as Record<string, unknown>)[key] : undefined
+
+export async function listWorkflows(c: GhContext): Promise<ActionsWorkflow[]> {
+  const { data } = await call(c.token, 'GET', `${repoPath(c)}/actions/workflows?per_page=100`)
+  return list(field(data, 'workflows')).map(mapWorkflow)
+}
+
+export async function listRuns(
+  c: GhContext,
+  q: { workflowId: number; branch: string; page: number },
+): Promise<{ items: ActionsRun[]; hasMore: boolean }> {
+  const base = q.workflowId ? `actions/workflows/${q.workflowId}/runs` : 'actions/runs'
+  const params = new URLSearchParams({ per_page: '30', page: String(q.page) })
+  if (q.branch) params.set('branch', q.branch)
+  const { data } = await call(c.token, 'GET', `${repoPath(c)}/${base}?${params}`)
+  const items = list(field(data, 'workflow_runs')).map(mapRun)
+  return { items, hasMore: q.page * 30 < Number(field(data, 'total_count') ?? 0) }
+}
+
+export async function listJobs(c: GhContext, runId: number): Promise<ActionsJob[]> {
+  const { data } = await call(c.token, 'GET', `${repoPath(c)}/actions/runs/${runId}/jobs?per_page=100`)
+  return list(field(data, 'jobs')).map(mapJob)
+}
+
+/** Le ultime `MAX_LOG_BYTES` della risposta: gli errori stanno in fondo. */
+async function tail(res: Response): Promise<{ text: string; cut: boolean }> {
+  const chunks: Uint8Array[] = []
+  let size = 0
+  let cut = false
+  for await (const chunk of (res.body ?? []) as AsyncIterable<Uint8Array>) {
+    chunks.push(chunk)
+    size += chunk.length
+    while (chunks.length > 1 && size - (chunks[0] as Uint8Array).length >= MAX_LOG_BYTES) {
+      size -= (chunks.shift() as Uint8Array).length
+      cut = true
+    }
+  }
+  const all = Buffer.concat(chunks)
+  return { text: all.subarray(-MAX_LOG_BYTES).toString('utf-8'), cut: cut || all.length > MAX_LOG_BYTES }
+}
+
+/**
+ * Il log di un job: l'API risponde con un indirizzo temporaneo, che si scarica a parte e senza token.
+ */
+export async function jobLog(c: GhContext, jobId: number): Promise<{ text: string; cut: boolean }> {
+  const timeout = 60_000
+  let res: Response
+  try {
+    res = await fetch(`${API}${repoPath(c)}/actions/jobs/${jobId}/logs`, {
+      headers: {
+        Authorization: `Bearer ${c.token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'DevHub',
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeout),
+    })
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+    if (location) {
+      if (new URL(location).protocol !== 'https:') throw new Error('Indirizzo del log non valido.')
+      res = await fetch(location, { signal: AbortSignal.timeout(timeout) })
+    }
+    if (res.ok) return await tail(res)
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Indirizzo del log non valido.') throw error
+    throw explainNetworkError(error, timeout / 1000)
+  }
+  if (res.status === 404 || res.status === 410)
+    throw new Error('Il log non è disponibile: il job non è ancora finito, oppure il log è scaduto.')
+  throw explainGithubError(res.status, null, res.headers)
+}
+
+export async function controlRun(c: GhContext, runId: number, action: RunControl): Promise<void> {
+  const verb = action === 'cancel' ? 'cancel' : action === 'rerun' ? 'rerun' : 'rerun-failed-jobs'
+  await call(c.token, 'POST', `${repoPath(c)}/actions/runs/${runId}/${verb}`)
+}
+
+export async function dispatchWorkflow(c: GhContext, r: DispatchRequest): Promise<void> {
+  await call(c.token, 'POST', `${repoPath(c)}/actions/workflows/${r.workflowId}/dispatches`, {
+    ref: r.ref,
+    inputs: r.inputs,
+  })
 }

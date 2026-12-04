@@ -1,6 +1,16 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { GitRepo } from '@shared/git'
+import {
+  type ActionsJob,
+  type ActionsWorkflow,
+  type JobLog,
+  parseDispatch,
+  parseLog,
+  parseRunControl,
+  parseRunId,
+  parseRunsQuery,
+} from '@shared/git-actions'
 import { prepareDiff, toSummary } from '@shared/git-diff'
 import {
   buildIssuePrompt,
@@ -146,7 +156,7 @@ export async function githubState(
   return { remote: await remoteOf(cwd), token: await storedTokenStatus() }
 }
 
-async function context(id: string): Promise<{ repo: GitRepo; cwd: string; gh: api.GhContext }> {
+export async function githubContext(id: string): Promise<{ repo: GitRepo; cwd: string; gh: api.GhContext }> {
   const repo = await findRepo(id)
   const cwd = await repoPath(id)
   const remote = await remoteOf(cwd)
@@ -162,11 +172,11 @@ async function context(id: string): Promise<{ repo: GitRepo; cwd: string; gh: ap
 // ───────── Pull request ─────────
 
 export async function githubRepoInfo(id: string): Promise<GithubRepoInfo> {
-  return api.getRepoInfo((await context(id)).gh)
+  return api.getRepoInfo((await githubContext(id)).gh)
 }
 
 export async function githubMeta(id: string): Promise<GithubMeta> {
-  return api.getMeta((await context(id)).gh)
+  return api.getMeta((await githubContext(id)).gh)
 }
 
 export async function githubPulls(
@@ -176,7 +186,7 @@ export async function githubPulls(
 ): Promise<GithubPage<GithubPull>> {
   const st = state === 'closed' || state === 'all' ? state : 'open'
   const p = typeof page === 'number' && Number.isInteger(page) && page >= 1 && page <= 100 ? page : 1
-  return api.listPulls((await context(id)).gh, st, p)
+  return api.listPulls((await githubContext(id)).gh, st, p)
 }
 
 async function readTemplate(cwd: string): Promise<string | null> {
@@ -260,7 +270,11 @@ function prepare(src: PrSource, excludePaths: unknown) {
   const excludes = Array.isArray(excludePaths)
     ? excludePaths.filter((p): p is string => typeof p === 'string').slice(0, 5000)
     : []
-  const prepared = prepareDiff(src.patch, { aiExclude: src.repo.aiExclude, excludePaths: excludes })
+  const prepared = prepareDiff(src.patch, {
+    aiExclude: src.repo.aiExclude,
+    secretAllow: src.repo.secretAllow,
+    excludePaths: excludes,
+  })
   if (prepared.included.length === 0)
     throw new Error(
       'Tutti i file sono esclusi dall’invio all’AI (lockfile, file generati, segreti o esclusioni).',
@@ -316,7 +330,7 @@ export async function githubPrDraft(id: string, base: unknown, excludePaths: unk
 /** Crea la PR dal ramo corrente, che deve essere già pubblicato. */
 export async function githubPrCreate(id: string, raw: unknown): Promise<PullCreateResult> {
   const input = parsePullInput(raw)
-  const { gh } = await context(id)
+  const { gh } = await githubContext(id)
   const st = await status(id)
   if (!st.branch) throw new Error('Sei su un HEAD staccato: passa a un ramo per aprire una pull request.')
   if (st.branch === input.base) throw new Error(`Sei già sul ramo di base «${input.base}».`)
@@ -329,14 +343,14 @@ export async function githubPrCreate(id: string, raw: unknown): Promise<PullCrea
 // ───────── Review di una pull request ─────────
 
 export async function githubPullReview(id: string, number: unknown): Promise<PrReviewDetail> {
-  return api.getPullReview((await context(id)).gh, parseNumber(number))
+  return api.getPullReview((await githubContext(id)).gh, parseNumber(number))
 }
 
 /** Invia la review. Il commit su cui si commenta è quello attuale della PR (così le righe combaciano col diff mostrato). */
 export async function githubPullReviewSubmit(id: string, raw: unknown, headSha: unknown): Promise<void> {
   const input = parseReviewInput(raw)
   const sha = typeof headSha === 'string' && /^[0-9a-f]{7,40}$/.test(headSha) ? headSha : ''
-  await api.submitPullReview((await context(id)).gh, input, sha)
+  await api.submitPullReview((await githubContext(id)).gh, input, sha)
 }
 
 export async function githubPullReply(
@@ -348,7 +362,7 @@ export async function githubPullReply(
   const text = typeof body === 'string' ? body.trim() : ''
   if (!text) throw new Error('Scrivi la risposta.')
   return api.replyToReviewComment(
-    (await context(id)).gh,
+    (await githubContext(id)).gh,
     parseNumber(number),
     parseNumber(commentId),
     text.slice(0, MAX_COMMENT),
@@ -358,37 +372,37 @@ export async function githubPullReply(
 // ───────── Issue ─────────
 
 export async function githubIssues(id: string, filter: unknown): Promise<GithubPage<GithubIssue>> {
-  return api.listIssues((await context(id)).gh, parseIssueFilter(filter))
+  return api.listIssues((await githubContext(id)).gh, parseIssueFilter(filter))
 }
 
 export async function githubIssue(
   id: string,
   number: unknown,
 ): Promise<{ issue: GithubIssue; comments: GithubComment[] }> {
-  return api.getIssue((await context(id)).gh, parseNumber(number))
+  return api.getIssue((await githubContext(id)).gh, parseNumber(number))
 }
 
 export async function githubIssueCreate(id: string, raw: unknown): Promise<GithubIssue> {
-  return api.createIssue((await context(id)).gh, parseIssueInput(raw))
+  return api.createIssue((await githubContext(id)).gh, parseIssueInput(raw))
 }
 
 export async function githubIssueState(id: string, number: unknown, state: unknown): Promise<GithubIssue> {
   if (state !== 'open' && state !== 'completed' && state !== 'not_planned')
     throw new Error('Stato non valido.')
-  return api.setIssueState((await context(id)).gh, parseNumber(number), state)
+  return api.setIssueState((await githubContext(id)).gh, parseNumber(number), state)
 }
 
 export async function githubIssueComment(id: string, number: unknown, body: unknown): Promise<GithubComment> {
   const text = typeof body === 'string' ? body.trim() : ''
   if (!text) throw new Error('Scrivi il commento.')
-  return api.addComment((await context(id)).gh, parseNumber(number), text.slice(0, 60_000))
+  return api.addComment((await githubContext(id)).gh, parseNumber(number), text.slice(0, 60_000))
 }
 
 /** Bozza di issue da un testo libero: all'AI va solo il testo scritto dall'utente e i nomi delle etichette. */
 export async function githubIssueDraft(id: string, text: unknown): Promise<IssueDraft> {
   const input = typeof text === 'string' ? text.trim() : ''
   if (!input) throw new Error('Descrivi il problema o l’idea con qualche riga.')
-  const { repo, gh } = await context(id)
+  const { repo, gh } = await githubContext(id)
   if (repo.aiBlocked)
     throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
   const labels = (await api.getMeta(gh)).labels.map((l) => l.name)
@@ -408,30 +422,30 @@ export async function githubIssueDraft(id: string, text: unknown): Promise<Issue
 
 export async function githubReleases(id: string, page: unknown): Promise<GithubPage<GithubRelease>> {
   const p = typeof page === 'number' && Number.isInteger(page) && page >= 1 && page <= 100 ? page : 1
-  return api.listReleases((await context(id)).gh, p)
+  return api.listReleases((await githubContext(id)).gh, p)
 }
 
 export async function githubReleaseCreate(id: string, raw: unknown): Promise<GithubRelease> {
-  return api.createRelease((await context(id)).gh, parseReleaseInput(raw))
+  return api.createRelease((await githubContext(id)).gh, parseReleaseInput(raw))
 }
 
 export async function githubReleaseUpdate(id: string, raw: unknown): Promise<GithubRelease> {
-  return api.updateRelease((await context(id)).gh, parseReleaseUpdate(raw))
+  return api.updateRelease((await githubContext(id)).gh, parseReleaseUpdate(raw))
 }
 
 export async function githubReleaseDelete(id: string, releaseId: unknown): Promise<void> {
-  return api.deleteRelease((await context(id)).gh, parseNumber(releaseId))
+  return api.deleteRelease((await githubContext(id)).gh, parseNumber(releaseId))
 }
 
 export async function githubReleaseNotes(id: string, raw: unknown): Promise<{ name: string; body: string }> {
-  return api.generateReleaseNotes((await context(id)).gh, parseNotesRequest(raw))
+  return api.generateReleaseNotes((await githubContext(id)).gh, parseNotesRequest(raw))
 }
 
 /** Riscrive le note per chi usa il prodotto: all'AI va solo il testo delle note, mai codice o diff. */
 export async function githubReleaseRewrite(id: string, name: unknown, body: unknown): Promise<string> {
   const text = typeof body === 'string' ? body.trim() : ''
   if (!text) throw new Error('Scrivi o genera prima le note da riscrivere.')
-  const { repo } = await context(id)
+  const { repo } = await githubContext(id)
   if (repo.aiBlocked)
     throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
   const settings = await getStorage().readSettings()
@@ -448,4 +462,34 @@ export async function githubReleaseRewrite(id: string, name: unknown, body: unkn
   const out = parseReleaseRewrite(input)
   if (!out) throw new Error('L’AI non ha restituito le note: riprova.')
   return out
+}
+
+// ───────── Actions ─────────
+
+export async function githubWorkflows(id: string): Promise<ActionsWorkflow[]> {
+  return api.listWorkflows((await githubContext(id)).gh)
+}
+
+export async function githubRuns(id: string, query: unknown) {
+  const parsed = parseRunsQuery(query)
+  return api.listRuns((await githubContext(id)).gh, parsed)
+}
+
+export async function githubJobs(id: string, runId: unknown): Promise<ActionsJob[]> {
+  return api.listJobs((await githubContext(id)).gh, parseRunId(runId))
+}
+
+export async function githubJobLog(id: string, jobId: unknown): Promise<JobLog> {
+  const raw = await api.jobLog((await githubContext(id)).gh, parseRunId(jobId))
+  return parseLog(raw.text, raw.cut)
+}
+
+export async function githubRunControl(id: string, runId: unknown, action: unknown): Promise<void> {
+  const verb = parseRunControl(action)
+  await api.controlRun((await githubContext(id)).gh, parseRunId(runId), verb)
+}
+
+export async function githubDispatch(id: string, raw: unknown): Promise<void> {
+  const request = parseDispatch(raw)
+  await api.dispatchWorkflow((await githubContext(id)).gh, request)
 }

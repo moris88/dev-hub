@@ -184,3 +184,34 @@ export function highlightJs(code: string): Tok[] {
   }
   return merged
 }
+
+const YAML_PART =
+  /(?<comment>(?<=^|\s)#.*)|(?<expr>\$\{\{.*?\}\})|(?<string>"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')|(?<key>(?<=^\s*(?:-\s+)?)[\w.-]+(?=\s*:(?:\s|$)))|(?<constant>(?<=[:\-[,]\s*)(?:true|false|null)(?=\s*(?:$|[,\]#])))|(?<number>(?<=[:\-[,]\s*)-?\d+(?:\.\d+)?(?=\s*(?:$|[,\]#])))/g
+
+const YAML_CLASS: Record<string, string> = {
+  comment: 'comment',
+  expr: 'variable',
+  string: 'string',
+  key: 'keyword',
+  constant: 'constant',
+  number: 'number',
+}
+
+/** Colorazione essenziale di YAML, riga per riga: chiavi, stringhe, commenti ed espressioni `${{ }}`. */
+export function highlightYaml(code: string): Tok[] {
+  if (!code || code.length > HIGHLIGHT_MAX_CHARS) return [{ text: code, type: null }]
+  const out: Tok[] = []
+  code.split('\n').forEach((line, i) => {
+    if (i) out.push({ text: '\n', type: null })
+    let last = 0
+    for (const m of line.matchAll(YAML_PART)) {
+      const found = Object.entries(m.groups ?? {}).find(([, v]) => v !== undefined)
+      if (!found) continue
+      if (m.index > last) out.push({ text: line.slice(last, m.index), type: null })
+      out.push({ text: m[0], type: YAML_CLASS[found[0]] ?? null })
+      last = m.index + m[0].length
+    }
+    if (last < line.length) out.push({ text: line.slice(last), type: null })
+  })
+  return out
+}

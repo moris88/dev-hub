@@ -36,7 +36,7 @@ beforeAll(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     calls.push({
       url,
-      method: String(init.method),
+      method: String(init.method ?? 'GET'),
       body: init.body ? JSON.parse(String(init.body)) : undefined,
       auth: new Headers(init.headers).get('authorization'),
     })
@@ -293,5 +293,36 @@ describe('review di una pull request', () => {
       url: 'https://api.github.com/repos/o/r/pulls/9/comments/5/replies',
       method: 'POST',
     })
+  })
+})
+
+describe('client GitHub: Actions', () => {
+  it('elenca le esecuzioni con i filtri e avvia, rilancia, annulla', async () => {
+    queue.push({ body: { total_count: 31, workflow_runs: [{ id: 5, name: 'CI', status: 'queued' }] } })
+    const runs = await gh.listRuns(ctx, { workflowId: 7, branch: 'fix/x', page: 1 })
+    expect(runs).toMatchObject({ hasMore: true, items: [{ id: 5, status: 'queued' }] })
+    expect(calls[0]?.url).toBe(
+      'https://api.github.com/repos/o/r/actions/workflows/7/runs?per_page=30&page=1&branch=fix%2Fx',
+    )
+    queue.push({ status: 201 }, { status: 202 }, { status: 204 })
+    await gh.controlRun(ctx, 5, 'rerun-failed')
+    await gh.controlRun(ctx, 5, 'cancel')
+    await gh.dispatchWorkflow(ctx, { workflowId: 7, ref: 'main', inputs: { a: 'b' } })
+    expect(calls.slice(1).map((c) => c.url.split('/actions/')[1])).toEqual([
+      'runs/5/rerun-failed-jobs',
+      'runs/5/cancel',
+      'workflows/7/dispatches',
+    ])
+    expect(calls[3]?.body).toEqual({ ref: 'main', inputs: { a: 'b' } })
+  })
+
+  it('scarica il log dall’indirizzo temporaneo senza mandare il token', async () => {
+    queue.push({ status: 302, headers: { location: 'https://logs.example.com/x' } }, { body: 'riga' })
+    expect(await gh.jobLog(ctx, 9)).toEqual({ text: '"riga"', cut: false })
+    expect(calls[1]).toMatchObject({ url: 'https://logs.example.com/x', auth: null })
+    queue.push({ status: 404 })
+    await expect(gh.jobLog(ctx, 9)).rejects.toThrow(/non è disponibile/)
+    queue.push({ status: 302, headers: { location: 'http://logs.example.com/x' } })
+    await expect(gh.jobLog(ctx, 9)).rejects.toThrow(/non valido/)
   })
 })
