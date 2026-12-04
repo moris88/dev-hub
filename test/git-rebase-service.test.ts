@@ -68,6 +68,8 @@ describe.skipIf(!hasGit)('rebase guidato: elenco, esecuzione e conflitti su repo
     sh(root, 'init', '-q', '-b', 'main')
     sh(root, 'config', 'user.email', 't@t.it')
     sh(root, 'config', 'user.name', 'Test')
+    // Ignora core.autocrlf globale (attivo su Windows): riscriverebbe i fine riga.
+    sh(root, 'config', 'core.autocrlf', 'false')
     await fs.writeFile(path.join(root, 'base.txt'), 'base\n')
     sh(root, 'add', '.')
     sh(root, 'commit', '-q', '-m', 'chore: base')
