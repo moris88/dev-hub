@@ -26,9 +26,18 @@ vi.mock('electron', () => ({
 vi.mock('../src/main/services/app-config', () => ({
   hasStorage: () => hasData,
   getStorage: () => ({
-    saveNote: async (n: { id: string }) => (saved.notes.push(n), n),
-    saveTimer: async (t: unknown) => (saved.timers.push(t), t),
-    saveDocument: async (d: { id: string }) => (saved.docs.push(d), d),
+    saveNote: async (n: { id: string }) => {
+      saved.notes.push(n)
+      return n
+    },
+    saveTimer: async (t: unknown) => {
+      saved.timers.push(t)
+      return t
+    },
+    saveDocument: async (d: { id: string }) => {
+      saved.docs.push(d)
+      return d
+    },
   }),
 }))
 vi.mock('../src/main/services/quick-capture', () => ({ openQuickWindow: () => sent.push(['quick', null]) }))

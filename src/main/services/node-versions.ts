@@ -35,6 +35,7 @@ const run = (file: string, args: string[], timeout: number): Promise<Run> =>
   })
 
 /** nvm per macOS/Linux è una funzione di shell, non un programma: si carica `nvm.sh` e si lancia lì. */
+// biome-ignore lint/suspicious/noTemplateCurlyInString: sintassi di shell, non un template JS
 const NVM_SH = '. "${NVM_DIR:-$HOME/.nvm}/nvm.sh" >/dev/null 2>&1 && nvm'
 
 function call(id: NodeManagerId, args: string[], timeout: number): Promise<Run> {
