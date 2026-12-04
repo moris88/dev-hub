@@ -74,6 +74,7 @@ import {
 } from '../services/chat'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { runDocAi } from '../services/doc-ai'
+import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
 import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
@@ -657,6 +658,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       openMain({ view: 'email', id: saved.id })
     }
   })
+  ipcMain.handle(IPC.docker.state, () => dockerState())
+  ipcMain.handle(IPC.docker.run, (_e, kind: unknown, action: unknown, ref: unknown) =>
+    dockerRun(kind, action, ref),
+  )
+  ipcMain.handle(IPC.docker.logs, (_e, ref: unknown) => dockerLogs(ref))
+  ipcMain.handle(IPC.docker.composeFile, (_e, id: string) => dockerComposeFile(gid(id)))
+  ipcMain.handle(IPC.docker.compose, (_e, id: string, action: unknown) => dockerCompose(gid(id), action))
   ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
   ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))
   ipcMain.handle(IPC.nodeVersions.run, (_e, manager: unknown, action: NodeVersionAction, version: unknown) =>

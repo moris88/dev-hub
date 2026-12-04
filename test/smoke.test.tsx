@@ -1312,6 +1312,77 @@ describe('impostazioni per categorie e tema', () => {
     expect(calls).toContain('fnm:uninstall:18.19.1')
   })
 
+  it('Strumenti → Docker: disabilitato se manca, poi container con azioni e conferma di eliminazione', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const calls: string[] = []
+    let up = false
+    d.docker = {
+      state: async () =>
+        up
+          ? {
+              available: true,
+              reason: '',
+              version: '27.0.1',
+              containers: [
+                {
+                  id: 'abc123',
+                  name: 'web',
+                  image: 'nginx',
+                  state: 'running',
+                  status: 'Up',
+                  ports: '80/tcp',
+                },
+              ],
+              volumes: [{ name: 'dati', driver: 'local' }],
+              networks: [],
+            }
+          : {
+              available: false,
+              reason: 'Il comando «docker» non è installato o non è nel PATH.',
+              version: '',
+              containers: [],
+              volumes: [],
+              networks: [],
+            },
+      run: async (k: string, a: string, r: string) => void calls.push(`${k}:${a}:${r}`),
+      logs: async () => '',
+      composeFile: async () => null,
+      compose: async () => '',
+    }
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Docker/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(screen.getByText(/Docker non è disponibile/)).toBeTruthy()
+    up = true
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ferma web' }))
+    })
+    expect(calls).toContain('container:stop:abc123')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina web' }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(calls).toContain('container:remove:abc123')
+  })
+
   it('Bacheca: task di oggi e post-it con scadenza; il post-it si trascina e la posizione resta', async () => {
     const now = new Date()
     const p2 = (n: number) => String(n).padStart(2, '0')

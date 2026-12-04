@@ -353,6 +353,13 @@ const api: DesktopApi = {
     close: () => invoke(IPC.quick.close),
     open: () => invoke(IPC.quick.open),
   },
+  docker: {
+    state: () => invoke(IPC.docker.state),
+    run: (kind, action, ref) => invoke(IPC.docker.run, kind, action, ref),
+    logs: (ref) => invoke(IPC.docker.logs, ref),
+    composeFile: (repoId) => invoke(IPC.docker.composeFile, repoId),
+    compose: (repoId, action) => invoke(IPC.docker.compose, repoId, action),
+  },
   nodeVersions: {
     state: () => invoke(IPC.nodeVersions.state),
     available: (manager) => invoke(IPC.nodeVersions.available, manager),

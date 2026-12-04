@@ -12,6 +12,7 @@ import type {
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
+import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
 import type {
   CloneRequest,
@@ -60,7 +61,6 @@ import type {
   PlanStep,
 } from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
-
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
@@ -72,7 +72,6 @@ import type {
   RebaseStartInput,
   RebaseState,
 } from './git-rebase'
-
 import type {
   AiVersion,
   ChangelogPreview,
@@ -359,6 +358,13 @@ export const IPC = {
     create: 'quick:create',
     ask: 'quick:ask',
     run: 'quick:run',
+  },
+  docker: {
+    state: 'docker:state',
+    run: 'docker:run',
+    logs: 'docker:logs',
+    composeFile: 'docker:compose-file',
+    compose: 'docker:compose',
   },
   nodeVersions: {
     state: 'node-versions:state',
@@ -947,6 +953,15 @@ export interface DesktopApi {
     run(id: string): Promise<void>
     close(): Promise<void>
     open(): Promise<void>
+  }
+  docker: {
+    /** Stato di Docker (solo CLI): disponibile o no, container, volumi e reti. */
+    state(): Promise<DockerState>
+    run(kind: DockerKind, action: DockerAction, ref: string): Promise<void>
+    logs(ref: string): Promise<string>
+    /** Nome del file compose della repo, null se manca. */
+    composeFile(repoId: string): Promise<string | null>
+    compose(repoId: string, action: ComposeAction): Promise<string>
   }
   nodeVersions: {
     /** Gestori di versioni di Node trovati (nvm, fnm) con le versioni installate. */

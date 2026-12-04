@@ -35,6 +35,7 @@ import {
   Braces,
   CalendarClock,
   Clock,
+  Container,
   Copy,
   Diff,
   Fingerprint,
@@ -52,6 +53,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { JsonTree } from '../../components/JsonTree'
 import { btnSecondary, chip, field, navItem, PageHeader, useToast } from '../../components/ui'
+import { DockerTool } from './DockerTool'
 import { NodeTool } from './NodeTool'
 
 const mono = `${field} font-mono`
@@ -1104,6 +1106,13 @@ const TOOLS: { id: string; label: string; icon: typeof Braces; text: string; ren
     icon: Hexagon,
     text: 'Versioni di Node installate con nvm o fnm: installa, rimuovi e cambia versione.',
     render: () => <NodeTool />,
+  },
+  {
+    id: 'docker',
+    label: 'Docker',
+    icon: Container,
+    text: 'Container, volumi, reti e compose con il solo comando docker.',
+    render: () => <DockerTool />,
   },
 ]
 
