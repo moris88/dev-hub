@@ -160,10 +160,7 @@ export async function switchBranch(cwd: string, input: SwitchInput): Promise<Swi
     const r = await runGitOk(
       cwd,
       ['stash', 'push', '-u', '-m', `Dev Hub: cambio ramo da ${from} a ${name}`],
-      {
-        exclusive: true,
-        timeoutMs: 120_000,
-      },
+      { exclusive: true, timeoutMs: 120_000, literalPathspecs: false },
     )
     stashed = !/No local changes to save/i.test(out(r))
   }
@@ -324,8 +321,9 @@ export async function stashList(cwd: string): Promise<StashEntry[]> {
 export async function stashPush(cwd: string, input: StashPushInput): Promise<string> {
   const message = input.message.trim().slice(0, 200) || 'Accantonato da Dev Hub'
   const args = ['stash', 'push', ...(input.includeUntracked ? ['-u'] : []), '-m', message]
-  if (input.paths.length) args.push('--', ...input.paths)
-  const r = await runGitOk(cwd, args, { exclusive: true, timeoutMs: 120_000 })
+  // Senza GIT_LITERAL_PATHSPECS (vedi `literalPathspecs`): i percorsi restano letterali con `:(literal)`.
+  if (input.paths.length) args.push('--', ...input.paths.map((p) => `:(literal)${p}`))
+  const r = await runGitOk(cwd, args, { exclusive: true, timeoutMs: 120_000, literalPathspecs: false })
   if (/No local changes to save/i.test(out(r))) throw new Error('Nessuna modifica da accantonare.')
   return message
 }
