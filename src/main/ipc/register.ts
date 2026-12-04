@@ -369,6 +369,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.releaseNotes, (_e, id: string, input: unknown) =>
     release.releaseNotes(gid(id), input),
   )
+  ipcMain.handle(IPC.git.releaseAiVersion, (_e, id: string) => release.releaseAiVersion(gid(id)))
   ipcMain.handle(IPC.git.releaseChangelog, (_e, id: string, v: unknown) =>
     release.releaseChangelogInfo(gid(id), v),
   )

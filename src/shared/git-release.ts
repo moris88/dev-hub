@@ -287,6 +287,61 @@ export function suggestVersion(
   return { version: bumpVersion(prefix, from, bump), bump, reason, conventional }
 }
 
+// ───────── Versione suggerita dall'AI ─────────
+
+export const VERSION_SYSTEM =
+  'Scegli il numero della prossima versione di un software con il versionamento semantico, leggendo solo i messaggi dei commit ' +
+  'dall’ultimo tag. Modifiche incompatibili = major (in 0.x salgono solo il minor), nuove funzioni = minor, solo correzioni e ' +
+  'manutenzione = patch. Non inventare nulla che non compaia nei messaggi. Usa lo strumento fornito.'
+
+export function buildVersionPrompt(i: {
+  language: 'it' | 'en'
+  last: string | null
+  prefix: string
+  commits: { subject: string; body: string }[]
+}): string {
+  const lang = i.language === 'it' ? 'italiano' : 'inglese'
+  const lines = [
+    i.last
+      ? `Ultimo tag di versione: ${i.last}. Proponi la versione successiva, con lo stesso prefisso («${i.prefix}»).`
+      : `Non esiste ancora un tag di versione: proponi la prima, con prefisso «${i.prefix}».`,
+    `«reason»: una frase in ${lang} che spiega l'incremento scelto. «message»: messaggio del tag annotato, una riga in ${lang}, ` +
+      'senza righe «Co-Authored-By».',
+    '',
+    `Commit (${i.commits.length}):`,
+  ]
+  for (const c of i.commits) {
+    lines.push(`- ${c.subject}`)
+    if (c.body.trim()) lines.push(`  ${c.body.trim().replace(/\s+/g, ' ').slice(0, 240)}`)
+  }
+  return lines.join('\n')
+}
+
+export interface AiVersion {
+  version: string
+  reason: string
+  /** Messaggio proposto per il tag annotato. */
+  message: string
+}
+
+/**
+ * Controlla la proposta dell'AI: nome valido, stesso prefisso dei tag esistenti e versione davvero successiva
+ * all'ultima; altrimenti `null` (si ricade sul suggerimento dai commit).
+ */
+export function parseAiVersion(raw: unknown, last: string | null, prefix: string): AiVersion | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const proposed = typeof r.version === 'string' ? r.version.trim() : ''
+  const parsed = parseVersion(proposed)
+  if (!parsed || validateTagName(proposed)) return null
+  const version = formatVersion(prefix, parsed.version)
+  const base = last ? parseVersion(last)?.version : null
+  if (base && compareVersions(parsed.version, base) <= 0) return null
+  const reason = typeof r.reason === 'string' ? stripSignatures(r.reason.trim()).slice(0, 400) : ''
+  const message =
+    typeof r.message === 'string' ? stripSignatures(r.message.trim()).split('\n')[0]?.slice(0, 200) : ''
+  return { version, reason, message: message || version }
+}
+
 // ───────── Note di rilascio con l'AI ─────────
 
 export const MAX_RELEASE_COMMITS = 200

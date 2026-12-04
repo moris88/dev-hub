@@ -4,13 +4,16 @@ import type { GitRepo } from '@shared/git'
 import { stripSignatures } from '@shared/git-commit-prompt'
 import { prepareDiff } from '@shared/git-diff'
 import {
+  type AiVersion,
   buildNotesPrompt,
+  buildVersionPrompt,
   type ChangelogPreview,
   detectPrefix,
   hasChangelogVersion,
   insertChangelog,
   latestVersionTag,
   MAX_RELEASE_COMMITS,
+  parseAiVersion,
   parseConventional,
   parseReleaseNotes,
   parseStepInput,
@@ -29,6 +32,7 @@ import {
   type TagCreateResult,
   type TagInfo,
   tagMessage,
+  VERSION_SYSTEM,
   validateTagName,
 } from '@shared/git-release'
 import { callTool } from './ai'
@@ -415,6 +419,47 @@ export async function releaseNotes(id: string, raw: unknown): Promise<ReleaseNot
   )
   const notes = parseReleaseNotes(out, ctx.commits)
   return { ...notes, message: tagMessage(version, notes) }
+}
+
+const VERSION_TOOL = {
+  name: 'submit_version',
+  description: 'Consegna la versione proposta.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      version: str('Versione completa, es. v1.4.0'),
+      reason: str('Perché questo incremento, una frase'),
+      message: str('Messaggio del tag annotato, una riga'),
+    },
+    required: ['version', 'reason', 'message'],
+  },
+}
+
+/**
+ * Versione e messaggio del tag proposti dall'AI leggendo solo i messaggi dei commit dall'ultimo tag (niente diff,
+ * niente file). Rifiuta se la repo è «Non inviare all'AI»; la risposta è controllata e, se non è una versione
+ * valida e successiva all'ultima, si dice di usare il suggerimento dai commit.
+ */
+export async function releaseAiVersion(id: string): Promise<AiVersion> {
+  const repo = await findRepo(id)
+  if (repo.aiBlocked) throw new Error('Questa repo è segnata «Non inviare all’AI».')
+  const ctx = await releaseContext(id)
+  if (!ctx.commits.length) throw new Error('Non ci sono commit dopo l’ultimo tag.')
+  const settings = await getStorage().readSettings()
+  const { input } = await callTool(
+    VERSION_SYSTEM,
+    buildVersionPrompt({
+      language: settings.git.commitLanguage,
+      last: ctx.lastTag,
+      prefix: ctx.prefix,
+      commits: ctx.commits.slice(-80).map((c) => ({ subject: c.subject, body: c.body })),
+    }),
+    VERSION_TOOL,
+    600,
+  )
+  const v = parseAiVersion(input, ctx.lastTag, ctx.prefix)
+  if (!v) throw new Error('L’AI non ha proposto una versione valida: usa il suggerimento dai commit.')
+  return v
 }
 
 // ───────── Esecuzione a passi ─────────

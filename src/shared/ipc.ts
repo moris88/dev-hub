@@ -70,6 +70,7 @@ import type {
   RebaseState,
 } from './git-rebase'
 import type {
+  AiVersion,
   ChangelogPreview,
   ReleaseAiPreview,
   ReleaseContext,
@@ -220,6 +221,7 @@ export const IPC = {
     releaseAiPreview: 'git:release-ai-preview',
     releaseNotes: 'git:release-notes',
     releaseChangelog: 'git:release-changelog',
+    releaseAiVersion: 'git:release-ai-version',
     releaseStep: 'git:release-step',
     rebaseList: 'git:rebase-list',
     rebaseAiPreview: 'git:rebase-ai-preview',
@@ -745,6 +747,8 @@ export interface DesktopApi {
         id: string,
         input: { version: string; excludePaths: string[] },
       ): Promise<ReleaseNotes & { message: string }>
+      /** Versione e messaggio del tag proposti dall'AI dai messaggi dei commit (nessun diff). */
+      aiVersion(id: string): Promise<AiVersion>
       changelogInfo(id: string, version: string): Promise<ChangelogPreview>
       /** Un passo del rilascio: changelog, tag o push. */
       step(id: string, input: ReleaseStepInput): Promise<ReleaseStepResult>

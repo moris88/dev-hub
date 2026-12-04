@@ -2721,6 +2721,34 @@ describe('sezione Git', () => {
         branch: async (_id: string, n: number, name: string) => void calls.push(`stash-branch:${n}:${name}`),
       },
       github: {
+        releases: {
+          list: async () => ({
+            items: [
+              {
+                id: 7,
+                tag: 'v1.0.0',
+                name: 'Prima release',
+                body: 'Note',
+                draft: false,
+                prerelease: false,
+                target: 'main',
+                author: 'm',
+                url: 'https://github.com/o/r/releases/tag/v1.0.0',
+                createdAt: '2026-11-01T10:00:00Z',
+                publishedAt: '2026-11-01T10:00:00Z',
+              },
+            ],
+            hasMore: false,
+          }),
+          create: async (_id: string, i: { tag: string; name: string }) => {
+            calls.push(`gh-release-create:${i.tag}:${i.name}`)
+            return {}
+          },
+          update: async () => ({}),
+          remove: async () => undefined,
+          generateNotes: async () => ({ name: 'x', body: 'y' }),
+          rewrite: async (_id: string, _n: string, b: string) => b,
+        },
         state: async () => ({
           remote: options.ghRemote === false ? null : { owner: 'o', repo: 'r' },
           token: { available: true, configured: options.ghToken !== false, login: 'maurizio' },
@@ -2996,6 +3024,10 @@ describe('sezione Git', () => {
             warnings: [],
             message: `${i.version} — Nuovo form`,
           }
+        },
+        aiVersion: async () => {
+          calls.push('release-ai-version')
+          return { version: 'v1.2.0', reason: 'Nuova funzione senza rotture.', message: 'v1.2.0 — form' }
         },
         changelogInfo: async () => ({ exists: true, duplicate: false, entry: '' }),
         step: async (
@@ -3532,33 +3564,38 @@ describe('sezione Git', () => {
     expect(String(saved[0]?.content)).toContain('Campo senza etichetta')
   })
 
-  it('release: elenco tag, controllo del remoto, creazione ed eliminazione con conferma', async () => {
+  it('release: una sola lista tag e release, stato verificato, tag creato con la versione suggerita dall’AI', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Release' }))
-    await click(screen.getByRole('button', { name: 'Tag' }))
-    await tick()
-    const list = screen.getByRole('list', { name: 'Tag' })
-    expect(within(list).getByText('v1.0.0')).toBeTruthy()
-    expect(within(list).getByText('leggero')).toBeTruthy()
-    await click(screen.getByRole('button', { name: 'Controlla cosa è pubblicato' }))
     await tick()
     expect(calls).toContain('tags:true')
-    expect(within(list).getByText('solo locale')).toBeTruthy()
-    await act(
-      async () => void fireEvent.change(screen.getByLabelText('Nome del tag'), { target: { value: 'a b' } }),
-    )
-    expect(screen.getByText(/caratteri non ammessi/)).toBeTruthy()
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Nome del tag'), { target: { value: 'v1.1.0' } }),
-    )
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Messaggio del tag'), { target: { value: 'Novità' } }),
-    )
-    await click(screen.getByRole('button', { name: /Crea tag/ }))
+    const list = screen.getByRole('list', { name: 'Tag e release' })
+    const first = within(list).getByText('v1.0.0').closest('li') as HTMLElement
+    expect(within(first).getByText('tag su origin')).toBeTruthy()
+    expect(within(first).getByText('release GitHub')).toBeTruthy()
+    expect(within(first).queryByRole('button', { name: 'Pubblica v1.0.0' })).toBeNull()
+    const draft = within(list).getByText('bozza').closest('li') as HTMLElement
+    expect(within(draft).getByText('solo locale')).toBeTruthy()
+    expect(within(draft).getByRole('button', { name: 'Crea release per bozza' })).toBeTruthy()
+    await click(screen.getByRole('button', { name: /Nuovo tag/ }))
+    const dlg = screen.getByRole('dialog')
+    await click(within(dlg).getByRole('button', { name: /Suggerisci con AI/ }))
     await tick()
-    expect(calls).toContain('tag-create:v1.1.0:HEAD:Novità')
+    expect(calls).toContain('release-ai-version')
+    expect((within(dlg).getByLabelText('Nome del tag') as HTMLInputElement).value).toBe('v1.2.0')
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByLabelText('Nome del tag'), { target: { value: 'a b' } }),
+    )
+    expect(within(dlg).getByText(/caratteri non ammessi/)).toBeTruthy()
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByLabelText('Nome del tag'), { target: { value: 'v1.2.0' } }),
+    )
+    await click(within(dlg).getByRole('button', { name: 'Crea tag' }))
+    await tick()
+    expect(calls).toContain('tag-create:v1.2.0:HEAD:v1.2.0 — form')
+    expect(calls).toContain('tag-push:v1.2.0')
     await click(screen.getByRole('button', { name: 'Elimina v1.0.0 dal remoto' }))
     expect(screen.getByText(/chi l'ha già scaricato/)).toBeTruthy()
     await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }))
@@ -3568,9 +3605,27 @@ describe('sezione Git', () => {
     expect(calls).toContain('tag-push:bozza')
   })
 
+  it('release: una release con un nuovo tag crea tag, lo pubblica e poi la release', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Release' }))
+    await tick()
+    await click(screen.getByRole('button', { name: /Nuova release GitHub/ }))
+    const dlg = screen.getByRole('dialog')
+    await click(within(dlg).getByRole('button', { name: 'Crea un nuovo tag' }))
+    await click(within(dlg).getByRole('button', { name: 'Suggerisci dai commit' }))
+    await tick()
+    expect((within(dlg).getByLabelText('Nome del nuovo tag') as HTMLInputElement).value).toBe('v1.1.0')
+    await click(within(dlg).getByRole('button', { name: 'Crea tag e release' }))
+    await tick()
+    expect(calls).toContain('tag-create:v1.1.0:HEAD:v1.1.0')
+    expect(calls).toContain('tag-push:v1.1.0')
+    expect(calls).toContain('gh-release-create:v1.1.0:v1.1.0')
+  })
+
   it('release: versione suggerita, note con l’AI dopo il riepilogo e passi con conferma', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Release' }))
+    await click(screen.getByRole('button', { name: 'Rilascio guidato' }))
     await click(screen.getByRole('button', { name: 'Prepara la release' }))
     await tick()
     expect((screen.getByLabelText('Versione') as HTMLInputElement).value).toBe('v1.1.0')

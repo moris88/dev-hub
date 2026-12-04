@@ -211,6 +211,7 @@ const api: DesktopApi = {
       context: (id) => invoke(IPC.git.releaseContext, id),
       aiPreview: (id, excludePaths) => invoke(IPC.git.releaseAiPreview, id, excludePaths),
       notes: (id, input) => invoke(IPC.git.releaseNotes, id, input),
+      aiVersion: (id) => invoke(IPC.git.releaseAiVersion, id),
       changelogInfo: (id, version) => invoke(IPC.git.releaseChangelog, id, version),
       step: (id, input) => invoke(IPC.git.releaseStep, id, input),
     },
