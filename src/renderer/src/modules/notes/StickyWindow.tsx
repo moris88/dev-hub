@@ -1,6 +1,6 @@
 import type { Note } from '@shared/types'
-import { ChevronDown, ChevronUp, ListTodo, Pencil, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { ChevronDown, ChevronUp, ListTodo, Pencil, Trash2, Type, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { askConfirm, Tag } from '../../components/ui'
@@ -18,6 +18,9 @@ export function StickyWindow({ noteId }: { noteId: string }) {
   const [collapsed, setCollapsed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [titleDraft, setTitleDraft] = useState('')
+  const skipTitleSave = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -66,6 +69,23 @@ export function StickyWindow({ noteId }: { noteId: string }) {
       fail('Salvataggio', err)
     }
   }
+  const startEditingTitle = () => {
+    if (collapsed) void toggleCollapse()
+    skipTitleSave.current = false
+    setTitleDraft(note.title)
+    setEditingTitle(true)
+  }
+  const finishEditingTitle = async () => {
+    setEditingTitle(false)
+    const title = titleDraft.trim()
+    if (skipTitleSave.current || title === note.title) return
+    try {
+      setNote(await window.desktop.notes.save({ ...note, title }))
+      setError(null)
+    } catch (err) {
+      fail('Salvataggio', err)
+    }
+  }
   const toggleCollapse = async () => setCollapsed(await window.desktop.sticky.toggleCollapse())
   const startEditing = () => {
     if (collapsed) void toggleCollapse()
@@ -78,8 +98,37 @@ export function StickyWindow({ noteId }: { noteId: string }) {
       style={{ background: bg }}
     >
       <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-[#292921] border-b px-2">
-        <h1 className="min-w-0 flex-1 truncate font-bold text-sm">{displayTitle(note)}</h1>
+        {editingTitle ? (
+          <input
+            autoFocus
+            aria-label="Titolo della nota"
+            value={titleDraft}
+            maxLength={200}
+            placeholder="Titolo (vuoto = prima riga della nota)"
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={() => void finishEditingTitle()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Escape') {
+                skipTitleSave.current = true
+                e.currentTarget.blur()
+              }
+            }}
+            className="no-drag min-w-0 flex-1 bg-black/5 px-1 font-bold text-sm outline-none"
+          />
+        ) : (
+          <h1 className="min-w-0 flex-1 truncate font-bold text-sm">{displayTitle(note)}</h1>
+        )}
         <div className="no-drag flex shrink-0 gap-0.5">
+          <button
+            type="button"
+            className={btn}
+            title="Modifica il titolo"
+            aria-label="Modifica il titolo"
+            onClick={startEditingTitle}
+          >
+            <Type size={15} />
+          </button>
           <button
             type="button"
             className={btn}

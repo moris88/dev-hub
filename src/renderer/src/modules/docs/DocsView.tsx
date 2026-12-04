@@ -48,6 +48,8 @@ interface AiOutcome {
   redactions: Record<string, number>
   /** Parte del contenuto su cui si è lavorato (null = tutto il testo). */
   range: [number, number] | null
+  /** Il documento nuovo che si crea solo se lo chiedi: titolo, contenuto (con la selezione sostituita) e tag. */
+  proposal: { title: string; content: string; tags: string[] }
 }
 
 const cleanError = (e: unknown): string =>
@@ -63,17 +65,11 @@ const fmtDate = (iso: string): string =>
 function AiBar({
   hasKey,
   busy,
-  hint,
-  onHint,
   onRun,
-  editing,
 }: {
   hasKey: boolean
   busy: DocAiKind | null
-  hint: string
-  onHint: (v: string) => void
   onRun: (kind: DocAiKind) => void
-  editing: boolean
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-slate-800 border-b px-3 py-2">
@@ -95,20 +91,8 @@ function AiBar({
         {busy === 'summarize' ? <Loader2 size={14} className="animate-spin" /> : <ListChecks size={14} />}{' '}
         {DOC_AI_LABELS.summarize}
       </button>
-      <input
-        aria-label="Indicazioni per l'AI"
-        className={`${fieldFixed} min-w-0 flex-1`}
-        placeholder="Indicazioni (facoltative): più formale, max 5 punti…"
-        value={hint}
-        maxLength={500}
-        onChange={(e) => onHint(e.target.value)}
-      />
       <span className="text-slate-500 text-xs">
-        {hasKey
-          ? editing
-            ? 'Lavora sul testo selezionato, se c’è.'
-            : 'Lavora su tutto il documento.'
-          : 'Serve la chiave API (Impostazioni).'}
+        {hasKey ? 'Lavora sul testo selezionato, se c’è.' : 'Serve la chiave API (Impostazioni).'}
       </span>
     </div>
   )
@@ -125,7 +109,6 @@ export function DocsView() {
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [hasKey, setHasKey] = useState(true)
-  const [aiHint, setAiHint] = useState('')
   const [aiBusy, setAiBusy] = useState<DocAiKind | null>(null)
   const [outcome, setOutcome] = useState<AiOutcome | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -163,7 +146,7 @@ export function DocsView() {
   const current = docs.find((d) => d.id === selected) ?? (draft ? undefined : visible[0])
   const editing = draft !== null
 
-  // Cambiando documento (o entrando/uscendo dalla modifica) il risultato AI non vale più.
+  // Cambiando documento (o entrando/uscendo dalla modifica) una richiesta AI ancora in corso non vale più.
   // biome-ignore lint/correctness/useExhaustiveDependencies: si azzera solo quando cambia il contesto
   useEffect(() => {
     aiRun.current++
@@ -171,30 +154,39 @@ export function DocsView() {
     setAiBusy(null)
   }, [current?.id, editing])
 
-  /** Testo su cui lavora l'AI: la selezione se c'è (solo in modifica), altrimenti tutto. */
-  const aiTarget = (): { text: string; range: [number, number] | null } => {
-    if (draft) {
-      const el = area.current
-      const start = el?.selectionStart ?? 0
-      const end = el?.selectionEnd ?? 0
-      if (el && end > start) return { text: draft.content.slice(start, end), range: [start, end] }
-      return { text: draft.content, range: null }
-    }
-    return { text: current?.content ?? '', range: null }
+  /** Testo su cui lavora l'AI (solo in modifica): la selezione se c'è, altrimenti tutto. */
+  const aiTarget = (d: Draft): { text: string; range: [number, number] | null } => {
+    const el = area.current
+    const start = el?.selectionStart ?? 0
+    const end = el?.selectionEnd ?? 0
+    if (el && end > start) return { text: d.content.slice(start, end), range: [start, end] }
+    return { text: d.content, range: null }
   }
 
   const runAi = async (kind: DocAiKind) => {
-    const { text, range } = aiTarget()
+    if (!draft) return
+    const { text, range } = aiTarget(draft)
     if (!text.trim()) {
       toast('error', 'Non c’è nessun testo su cui lavorare.')
       return
     }
+    const source = { title: draft.title, tags: parseTags(draft.tags), content: draft.content }
     const run = ++aiRun.current
     setAiBusy(kind)
-    setOutcome(null)
     try {
-      const r = await window.desktop.documents.ai({ kind, text, hint: aiHint })
-      if (run === aiRun.current) setOutcome({ kind, text: r.text, redactions: r.redactions, range })
+      const r = await window.desktop.documents.ai({ kind, text, hint: '' })
+      if (run !== aiRun.current) return
+      const content = range
+        ? source.content.slice(0, range[0]) + r.text + source.content.slice(range[1])
+        : r.text
+      const title = `${kind === 'summarize' ? 'Riassunto' : 'Riscrittura'}: ${source.title.trim() || 'Senza titolo'}`
+      setOutcome({
+        kind,
+        text: r.text,
+        redactions: r.redactions,
+        range,
+        proposal: { title, content, tags: source.tags },
+      })
     } catch (e) {
       if (run === aiRun.current) toast('error', cleanError(e))
     } finally {
@@ -202,6 +194,20 @@ export function DocsView() {
     }
   }
 
+  /** Salva il risultato come documento nuovo: quello corrente (e la bozza) non cambiano. */
+  const createFromOutcome = async () => {
+    if (!outcome) return
+    try {
+      await save(newDoc(outcome.proposal))
+      toast(
+        'success',
+        `Creato «${outcome.proposal.title}» (lo trovi nell’elenco): il documento corrente non è cambiato.`,
+      )
+      setOutcome(null)
+    } catch {
+      toast('error', 'Salvataggio non riuscito.')
+    }
+  }
   const applyReplace = () => {
     if (!outcome || !draft) return
     const [a, b] = outcome.range ?? [0, draft.content.length]
@@ -213,19 +219,6 @@ export function DocsView() {
     const base = draft.content.trimEnd()
     setDraft({ ...draft, content: `${base}${base ? '\n\n' : ''}${outcome.text}\n` })
     setOutcome(null)
-  }
-  const saveAsNew = async () => {
-    if (!outcome || !current) return
-    try {
-      const prefix = outcome.kind === 'summarize' ? 'Riassunto' : 'Riscrittura'
-      const saved = await save(
-        newDoc({ title: `${prefix}: ${docTitle(current)}`, content: outcome.text, tags: current.tags }),
-      )
-      setSelected(saved.id)
-      toast('success', 'Salvato come nuovo documento.')
-    } catch {
-      toast('error', 'Salvataggio non riuscito.')
-    }
   }
   const copyOutcome = async () => {
     if (!outcome) return
@@ -316,11 +309,10 @@ export function DocsView() {
                   Aggiungi in fondo
                 </button>
               </>
-            ) : (
-              <button type="button" className={btnPrimary} onClick={() => void saveAsNew()}>
-                <FilePlus2 size={14} /> Salva come nuovo documento
-              </button>
-            )}
+            ) : null}
+            <button type="button" className={btnSecondary} onClick={() => void createFromOutcome()}>
+              <FilePlus2 size={14} /> Crea nuovo documento
+            </button>
             <button type="button" className={btnSecondary} onClick={() => void copyOutcome()}>
               <Copy size={14} /> Copia
             </button>
@@ -434,14 +426,7 @@ export function DocsView() {
                   <Save size={14} /> Salva
                 </button>
               </div>
-              <AiBar
-                hasKey={hasKey}
-                busy={aiBusy}
-                hint={aiHint}
-                onHint={setAiHint}
-                onRun={(k) => void runAi(k)}
-                editing
-              />
+              <AiBar hasKey={hasKey} busy={aiBusy} onRun={(k) => void runAi(k)} />
               {outcome && renderOutcome(true)}
               <div className="flex min-h-0 flex-1">
                 <textarea
@@ -481,15 +466,6 @@ export function DocsView() {
                   </button>
                 </div>
               </div>
-              <AiBar
-                hasKey={hasKey}
-                busy={aiBusy}
-                hint={aiHint}
-                onHint={setAiHint}
-                onRun={(k) => void runAi(k)}
-                editing={false}
-              />
-              {outcome && renderOutcome(false)}
               <div className="min-h-0 flex-1 overflow-y-auto p-5">
                 {current.content.trim() ? (
                   <Markdown>{current.content}</Markdown>
