@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { type GitRepo, normalizeGitRepo, validateInitRequest } from '@shared/git'
+import { DEFAULT_SCAFFOLD } from '@shared/git-scaffold'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const store = vi.hoisted(() => ({ repos: new Map<string, unknown>() }))
@@ -27,7 +28,7 @@ try {
 const sh = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim()
 
-const base = { branch: 'main', userName: '', userEmail: '', remoteUrl: '' }
+const base = { branch: 'main', userName: '', userEmail: '', remoteUrl: '', scaffold: null, runId: '' }
 
 describe('validateInitRequest', () => {
   const ok = { ...base, parentDir: 'C:/progetti', name: 'nuovo' }
@@ -67,7 +68,8 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
   })
 
   it('crea la cartella, inizializza il ramo, imposta autore e origin solo per la repo e la aggiunge all’elenco', async () => {
-    const repo = await initRepo({
+    const { repo, warnings } = await initRepo({
+      ...base,
       parentDir: tmp,
       name: 'completa',
       branch: 'sviluppo',
@@ -76,6 +78,7 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
       remoteUrl: 'https://github.com/u/completa.git',
     })
     const dir = path.join(tmp, 'completa')
+    expect(warnings).toEqual([])
     expect(repo.path).toBe(dir)
     expect(store.repos.has(repo.id)).toBe(true)
     expect(sh(dir, 'symbolic-ref', '--short', 'HEAD')).toBe('sviluppo')
@@ -85,7 +88,7 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
   })
 
   it('senza autore né remote non scrive niente di superfluo; usa main se il ramo manca', async () => {
-    const repo = await initRepo({ parentDir: tmp, name: 'minima' })
+    const { repo } = await initRepo({ ...base, branch: '', parentDir: tmp, name: 'minima' })
     const dir = path.join(tmp, 'minima')
     expect(repo.name).toBe('minima')
     expect(sh(dir, 'symbolic-ref', '--short', 'HEAD')).toBe('main')
@@ -98,21 +101,103 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
 
   it('accetta una cartella già creata ma vuota; rifiuta cartelle piene o già repo', async () => {
     await fs.mkdir(path.join(tmp, 'vuota'))
-    await expect(initRepo({ parentDir: tmp, name: 'vuota' })).resolves.toMatchObject({ name: 'vuota' })
+    await expect(initRepo({ ...base, parentDir: tmp, name: 'vuota' })).resolves.toMatchObject({
+      repo: { name: 'vuota' },
+    })
     await fs.mkdir(path.join(tmp, 'piena'))
     await fs.writeFile(path.join(tmp, 'piena', 'a.txt'), 'x')
-    await expect(initRepo({ parentDir: tmp, name: 'piena' })).rejects.toThrow(/non è vuota/)
-    await expect(initRepo({ parentDir: tmp, name: 'completa' })).rejects.toThrow(/non è vuota/)
-    await expect(initRepo({ parentDir: path.join(tmp, 'assente'), name: 'x' })).rejects.toThrow(/non esiste/)
-    await expect(initRepo({ parentDir: tmp, name: '../fuga' })).rejects.toThrow(/caratteri non validi/)
+    await expect(initRepo({ ...base, parentDir: tmp, name: 'piena' })).rejects.toThrow(/non è vuota/)
+    await expect(initRepo({ ...base, parentDir: tmp, name: 'completa' })).rejects.toThrow(/non è vuota/)
+    await expect(initRepo({ ...base, parentDir: path.join(tmp, 'assente'), name: 'x' })).rejects.toThrow(
+      /non esiste/,
+    )
+    await expect(initRepo({ ...base, parentDir: tmp, name: '../fuga' })).rejects.toThrow(
+      /caratteri non validi/,
+    )
     await expect(initRepo(null)).rejects.toThrow()
   })
 
   it('se un passo fallisce toglie la cartella creata', async () => {
     await expect(
-      initRepo({ parentDir: tmp, name: 'fallita', userName: 'M', userEmail: 'x', remoteUrl: '' }),
+      initRepo({ ...base, parentDir: tmp, name: 'fallita', userName: 'M', userEmail: 'x' }),
     ).rejects.toThrow(/email/)
     await expect(fs.access(path.join(tmp, 'fallita'))).rejects.toThrow()
     expect(normalizeGitRepo({}).tags).toEqual([])
+  })
+
+  describe.skipIf(process.platform === 'win32')('con scaffolding (pnpm finto)', () => {
+    let bin = ''
+    let log = ''
+    const oldPath = process.env.PATH
+    const fakePnpm = async (body: string) => {
+      await fs.writeFile(path.join(bin, 'pnpm'), `#!/bin/sh\necho "$@" >> "${log}"\n${body}\n`, {
+        mode: 0o755,
+      })
+    }
+    beforeAll(async () => {
+      bin = await fs.mkdtemp(path.join(tmp, 'bin-'))
+      log = path.join(bin, 'calls.log')
+      process.env.PATH = `${bin}${path.delimiter}${oldPath}`
+    })
+    afterAll(() => {
+      process.env.PATH = oldPath
+    })
+
+    it('scrive i file, installa con pnpm e attiva husky', async () => {
+      await fs.writeFile(log, '')
+      await fakePnpm('exit 0')
+      const { repo, warnings } = await initRepo({
+        ...base,
+        parentDir: tmp,
+        name: 'vite-ok',
+        scaffold: DEFAULT_SCAFFOLD,
+      })
+      const dir = path.join(tmp, 'vite-ok')
+      expect(warnings).toEqual([])
+      expect(repo.path).toBe(dir)
+      await expect(fs.access(path.join(dir, 'vite.config.ts'))).resolves.toBeUndefined()
+      expect((await fs.stat(path.join(dir, '.husky', 'commit-msg'))).mode & 0o111).not.toBe(0)
+      const pkg = JSON.parse(await fs.readFile(path.join(dir, 'package.json'), 'utf-8')) as {
+        scripts: Record<string, string>
+      }
+      expect(pkg.scripts.prepare).toBeUndefined()
+      const calls = (await fs.readFile(log, 'utf-8')).split('\n').filter(Boolean)
+      expect(calls[0]).toBe('--version')
+      expect(calls).toContain('add react react-dom')
+      expect(calls.some((c) => c.startsWith('add -D vite typescript'))).toBe(true)
+      expect(calls).toContain('pkg set scripts.prepare=husky')
+      expect(calls).toContain('exec husky')
+    })
+
+    it('se l’installazione fallisce la repo resta e si ricevono i comandi manuali', async () => {
+      await fs.writeFile(log, '')
+      await fakePnpm('[ "$1" = "--version" ] && exit 0\nexit 1')
+      const { warnings } = await initRepo({
+        ...base,
+        parentDir: tmp,
+        name: 'vite-ko',
+        scaffold: DEFAULT_SCAFFOLD,
+      })
+      expect(warnings.join(' ')).toMatch(/non è riuscita.*pnpm add react react-dom/)
+      await expect(fs.access(path.join(tmp, 'vite-ko', 'package.json'))).resolves.toBeUndefined()
+      expect(sh(path.join(tmp, 'vite-ko'), 'rev-parse', '--is-inside-work-tree')).toBe('true')
+    })
+
+    it('senza pnpm avvisa ma crea i file', async () => {
+      await fs.rm(path.join(bin, 'pnpm'))
+      process.env.PATH = `${bin}${path.delimiter}${path.dirname(execFileSync('which', ['git']).toString().trim())}`
+      try {
+        const { warnings } = await initRepo({
+          ...base,
+          parentDir: tmp,
+          name: 'vite-nopnpm',
+          scaffold: { ...DEFAULT_SCAFFOLD, husky: false },
+        })
+        expect(warnings.join(' ')).toMatch(/pnpm non è installato/)
+        await expect(fs.access(path.join(tmp, 'vite-nopnpm', 'index.html'))).resolves.toBeUndefined()
+      } finally {
+        process.env.PATH = `${bin}${path.delimiter}${oldPath}`
+      }
+    })
   })
 })

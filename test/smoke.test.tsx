@@ -3518,7 +3518,8 @@ describe('sezione Git', () => {
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
     ;(d.git.repos as Record<string, unknown>).init = async (r: Record<string, unknown>) => {
       calls.push(`init:${r.parentDir}:${r.name}:${r.branch}:${r.userName}:${r.userEmail}:${r.remoteUrl}`)
-      return repo('r8', String(r.name))
+      calls.push(`init-scaffold:${JSON.stringify(r.scaffold)}:${r.runId ? 'run' : 'norun'}`)
+      return { repo: repo('r8', String(r.name)), warnings: [] }
     }
     await click(screen.getByRole('button', { name: /Nuova repo/ }))
     await tick()
@@ -3558,8 +3559,18 @@ describe('sezione Git', () => {
         }),
     )
     expect(go.disabled).toBe(false)
+    expect(within(dialog).queryByLabelText('Modello')).toBeNull()
+    await click(within(dialog).getByLabelText(/Crea un progetto Vite/))
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Modello'), { target: { value: 'vanilla' } }),
+    )
+    await click(within(dialog).getByLabelText('secretlint'))
     await click(go)
     await tick()
+    expect(calls).toContain(
+      'init-scaffold:{"template":"vanilla","tailwind":true,"vitest":true,"commitlint":true,"secretlint":false,"husky":true}:run',
+    )
     expect(calls).toContain(
       'init:C:/progetti:nuovo:main:Maurizio:m@example.it:https://github.com/u/nuovo.git',
     )

@@ -1,8 +1,26 @@
-import { type GitRepo, validateFolderName, validateInitRequest } from '@shared/git'
+import { type GitRepo, type InitRequest, validateFolderName, validateInitRequest } from '@shared/git'
+import { DEFAULT_SCAFFOLD, SCAFFOLD_TEMPLATES, type ScaffoldOptions } from '@shared/git-scaffold'
 import { FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { useHookOutput } from './HookOutput'
+
+/** Ultima riga dell'output di pnpm. */
+const lastLine = (text = '') =>
+  text
+    .split(/[\r\n]+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .pop() ?? ''
+
+const TOOLS: { key: 'tailwind' | 'vitest' | 'commitlint' | 'secretlint' | 'husky'; label: string }[] = [
+  { key: 'tailwind', label: 'Tailwind CSS' },
+  { key: 'vitest', label: 'Vitest' },
+  { key: 'commitlint', label: 'commitlint (Conventional Commits)' },
+  { key: 'secretlint', label: 'secretlint' },
+  { key: 'husky', label: 'husky (hook commit-msg e pre-commit)' },
+]
 
 /** Crea una cartella nuova con `git init` e le impostazioni iniziali (autore e origin valgono solo per questa repo). */
 export function InitModal({
@@ -15,6 +33,9 @@ export function InitModal({
   onCreated: (repo: GitRepo) => void | Promise<void>
 }) {
   const toast = useToast()
+  const { live, begin } = useHookOutput()
+  const [useScaffold, setUseScaffold] = useState(false)
+  const [scaffold, setScaffold] = useState<ScaffoldOptions>(DEFAULT_SCAFFOLD)
   const [parentDir, setParentDir] = useState(defaultDir)
   const [name, setName] = useState('')
   const [branch, setBranch] = useState('main')
@@ -40,7 +61,16 @@ export function InitModal({
     }
   }, [])
 
-  const request = { parentDir, name, branch, userName, userEmail, remoteUrl }
+  const request: InitRequest = {
+    parentDir,
+    name,
+    branch,
+    userName,
+    userEmail,
+    remoteUrl,
+    scaffold: useScaffold ? scaffold : null,
+    runId: '',
+  }
   const problem = name || userName || userEmail || remoteUrl ? validateInitRequest(request) : null
   const nameProblem = name ? validateFolderName(name) : null
   const ready = !busy && name !== '' && parentDir !== '' && !validateInitRequest(request)
@@ -54,8 +84,9 @@ export function InitModal({
     setBusy(true)
     setError('')
     try {
-      const repo = await window.desktop.git.repos.init(request)
+      const { repo, warnings } = await window.desktop.git.repos.init({ ...request, runId: begin() })
       toast('success', `Repo «${repo.name}» creata.`)
+      for (const w of warnings) toast('error', w)
       await onCreated(repo)
       onClose()
     } catch (e) {
@@ -163,6 +194,61 @@ export function InitModal({
             origin viene solo registrato: non si collega né si invia niente finché non fai il push.
           </p>
         </fieldset>
+        <fieldset className="space-y-3 border border-slate-800 p-3">
+          <legend className="px-1 text-slate-400 text-xs">Progetto iniziale (facoltativo)</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={useScaffold}
+              onChange={(e) => setUseScaffold(e.target.checked)}
+            />
+            Crea un progetto Vite + TypeScript e installa con pnpm
+          </label>
+          {useScaffold && (
+            <>
+              <label className="block font-medium text-slate-300 text-sm">
+                Modello
+                <select
+                  className={`${field} mt-1.5`}
+                  disabled={busy}
+                  value={scaffold.template}
+                  onChange={(e) =>
+                    setScaffold({ ...scaffold, template: e.target.value as ScaffoldOptions['template'] })
+                  }
+                >
+                  {SCAFFOLD_TEMPLATES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div role="group" aria-label="Strumenti da includere" className="grid gap-2 sm:grid-cols-2">
+                {TOOLS.map((t) => (
+                  <label key={t.key} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={scaffold[t.key]}
+                      onChange={(e) => setScaffold({ ...scaffold, [t.key]: e.target.checked })}
+                    />
+                    {t.label}
+                  </label>
+                ))}
+              </div>
+              <p className="text-slate-500 text-xs">
+                Serve pnpm e la connessione: i pacchetti sono sempre l’ultima versione. Se l’installazione non
+                riesce la repo resta creata e ti dico i comandi da eseguire. Non viene fatto nessun commit.
+              </p>
+            </>
+          )}
+        </fieldset>
+        {busy && useScaffold && (
+          <p role="status" className="truncate font-mono text-sky-300 text-xs">
+            {lastLine(live.init) || 'Preparo i file…'}
+          </p>
+        )}
         {problem && !nameProblem && (
           <p role="alert" className="text-amber-200 text-xs">
             {problem}

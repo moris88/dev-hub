@@ -27,6 +27,7 @@ import type {
   HookRun,
   HookStage,
   InitRequest,
+  InitResult,
   LogQuery,
   RepoReadme,
 } from './git'
@@ -546,7 +547,7 @@ export interface DesktopApi {
       /** Clona da un indirizzo in `parentDir/name` e salva la repo; l'avanzamento arriva da `onGitOutput`. */
       clone(request: CloneRequest): Promise<GitRepo>
       /** Crea la cartella, esegue `git init` e imposta autore e origin della sola repo. */
-      init(request: InitRequest): Promise<GitRepo>
+      init(request: InitRequest): Promise<InitResult>
       /** Nome ed email globali di git, se impostati. */
       globalIdentity(): Promise<{ name: string; email: string }>
       relink(id: string): Promise<GitRepo | null>

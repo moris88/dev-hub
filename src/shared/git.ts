@@ -2,6 +2,8 @@
 
 import { normalizePullStrategy, type PullStrategy } from './git-branch'
 
+import { normalizeScaffold, type ScaffoldOptions } from './git-scaffold'
+
 export type HookStage = 'preCommit' | 'commitMsg' | 'prePush'
 
 /** Un comando che Dev Hub esegue prima di committare o pushare (scelto dall'utente, mai dall'AI). */
@@ -189,6 +191,16 @@ export interface InitRequest {
   userEmail: string
   /** Indirizzo di `origin`, se già noto. */
   remoteUrl: string
+  /** Progetto Vite da creare e installare con pnpm; null = cartella vuota. */
+  scaffold: ScaffoldOptions | null
+  /** Per l'output in diretta dell'installazione. */
+  runId: string
+}
+
+/** Esito della creazione: la repo e gli avvisi (es. installazione non riuscita). */
+export interface InitResult {
+  repo: GitRepo
+  warnings: string[]
 }
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -222,6 +234,8 @@ export function parseInitRequest(raw: unknown): InitRequest {
     userName: s(i.userName, 200).trim(),
     userEmail: s(i.userEmail, 200).trim(),
     remoteUrl: s(i.remoteUrl, 500).trim(),
+    scaffold: normalizeScaffold(i.scaffold),
+    runId: s(i.runId, 100),
   }
 }
 
