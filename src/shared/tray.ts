@@ -5,8 +5,23 @@ export interface TrayItemDef {
   group: 'App' | 'Sezioni' | 'Crea' | 'Strumenti'
 }
 
+/** Sezioni apribili dal menu: id della voce → sezione dell'app. */
+export const TRAY_SECTIONS = [
+  { id: 'open-api', view: 'api', label: 'Apri API' },
+  { id: 'open-git', view: 'git', label: 'Apri Git' },
+  { id: 'open-docs', view: 'docs', label: 'Apri documenti' },
+  { id: 'open-notes', view: 'notes', label: 'Apri note adesive' },
+  { id: 'open-code', view: 'code', label: 'Apri codice' },
+  { id: 'open-email', view: 'email', label: 'Apri email' },
+  { id: 'open-chat', view: 'chat', label: 'Apri Assistente AI' },
+  { id: 'open-planner', view: 'planner', label: 'Apri calendario' },
+  { id: 'open-work', view: 'work', label: 'Apri progetti e task' },
+  { id: 'open-settings', view: 'settings', label: 'Apri impostazioni' },
+] as const
+
 export const TRAY_ITEMS: TrayItemDef[] = [
   { id: 'open-app', label: 'Apri Dev Hub', group: 'App' },
+  ...TRAY_SECTIONS.map((s): TrayItemDef => ({ id: s.id, label: s.label, group: 'Sezioni' })),
   {
     id: 'quick',
     label: 'Aggiunta rapida (nota, task, documento, codice, API, email, domanda AI)',

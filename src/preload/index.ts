@@ -1,5 +1,20 @@
-import { type DesktopApi, IPC } from '@shared/ipc'
+import { type DesktopApi, IPC, type QuickOpenTarget } from '@shared/ipc'
 import { contextBridge, ipcRenderer } from 'electron'
+
+/** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
+const QUICK_VIEWS = new Set([
+  'code',
+  'api',
+  'email',
+  'docs',
+  'alarms',
+  'chat',
+  'git',
+  'notes',
+  'planner',
+  'work',
+  'settings',
+])
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)
 
@@ -354,17 +369,9 @@ const api: DesktopApi = {
   onQuickOpen: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
       const t = target as { view?: unknown; id?: unknown; text?: unknown } | null
-      if (
-        t &&
-        (t.view === 'code' ||
-          t.view === 'api' ||
-          t.view === 'email' ||
-          t.view === 'docs' ||
-          t.view === 'alarms' ||
-          t.view === 'chat')
-      )
+      if (t && typeof t.view === 'string' && QUICK_VIEWS.has(t.view))
         listener({
-          view: t.view,
+          view: t.view as QuickOpenTarget['view'],
           ...(typeof t.id === 'string' ? { id: t.id } : {}),
           ...(typeof t.text === 'string' ? { text: t.text } : {}),
         })

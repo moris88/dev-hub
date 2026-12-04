@@ -27,3 +27,13 @@ describe('voci del menu dell’area di notifica', () => {
     expect(buildTrayMenu([], run, quit).map((m) => m.label)).toEqual(['Esci'])
   })
 })
+
+describe('voci «Apri …»', () => {
+  it('ogni sezione ha una voce nel menu con un id univoco', async () => {
+    const { TRAY_SECTIONS } = await import('@shared/tray')
+    const ids = TRAY_ITEMS.map((i) => i.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const s of TRAY_SECTIONS) expect(ids).toContain(s.id)
+    expect(normalizeTray({ items: ['open-git', 'open-docs'] }).items).toEqual(['open-git', 'open-docs'])
+  })
+})

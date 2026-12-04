@@ -370,7 +370,18 @@ export interface QuickCreateInput {
 
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
-  view: 'code' | 'api' | 'email' | 'docs' | 'chat' | 'alarms'
+  view:
+    | 'code'
+    | 'api'
+    | 'email'
+    | 'docs'
+    | 'chat'
+    | 'alarms'
+    | 'git'
+    | 'notes'
+    | 'planner'
+    | 'work'
+    | 'settings'
   /** Id dell'elemento appena creato. */
   id?: string
   /** Domanda da inviare all'assistente (view = chat). */
