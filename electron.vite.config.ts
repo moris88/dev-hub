@@ -15,10 +15,14 @@ const devWithoutCsp = {
     html.replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, ''),
 }
 
+// Momento della build (in sviluppo, dell'avvio): è la data mostrata in Impostazioni → Generale.
+const buildDate = JSON.stringify(new Date().toISOString())
+
 export default defineConfig({
   // build.externalizeDeps è attivo di default per main e preload
   main: {
     resolve: { alias: { '@shared': shared } },
+    define: { __BUILD_DATE__: buildDate },
   },
   preload: {
     resolve: { alias: { '@shared': shared } },

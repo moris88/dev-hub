@@ -4,6 +4,9 @@ import type { AppState } from '@shared/ipc'
 import { app } from 'electron'
 import { DataStorage } from './storage'
 
+/** Sostituita in fase di build da electron-vite (`define`); nei test non esiste. */
+declare const __BUILD_DATE__: string | undefined
+
 /** Configurazione locale al PC (non nella cartella dati): serve solo a ricordare dove sono i dati. */
 interface LocalConfig {
   dataDir: string | null
@@ -63,5 +66,11 @@ export function getStorage(): DataStorage {
 export const hasStorage = (): boolean => storage !== null
 
 export function appState(): AppState {
-  return { dataDir: config.dataDir, dataDirOk, suggestedDir: suggestedDir(), version: app.getVersion() }
+  return {
+    dataDir: config.dataDir,
+    dataDirOk,
+    suggestedDir: suggestedDir(),
+    version: app.getVersion(),
+    buildDate: typeof __BUILD_DATE__ === 'string' ? __BUILD_DATE__ : '',
+  }
 }
