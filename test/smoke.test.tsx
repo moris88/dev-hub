@@ -2354,6 +2354,7 @@ describe('sezione Git', () => {
       ghToken?: boolean
       ghRemote?: boolean
       rebaseState?: Record<string, unknown>
+      readme?: Record<string, unknown> | null
     } = {},
   ) {
     calls.length = 0
@@ -2392,6 +2393,17 @@ describe('sezione Git', () => {
         },
         open: async (id: string) => repos.find((r) => r.id === id),
         reveal: async () => undefined,
+        readme: async (id: string) => {
+          calls.push(`readme:${id}`)
+          return options.readme === undefined
+            ? {
+                name: 'README.md',
+                content: '# Dev Hub\n\nApp desktop **personale**.\n\n![logo](x.png)',
+                truncated: false,
+                markdown: true,
+              }
+            : options.readme
+        },
         openTerminal: async (id: string) => void calls.push(`terminal:${id}`),
         openVscode: async (id: string) => void calls.push(`vscode:${id}`),
       },
@@ -2529,12 +2541,14 @@ describe('sezione Git', () => {
         }),
         token: {
           status: async () => ({ available: true, configured: false, login: null }),
-          save: async (t: string) => (
-            calls.push(`gh-token-save:${t}`), { available: true, configured: true, login: 'maurizio' }
-          ),
-          clear: async () => (
-            calls.push('gh-token-clear'), { available: true, configured: false, login: null }
-          ),
+          save: async (t: string) => {
+            calls.push(`gh-token-save:${t}`)
+            return { available: true, configured: true, login: 'maurizio' }
+          },
+          clear: async () => {
+            calls.push('gh-token-clear')
+            return { available: true, configured: false, login: null }
+          },
         },
         open: async (u: string) => void calls.push(`gh-open:${u}`),
         repoInfo: async () => ({
@@ -2674,9 +2688,9 @@ describe('sezione Git', () => {
               updatedAt: '',
             }
           },
-          setState: async (_id: string, n: number, state: string) => (
-            calls.push(`issue-state:${n}:${state}`),
-            {
+          setState: async (_id: string, n: number, state: string) => {
+            calls.push(`issue-state:${n}:${state}`)
+            return {
               number: n,
               title: 't',
               state: 'closed',
@@ -2691,14 +2705,19 @@ describe('sezione Git', () => {
               createdAt: '',
               updatedAt: '',
             }
-          ),
-          comment: async (_id: string, n: number, body: string) => (
-            calls.push(`issue-comment:${n}:${body}`), { id: 2, author: 'm', body, createdAt: '' }
-          ),
-          draft: async (_id: string, text: string) => (
-            calls.push(`issue-draft:${text}`),
-            { title: 'Il pulsante Salva non risponde', body: '## Problema\nNon fa nulla.', labels: ['bug'] }
-          ),
+          },
+          comment: async (_id: string, n: number, body: string) => {
+            calls.push(`issue-comment:${n}:${body}`)
+            return { id: 2, author: 'm', body, createdAt: '' }
+          },
+          draft: async (_id: string, text: string) => {
+            calls.push(`issue-draft:${text}`)
+            return {
+              title: 'Il pulsante Salva non risponde',
+              body: '## Problema\nNon fa nulla.',
+              labels: ['bug'],
+            }
+          },
         },
       },
       release: {
@@ -2742,7 +2761,10 @@ describe('sezione Git', () => {
         },
         deleteTag: async (_id: string, name: string, remote: boolean) =>
           void calls.push(`tag-delete:${name}:${remote}`),
-        pushTag: async (_id: string, name: string | null) => (calls.push(`tag-push:${name}`), 'ok'),
+        pushTag: async (_id: string, name: string | null) => {
+          calls.push(`tag-push:${name}`)
+          return 'ok'
+        },
         context: async () => ({
           branch: 'main',
           defaultBranch: 'main',
@@ -2851,16 +2873,18 @@ describe('sezione Git', () => {
         },
         state: async () =>
           options.rebaseState ?? { inProgress: false, step: 0, total: 0, conflicts: [], backups: [] },
-        continue: async () => (
-          calls.push('rebase-continue'),
-          { done: true, conflicts: [], message: 'Rebase completato.', backupRef: null }
-        ),
-        skip: async () => (
-          calls.push('rebase-skip'), { done: true, conflicts: [], message: 'ok', backupRef: null }
-        ),
-        abort: async () => (
-          calls.push('rebase-abort'), { done: true, conflicts: [], message: 'Annullato', backupRef: null }
-        ),
+        continue: async () => {
+          calls.push('rebase-continue')
+          return { done: true, conflicts: [], message: 'Rebase completato.', backupRef: null }
+        },
+        skip: async () => {
+          calls.push('rebase-skip')
+          return { done: true, conflicts: [], message: 'ok', backupRef: null }
+        },
+        abort: async () => {
+          calls.push('rebase-abort')
+          return { done: true, conflicts: [], message: 'Annullato', backupRef: null }
+        },
         openFile: async (_id: string, f: string) => void calls.push(`rebase-open:${f}`),
       },
       review: {
@@ -3105,7 +3129,10 @@ describe('sezione Git', () => {
     const saved: Record<string, unknown>[] = []
     d.documents = {
       list: async () => [],
-      save: async (doc: Record<string, unknown>) => (saved.push(doc), doc),
+      save: async (doc: Record<string, unknown>) => {
+        saved.push(doc)
+        return doc
+      },
     }
     await click(screen.getByRole('button', { name: 'Revisione AI' }))
     await click(screen.getByRole('button', { name: /Prepara la revisione/ }))
@@ -3212,6 +3239,26 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('release-step:push:v1.1.0:cl:false')
     expect(screen.getAllByText('fatto')).toHaveLength(3)
+  })
+
+  it('README: si apre in un popup in sola lettura e rende il Markdown', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: /README/ }))
+    await tick()
+    expect(calls).toContain('readme:r1')
+    const dlg = screen.getByRole('dialog')
+    expect(within(dlg).getByRole('heading', { name: 'Dev Hub' })).toBeTruthy()
+    expect(within(dlg).getByText('personale')).toBeTruthy()
+    expect(within(dlg).getByText('[logo]')).toBeTruthy()
+    await click(within(dlg).getAllByRole('button', { name: /Chiudi/ })[0] as HTMLElement)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('README: se la repo non ne ha uno lo dice', async () => {
+    await openGit({ readme: null })
+    await click(screen.getByRole('button', { name: /README/ }))
+    await tick()
+    expect(screen.getByText(/non ha un README/)).toBeTruthy()
   })
 
   it('rebase: carica i commit, si fa proporre un piano dall’AI e lo esegue dopo conferma', async () => {

@@ -11,7 +11,7 @@ import {
   validateTagName,
 } from '@shared/git-release'
 import { Sparkles, Tag as TagIcon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
   Badge,

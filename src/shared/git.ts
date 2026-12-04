@@ -58,6 +58,37 @@ export interface GitRepo {
   updatedAt: string
 }
 
+/** README della repo, per leggerlo senza uscire da Dev Hub. */
+export interface RepoReadme {
+  name: string
+  content: string
+  /** Il file era più grande del limite: è mostrata solo la parte iniziale. */
+  truncated: boolean
+  /** Markdown (.md, .markdown, .mdx o senza estensione) oppure testo semplice. */
+  markdown: boolean
+}
+
+export const MAX_README_BYTES = 512 * 1024
+
+/** Il file README da mostrare tra i nomi della cartella radice (preferisce Markdown); null se manca. */
+export function pickReadme(names: string[]): string | null {
+  const rank = (n: string): number => {
+    const m = /^readme(?:\.([a-z]+))?$/i.exec(n)
+    if (!m) return -1
+    const ext = (m[1] ?? '').toLowerCase()
+    const order = ['md', 'markdown', 'mdx', '', 'txt', 'rst', 'adoc']
+    const i = order.indexOf(ext)
+    return i === -1 ? -1 : order.length - i
+  }
+  const best = names
+    .map((n) => ({ n, r: rank(n) }))
+    .filter((x) => x.r > 0)
+    .sort((a, b) => b.r - a.r || a.n.localeCompare(b.n))[0]
+  return best?.n ?? null
+}
+
+export const isMarkdownName = (name: string): boolean => /^readme(\.(md|markdown|mdx))?$/i.test(name)
+
 export const MAX_REPO_NAME = 100
 export const MAX_COMMIT_INSTRUCTIONS = 2000
 export const MAX_AI_EXCLUDES = 50

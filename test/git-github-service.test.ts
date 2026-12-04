@@ -28,7 +28,10 @@ vi.mock('electron', () => ({
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
     listGitRepos: async () => [...store.repos.values()],
-    saveGitRepo: async (r: GitRepo) => (store.repos.set(r.id, r), r),
+    saveGitRepo: async (r: GitRepo) => {
+      store.repos.set(r.id, r)
+      return r
+    },
     removeGitRepo: async (id: string) => void store.repos.delete(id),
     readSettings: async () => store.settings,
   }),
