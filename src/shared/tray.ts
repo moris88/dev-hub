@@ -22,6 +22,8 @@ export const TRAY_SECTIONS = [
 export const TRAY_ITEMS: TrayItemDef[] = [
   { id: 'open-app', label: 'Apri Dev Hub', group: 'App' },
   ...TRAY_SECTIONS.map((s): TrayItemDef => ({ id: s.id, label: s.label, group: 'Sezioni' })),
+  { id: 'new-note', label: 'Nuova nota adesiva', group: 'Crea' },
+  { id: 'new-doc', label: 'Nuovo documento', group: 'Crea' },
   {
     id: 'quick',
     label: 'Aggiunta rapida (nota, task, documento, codice, API, email, domanda AI)',

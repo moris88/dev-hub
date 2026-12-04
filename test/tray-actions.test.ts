@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const sent: [string, unknown][] = []
+const saved: { notes: unknown[]; docs: unknown[] } = { notes: [], docs: [] }
+const sticky: string[] = []
+let hasData = true
+
+vi.mock('electron', () => ({
+  BrowserWindow: {
+    getAllWindows: () => [
+      { isDestroyed: () => false, webContents: { send: (c: string) => sent.push([c, null]) } },
+    ],
+  },
+}))
+vi.mock('../src/main/services/app-config', () => ({
+  hasStorage: () => hasData,
+  getStorage: () => ({
+    saveNote: async (n: { id: string }) => (saved.notes.push(n), n),
+    saveDocument: async (d: { id: string }) => (saved.docs.push(d), d),
+  }),
+}))
+vi.mock('../src/main/services/quick-capture', () => ({ openQuickWindow: () => sent.push(['quick', null]) }))
+vi.mock('../src/main/services/sticky-manager', () => ({ openStickyWindow: (id: string) => sticky.push(id) }))
+
+import { createTrayRunner } from '../src/main/services/tray-actions'
+
+const flush = () => new Promise((r) => setTimeout(r, 0))
+
+describe('azioni del menu dell’area di notifica', () => {
+  const main = { webContents: { send: (c: string, t: unknown) => sent.push([c, t]) } }
+  let run: (id: string) => void
+  beforeEach(() => {
+    sent.length = 0
+    saved.notes = []
+    saved.docs = []
+    sticky.length = 0
+    hasData = true
+    run = createTrayRunner(() => main as never)
+  })
+
+  it('«Apri …» manda l’app sulla sezione giusta', () => {
+    run('open-git')
+    expect(sent).toContainEqual(['events:quick-open', { view: 'git' }])
+  })
+  it('nuova nota: la salva e apre il post-it', async () => {
+    run('new-note')
+    await flush()
+    expect(saved.notes).toHaveLength(1)
+    expect(sticky).toEqual([(saved.notes[0] as { id: string }).id])
+  })
+  it('nuovo documento: lo salva e apre la sezione Documenti su quel documento', async () => {
+    run('new-doc')
+    await flush()
+    const id = (saved.docs[0] as { id: string }).id
+    expect(sent).toContainEqual(['events:quick-open', { view: 'docs', id }])
+  })
+  it('senza cartella dati non crea nulla', async () => {
+    hasData = false
+    run('new-note')
+    await flush()
+    expect(saved.notes).toHaveLength(0)
+  })
+})
