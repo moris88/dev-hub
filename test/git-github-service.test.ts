@@ -16,9 +16,12 @@ const store = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   app: { getPath: () => store.userData },
   safeStorage: {
-    isEncryptionAvailable: () => true,
-    encryptString: (s: string) => Buffer.from(s.split('').reverse().join('')),
-    decryptString: (b: Buffer) => b.toString().split('').reverse().join(''),
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (s: string) => Buffer.from(s.split('').reverse().join('')),
+    decryptStringAsync: async (b: Buffer) => ({
+      result: b.toString().split('').reverse().join(''),
+      shouldReEncrypt: false,
+    }),
   },
   shell: { openExternal: async (u: string) => void store.opened.push(u) },
 }))

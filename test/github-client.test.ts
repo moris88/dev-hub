@@ -3,13 +3,19 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-const env = vi.hoisted(() => ({ dir: '', available: true }))
+const env = vi.hoisted(() => ({ dir: '', available: true, reEncrypt: false, encrypts: 0 }))
 vi.mock('electron', () => ({
   app: { getPath: () => env.dir },
   safeStorage: {
-    isEncryptionAvailable: () => env.available,
-    encryptString: (s: string) => Buffer.from(`ENC:${s.split('').reverse().join('')}`),
-    decryptString: (b: Buffer) => b.toString().replace(/^ENC:/, '').split('').reverse().join(''),
+    isAsyncEncryptionAvailable: async () => env.available,
+    encryptStringAsync: async (s: string) => {
+      env.encrypts++
+      return Buffer.from(`ENC:${s.split('').reverse().join('')}`)
+    },
+    decryptStringAsync: async (b: Buffer) => ({
+      result: b.toString().replace(/^ENC:/, '').split('').reverse().join(''),
+      shouldReEncrypt: env.reEncrypt,
+    }),
   },
 }))
 
@@ -160,6 +166,18 @@ describe('token cifrato', () => {
     await clearToken()
     expect(await readToken()).toBeNull()
     expect((await tokenStatus()).configured).toBe(false)
+    await fs.rm(env.dir, { recursive: true, force: true })
+  })
+
+  it('se la chiave è ruotata (shouldReEncrypt) cifra di nuovo il token e lo restituisce', async () => {
+    env.dir = await fs.mkdtemp(path.join(os.tmpdir(), 'devhub-tok-'))
+    await writeToken(ctx.token, 'maurizio')
+    const before = env.encrypts
+    env.reEncrypt = true
+    expect(await readToken()).toBe(ctx.token)
+    expect(env.encrypts).toBe(before + 1)
+    env.reEncrypt = false
+    expect(await readToken()).toBe(ctx.token)
     await fs.rm(env.dir, { recursive: true, force: true })
   })
 
