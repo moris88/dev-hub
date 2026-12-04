@@ -3362,6 +3362,71 @@ describe('sezione Git', () => {
     )
   })
 
+  it('scheda Vulnerabilità: controlla, filtra, corregge con conferma e prepara la guida di migrazione', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop
+    const vuln = (name: string, severity: string, fix: string) => ({
+      name,
+      severity,
+      title: `Problema in ${name}`,
+      url: '',
+      range: '<2.0.0',
+      installed: '1.0.0',
+      direct: true,
+      fix,
+      fixVersion: '2.0.0',
+      advisories: 1,
+    })
+    const counts = (c: Record<string, number>) => ({
+      critical: 0,
+      high: 0,
+      moderate: 0,
+      low: 0,
+      info: 0,
+      ...c,
+    })
+    const before = {
+      pm: 'npm',
+      berry: false,
+      counts: counts({ critical: 1, high: 1 }),
+      total: 2,
+      vulns: [vuln('alfa', 'critical', 'safe'), vuln('beta', 'high', 'major')],
+      ranAt: '',
+    }
+    const after = { ...before, counts: counts({ high: 1 }), total: 1, vulns: [vuln('beta', 'high', 'major')] }
+    const migrated: Record<string, unknown>[] = []
+    d.git.audit = {
+      run: async () => ({ report: before, lockfile: 'package-lock.json', fixAvailable: true }),
+      fix: async () => ({ before, after, ok: true, note: '' }),
+      migrate: async (_id: string, i: Record<string, unknown>) => {
+        migrated.push(i)
+        return { guide: '# Guida per beta', usages: 2 }
+      },
+    }
+    await openTab('Vulnerabilità')
+    await click(screen.getByRole('button', { name: /Controlla le dipendenze/ }))
+    await tick()
+    const list = screen.getByRole('list', { name: 'Vulnerabilità' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    await click(screen.getByRole('button', { name: /Alta \(1\)/ }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    await click(screen.getByRole('button', { name: /Tutte/ }))
+    await click(screen.getByRole('button', { name: /Correggi automaticamente/ }))
+    await click(
+      within(screen.getByRole('dialog', { name: 'Correzione automatica' })).getByRole('button', {
+        name: 'Correggi',
+      }),
+    )
+    await tick()
+    expect(within(screen.getByRole('list', { name: 'Vulnerabilità' })).getAllByRole('listitem')).toHaveLength(
+      1,
+    )
+    await click(screen.getByRole('button', { name: /Guida alla migrazione/ }))
+    await tick()
+    expect(migrated[0]).toMatchObject({ name: 'beta', from: '1.0.0', to: '2.0.0', direct: true })
+    expect(screen.getByText('Guida per beta')).toBeTruthy()
+  })
+
   it('revisione AI: mostra cosa parte, poi il report filtrabile e lo salva come documento', async () => {
     await openGit()
     const d = (window as unknown as { desktop: Record<string, unknown> }).desktop

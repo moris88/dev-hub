@@ -1,6 +1,13 @@
 # Impostazioni pnpm 11: script di build consentiti (Electron scarica il proprio binario).
 allowBuilds:
-  electron: true
-  esbuild: true
-  electron-winstaller: false
   core-js: false
+  electron: true
+  electron-winstaller: false
+  esbuild: true
+minimumReleaseAgeExclude:
+  - "@stablelib/ed25519@2.0.3"
+  - minimatch@11.0.1
+  - glob@13.0.7
+  - minimatch@11.0.8
+  - tar@8.0.0
+  - tar@8.0.2

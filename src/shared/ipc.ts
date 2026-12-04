@@ -31,6 +31,7 @@ import type {
   LogQuery,
   RepoReadme,
 } from './git'
+import type { AuditReport } from './git-audit'
 import type {
   BranchCreateInput,
   BranchInfo,
@@ -198,6 +199,9 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    auditRun: 'git:audit-run',
+    auditFix: 'git:audit-fix',
+    auditMigrate: 'git:audit-migrate',
     claudeList: 'git:claude-list',
     claudeRead: 'git:claude-read',
     claudeSave: 'git:claude-save',
@@ -687,6 +691,21 @@ export interface DesktopApi {
         /** Riscrive le note per chi usa il prodotto (all'AI va solo il testo delle note). */
         rewrite(id: string, name: string, body: string): Promise<string>
       }
+    }
+    audit: {
+      /** Audit delle dipendenze col gestore rilevato dal lockfile (serve la rete). */
+      run(id: string): Promise<{ report: AuditReport; lockfile: string; fixAvailable: boolean }>
+      /** Correzione automatica (con `force` anche salti di versione maggiore); l'output arriva da `onGitOutput` (hookId `audit`). */
+      fix(
+        id: string,
+        runId: string,
+        force?: boolean,
+      ): Promise<{ before: AuditReport; after: AuditReport | null; ok: boolean; note: string }>
+      /** Guida alla migrazione scritta dall'AI (all'AI vanno solo il pacchetto e le righe che lo importano). */
+      migrate(
+        id: string,
+        input: { name: string; from: string; to: string; title: string; direct: boolean | null },
+      ): Promise<{ guide: string; usages: number }>
     }
     claude: {
       /** File di Claude (.claude/, CLAUDE.md) e di pianificazione presenti nella repo. */

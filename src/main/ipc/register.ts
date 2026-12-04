@@ -74,6 +74,7 @@ import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
 import { gitInfo } from '../services/git'
+import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
@@ -315,6 +316,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
+  )
+  ipcMain.handle(IPC.git.auditRun, (_e, id: string) => audit.auditRun(gid(id)))
+  ipcMain.handle(IPC.git.auditFix, (_e, id: string, runId: unknown, force: unknown) =>
+    audit.auditFix(gid(id), runId, force === true),
+  )
+  ipcMain.handle(IPC.git.auditMigrate, (_e, id: string, input: unknown) =>
+    audit.auditMigration(gid(id), input),
   )
   ipcMain.handle(IPC.git.claudeList, (_e, id: string) => claude.claudeList(gid(id)))
   ipcMain.handle(IPC.git.claudeRead, (_e, id: string, kind: unknown, name: unknown) =>
