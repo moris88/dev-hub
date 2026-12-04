@@ -129,8 +129,8 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
     let bin = ''
     let log = ''
     const oldPath = process.env.PATH
-    const fakePnpm = async (body: string) => {
-      await fs.writeFile(path.join(bin, 'pnpm'), `#!/bin/sh\necho "$@" >> "${log}"\n${body}\n`, {
+    const fakePm = async (body: string, pm = 'pnpm') => {
+      await fs.writeFile(path.join(bin, pm), `#!/bin/sh\necho "$@" >> "${log}"\n${body}\n`, {
         mode: 0o755,
       })
     }
@@ -145,7 +145,7 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
 
     it('scrive i file, installa con pnpm e attiva husky', async () => {
       await fs.writeFile(log, '')
-      await fakePnpm('exit 0')
+      await fakePm('exit 0')
       const { repo, warnings } = await initRepo({
         ...base,
         parentDir: tmp,
@@ -160,18 +160,41 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
       const pkg = JSON.parse(await fs.readFile(path.join(dir, 'package.json'), 'utf-8')) as {
         scripts: Record<string, string>
       }
-      expect(pkg.scripts.prepare).toBeUndefined()
+      expect(pkg.scripts.prepare).toBe('husky')
       const calls = (await fs.readFile(log, 'utf-8')).split('\n').filter(Boolean)
       expect(calls[0]).toBe('--version')
       expect(calls).toContain('add react react-dom')
       expect(calls.some((c) => c.startsWith('add -D vite typescript'))).toBe(true)
-      expect(calls).toContain('pkg set scripts.prepare=husky')
       expect(calls).toContain('exec husky')
+    })
+
+    it('con npm e yarn usa i loro comandi e gli hook di husky adatti', async () => {
+      await fakePm('exit 0', 'npm')
+      await fakePm('exit 0', 'yarn')
+      for (const pm of ['npm', 'yarn'] as const) {
+        await fs.writeFile(log, '')
+        const name = `vite-${pm}`
+        const { warnings } = await initRepo({
+          ...base,
+          parentDir: tmp,
+          name,
+          scaffold: { ...DEFAULT_SCAFFOLD, pm },
+        })
+        expect(warnings).toEqual([])
+        const calls = (await fs.readFile(log, 'utf-8')).split('\n').filter(Boolean)
+        expect(calls).toContain(pm === 'npm' ? 'install react react-dom' : 'add react react-dom')
+        expect(calls.some((c) => c.startsWith(pm === 'npm' ? 'install -D vite' : 'add -D vite'))).toBe(true)
+        expect(calls).toContain(pm === 'npm' ? 'exec --no -- husky' : 'husky')
+        const hook = await fs.readFile(path.join(tmp, name, '.husky', 'commit-msg'), 'utf-8')
+        expect(hook).toBe(
+          pm === 'npm' ? 'npx --no -- commitlint --edit "$1"\n' : 'yarn commitlint --edit "$1"\n',
+        )
+      }
     })
 
     it('se l’installazione fallisce la repo resta e si ricevono i comandi manuali', async () => {
       await fs.writeFile(log, '')
-      await fakePnpm('[ "$1" = "--version" ] && exit 0\nexit 1')
+      await fakePm('[ "$1" = "--version" ] && exit 0\nexit 1')
       const { warnings } = await initRepo({
         ...base,
         parentDir: tmp,

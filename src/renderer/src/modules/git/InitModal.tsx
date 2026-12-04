@@ -1,6 +1,8 @@
 import { type GitRepo, type InitRequest, validateFolderName, validateInitRequest } from '@shared/git'
 import {
   DEFAULT_SCAFFOLD,
+  PACKAGE_MANAGERS,
+  type PackageManager,
   SCAFFOLD_LINTERS,
   SCAFFOLD_TEMPLATES,
   type ScaffoldOptions,
@@ -11,7 +13,7 @@ import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../componen
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
 
-/** Ultima riga dell'output di pnpm. */
+/** Ultima riga dell'output del gestore di pacchetti. */
 const lastLine = (text = '') =>
   text
     .split(/[\r\n]+/)
@@ -208,7 +210,7 @@ export function InitModal({
               checked={useScaffold}
               onChange={(e) => setUseScaffold(e.target.checked)}
             />
-            Crea un progetto TypeScript (Vite o Next.js) e installa con pnpm
+            Crea un progetto TypeScript (Vite o Next.js) e installa le dipendenze
           </label>
           {useScaffold && (
             <>
@@ -225,6 +227,21 @@ export function InitModal({
                   {SCAFFOLD_TEMPLATES.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block font-medium text-slate-300 text-sm">
+                Gestore di pacchetti
+                <select
+                  className={`${field} mt-1.5`}
+                  disabled={busy}
+                  value={scaffold.pm}
+                  onChange={(e) => setScaffold({ ...scaffold, pm: e.target.value as PackageManager })}
+                >
+                  {PACKAGE_MANAGERS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
                     </option>
                   ))}
                 </select>
@@ -260,8 +277,9 @@ export function InitModal({
                 ))}
               </div>
               <p className="text-slate-500 text-xs">
-                Serve pnpm e la connessione: i pacchetti sono sempre l’ultima versione. Se l’installazione non
-                riesce la repo resta creata e ti dico i comandi da eseguire. Non viene fatto nessun commit.
+                Serve {scaffold.pm} e la connessione: i pacchetti sono sempre l’ultima versione. Se
+                l’installazione non riesce la repo resta creata e ti dico i comandi da eseguire. Non viene
+                fatto nessun commit.
               </p>
             </>
           )}

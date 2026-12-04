@@ -1,12 +1,15 @@
-/** Scaffolding di un progetto (Vite o Next.js, TypeScript) creato insieme alla repo, installato con pnpm. */
+/** Scaffolding di un progetto (Vite o Next.js, TypeScript) creato insieme alla repo, installato con pnpm, npm o yarn. */
 
 export type ScaffoldTemplate = 'react' | 'vanilla' | 'next'
 /** Un solo strumento di qualità del codice: Biome oppure ESLint + Prettier. */
 export type ScaffoldLinter = 'none' | 'biome' | 'eslint'
 
+export type PackageManager = 'pnpm' | 'npm' | 'yarn'
+
 export interface ScaffoldOptions {
   template: ScaffoldTemplate
   linter: ScaffoldLinter
+  pm: PackageManager
   tailwind: boolean
   vitest: boolean
   commitlint: boolean
@@ -18,6 +21,7 @@ export interface ScaffoldOptions {
 export const DEFAULT_SCAFFOLD: ScaffoldOptions = {
   template: 'react',
   linter: 'biome',
+  pm: 'pnpm',
   tailwind: true,
   vitest: true,
   commitlint: true,
@@ -37,6 +41,8 @@ export const SCAFFOLD_LINTERS: { id: ScaffoldLinter; label: string }[] = [
   { id: 'none', label: 'Nessuno' },
 ]
 
+export const PACKAGE_MANAGERS: PackageManager[] = ['pnpm', 'npm', 'yarn']
+
 const FLAGS = ['tailwind', 'vitest', 'commitlint', 'secretlint', 'husky'] as const
 
 /** Ripulisce le opzioni ricevute dal renderer; null (o non un oggetto) = nessuno scaffolding. */
@@ -47,6 +53,7 @@ export function normalizeScaffold(raw: unknown): ScaffoldOptions | null {
     ...DEFAULT_SCAFFOLD,
     template: r.template === 'vanilla' || r.template === 'next' ? r.template : 'react',
     linter: r.linter === 'none' || r.linter === 'eslint' ? r.linter : 'biome',
+    pm: r.pm === 'npm' || r.pm === 'yarn' ? r.pm : 'pnpm',
   }
   for (const k of FLAGS) if (typeof r[k] === 'boolean') out[k] = r[k] as boolean
   return out
@@ -66,7 +73,7 @@ export interface ScaffoldPackages {
   devDeps: string[]
 }
 
-/** Pacchetti da installare (sempre l'ultima versione: li risolve `pnpm add`). Solo nomi fissi, mai testo dell'utente. */
+/** Pacchetti da installare (sempre l'ultima versione: li risolve il gestore scelto). Solo nomi fissi, mai testo dell'utente. */
 export function scaffoldPackages(o: ScaffoldOptions): ScaffoldPackages {
   const next = o.template === 'next'
   const react = o.template !== 'vanilla'
@@ -80,7 +87,7 @@ export function scaffoldPackages(o: ScaffoldOptions): ScaffoldPackages {
   if (o.vitest)
     dev.push(
       'vitest',
-      ...(react ? ['jsdom', '@testing-library/react'] : []),
+      ...(react ? ['jsdom', '@testing-library/react', '@testing-library/dom'] : []),
       ...(next ? ['@vitejs/plugin-react'] : []),
     )
   if (o.linter === 'biome') dev.push('@biomejs/biome')
@@ -121,7 +128,30 @@ export function scaffoldScripts(o: ScaffoldOptions): Record<string, string> {
   }
 }
 
-/** Tutti i file del progetto (le dipendenze si aggiungono poi con `pnpm add`). */
+/** Argomenti fissi dei comandi del gestore scelto (mai testo dell'utente). */
+export const pmArgs = {
+  add: (pm: PackageManager, pkgs: string[], dev: boolean): string[] => [
+    pm === 'npm' ? 'install' : 'add',
+    ...(dev ? ['-D'] : []),
+    ...pkgs,
+  ],
+  /** Esegue un programma installato nel progetto. */
+  exec: (pm: PackageManager, bin: string, args: string[] = []): string[] =>
+    pm === 'pnpm'
+      ? ['exec', bin, ...args]
+      : pm === 'npm'
+        ? ['exec', '--no', '--', bin, ...args]
+        : [bin, ...args],
+}
+
+/** Comando da riga di comando (testo) per eseguire un programma del progetto, per gli hook di husky. */
+const hookExec = (pm: PackageManager, bin: string, args: string): string =>
+  `${pm === 'pnpm' ? 'pnpm exec' : pm === 'npm' ? 'npx --no --' : 'yarn'} ${bin} ${args}`
+
+const lockFile = (pm: PackageManager) =>
+  pm === 'pnpm' ? 'pnpm-lock.yaml' : pm === 'npm' ? 'package-lock.json' : 'yarn.lock'
+
+/** Tutti i file del progetto (le dipendenze si aggiungono poi con il gestore scelto). */
 export function scaffoldFiles(folder: string, o: ScaffoldOptions): ScaffoldFile[] {
   const next = o.template === 'next'
   const react = o.template !== 'vanilla'
@@ -257,15 +287,17 @@ export function scaffoldFiles(folder: string, o: ScaffoldOptions): ScaffoldFile[
     }
   }
 
+  if (o.pm === 'yarn') add('.yarnrc.yml', 'nodeLinker: node-modules\n')
   add(
     '.gitignore',
-    `node_modules\n${next ? '.next\nout\nnext-env.d.ts\n' : 'dist\n'}coverage\n*.local\n.env\n.env.*\n!.env.example\n.DS_Store\n`,
+    `node_modules\n${o.pm === 'yarn' ? '.pnp.*\n.yarn/*\n!.yarn/releases\n' : ''}${next ? '.next\nout\nnext-env.d.ts\n' : 'dist\n'}coverage\n*.local\n.env\n.env.*\n!.env.example\n.DS_Store\n`,
   )
   if (o.linter === 'biome') {
     add(
       'biome.json',
       json({
         vcs: { enabled: true, clientKind: 'git', useIgnoreFile: true },
+        files: { includes: ['**', '!package-lock.json'] },
         formatter: { indentStyle: 'space', lineWidth: 100 },
         javascript: { formatter: { quoteStyle: 'single', semicolons: 'asNeeded' } },
         linter: { enabled: true },
@@ -275,7 +307,7 @@ export function scaffoldFiles(folder: string, o: ScaffoldOptions): ScaffoldFile[
   if (o.linter === 'eslint') {
     add('eslint.config.mjs', eslintConfig(next))
     add('.prettierrc.json', json({ semi: false, singleQuote: true, printWidth: 100 }))
-    add('.prettierignore', `node_modules\n${next ? '.next\n' : 'dist\n'}coverage\npnpm-lock.yaml\n`)
+    add('.prettierignore', `node_modules\n${next ? '.next\n' : 'dist\n'}coverage\n${lockFile(o.pm)}\n`)
   }
   if (o.commitlint)
     add(
@@ -284,11 +316,11 @@ export function scaffoldFiles(folder: string, o: ScaffoldOptions): ScaffoldFile[
     )
   if (o.secretlint) {
     add('.secretlintrc.json', json({ rules: [{ id: '@secretlint/secretlint-rule-preset-recommend' }] }))
-    add('.secretlintignore', `node_modules\n${next ? '.next\n' : 'dist\n'}coverage\npnpm-lock.yaml\n`)
+    add('.secretlintignore', `node_modules\n${next ? '.next\n' : 'dist\n'}coverage\n${lockFile(o.pm)}\n`)
   }
   if (o.husky) {
-    if (o.commitlint) add('.husky/commit-msg', 'pnpm exec commitlint --edit "$1"\n', true)
-    if (o.secretlint) add('.husky/pre-commit', 'pnpm exec secretlint "**/*"\n', true)
+    if (o.commitlint) add('.husky/commit-msg', `${hookExec(o.pm, 'commitlint', '--edit "$1"')}\n`, true)
+    if (o.secretlint) add('.husky/pre-commit', `${hookExec(o.pm, 'secretlint', '"**/*"')}\n`, true)
   }
   const tools = [
     o.tailwind && 'Tailwind CSS',
@@ -306,7 +338,7 @@ export function scaffoldFiles(folder: string, o: ScaffoldOptions): ScaffoldFile[
       scaffoldScripts(o),
     )
       .filter((s) => s !== 'prepare')
-      .map((s) => `- \`pnpm ${s}\``)
+      .map((s) => `- \`${o.pm === 'pnpm' ? 'pnpm' : o.pm === 'npm' ? 'npm run' : 'yarn'} ${s}\``)
       .join('\n')}\n`,
   )
   return files
@@ -329,13 +361,14 @@ function eslintConfig(next: boolean): string {
 
 /** Comando che riformatta i file generati, così il primo `lint` è pulito; null senza linter. */
 export function formatCommand(o: ScaffoldOptions): string[] | null {
-  if (o.linter === 'biome') return ['exec', 'biome', 'check', '--write', '.']
-  if (o.linter === 'eslint') return ['exec', 'prettier', '--write', '.']
+  if (o.linter === 'biome') return pmArgs.exec(o.pm, 'biome', ['check', '--write', '.'])
+  if (o.linter === 'eslint') return pmArgs.exec(o.pm, 'prettier', ['--write', '.'])
   return null
 }
 
 /** Comandi per rifare a mano l'installazione, se non è riuscita. */
 export function installCommands(o: ScaffoldOptions): string[] {
   const { deps, devDeps } = scaffoldPackages(o)
-  return [...(deps.length ? [`pnpm add ${deps.join(' ')}`] : []), `pnpm add -D ${devDeps.join(' ')}`]
+  const line = (pkgs: string[], dev: boolean) => `${o.pm} ${pmArgs.add(o.pm, pkgs, dev).join(' ')}`
+  return [...(deps.length ? [line(deps, false)] : []), line(devDeps, true)]
 }

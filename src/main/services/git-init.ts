@@ -3,21 +3,22 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { type InitRequest, type InitResult, parseInitRequest, validateInitRequest } from '@shared/git'
-import { formatCommand, installCommands, scaffoldFiles, scaffoldPackages } from '@shared/git-scaffold'
+import { formatCommand, installCommands, pmArgs, scaffoldFiles, scaffoldPackages } from '@shared/git-scaffold'
 import { addRepo } from './git'
 import { emitOutput } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
 
 const INSTALL_TIMEOUT = 10 * 60_000
 
-/** Esegue pnpm (argomenti sempre fissi) con l'output in diretta; su Windows serve la shell perché è uno script .cmd. */
-function runPnpm(
+/** Esegue pnpm, npm o yarn (argomenti sempre fissi) con l'output in diretta; su Windows serve la shell perché è uno script .cmd. */
+function runPm(
+  pm: string,
   cwd: string,
   args: string[],
   onData: (text: string, stream: 'stdout' | 'stderr') => void,
 ): Promise<{ code: number | null; missing: boolean }> {
   return new Promise((resolve) => {
-    const child = spawn('pnpm', args, {
+    const child = spawn(pm, args, {
       cwd,
       shell: process.platform === 'win32',
       windowsHide: true,
@@ -57,28 +58,35 @@ async function scaffold(dir: string, req: InitRequest): Promise<string[]> {
     await fs.writeFile(target, content, 'utf-8')
     if (f.executable) await fs.chmod(target, 0o755).catch(() => undefined)
   }
+  const pm = o.pm
+  const run = (args: string[], onData = emit) => runPm(pm, dir, args, onData)
+  const huskyCmd = `${pm} ${pmArgs.exec(pm, 'husky').join(' ')}`
   const manual = (why: string) => [
-    `${why} Esegui nella cartella: ${installCommands(o).join(' && ')}${o.husky ? ' && pnpm pkg set scripts.prepare=husky && pnpm exec husky' : ''}.`,
+    `${why} Esegui nella cartella: ${installCommands(o).join(' && ')}${o.husky ? ` e poi imposta lo script «prepare»: «husky» in package.json ed esegui ${huskyCmd}` : ''}.`,
   ]
-  const version = await runPnpm(dir, ['--version'], () => undefined)
+  const version = await run(['--version'], () => undefined)
   if (version.missing || version.code !== 0)
     return manual(
-      'pnpm non è installato (prova «corepack enable»), quindi le dipendenze non sono state installate.',
+      `${pm} non è installato (prova «corepack enable»), quindi le dipendenze non sono state installate.`,
     )
   const { deps, devDeps } = scaffoldPackages(o)
-  for (const args of [...(deps.length ? [['add', ...deps]] : []), ['add', '-D', ...devDeps]]) {
-    emit(`$ pnpm ${args.join(' ')}\n`, 'stdout')
-    const r = await runPnpm(dir, args, emit)
+  for (const args of [...(deps.length ? [pmArgs.add(pm, deps, false)] : []), pmArgs.add(pm, devDeps, true)]) {
+    emit(`$ ${pm} ${args.join(' ')}\n`, 'stdout')
+    const r = await run(args)
     if (r.code !== 0) return manual('L’installazione delle dipendenze non è riuscita.')
   }
   const fmt = formatCommand(o)
-  if (fmt) await runPnpm(dir, fmt, emit) // facoltativo: se fallisce restano solo file da riformattare
+  if (fmt) await run(fmt) // facoltativo: se fallisce restano solo file da riformattare
   if (o.husky) {
-    await runPnpm(dir, ['pkg', 'set', 'scripts.prepare=husky'], emit)
-    const h = await runPnpm(dir, ['exec', 'husky'], emit)
+    // lo script `prepare` si rimette ora che husky è installato (scrittura diretta: vale per ogni gestore)
+    const pkgPath = path.join(dir, 'package.json')
+    const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf-8')) as { scripts?: Record<string, string> }
+    pkg.scripts = { ...pkg.scripts, prepare: 'husky' }
+    await fs.writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf-8')
+    const h = await run(pmArgs.exec(pm, 'husky'))
     if (h.code !== 0)
       return [
-        'Le dipendenze sono installate ma husky non si è attivato: esegui «pnpm exec husky» nella cartella.',
+        `Le dipendenze sono installate ma husky non si è attivato: esegui «${huskyCmd}» nella cartella.`,
       ]
   }
   return []
@@ -91,7 +99,7 @@ export async function globalIdentity(): Promise<{ name: string; email: string }>
   return { name: await get('user.name'), email: await get('user.email') }
 }
 
-/** Crea `parentDir/name` con `git init`, imposta autore e `origin` solo per questa repo, la aggiunge all'elenco e, se richiesto, crea e installa il progetto Vite con pnpm. */
+/** Crea `parentDir/name` con `git init`, imposta autore e `origin` solo per questa repo, la aggiunge all'elenco e, se richiesto, crea e installa il progetto con pnpm, npm o yarn. */
 export async function initRepo(raw: unknown): Promise<InitResult> {
   const req = parseInitRequest(raw)
   const problem = validateInitRequest(req)

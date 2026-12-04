@@ -3571,11 +3571,17 @@ describe('sezione Git', () => {
           target: { value: 'eslint' },
         }),
     )
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Gestore di pacchetti'), {
+          target: { value: 'yarn' },
+        }),
+    )
     await click(within(dialog).getByLabelText('secretlint'))
     await click(go)
     await tick()
     expect(calls).toContain(
-      'init-scaffold:{"template":"vanilla","linter":"eslint","tailwind":true,"vitest":true,"commitlint":true,"secretlint":false,"husky":true}:run',
+      'init-scaffold:{"template":"vanilla","linter":"eslint","pm":"yarn","tailwind":true,"vitest":true,"commitlint":true,"secretlint":false,"husky":true}:run',
     )
     expect(calls).toContain(
       'init:C:/progetti:nuovo:main:Maurizio:m@example.it:https://github.com/u/nuovo.git',

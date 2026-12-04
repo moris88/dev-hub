@@ -3,6 +3,8 @@ import {
   installCommands,
   normalizeScaffold,
   packageName,
+  pmArgs,
+  type ScaffoldOptions,
   scaffoldFiles,
   scaffoldPackages,
   scaffoldScripts,
@@ -50,6 +52,7 @@ describe('git-scaffold', () => {
     const min = scaffoldPackages({
       template: 'vanilla',
       linter: 'none',
+      pm: 'pnpm',
       tailwind: false,
       vitest: false,
       commitlint: false,
@@ -144,6 +147,28 @@ describe('git-scaffold', () => {
       ''
     expect(nextEs).toContain('eslint-config-next/core-web-vitals')
     expect(scaffoldPackages({ ...es, template: 'next' }).devDeps).toContain('eslint-config-next')
+  })
+
+  it('gestore di pacchetti: comandi, hook, lockfile', () => {
+    expect(normalizeScaffold({ pm: 'yarn' })?.pm).toBe('yarn')
+    expect(normalizeScaffold({ pm: 'bun' })?.pm).toBe('pnpm')
+    const npm = { ...DEFAULT_SCAFFOLD, pm: 'npm' as const }
+    const yarn = { ...DEFAULT_SCAFFOLD, pm: 'yarn' as const }
+    expect(installCommands(npm)[0]).toBe('npm install react react-dom')
+    expect(installCommands(yarn)[1]).toMatch(/^yarn add -D vite/)
+    expect(pmArgs.exec('pnpm', 'husky')).toEqual(['exec', 'husky'])
+    expect(pmArgs.exec('npm', 'husky')).toEqual(['exec', '--no', '--', 'husky'])
+    expect(pmArgs.exec('yarn', 'husky')).toEqual(['husky'])
+    const hook = (o: ScaffoldOptions, f: string) => scaffoldFiles('a', o).find((x) => x.path === f)?.content
+    expect(hook(DEFAULT_SCAFFOLD, '.husky/pre-commit')).toBe('pnpm exec secretlint "**/*"\n')
+    expect(hook(npm, '.husky/pre-commit')).toBe('npx --no -- secretlint "**/*"\n')
+    expect(hook(yarn, '.husky/commit-msg')).toBe('yarn commitlint --edit "$1"\n')
+    expect(hook(npm, '.secretlintignore')).toContain('package-lock.json')
+    expect(hook(yarn, '.secretlintignore')).toContain('yarn.lock')
+    expect(hook(yarn, '.yarnrc.yml')).toBe('nodeLinker: node-modules\n')
+    expect(hook(npm, '.yarnrc.yml')).toBeUndefined()
+    expect(hook(npm, 'README.md')).toContain('`npm run dev`')
+    expect(hook(yarn, 'README.md')).toContain('`yarn dev`')
   })
 
   it('comandi manuali', () => {
