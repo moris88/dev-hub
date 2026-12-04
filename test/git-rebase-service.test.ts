@@ -316,6 +316,73 @@ describe.skipIf(!hasGit)('rebase guidato: elenco, esecuzione e conflitti su repo
     expect(subjects(root).slice(0, 2)).toEqual(['feat: a', 'feat: b'])
   })
 
+  it('rebase su un ramo: anteprima, sposta i commit sopra la punta e lascia un backup', async () => {
+    const { id, root } = await makeRepo()
+    // main avanza di un commit mentre feature/x resta indietro
+    sh(root, 'checkout', '-q', 'main')
+    await fs.writeFile(path.join(root, 'main-nuovo.txt'), 'm\n')
+    sh(root, 'add', '.')
+    sh(root, 'commit', '-q', '-m', 'feat: novità su main')
+    sh(root, 'checkout', '-q', 'feature/x')
+
+    const pre = await rb.rebaseOntoPreview(id, 'main')
+    expect(pre).toMatchObject({
+      branch: 'feature/x',
+      base: 'main',
+      behind: 1,
+      upToDate: false,
+      publishedCount: 0,
+      dirty: false,
+      hasMerges: false,
+    })
+    expect(pre.commits.map((c) => c.subject)).toEqual([
+      'feat: aggiunge il form',
+      'wip',
+      'fix typo',
+      'feat: validazione',
+    ])
+    await expect(rb.rebaseOntoPreview(id, 'feature/x')).rejects.toThrow(/ramo diverso/)
+    await expect(rb.rebaseOntoPreview(id, 'non-esiste')).rejects.toThrow(/non esiste/)
+    await expect(rb.rebaseOntoPreview(id, '--evil')).rejects.toThrow(/Scegli il ramo/)
+
+    const out = await rb.rebaseOnto(id, { base: 'main', autostash: false, allowPublished: false })
+    expect(out).toMatchObject({ done: true, conflicts: [] })
+    expect(out.backupRef).toBeTruthy()
+    expect(sh(root, 'rev-parse', 'HEAD~4').trim()).toBe(sh(root, 'rev-parse', 'main').trim())
+    expect(subjects(root)).toHaveLength(4)
+    expect(sh(root, 'rev-parse', out.backupRef as string).trim()).not.toBe(
+      sh(root, 'rev-parse', 'HEAD').trim(),
+    )
+    // ora è già sopra la base
+    expect((await rb.rebaseOntoPreview(id, 'main')).upToDate).toBe(true)
+    await expect(
+      rb.rebaseOnto(id, { base: 'main', autostash: false, allowPublished: false }),
+    ).rejects.toThrow(/già aggiornato/)
+  })
+
+  it('rebase su un ramo: modifiche non committate chiedono autostash; il conflitto si ferma e si annulla', async () => {
+    const { id, root } = await makeRepo()
+    sh(root, 'checkout', '-q', 'main')
+    await fs.writeFile(path.join(root, 'form.txt'), 'conflitto da main\n')
+    sh(root, 'add', '.')
+    sh(root, 'commit', '-q', '-m', 'feat: form su main')
+    sh(root, 'checkout', '-q', 'feature/x')
+    const head = sh(root, 'rev-parse', 'HEAD').trim()
+
+    await fs.writeFile(path.join(root, 'base.txt'), 'sporco\n')
+    await expect(
+      rb.rebaseOnto(id, { base: 'main', autostash: false, allowPublished: false }),
+    ).rejects.toThrow(/modifiche non committate/)
+    sh(root, 'checkout', '--', 'base.txt')
+
+    const out = await rb.rebaseOnto(id, { base: 'main', autostash: false, allowPublished: false })
+    expect(out.done).toBe(false)
+    expect(out.conflicts).toEqual(['form.txt'])
+    expect((await rb.rebaseState(id)).inProgress).toBe(true)
+    expect((await rb.rebaseAbort(id)).done).toBe(true)
+    expect(sh(root, 'rev-parse', 'HEAD').trim()).toBe(head)
+  })
+
   it('la proposta dell’AI usa i commit e le esclusioni, e restituisce un piano eseguibile', async () => {
     const { id, root, hashes } = await makeRepo()
     await fs.writeFile(path.join(root, 'pnpm-lock.yaml'), 'lock: 1\n')

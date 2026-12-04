@@ -60,15 +60,19 @@ import type {
   PlanStep,
 } from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
+
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
   RebaseList,
+  RebaseOntoInput,
+  RebaseOntoPreview,
   RebaseOutcome,
   RebaseRange,
   RebaseStartInput,
   RebaseState,
 } from './git-rebase'
+
 import type {
   AiVersion,
   ChangelogPreview,
@@ -228,6 +232,8 @@ export const IPC = {
     rebaseAiPreview: 'git:rebase-ai-preview',
     rebasePropose: 'git:rebase-propose',
     rebaseStart: 'git:rebase-start',
+    rebaseOntoPreview: 'git:rebase-onto-preview',
+    rebaseOnto: 'git:rebase-onto',
     rebaseState: 'git:rebase-state',
     rebaseContinue: 'git:rebase-continue',
     rebaseSkip: 'git:rebase-skip',
@@ -779,6 +785,10 @@ export interface DesktopApi {
       aiPreview(id: string, range: RebaseRange, excludePaths: string[]): Promise<RebaseAiPreview>
       /** Piano proposto dall'AI (da modificare prima di eseguirlo). */
       propose(id: string, range: RebaseRange, excludePaths: string[]): Promise<ParsedRebasePlan>
+      /** Anteprima di «Rebase su un ramo»: commit da riapplicare, quanto è indietro, avvisi. */
+      ontoPreview(id: string, base: string): Promise<RebaseOntoPreview>
+      /** Sposta il ramo corrente sopra la base (come «Rebase current branch» di GitHub Desktop). */
+      onto(id: string, input: RebaseOntoInput): Promise<RebaseOutcome>
       /** Esegue il piano: backup ref, poi rebase. Può fermarsi su un conflitto. */
       start(id: string, input: RebaseStartInput): Promise<RebaseOutcome>
       state(id: string): Promise<RebaseState>

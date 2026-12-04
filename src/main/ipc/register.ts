@@ -387,6 +387,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     rebase.rebasePropose(gid(id), range, ex),
   )
   ipcMain.handle(IPC.git.rebaseStart, (_e, id: string, input: unknown) => rebase.rebaseStart(gid(id), input))
+  ipcMain.handle(IPC.git.rebaseOntoPreview, (_e, id: string, base: unknown) =>
+    rebase.rebaseOntoPreview(gid(id), base),
+  )
+  ipcMain.handle(IPC.git.rebaseOnto, (_e, id: string, input: unknown) => rebase.rebaseOnto(gid(id), input))
   ipcMain.handle(IPC.git.rebaseState, (_e, id: string) => rebase.rebaseState(gid(id)))
   ipcMain.handle(IPC.git.rebaseContinue, (_e, id: string) => rebase.rebaseContinue(gid(id)))
   ipcMain.handle(IPC.git.rebaseSkip, (_e, id: string) => rebase.rebaseSkip(gid(id)))

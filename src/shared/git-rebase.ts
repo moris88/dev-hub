@@ -388,3 +388,38 @@ export function parsePlanItems(raw: unknown): PlanItem[] {
     }
   })
 }
+
+// ───────── Rebase su un altro ramo (come «Rebase current branch» di GitHub Desktop) ─────────
+
+export interface RebaseOntoPreview {
+  /** Ramo corrente, quello che verrà spostato. */
+  branch: string
+  /** Ramo (o riferimento) su cui riappoggiarlo. */
+  base: string
+  /** Commit del ramo che verranno riapplicati sopra la base, dal più vecchio. */
+  commits: { hash: string; shortHash: string; subject: string }[]
+  /** Quanti commit della base il ramo non ha ancora. */
+  behind: number
+  /** Il ramo è già costruito sopra la punta della base: niente da fare. */
+  upToDate: boolean
+  /** Commit già pubblicati sul remoto: dopo servirà un push forzato. */
+  publishedCount: number
+  protectedBranch: boolean
+  dirty: boolean
+  /** Ci sono commit di merge: si mantengono con `--rebase-merges`. */
+  hasMerges: boolean
+}
+
+export interface RebaseOntoInput {
+  base: string
+  autostash: boolean
+  allowPublished: boolean
+}
+
+/** Controlla il nome del ramo di base ricevuto dal renderer. */
+export function parseOntoBase(raw: unknown): string {
+  const base = typeof raw === 'string' ? raw.trim() : ''
+  if (!base || base.length >= 250 || base.startsWith('-') || BAD_REF.test(base))
+    throw new Error('Scegli il ramo su cui spostare il tuo.')
+  return base
+}

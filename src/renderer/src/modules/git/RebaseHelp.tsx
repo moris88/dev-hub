@@ -10,6 +10,15 @@ export function RebaseHelp() {
       </summary>
       <div className="mt-2 space-y-2">
         <p>
+          <strong>Rebase su un ramo</strong> (la scheda predefinita) fa come «Rebase current branch» di GitHub
+          Desktop: scegli il ramo (di solito <code className="font-mono">main</code>), vedi quanti commit del
+          tuo ramo verranno riapplicati sopra la sua punta, e avvii. Se c’è un conflitto risolvi i file,
+          mettili in stage e premi <strong>Continua</strong> (o <strong>Salta</strong> /{' '}
+          <strong>Annulla rebase</strong>); a fine lavoro, se i commit erano già pubblicati, ti propone il
+          push forzato. <strong>Riordina i commit</strong> è il rebase interattivo: riordina, unisci, elimina
+          o riscrivi i messaggi, anche con l’AI.
+        </p>
+        <p>
           Il rebase riscrive gli ultimi commit del ramo: puoi riordinarli, unirli, eliminarli o cambiarne il
           messaggio, così la storia resta pulita prima di aprire una pull request. L’AI legge i messaggi e le
           modifiche dei commit e propone un piano; sei tu a rivederlo e a decidere se eseguirlo.

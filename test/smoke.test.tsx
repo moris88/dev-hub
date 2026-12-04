@@ -3191,6 +3191,32 @@ describe('sezione Git', () => {
         },
       },
       rebase: {
+        ontoPreview: async (_id: string, base: string) => {
+          calls.push(`rebase-onto-preview:${base}`)
+          return {
+            branch: 'feature/x',
+            base,
+            commits: [
+              { hash: 'a'.repeat(40), shortHash: 'aaaaaaa', subject: 'feat: form' },
+              { hash: 'b'.repeat(40), shortHash: 'bbbbbbb', subject: 'fix typo' },
+            ],
+            behind: 3,
+            upToDate: false,
+            publishedCount: 1,
+            protectedBranch: false,
+            dirty: false,
+            hasMerges: false,
+          }
+        },
+        onto: async (_id: string, i: { base: string; allowPublished: boolean }) => {
+          calls.push(`rebase-onto:${i.base}:${i.allowPublished}`)
+          return {
+            done: true,
+            conflicts: [],
+            message: 'Rebase completato.',
+            backupRef: 'refs/devhub/backup/x',
+          }
+        },
         list: async (_id: string, range: Record<string, unknown>) => {
           calls.push(`rebase-list:${range.kind}:${range.count ?? range.base ?? ''}`)
           return {
@@ -3835,6 +3861,7 @@ describe('sezione Git', () => {
   it('rebase: carica i commit, si fa proporre un piano dall’AI e lo esegue dopo conferma', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Rebase' }))
+    await click(screen.getByRole('button', { name: 'Riordina i commit' }))
     await click(screen.getByRole('button', { name: 'Carica commit' }))
     await tick()
     expect(calls).toContain('rebase-list:count:5')
@@ -3863,6 +3890,7 @@ describe('sezione Git', () => {
   it('rebase: cambiare l’azione a mano e riordinare aggiorna il piano', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Rebase' }))
+    await click(screen.getByRole('button', { name: 'Riordina i commit' }))
     await click(screen.getByRole('button', { name: 'Carica commit' }))
     await tick()
     await act(
@@ -3874,6 +3902,26 @@ describe('sezione Git', () => {
     await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Riscrivi' }))
     await tick()
     expect(calls).toContain('rebase-start:pick,pick,drop:false')
+  })
+
+  it('rebase su un ramo: anteprima dei commit, conferma, e push forzato proposto a fine lavoro', async () => {
+    await openGit()
+    await click(screen.getByRole('button', { name: 'Rebase' }))
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Ramo su cui fare il rebase'), { target: { value: 'main' } })
+    })
+    await tick()
+    expect(calls).toContain('rebase-onto-preview:main')
+    const pre = screen.getByRole('region', { name: 'Anteprima del rebase' })
+    expect(within(pre).getByText(/commit verranno riapplicati/)).toBeTruthy()
+    expect(within(pre).getByText('fix typo')).toBeTruthy()
+    expect(within(pre).getByText(/1 commit sono già pubblicati/)).toBeTruthy()
+    await click(within(pre).getByRole('button', { name: 'Rebase su main' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Avvia il rebase' }))
+    await tick()
+    expect(calls).toContain('rebase-onto:main:true')
+    expect(screen.getByText(/git reset --hard refs\/devhub\/backup\/x/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Push forzato/ })).toBeTruthy()
   })
 
   it('rebase: con un rebase in corso mostra i conflitti e permette di continuare, saltare o annullare', async () => {
