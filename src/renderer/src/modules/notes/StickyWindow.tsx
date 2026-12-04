@@ -1,12 +1,15 @@
-import type { Note } from '@shared/types'
+import type { Attachment, Note } from '@shared/types'
 import { ChevronDown, ChevronUp, ListTodo, Pencil, Trash2, Type, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { askConfirm, Tag } from '../../components/ui'
+import { attachFiles } from '../../lib/attach-files'
 import { displayTitle, NOTE_BG } from '../../store/notes'
+import { StickyAttachments } from './StickyAttachments'
 
 const btn = 'p-1.5 hover:bg-black/10 disabled:opacity-40'
+const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 /**
  * Post-it sul desktop: finestra senza bordi, sempre in primo piano, con barra del titolo
@@ -22,6 +25,7 @@ export function StickyWindow({ noteId }: { noteId: string }) {
   const [titleDraft, setTitleDraft] = useState('')
   const skipTitleSave = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
 
   const load = useCallback(async () => {
     const all = await window.desktop.notes.list()
@@ -35,6 +39,49 @@ export function StickyWindow({ noteId }: { noteId: string }) {
     // Se la nota cambia altrove (finestra principale o altro post-it) si ricarica.
     return window.desktop.onNotesChanged(() => void load())
   }, [load])
+
+  /** Aggiunge gli allegati alla versione più recente della nota (non a quella che la finestra ha in memoria). */
+  const addAttachments = useCallback(
+    async (added: Attachment[]) => {
+      if (!added.length) return
+      try {
+        const latest = (await window.desktop.notes.list()).find((n) => n.id === noteId && !n.deletedAt)
+        if (!latest) throw new Error('nota non trovata')
+        setNote(
+          await window.desktop.notes.save({
+            ...latest,
+            attachments: [...(latest.attachments ?? []), ...added],
+          }),
+        )
+        setError(null)
+      } catch (err) {
+        for (const a of added) void window.desktop.attachments.remove(noteId, a.id).catch(() => undefined)
+        setError(`Allegato non riuscito: ${why(err)}`)
+      }
+    },
+    [noteId],
+  )
+
+  const addFiles = useCallback(
+    async (files: File[]) => {
+      const { added, errors } = await attachFiles(noteId, files)
+      if (errors.length) setError(errors.at(-1) ?? null)
+      await addAttachments(added)
+    },
+    [noteId, addAttachments],
+  )
+
+  // Incolla (Ctrl+V) di file o screenshot anche mentre si scrive: il testo normale non viene toccato.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])]
+      if (!files.length) return
+      e.preventDefault()
+      void addFiles(files)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [addFiles])
 
   // Finché non si scrive, la bozza segue il contenuto della nota.
   useEffect(() => {
@@ -93,9 +140,22 @@ export function StickyWindow({ noteId }: { noteId: string }) {
   }
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: l'intero post-it accetta file trascinati
     <div
-      className="flex h-screen flex-col overflow-hidden border border-[#292921] text-[#292921] shadow-lg"
+      className={`flex h-screen flex-col overflow-hidden border text-[#292921] shadow-lg ${dragging ? 'border-emerald-700 ring-2 ring-emerald-700 ring-inset' : 'border-[#292921]'}`}
       style={{ background: bg }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        setDragging(false)
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        void addFiles([...e.dataTransfer.files])
+      }}
     >
       <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-[#292921] border-b px-2">
         {editingTitle ? (
@@ -222,6 +282,37 @@ export function StickyWindow({ noteId }: { noteId: string }) {
               )}
             </div>
           )}
+          <StickyAttachments
+            noteId={note.id}
+            attachments={note.attachments ?? []}
+            onPick={() =>
+              void window.desktop.attachments
+                .pick(note.id)
+                .then(addAttachments)
+                .catch((e) => fail('Allegato', e))
+            }
+            onAdd={addAttachments}
+            onOpen={(a) =>
+              void window.desktop.attachments.open(note.id, a.id).catch((e) => fail('Apertura', e))
+            }
+            onRemove={(a) =>
+              void (async () => {
+                try {
+                  setNote(
+                    await window.desktop.notes.save({
+                      ...note,
+                      attachments: (note.attachments ?? []).filter((x) => x.id !== a.id),
+                    }),
+                  )
+                  await window.desktop.attachments.remove(note.id, a.id)
+                  setError(null)
+                } catch (e) {
+                  fail('Rimozione', e)
+                }
+              })()
+            }
+            onError={(m) => setError(m)}
+          />
           {note.tags.length > 0 && (
             <footer className="mt-2 flex shrink-0 flex-wrap gap-1 text-xs">
               {note.tags.map((t) => (

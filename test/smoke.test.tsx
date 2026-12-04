@@ -302,7 +302,12 @@ describe('priorità progetti', () => {
 })
 
 describe('priorità progetti: scelta dei progetti', () => {
+  // Data fissa (lunedì mattina): dopo la fine dell'ultimo giorno lavorativo la settimana è in sola lettura.
+  afterEach(() => vi.useRealTimers())
+
   it('qualsiasi progetto attivo è scegliibile in P1', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 0, 5, 9, 0))
     const { newProject } = await import('../src/shared/factories')
     snap = { ...snapshot, projects: [{ ...newProject({ name: 'Sito' }), status: 'active' }] }
     ;(window as unknown as { desktop: unknown }).desktop = desktop()

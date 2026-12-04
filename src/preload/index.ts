@@ -313,6 +313,12 @@ const api: DesktopApi = {
     shot: () => invoke(IPC.colorPicker.shot),
     done: (hex) => invoke(IPC.colorPicker.done, hex),
   },
+  capture: {
+    screens: () => invoke(IPC.capture.screens),
+    take: (ownerId, mode) => invoke(IPC.capture.take, ownerId, mode),
+    shot: () => invoke(IPC.capture.shot),
+    done: (rect) => invoke(IPC.capture.done, rect),
+  },
   updates: {
     check: () => invoke(IPC.updates.check),
   },

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { METHODS } from '@shared/api'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
+import { parseCaptureMode } from '@shared/capture'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
 import type {
@@ -39,7 +40,7 @@ import {
   type SqlQuery,
 } from '@shared/sql'
 import type { CountdownTimer } from '@shared/timers'
-import type { ApiRequest, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
+import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
@@ -86,6 +87,7 @@ import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
+import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
@@ -532,6 +534,17 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     detachFile(String(id ?? ''), String(attachmentId ?? '')),
   )
   ipcMain.handle(IPC.chat.remove, (_event, id: string) => removeChat(String(id ?? '')))
+  ipcMain.handle(IPC.capture.screens, () => listScreens())
+  ipcMain.handle(IPC.capture.take, async (_event, ownerId: string, rawMode: unknown) => {
+    const mode = parseCaptureMode(rawMode)
+    if (!mode) throw new Error('Modalità di cattura non valida.')
+    const out: Attachment[] = []
+    for (const file of await capture(mode))
+      out.push(await addAttachment(String(ownerId), file.name, file.png))
+    return out
+  })
+  ipcMain.handle(IPC.capture.shot, (event) => regionShot(event.sender.id))
+  ipcMain.handle(IPC.capture.done, (event, rect: unknown) => regionDone(event.sender.id, rect))
   ipcMain.handle(IPC.colorPicker.pick, () => pickScreenColor())
   ipcMain.handle(IPC.colorPicker.shot, (event) => overlayShot(event.sender.id))
   ipcMain.handle(IPC.colorPicker.done, (event, hex: string | null) => overlayDone(event.sender.id, hex))
