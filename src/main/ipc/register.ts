@@ -215,6 +215,12 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     git.discard(String(id ?? ''), [...paths].map(String)),
   )
   const sid = (id: unknown) => String(id ?? '')
+  ipcMain.handle(IPC.git.cherryPick, (_e, id: string, hash: string) =>
+    git.cherryPick(sid(id), String(hash ?? '')),
+  )
+  ipcMain.handle(IPC.git.revert, (_e, id: string, hash: string) =>
+    git.revertCommit(sid(id), String(hash ?? '')),
+  )
   ipcMain.handle(IPC.git.fetch, (_e, id: string, runId: string) =>
     git.fetchRepo(sid(id), String(runId ?? '')),
   )

@@ -238,6 +238,10 @@ export function explainGitError(raw: string): string {
       (m) => `La cartella «${m[1]}» esiste già e non è vuota.`,
     ],
     [
+      /previous cherry-pick is now empty|The cherry-pick is empty/i,
+      'La modifica è già presente sul ramo: non c’è nulla da applicare (annulla con git cherry-pick --skip).',
+    ],
+    [
       /Not possible to fast-forward/i,
       'Le storie sono divergenti: scegli «Rebase» o «Merge» come strategia di pull.',
     ],
