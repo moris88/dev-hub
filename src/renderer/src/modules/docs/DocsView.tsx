@@ -5,7 +5,6 @@ import { newDoc } from '@shared/factories'
 import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
 import {
-  Copy,
   FilePlus2,
   FileText,
   FileUp,
@@ -40,14 +39,6 @@ interface Draft {
   title: string
   tags: string
   content: string
-}
-
-interface AiOutcome {
-  kind: DocAiKind
-  text: string
-  redactions: Record<string, number>
-  /** Parte del contenuto su cui si è lavorato (null = tutto il testo). */
-  range: [number, number] | null
 }
 
 const cleanError = (e: unknown): string =>
@@ -106,8 +97,8 @@ function AiBar({
       <span className="text-slate-500 text-xs">
         {hasKey
           ? editing
-            ? 'Lavora sul testo selezionato, se c’è.'
-            : 'Lavora su tutto il documento.'
+            ? 'Lavora sul testo selezionato, se c’è. Il risultato è un documento nuovo.'
+            : 'Lavora su tutto il documento. Il risultato è un documento nuovo.'
           : 'Serve la chiave API (Impostazioni).'}
       </span>
     </div>
@@ -127,7 +118,6 @@ export function DocsView() {
   const [hasKey, setHasKey] = useState(true)
   const [aiHint, setAiHint] = useState('')
   const [aiBusy, setAiBusy] = useState<DocAiKind | null>(null)
-  const [outcome, setOutcome] = useState<AiOutcome | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const aiRun = useRef(0)
 
@@ -163,11 +153,10 @@ export function DocsView() {
   const current = docs.find((d) => d.id === selected) ?? (draft ? undefined : visible[0])
   const editing = draft !== null
 
-  // Cambiando documento (o entrando/uscendo dalla modifica) il risultato AI non vale più.
+  // Cambiando documento (o entrando/uscendo dalla modifica) una richiesta AI ancora in corso non vale più.
   // biome-ignore lint/correctness/useExhaustiveDependencies: si azzera solo quando cambia il contesto
   useEffect(() => {
     aiRun.current++
-    setOutcome(null)
     setAiBusy(null)
   }, [current?.id, editing])
 
@@ -189,51 +178,37 @@ export function DocsView() {
       toast('error', 'Non c’è nessun testo su cui lavorare.')
       return
     }
+    const source = draft
+      ? { title: draft.title, tags: parseTags(draft.tags), content: draft.content }
+      : current
+        ? { title: docTitle(current), tags: current.tags, content: current.content }
+        : null
+    if (!source) return
     const run = ++aiRun.current
     setAiBusy(kind)
-    setOutcome(null)
     try {
       const r = await window.desktop.documents.ai({ kind, text, hint: aiHint })
-      if (run === aiRun.current) setOutcome({ kind, text: r.text, redactions: r.redactions, range })
+      if (run !== aiRun.current) return
+      // il risultato è sempre un documento nuovo: l'originale (e la bozza in corso) non si toccano
+      const content = range
+        ? source.content.slice(0, range[0]) + r.text + source.content.slice(range[1])
+        : r.text
+      const title = `${kind === 'summarize' ? 'Riassunto' : 'Riscrittura'}: ${source.title.trim() || 'Senza titolo'}`
+      const saved = await save(newDoc({ title, content, tags: source.tags }))
+      if (!draft) setSelected(saved.id)
+      const redacted = Object.entries(r.redactions)
+        .map(([type, n]) => `${n} ${REDACTION_LABELS[type] ?? type}`)
+        .join(', ')
+      toast(
+        'success',
+        `Creato «${title}»${draft ? ' (lo trovi nell’elenco)' : ''}: l’originale è rimasto invariato.${
+          redacted ? ` Prima dell'invio ho sostituito con segnaposto: ${redacted}.` : ''
+        }`,
+      )
     } catch (e) {
       if (run === aiRun.current) toast('error', cleanError(e))
     } finally {
       if (run === aiRun.current) setAiBusy(null)
-    }
-  }
-
-  const applyReplace = () => {
-    if (!outcome || !draft) return
-    const [a, b] = outcome.range ?? [0, draft.content.length]
-    setDraft({ ...draft, content: draft.content.slice(0, a) + outcome.text + draft.content.slice(b) })
-    setOutcome(null)
-  }
-  const applyAppend = () => {
-    if (!outcome || !draft) return
-    const base = draft.content.trimEnd()
-    setDraft({ ...draft, content: `${base}${base ? '\n\n' : ''}${outcome.text}\n` })
-    setOutcome(null)
-  }
-  const saveAsNew = async () => {
-    if (!outcome || !current) return
-    try {
-      const prefix = outcome.kind === 'summarize' ? 'Riassunto' : 'Riscrittura'
-      const saved = await save(
-        newDoc({ title: `${prefix}: ${docTitle(current)}`, content: outcome.text, tags: current.tags }),
-      )
-      setSelected(saved.id)
-      toast('success', 'Salvato come nuovo documento.')
-    } catch {
-      toast('error', 'Salvataggio non riuscito.')
-    }
-  }
-  const copyOutcome = async () => {
-    if (!outcome) return
-    try {
-      await navigator.clipboard.writeText(outcome.text)
-      toast('success', 'Testo copiato.')
-    } catch {
-      toast('error', 'Copia non riuscita.')
     }
   }
 
@@ -289,60 +264,6 @@ export function DocsView() {
     } catch {
       toast('error', 'Importazione non riuscita.')
     }
-  }
-
-  const renderOutcome = (inEditor: boolean) => {
-    if (!outcome) return null
-    const redacted = Object.entries(outcome.redactions)
-      .map(([type, n]) => `${n} ${REDACTION_LABELS[type] ?? type}`)
-      .join(', ')
-    return (
-      <section
-        aria-label="Risultato dell'AI"
-        className="max-h-[45%] space-y-2 overflow-y-auto border-slate-800 border-b bg-slate-900/40 p-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-medium text-sm">
-            {outcome.kind === 'summarize' ? 'Riassunto' : 'Testo riscritto'}
-            {inEditor && outcome.range ? ' (della selezione)' : ''}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {inEditor ? (
-              <>
-                <button type="button" className={btnPrimary} onClick={applyReplace}>
-                  {outcome.range ? 'Sostituisci la selezione' : 'Sostituisci il testo'}
-                </button>
-                <button type="button" className={btnSecondary} onClick={applyAppend}>
-                  Aggiungi in fondo
-                </button>
-              </>
-            ) : (
-              <button type="button" className={btnPrimary} onClick={() => void saveAsNew()}>
-                <FilePlus2 size={14} /> Salva come nuovo documento
-              </button>
-            )}
-            <button type="button" className={btnSecondary} onClick={() => void copyOutcome()}>
-              <Copy size={14} /> Copia
-            </button>
-            <button type="button" className={btnSecondary} onClick={() => setOutcome(null)}>
-              <X size={14} /> Scarta
-            </button>
-          </div>
-        </div>
-        <div className="border border-slate-800 bg-slate-950 p-3">
-          <Markdown>{outcome.text}</Markdown>
-        </div>
-        {redacted && (
-          <p role="status" className="text-slate-500 text-xs">
-            Prima dell'invio ad Anthropic ho sostituito con segnaposto: {redacted}. Nel testo restituito i
-            valori veri sono stati rimessi.
-          </p>
-        )}
-        {inEditor && (
-          <p className="text-slate-500 text-xs">La modifica resta nella bozza: vale solo dopo «Salva».</p>
-        )}
-      </section>
-    )
   }
 
   return (
@@ -442,7 +363,6 @@ export function DocsView() {
                 onRun={(k) => void runAi(k)}
                 editing
               />
-              {outcome && renderOutcome(true)}
               <div className="flex min-h-0 flex-1">
                 <textarea
                   ref={area}
@@ -489,7 +409,6 @@ export function DocsView() {
                 onRun={(k) => void runAi(k)}
                 editing={false}
               />
-              {outcome && renderOutcome(false)}
               <div className="min-h-0 flex-1 overflow-y-auto p-5">
                 {current.content.trim() ? (
                   <Markdown>{current.content}</Markdown>

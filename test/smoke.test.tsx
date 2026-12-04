@@ -876,7 +876,7 @@ describe('sezione documenti', () => {
     expect(screen.getByRole('button', { name: /Beta/ })).toBeTruthy()
   })
 
-  it('riassume un documento e lo salva come nuovo', async () => {
+  it('riassume un documento creando una nuova versione e lasciando intatto l’originale', async () => {
     await openDocs([doc('a', 'Alfa', 'Testo lungo da riassumere')])
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Indicazioni per l'AI"), { target: { value: 'max 3 punti' } })
@@ -888,20 +888,22 @@ describe('sezione documenti', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(aiCalls).toEqual([{ kind: 'summarize', text: 'Testo lungo da riassumere', hint: 'max 3 punti' }])
-    expect(screen.getByLabelText("Risultato dell'AI").textContent).toMatch(/Sintesi dei punti/)
-    expect(screen.getByLabelText("Risultato dell'AI").textContent).toMatch(/1 email/)
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /salva come nuovo documento/i }))
-    })
+    expect(screen.queryByLabelText("Risultato dell'AI")).toBeNull()
+    expect(screen.getByText(/l’originale è rimasto invariato/)).toBeTruthy()
+    expect(screen.getByText(/1 email/)).toBeTruthy()
+    expect(store).toHaveLength(2)
     expect(store[0]).toMatchObject({
       title: 'Riassunto: Alfa',
       content: '- Sintesi dei punti',
       tags: ['guida'],
     })
-    expect(store).toHaveLength(2)
+    expect(store.find((d) => d.id === 'a')).toMatchObject({
+      title: 'Alfa',
+      content: 'Testo lungo da riassumere',
+    })
   })
 
-  it('in modifica riscrive solo la selezione e la sostituisce nella bozza', async () => {
+  it('in modifica riscrive solo la selezione in un documento nuovo, senza toccare bozza e originale', async () => {
     await openDocs([doc('a', 'Alfa', 'Prima parte. Seconda parte da migliorare. Fine.')])
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^modifica/i }))
@@ -915,14 +917,16 @@ describe('sezione documenti', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(aiCalls[0]).toMatchObject({ kind: 'rewrite', text: 'Seconda parte da migliorare.' })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /sostituisci la selezione/i }))
+    expect(store).toHaveLength(2)
+    expect(store[0]).toMatchObject({
+      title: 'Riscrittura: Alfa',
+      content: 'Prima parte. Testo riscritto meglio Fine.',
     })
+    // la bozza in corso e l'originale restano come prima
     expect((screen.getByLabelText('Contenuto Markdown') as HTMLTextAreaElement).value).toBe(
-      'Prima parte. Testo riscritto meglio Fine.',
+      'Prima parte. Seconda parte da migliorare. Fine.',
     )
-    // La modifica vale solo dopo il salvataggio.
-    expect(store[0]?.content).toBe('Prima parte. Seconda parte da migliorare. Fine.')
+    expect(store.find((d) => d.id === 'a')?.content).toBe('Prima parte. Seconda parte da migliorare. Fine.')
   })
 
   it('crea un documento nuovo con anteprima', async () => {
