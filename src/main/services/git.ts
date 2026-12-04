@@ -183,6 +183,44 @@ export async function commitAiSuggest(id: string, excludePaths: string[]): Promi
 const cleanPaths = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string').slice(0, 5000) : []
 
+// ───────── Azioni su un commit ─────────
+
+export interface CommitOpOutcome {
+  message: string
+  /** L'operazione si è fermata per conflitti: va conclusa (o annullata) dal terminale. */
+  conflicts: boolean
+}
+
+async function commitOp(id: string, hash: string, verb: 'cherry-pick' | 'revert'): Promise<CommitOpOutcome> {
+  const cwd = await repoPath(id)
+  if (typeof hash !== 'string' || !/^[0-9a-f]{7,64}$/i.test(hash)) throw new Error('Commit non valido.')
+  const parents = await runGitOk(cwd, ['rev-list', '--parents', '-n', '1', hash], { timeoutMs: 15_000 })
+  if (parents.stdout.trim().split(' ').length > 2)
+    throw new Error(
+      'Questo è un commit di merge: scegli il genitore dal terminale (git cherry-pick/revert -m 1).',
+    )
+  const args = verb === 'revert' ? ['revert', '--no-edit', hash] : ['cherry-pick', hash]
+  const r = await runGit(cwd, args, { exclusive: true, timeoutMs: 120_000 })
+  const text = `${r.stderr}\n${r.stdout}`
+  if (r.code === 0)
+    return {
+      conflicts: false,
+      message:
+        verb === 'revert'
+          ? 'Commit annullato con un nuovo commit di revert.'
+          : 'Commit applicato sul ramo corrente.',
+    }
+  if (/CONFLICT|conflict/.test(text))
+    return {
+      conflicts: true,
+      message: `Ci sono conflitti: risolvili nell’editor e concludi dal terminale (git ${verb} --continue), oppure annulla con git ${verb} --abort.`,
+    }
+  throw new Error(explainGitError(text))
+}
+
+export const cherryPick = (id: string, hash: string) => commitOp(id, hash, 'cherry-pick')
+export const revertCommit = (id: string, hash: string) => commitOp(id, hash, 'revert')
+
 // ───────── Sincronizzazione, rami e stash ─────────
 
 const text = (v: unknown, max = 300): string => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -359,6 +397,7 @@ export async function log(id: string, query: LogQuery): Promise<GitLogPage> {
   const limit = Math.min(LOG_MAX_PAGE, Math.max(1, Math.round(query.limit || LOG_PAGE_SIZE)))
   const skip = Math.max(0, Math.round(query.skip || 0))
   const args = ['log', '--no-color', `--format=${LOG_FORMAT}`, `--max-count=${limit + 1}`, `--skip=${skip}`]
+  if (query.topo === true) args.push('--topo-order')
   if (query.ref === 'all') args.push('--all')
   else if (query.ref) {
     if (!REF_PATTERN.test(query.ref)) throw new Error('Nome di ramo non valido.')

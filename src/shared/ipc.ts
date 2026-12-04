@@ -137,6 +137,8 @@ export const IPC = {
     commit: 'git:commit',
     commitAiPreview: 'git:commit-ai-preview',
     commitAiSuggest: 'git:commit-ai-suggest',
+    cherryPick: 'git:cherry-pick',
+    revert: 'git:revert',
     fetch: 'git:fetch',
     pull: 'git:pull',
     push: 'git:push',
@@ -482,6 +484,10 @@ export interface DesktopApi {
     /** Scarta le modifiche non in stage (elimina i file non tracciati): irreversibile. */
     discard(id: string, paths: string[]): Promise<void>
     commit(id: string, input: CommitInput): Promise<CommitOutcome>
+    commitOps: {
+      cherryPick(id: string, hash: string): Promise<{ message: string; conflicts: boolean }>
+      revert(id: string, hash: string): Promise<{ message: string; conflicts: boolean }>
+    }
     sync: {
       fetch(id: string, runId: string): Promise<SyncOutcome>
       pull(id: string, input: PullInput): Promise<SyncOutcome>

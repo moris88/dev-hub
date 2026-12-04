@@ -344,7 +344,12 @@ export function GitView() {
                         <p className="text-slate-500 text-sm">Leggo lo stato…</p>
                       )
                     ) : tab === 'history' ? (
-                      <HistoryTab key={active.id} repoId={active.id} branches={branches} />
+                      <HistoryTab
+                        key={active.id}
+                        repoId={active.id}
+                        branches={branches}
+                        onChanged={refresh}
+                      />
                     ) : tab === 'branches' ? (
                       <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
                     ) : (

@@ -2297,7 +2297,7 @@ describe('sezione Git', () => {
   const commit = (n: number) => ({
     hash: String(n).padStart(40, 'a'),
     shortHash: String(n).padStart(7, 'a'),
-    parents: [],
+    parents: n === 1 ? [String(2).padStart(40, 'a')] : [],
     author: 'Maurizio',
     email: 'm@x.it',
     date: '2026-12-03T10:00:00+01:00',
@@ -2525,6 +2525,7 @@ describe('sezione Git', () => {
       },
       log: async (id: string, q: Record<string, unknown>) => {
         calls.push(`log:${id}:${q.search ?? ''}:${q.ref ?? ''}`)
+        calls.push(`topo:${q.topo}`)
         return { commits: [commit(1), commit(2)], hasMore: false }
       },
       show: async (_id: string, hash: string) => ({
@@ -2618,12 +2619,62 @@ describe('sezione Git', () => {
       fireEvent.change(screen.getByLabelText('Cerca nei messaggi'), { target: { value: 'fix' } })
       await new Promise((r) => setTimeout(r, 400))
     })
-    expect(calls).toContain('log:r1:fix:')
+    // di default tutti i rami (come git log --all); con la ricerca niente ordine topologico
+    expect(calls).toContain('log:r1:fix:all')
+    expect(calls).toContain('topo:false')
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Ramo'), { target: { value: 'all' } })
+      fireEvent.change(screen.getByLabelText('Ramo'), { target: { value: '' } })
       await new Promise((r) => setTimeout(r, 400))
     })
-    expect(calls).toContain('log:r1:fix:all')
+    expect(calls).toContain('log:r1:fix:')
+  })
+
+  it('cronologia: disegna il grafo e permette di agire sul commit', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    d.git.commitOps = {
+      cherryPick: async (_id: string, h: string) => (
+        calls.push(`cherry:${h.slice(0, 3)}`), { message: 'Applicato.', conflicts: false }
+      ),
+      revert: async (_id: string, h: string) => (
+        calls.push(`revert:${h.slice(0, 3)}`), { message: 'Annullato.', conflicts: false }
+      ),
+    }
+    await click(screen.getByRole('button', { name: 'Cronologia' }))
+    await tick()
+    expect(calls).toContain('topo:true')
+    const list = screen.getByRole('list', { name: 'Commit' })
+    expect(list.querySelectorAll('svg')).toHaveLength(2)
+    expect(list.querySelectorAll('circle')).toHaveLength(2)
+    await click(within(list).getByText('feat: commit 2'))
+    await tick()
+    const actions = screen.getByRole('group', { name: 'Azioni sul commit' })
+    await click(within(actions).getByRole('button', { name: /Cherry-pick/ }))
+    expect(calls.some((c) => c.startsWith('cherry:'))).toBe(false)
+    await click(
+      within(screen.getByRole('dialog', { name: 'Cherry-pick' })).getByRole('button', { name: 'Applica' }),
+    )
+    await tick()
+    expect(calls).toContain('cherry:aaa')
+    await click(within(actions).getByRole('button', { name: /Annulla \(revert\)/ }))
+    await click(
+      within(screen.getByRole('dialog', { name: 'Annulla il commit' })).getByRole('button', {
+        name: 'Annulla il commit',
+      }),
+    )
+    await tick()
+    expect(calls).toContain('revert:aaa')
+    await click(within(actions).getByRole('button', { name: /Crea ramo qui/ }))
+    const dlg = screen.getByRole('dialog', { name: 'Crea un ramo da questo commit' })
+    await act(
+      async () =>
+        void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), {
+          target: { value: 'fix/da-qui' },
+        }),
+    )
+    await click(within(dlg).getByRole('button', { name: 'Crea ramo' }))
+    await tick()
+    expect(calls.some((c) => c.startsWith('branch-create:fix/da-qui:aaa'))).toBe(true)
   })
 
   it('se la cartella non esiste più propone di ricollegarla', async () => {
