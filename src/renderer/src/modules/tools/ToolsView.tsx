@@ -1104,7 +1104,7 @@ const TOOLS: { id: string; label: string; icon: typeof Braces; text: string; ren
     id: 'node',
     label: 'Node.js',
     icon: Hexagon,
-    text: 'Versioni di Node installate con nvm o fnm: installa, rimuovi e cambia versione.',
+    text: 'Versioni di Node con nvm o fnm (installa, rimuovi, cambia) e installazione di pacchetti npm globali.',
     render: () => <NodeTool />,
   },
   {

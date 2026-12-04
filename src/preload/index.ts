@@ -360,6 +360,21 @@ const api: DesktopApi = {
     composeFile: (repoId) => invoke(IPC.docker.composeFile, repoId),
     compose: (repoId, action) => invoke(IPC.docker.compose, repoId, action),
   },
+  nodePackages: {
+    install: (runId, spec) => invoke(IPC.nodePackages.install, runId, spec),
+    stop: (runId) => invoke(IPC.nodePackages.stop, runId),
+    onOutput: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, out: unknown) => {
+        const o = out as { runId?: unknown; text?: unknown }
+        if (typeof o?.runId === 'string' && typeof o.text === 'string')
+          listener({ runId: o.runId, text: o.text })
+      }
+      ipcRenderer.on(IPC.events.nodeInstallOutput, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.nodeInstallOutput, handler)
+      }
+    },
+  },
   nodeVersions: {
     state: () => invoke(IPC.nodeVersions.state),
     available: (manager) => invoke(IPC.nodeVersions.available, manager),

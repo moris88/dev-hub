@@ -105,6 +105,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
@@ -371,9 +372,14 @@ export const IPC = {
     available: 'node-versions:available',
     run: 'node-versions:run',
   },
+  nodePackages: {
+    install: 'node-packages:install',
+    stop: 'node-packages:stop',
+  },
   events: {
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
+    nodeInstallOutput: 'events:node-install-output',
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
@@ -968,6 +974,12 @@ export interface DesktopApi {
     state(): Promise<NodeVersionsState>
     available(manager: NodeManagerId): Promise<string[]>
     run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
+  }
+  nodePackages: {
+    /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */
+    install(runId: string, spec: string): Promise<NodeInstallResult>
+    stop(runId: string): Promise<void>
+    onOutput(listener: (event: NodeInstallOutput) => void): () => void
   }
   onNotesChanged(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void

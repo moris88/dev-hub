@@ -12,6 +12,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
+import { GlobalPackages } from './GlobalPackages'
 
 /** Strumenti → Node.js: versioni di Node installate con nvm / fnm, installazione, rimozione e cambio di versione. */
 export function NodeTool() {
@@ -66,6 +67,7 @@ export function NodeTool() {
       {state.managers.map((m) => (
         <ManagerCard key={m.id} m={m} busy={busy} onAct={(a, v, d) => act(m, a, v, d)} />
       ))}
+      <GlobalPackages />
     </div>
   )
 }

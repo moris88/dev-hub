@@ -1310,6 +1310,30 @@ describe('impostazioni per categorie e tema', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(calls).toContain('fnm:uninstall:18.19.1')
+
+    let send: (e: { runId: string; text: string }) => void = () => undefined
+    d.nodePackages = {
+      onOutput: (l: typeof send) => {
+        send = l
+        return () => undefined
+      },
+      install: async (runId: string, spec: string) => {
+        calls.push(`global:${spec}`)
+        send({ runId, text: 'added 1 package\n' })
+        return { exitCode: 0, stopped: false, timedOut: false, durationMs: 1200 }
+      },
+      stop: async () => undefined,
+    }
+    const global = screen.getByRole('region', { name: 'Pacchetti globali' })
+    fireEvent.change(within(global).getByLabelText('Nome del pacchetto globale'), {
+      target: { value: 'typescript' },
+    })
+    await act(async () => {
+      fireEvent.click(within(global).getByRole('button', { name: 'Installa globale' }))
+    })
+    expect(calls).toContain('global:typescript')
+    expect(within(global).getByRole('log').textContent).toContain('added 1 package')
+    expect(within(global).getByRole('status').textContent).toContain('Installato globalmente')
   })
 
   it('Strumenti → Docker: disabilitato se manca, poi container con azioni e conferma di eliminazione', async () => {
