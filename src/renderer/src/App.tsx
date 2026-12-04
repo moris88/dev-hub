@@ -200,7 +200,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           <img src={appIcon} alt="" width={28} height={28} className="shrink-0" />
           Dev Hub
         </div>
-        <div className="mx-2 mb-3 flex gap-1.5">
+        <div className="relative mx-2 mb-3 flex gap-1.5">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}

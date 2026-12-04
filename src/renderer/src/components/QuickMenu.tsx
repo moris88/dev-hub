@@ -36,7 +36,7 @@ export function QuickMenu() {
   }
 
   return (
-    <div ref={ref} className="relative flex shrink-0">
+    <div ref={ref} className="flex shrink-0">
       <button
         type="button"
         title="Crea al volo: nota, documento, codice, API, email, cattura schermo, timer (Ctrl+Alt+N per l'aggiunta rapida)"
@@ -52,7 +52,7 @@ export function QuickMenu() {
         <div
           role="menu"
           aria-label="Aggiunta rapida"
-          className="absolute top-full right-0 z-30 mt-1 w-60 border border-slate-700 bg-slate-950 py-1 shadow-xl"
+          className="absolute top-full left-0 z-30 mt-1 w-60 border border-slate-700 bg-slate-950 py-1 shadow-xl"
         >
           <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">Crea</div>
           {CREATE.map((i) => (
