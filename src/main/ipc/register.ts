@@ -89,6 +89,7 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
+import { claudeCodeState, openClaudeCode } from '../services/claude-terminal'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
@@ -666,6 +667,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.docker.logs, (_e, ref: unknown) => dockerLogs(ref))
   ipcMain.handle(IPC.docker.composeFile, (_e, id: string) => dockerComposeFile(gid(id)))
   ipcMain.handle(IPC.docker.compose, (_e, id: string, action: unknown) => dockerCompose(gid(id), action))
+  ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
+  ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>
+    pickDirectory(event, 'Scegli la cartella in cui avviare Claude Code'),
+  )
+  ipcMain.handle(IPC.claudeCode.open, (_e, dir: unknown) => openClaudeCode(dir))
   ipcMain.handle(IPC.nodePackages.install, (event, runId: string, spec: unknown) =>
     installGlobalPackage(String(runId ?? ''), spec, (out) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.nodeInstallOutput, out)

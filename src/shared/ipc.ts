@@ -105,6 +105,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { ClaudeCodeState } from './claude-code'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
@@ -371,6 +372,11 @@ export const IPC = {
     state: 'node-versions:state',
     available: 'node-versions:available',
     run: 'node-versions:run',
+  },
+  claudeCode: {
+    state: 'claude-code:state',
+    pickFolder: 'claude-code:pick-folder',
+    open: 'claude-code:open',
   },
   nodePackages: {
     install: 'node-packages:install',
@@ -974,6 +980,12 @@ export interface DesktopApi {
     state(): Promise<NodeVersionsState>
     available(manager: NodeManagerId): Promise<string[]>
     run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
+  }
+  claudeCode: {
+    state(): Promise<ClaudeCodeState>
+    pickFolder(): Promise<string | null>
+    /** Apre un terminale con Claude Code nella cartella indicata; senza cartella valida rifiuta. */
+    open(dir: string): Promise<void>
   }
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */

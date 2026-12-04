@@ -62,6 +62,7 @@ export type View =
   | 'api'
   | 'sql'
   | 'git'
+  | 'claude'
   | 'backup'
   | 'settings'
   | 'trash'

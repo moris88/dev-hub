@@ -360,6 +360,11 @@ const api: DesktopApi = {
     composeFile: (repoId) => invoke(IPC.docker.composeFile, repoId),
     compose: (repoId, action) => invoke(IPC.docker.compose, repoId, action),
   },
+  claudeCode: {
+    state: () => invoke(IPC.claudeCode.state),
+    pickFolder: () => invoke(IPC.claudeCode.pickFolder),
+    open: (dir) => invoke(IPC.claudeCode.open, dir),
+  },
   nodePackages: {
     install: (runId, spec) => invoke(IPC.nodePackages.install, runId, spec),
     stop: (runId) => invoke(IPC.nodePackages.stop, runId),

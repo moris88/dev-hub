@@ -20,6 +20,7 @@ import {
   Square,
   SquareTerminal,
   StickyNote,
+  Terminal,
   Trash2,
   Wrench,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
+import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
@@ -79,6 +81,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
+  { id: 'claude', label: 'Claude', icon: Terminal },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
@@ -286,6 +289,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <SqlView />
           ) : view === 'git' ? (
             <GitView />
+          ) : view === 'claude' ? (
+            <ClaudeView />
           ) : view === 'backup' ? (
             <BackupView />
           ) : view === 'trash' ? (
