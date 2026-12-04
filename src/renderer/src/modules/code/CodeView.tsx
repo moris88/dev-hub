@@ -1,3 +1,4 @@
+import { stripAnsi } from '@shared/ansi'
 import { formatDuration } from '@shared/api'
 import { newSnippet } from '@shared/factories'
 import type { SnippetRunResult } from '@shared/ipc'
@@ -189,7 +190,7 @@ function SnippetEditor({
   }
 
   const copyOutput = async () => {
-    const text = run?.segments.map((s) => s.text).join('') ?? ''
+    const text = stripAnsi(run?.segments.map((s) => s.text).join('') ?? '')
     try {
       await navigator.clipboard.writeText(text)
       toast('success', 'Output copiato.')
@@ -294,7 +295,7 @@ function SnippetEditor({
         >
           {run?.segments.map((s, i) => (
             <span key={i} className={s.stream === 'stderr' ? 'text-red-300' : undefined}>
-              {s.text}
+              {stripAnsi(s.text)}
             </span>
           ))}
         </pre>
