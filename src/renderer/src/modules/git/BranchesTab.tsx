@@ -1,10 +1,17 @@
 import type { GitRepo, GitStatus } from '@shared/git'
-import { type BranchInfo, isProtectedBranch, validateBranchName } from '@shared/git-branch'
-import { GitBranch, Pencil, Plus, Trash2 } from 'lucide-react'
+import {
+  type BranchInfo,
+  isProtectedBranch,
+  type MergeMode,
+  type MergePreview,
+  validateBranchName,
+} from '@shared/git-branch'
+import { Copy, GitBranch, GitMerge, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
   Badge,
+  btnDanger,
   btnPrimary,
   btnSecondary,
   Empty,
@@ -41,6 +48,7 @@ export function BranchesTab({
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<BranchInfo | null>(null)
   const [switching, setSwitching] = useState<BranchInfo | null>(null)
+  const [merging, setMerging] = useState<BranchInfo | null>(null)
   const [busy, setBusy] = useState(false)
   const head = `${status?.branch ?? ''}:${status?.head ?? ''}`
 
@@ -129,6 +137,30 @@ export function BranchesTab({
       })
   }
 
+  const copyName = async (b: BranchInfo) => {
+    try {
+      await navigator.clipboard.writeText(b.name)
+      toast('success', `Nome «${b.name}» copiato negli appunti.`)
+    } catch {
+      toast('error', 'Non riesco a copiare negli appunti.')
+    }
+  }
+
+  const abortMerge = async () => {
+    const ok = await askConfirm({
+      title: 'Annulla merge',
+      text: 'Il merge in corso verrà annullato e i file tornano com’erano prima.',
+      confirmLabel: 'Annulla merge',
+      danger: true,
+    })
+    if (ok)
+      void act(async () => {
+        await window.desktop.git.branch.mergeAbort(repo.id)
+        toast('success', 'Merge annullato.')
+      })
+  }
+
+  const current = status?.branch ?? ''
   const shown = (list ?? []).filter((b) => showRemote || !b.remote)
 
   return (
@@ -142,6 +174,20 @@ export function BranchesTab({
           <Plus size={14} /> Nuovo ramo
         </button>
       </div>
+      {status?.operation === 'merge' && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-100 text-sm"
+        >
+          <span>
+            C’è un merge in corso: risolvi i conflitti e fai il commit dalla scheda Modifiche, oppure
+            annullalo.
+          </span>
+          <button type="button" className={btnDanger} disabled={busy} onClick={() => void abortMerge()}>
+            Annulla merge
+          </button>
+        </div>
+      )}
       {list === null ? (
         <p className="text-slate-500 text-sm">Leggo i rami…</p>
       ) : shown.length === 0 ? (
@@ -169,6 +215,27 @@ export function BranchesTab({
                   {b.shortHash} · {b.subject}
                 </p>
               </div>
+              <button
+                type="button"
+                className={iconBtn}
+                title="Copia il nome"
+                aria-label={`Copia il nome di ${b.name}`}
+                onClick={() => void copyName(b)}
+              >
+                <Copy size={14} />
+              </button>
+              {!b.current && current && !isProtectedBranch(current, '') && (
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  title={`Unisci «${b.name}» in «${current}»`}
+                  aria-label={`Unisci ${b.name} in ${current}`}
+                  disabled={busy || status?.operation != null}
+                  onClick={() => setMerging(b)}
+                >
+                  <GitMerge size={14} /> Unisci
+                </button>
+              )}
               {!b.current && (
                 <button type="button" className={btnSecondary} disabled={busy} onClick={() => startSwitch(b)}>
                   Passa a
@@ -234,6 +301,19 @@ export function BranchesTab({
           }}
         />
       )}
+      {merging && (
+        <MergeDialog
+          repoId={repo.id}
+          source={merging.name}
+          onClose={() => setMerging(null)}
+          onDone={async (message, ok) => {
+            setMerging(null)
+            toast(ok ? 'success' : 'error', message)
+            await load()
+            await onChanged()
+          }}
+        />
+      )}
       {switching && (
         <Modal
           title="Modifiche non committate"
@@ -290,6 +370,149 @@ export function BranchesTab({
         </Modal>
       )}
     </div>
+  )
+}
+
+/** Anteprima e conferma del merge locale di un ramo in quello corrente. */
+function MergeDialog({
+  repoId,
+  source,
+  onClose,
+  onDone,
+}: {
+  repoId: string
+  source: string
+  onClose: () => void
+  onDone: (message: string, ok: boolean) => void | Promise<void>
+}) {
+  const [preview, setPreview] = useState<MergePreview | null>(null)
+  const [error, setError] = useState('')
+  const [mode, setMode] = useState<MergeMode>('ff-only')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    window.desktop.git.branch
+      .mergePreview(repoId, source)
+      .then((p) => {
+        if (!live) return
+        setPreview(p)
+        setMode(p.fastForward ? 'ff-only' : 'no-ff')
+      })
+      .catch((e) => live && setError(cleanError(e)))
+    return () => {
+      live = false
+    }
+  }, [repoId, source])
+
+  const run = async () => {
+    setBusy(true)
+    try {
+      const r = await window.desktop.git.branch.merge(repoId, { source, mode })
+      await onDone(r.message, r.ok)
+    } catch (e) {
+      setError(cleanError(e))
+      setBusy(false)
+    }
+  }
+
+  const can = !!preview && !preview.blocked && !preview.upToDate && !busy
+  return (
+    <Modal
+      title="Unisci ramo"
+      onClose={busy ? () => undefined : onClose}
+      footer={
+        <>
+          <button type="button" className={btnSecondary} disabled={busy} onClick={onClose}>
+            Annulla
+          </button>
+          <button type="button" className={btnPrimary} disabled={!can} onClick={() => void run()}>
+            {busy ? 'Unisco…' : 'Unisci'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        {error && (
+          <p role="alert" className="text-red-300">
+            {error}
+          </p>
+        )}
+        {!preview && !error && <p className="text-slate-500">Controllo i rami…</p>}
+        {preview && (
+          <>
+            <p className="text-slate-300">
+              Unisci <span className="font-mono">{preview.source}</span> in{' '}
+              <span className="font-mono">{preview.target}</span>.
+            </p>
+            {preview.blocked && (
+              <p role="alert" className="text-amber-200">
+                {preview.blocked}
+              </p>
+            )}
+            {preview.upToDate ? (
+              <p className="text-slate-400">
+                «{preview.target}» contiene già tutto ciò che c’è in «{preview.source}»: niente da unire.
+              </p>
+            ) : (
+              <>
+                <p className="text-slate-400">
+                  {preview.count === 1 ? '1 commit da integrare' : `${preview.count} commit da integrare`}
+                  {preview.fastForward ? ' (basta far avanzare il ramo).' : ' (i rami sono divergenti).'}
+                </p>
+                <ul aria-label="Commit da integrare" className="space-y-0.5 text-xs">
+                  {preview.commits.map((c) => (
+                    <li key={c.hash} className="truncate text-slate-400" title={c.subject}>
+                      <span className="font-mono text-slate-500">{c.hash}</span> {c.subject}
+                    </li>
+                  ))}
+                  {preview.count > preview.commits.length && (
+                    <li className="text-slate-500">…e altri {preview.count - preview.commits.length}</li>
+                  )}
+                </ul>
+                <fieldset className="space-y-2 border border-slate-800 p-3">
+                  <legend className="px-1 text-slate-400 text-xs">Come unire</legend>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="radio"
+                      name="merge-mode"
+                      className="mt-1"
+                      disabled={!preview.fastForward || busy}
+                      checked={mode === 'ff-only'}
+                      onChange={() => setMode('ff-only')}
+                    />
+                    <span>
+                      Solo avanzamento <span className="font-mono text-slate-400 text-xs">--ff-only</span>
+                      <span className="block text-slate-500 text-xs">
+                        {preview.fastForward
+                          ? 'Nessun commit di merge: la cronologia resta lineare.'
+                          : 'Non disponibile: i rami sono divergenti.'}
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="radio"
+                      name="merge-mode"
+                      className="mt-1"
+                      disabled={busy}
+                      checked={mode === 'no-ff'}
+                      onChange={() => setMode('no-ff')}
+                    />
+                    <span>
+                      Con commit di merge <span className="font-mono text-slate-400 text-xs">--no-ff</span>
+                      <span className="block text-slate-500 text-xs">
+                        Crea sempre un commit di merge. Se ci sono conflitti il merge resta in corso.
+                      </span>
+                    </span>
+                  </label>
+                </fieldset>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
   )
 }
 

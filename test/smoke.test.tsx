@@ -2467,6 +2467,7 @@ describe('sezione Git', () => {
               }
             : options.readme
         },
+        globalIdentity: async () => ({ name: 'Maurizio', email: 'm@example.it' }),
         openTerminal: async (id: string) => void calls.push(`terminal:${id}`),
         openVscode: async (id: string) => void calls.push(`vscode:${id}`),
       },
@@ -2565,6 +2566,23 @@ describe('sezione Git', () => {
         },
         rename: async (_id: string, from: string, to: string) =>
           void calls.push(`branch-rename:${from}:${to}`),
+        mergePreview: async (_id: string, source: string) => ({
+          target: 'main',
+          source,
+          count: 2,
+          commits: [
+            { hash: 'aaa1111', subject: 'feat: uno' },
+            { hash: 'bbb2222', subject: 'fix: due' },
+          ],
+          fastForward: true,
+          upToDate: false,
+          blocked: null,
+        }),
+        merge: async (_id: string, i: Record<string, unknown>) => {
+          calls.push(`branch-merge:${i.source}:${i.mode}`)
+          return { ok: true, fastForward: true, message: `«${i.source}» integrato in «main».` }
+        },
+        mergeAbort: async () => void calls.push('branch-merge-abort'),
         remove: async (_id: string, name: string, force: boolean) => {
           calls.push(`branch-remove:${name}:${force}`)
           if (options.removeBranch) await options.removeBranch(name, force)
@@ -3559,6 +3577,82 @@ describe('sezione Git', () => {
     expect(screen.queryByRole('dialog', { name: 'Clona una repo' })).toBeNull()
   })
 
+  it('nuova repo: propone l’autore globale, valida e crea con git init', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    ;(d.git.repos as Record<string, unknown>).init = async (r: Record<string, unknown>) => {
+      calls.push(`init:${r.parentDir}:${r.name}:${r.branch}:${r.userName}:${r.userEmail}:${r.remoteUrl}`)
+      calls.push(`init-scaffold:${JSON.stringify(r.scaffold)}:${r.runId ? 'run' : 'norun'}`)
+      return { repo: repo('r8', String(r.name)), warnings: [] }
+    }
+    await click(screen.getByRole('button', { name: /Nuova repo/ }))
+    await tick()
+    const dialog = screen.getByRole('dialog', { name: 'Nuova repo' })
+    const go = within(dialog).getByRole('button', { name: 'Crea repo' }) as HTMLButtonElement
+    expect(go.disabled).toBe(true)
+    expect((within(dialog).getByLabelText('Nome autore') as HTMLInputElement).value).toBe('Maurizio')
+    expect((within(dialog).getByLabelText('Email autore') as HTMLInputElement).value).toBe('m@example.it')
+    expect((within(dialog).getByLabelText('Ramo iniziale') as HTMLInputElement).value).toBe('main')
+    d.archive = { pickFolder: async () => 'C:/progetti' }
+    await click(within(dialog).getByRole('button', { name: /Scegli/ }))
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Nome della cartella'), {
+          target: { value: 'a/b' },
+        }),
+    )
+    expect(within(dialog).getByText(/caratteri non validi/)).toBeTruthy()
+    expect(go.disabled).toBe(true)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Nome della cartella'), {
+          target: { value: 'nuovo' },
+        }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'ext::boom' },
+        }),
+    )
+    expect(go.disabled).toBe(true)
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'https://github.com/u/nuovo.git' },
+        }),
+    )
+    expect(go.disabled).toBe(false)
+    expect(within(dialog).queryByLabelText('Modello')).toBeNull()
+    await click(within(dialog).getByLabelText(/Crea un progetto TypeScript/))
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Modello'), { target: { value: 'vanilla' } }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Lint e formattazione'), {
+          target: { value: 'eslint' },
+        }),
+    )
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByLabelText('Gestore di pacchetti'), {
+          target: { value: 'yarn' },
+        }),
+    )
+    await click(within(dialog).getByLabelText('secretlint'))
+    await click(go)
+    await tick()
+    expect(calls).toContain(
+      'init-scaffold:{"template":"vanilla","linter":"eslint","pm":"yarn","tailwind":true,"vitest":true,"commitlint":true,"secretlint":false,"husky":true}:run',
+    )
+    expect(calls).toContain(
+      'init:C:/progetti:nuovo:main:Maurizio:m@example.it:https://github.com/u/nuovo.git',
+    )
+    expect(screen.queryByRole('dialog', { name: 'Nuova repo' })).toBeNull()
+  })
+
   it('suggerisce il messaggio con l’AI, mostrando prima cosa viene inviato', async () => {
     await openGit()
     await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
@@ -3817,6 +3911,36 @@ describe('sezione Git', () => {
     await click(within(choice).getByRole('button', { name: 'Accantona, cambia e riapplica' }))
     await tick()
     expect(calls).toContain('branch-switch:feature/x:true:true')
+  })
+
+  it('rami: sul ramo main non c’è il pulsante Unisci (si usa una pull request)', async () => {
+    await openGit()
+    await openTab('Rami')
+    expect(screen.queryByRole('button', { name: /^Unisci / })).toBeNull()
+  })
+
+  it('rami: copia il nome negli appunti e unisce un ramo in quello corrente', async () => {
+    const written: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (t: string) => void written.push(t) },
+    })
+    await openGit({ status: async () => ({ ...baseStatus, branch: 'feature/y' }) })
+    await openTab('Rami')
+    await click(screen.getByRole('button', { name: 'Copia il nome di feature/x' }))
+    expect(written).toEqual(['feature/x'])
+
+    await click(screen.getByRole('button', { name: 'Unisci feature/x in feature/y' }))
+    await tick()
+    const dlg = screen.getByRole('dialog', { name: 'Unisci ramo' })
+    expect(within(dlg).getByText(/2 commit da integrare/)).toBeTruthy()
+    expect(within(dlg).getByText(/fix: due/)).toBeTruthy()
+    expect((within(dlg).getByLabelText(/Solo avanzamento/) as HTMLInputElement).checked).toBe(true)
+    await click(within(dlg).getByLabelText(/Con commit di merge/))
+    await click(within(dlg).getByRole('button', { name: 'Unisci' }))
+    await tick()
+    expect(calls).toContain('branch-merge:feature/x:no-ff')
+    expect(screen.queryByRole('dialog', { name: 'Unisci ramo' })).toBeNull()
   })
 
   it('rami: eliminare uno non integrato chiede una seconda conferma', async () => {

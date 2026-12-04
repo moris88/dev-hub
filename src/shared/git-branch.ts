@@ -172,6 +172,35 @@ export interface BranchCreateInput {
   switchTo: boolean
 }
 
+export type MergeMode = 'ff-only' | 'no-ff'
+
+export const normalizeMergeMode = (v: unknown): MergeMode => (v === 'no-ff' ? 'no-ff' : 'ff-only')
+
+export interface MergeInput {
+  /** Ramo (locale o remoto) da integrare in quello corrente. */
+  source: string
+  mode: MergeMode
+}
+
+export interface MergePreview {
+  /** Ramo corrente: quello che riceve il merge. */
+  target: string
+  source: string
+  /** Commit di `source` non ancora in `target`. */
+  count: number
+  /** Primi commit da integrare (al massimo 10). */
+  commits: { hash: string; subject: string }[]
+  /** Si può solo far avanzare `target` (nessun commit di merge). */
+  fastForward: boolean
+  upToDate: boolean
+  /** Motivo per cui ora non si può fare il merge (modifiche non committate, operazione in corso…). */
+  blocked: string | null
+}
+
+export type MergeOutcome =
+  | { ok: true; fastForward: boolean; message: string }
+  | { ok: false; reason: 'dirty' | 'diverged' | 'conflicts' | 'up-to-date' | 'error'; message: string }
+
 export interface SwitchInput {
   name: string
   /** Accantona le modifiche prima di cambiare. */

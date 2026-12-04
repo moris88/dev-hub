@@ -26,12 +26,17 @@ import type {
   GitStatus,
   HookRun,
   HookStage,
+  InitRequest,
+  InitResult,
   LogQuery,
   RepoReadme,
 } from './git'
 import type {
   BranchCreateInput,
   BranchInfo,
+  MergeInput,
+  MergeOutcome,
+  MergePreview,
   PullInput,
   PushInput,
   StashEntry,
@@ -157,6 +162,8 @@ export const IPC = {
     reposList: 'git:repos-list',
     reposAdd: 'git:repos-add',
     reposClone: 'git:repos-clone',
+    reposInit: 'git:repos-init',
+    globalIdentity: 'git:global-identity',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
     reposRemove: 'git:repos-remove',
@@ -222,6 +229,9 @@ export const IPC = {
     branchCreate: 'git:branch-create',
     branchSwitch: 'git:branch-switch',
     branchRename: 'git:branch-rename',
+    branchMergePreview: 'git:branch-merge-preview',
+    branchMerge: 'git:branch-merge',
+    branchMergeAbort: 'git:branch-merge-abort',
     branchDelete: 'git:branch-delete',
     branchDeleteRemote: 'git:branch-delete-remote',
     stashList: 'git:stash-list',
@@ -542,6 +552,10 @@ export interface DesktopApi {
       add(): Promise<GitRepo | null>
       /** Clona da un indirizzo in `parentDir/name` e salva la repo; l'avanzamento arriva da `onGitOutput`. */
       clone(request: CloneRequest): Promise<GitRepo>
+      /** Crea la cartella, esegue `git init` e imposta autore e origin della sola repo. */
+      init(request: InitRequest): Promise<InitResult>
+      /** Nome ed email globali di git, se impostati. */
+      globalIdentity(): Promise<{ name: string; email: string }>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
       remove(id: string): Promise<void>
@@ -582,6 +596,9 @@ export interface DesktopApi {
       create(id: string, input: BranchCreateInput): Promise<string>
       switch(id: string, input: SwitchInput): Promise<SwitchOutcome>
       rename(id: string, from: string, to: string): Promise<void>
+      mergePreview(id: string, source: string): Promise<MergePreview>
+      merge(id: string, input: MergeInput): Promise<MergeOutcome>
+      mergeAbort(id: string): Promise<void>
       remove(id: string, name: string, force: boolean): Promise<void>
       removeRemote(id: string, remote: string, name: string, runId: string): Promise<void>
     }

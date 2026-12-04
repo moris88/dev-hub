@@ -2,6 +2,8 @@
 
 import { normalizePullStrategy, type PullStrategy } from './git-branch'
 
+import { normalizeScaffold, type ScaffoldOptions } from './git-scaffold'
+
 export type HookStage = 'preCommit' | 'commitMsg' | 'prePush'
 
 /** Un comando che Dev Hub esegue prima di committare o pushare (scelto dall'utente, mai dall'AI). */
@@ -177,6 +179,64 @@ export interface CloneRequest {
   parentDir: string
   name: string
   runId: string
+}
+
+/** Richiesta di nuova repo: la cartella finale è `parentDir/name`. Nome, email e remote sono facoltativi. */
+export interface InitRequest {
+  parentDir: string
+  name: string
+  /** Ramo iniziale. */
+  branch: string
+  userName: string
+  userEmail: string
+  /** Indirizzo di `origin`, se già noto. */
+  remoteUrl: string
+  /** Progetto Vite da creare e installare con pnpm; null = cartella vuota. */
+  scaffold: ScaffoldOptions | null
+  /** Per l'output in diretta dell'installazione. */
+  runId: string
+}
+
+/** Esito della creazione: la repo e gli avvisi (es. installazione non riuscita). */
+export interface InitResult {
+  repo: GitRepo
+  warnings: string[]
+}
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Errore in italiano se la richiesta non è valida (nome e email vanno insieme), altrimenti null. */
+export function validateInitRequest(r: InitRequest): string | null {
+  if (!r.parentDir || !/^([a-zA-Z]:[\\/]|\/|\\\\)/.test(r.parentDir))
+    return 'Scegli la cartella in cui creare la repo.'
+  const nameError = validateFolderName(r.name)
+  if (nameError) return nameError
+  const branch = r.branch.trim()
+  if (!branch || /[\s~^:?*[\\]|\.\.|@\{|^-|\/$|\.lock$|^\.|\.$/.test(branch))
+    return 'Il nome del ramo iniziale non è valido.'
+  const hasName = r.userName.trim() !== ''
+  const hasEmail = r.userEmail.trim() !== ''
+  if (hasName !== hasEmail) return 'Per le impostazioni dell’autore servono sia il nome sia l’email.'
+  if (hasEmail && !EMAIL_PATTERN.test(r.userEmail.trim())) return 'L’email non è valida.'
+  if (/[\r\n\0]/.test(r.userName)) return 'Il nome dell’autore non è valido.'
+  if (r.remoteUrl.trim()) return validateCloneUrl(r.remoteUrl)
+  return null
+}
+
+/** Ripulisce la richiesta ricevuta dal renderer. */
+export function parseInitRequest(raw: unknown): InitRequest {
+  const i = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const s = (v: unknown, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '')
+  return {
+    parentDir: s(i.parentDir, 1000),
+    name: s(i.name, 200),
+    branch: s(i.branch, 100) || 'main',
+    userName: s(i.userName, 200).trim(),
+    userEmail: s(i.userEmail, 200).trim(),
+    remoteUrl: s(i.remoteUrl, 500).trim(),
+    scaffold: normalizeScaffold(i.scaffold),
+    runId: s(i.runId, 100),
+  }
 }
 
 /** Errore in italiano se l'indirizzo non è clonabile, altrimenti null. Niente `ext::`, `file:` o opzioni. */
