@@ -1,0 +1,198 @@
+import type { TerminalShellId } from '@shared/terminal'
+import type { FitAddon } from '@xterm/addon-fit'
+import type { ITheme, Terminal } from '@xterm/xterm'
+import { useSyncExternalStore } from 'react'
+
+export interface TerminalState {
+  status: 'idle' | 'starting' | 'running' | 'exited'
+  error: string
+  /** Cartella con cui è stato avviato il processo. */
+  cwd: string
+}
+
+export interface TerminalController {
+  useState(): TerminalState
+  start(shell: TerminalShellId, cwd: string): Promise<void>
+  close(): void
+  fit(): void
+  /** Collega il terminale al riquadro della vista; la funzione restituita lo stacca senza chiuderlo. */
+  attach(element: HTMLElement): () => void
+}
+
+interface Session {
+  id: string
+  term: Terminal
+  fit: FitAddon
+  host: HTMLDivElement
+  dispose: () => void
+}
+
+function readTheme(): ITheme {
+  const css = getComputedStyle(document.documentElement)
+  const value = (name: string) => css.getPropertyValue(name).trim() || undefined
+  return {
+    background: value('--c-bg'),
+    foreground: value('--c-text'),
+    cursor: value('--accent'),
+    cursorAccent: value('--c-bg'),
+    selectionBackground: value('--c-thumb'),
+  }
+}
+
+const cleanError = (e: unknown): string =>
+  (e instanceof Error ? e.message : String(e)).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    '',
+  )
+
+/**
+ * Una sessione di terminale che vive fuori da React: cambiando sezione il processo resta aperto e al
+ * ritorno si ritrova lo stesso schermo. Con `shiftEnterNewline` Maiusc+Invio va a capo senza inviare.
+ */
+export function createTerminalController(options: { shiftEnterNewline?: boolean } = {}): TerminalController {
+  let state: TerminalState = { status: 'idle', error: '', cwd: '' }
+  let session: Session | null = null
+  let container: HTMLElement | null = null
+  const listeners = new Set<() => void>()
+
+  const set = (next: Partial<TerminalState>) => {
+    state = { ...state, ...next }
+    for (const listener of listeners) listener()
+  }
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+
+  const refit = () => {
+    if (!session || !container?.clientWidth || !container.clientHeight) return
+    try {
+      session.fit.fit()
+    } catch {
+      // il riquadro non è ancora misurabile
+    }
+  }
+
+  const mount = () => {
+    if (!session || !container) return
+    container.replaceChildren(session.host)
+    if (!session.term.element) session.term.open(session.host)
+    refit()
+    session.term.focus()
+  }
+
+  const discard = () => {
+    const current = session
+    session = null
+    if (!current) return
+    current.dispose()
+    void window.desktop.terminal.stop(current.id).catch(() => undefined)
+    current.term.dispose()
+    current.host.remove()
+  }
+
+  const start = async (shell: TerminalShellId, cwd: string): Promise<void> => {
+    if (state.status === 'starting') return
+    discard()
+    set({ status: 'starting', error: '', cwd })
+    const id = crypto.randomUUID()
+    try {
+      const [{ Terminal }, { FitAddon }] = await Promise.all([
+        import('@xterm/xterm'),
+        import('@xterm/addon-fit'),
+      ])
+      const api = window.desktop.terminal
+      const term = new Terminal({
+        cursorBlink: true,
+        fontFamily: '"Cascadia Mono", Consolas, ui-monospace, monospace',
+        fontSize: 13,
+        minimumContrastRatio: 4.5,
+        scrollback: 5000,
+        theme: readTheme(),
+      })
+      const fitAddon = new FitAddon()
+      term.loadAddon(fitAddon)
+      // come nel terminale di Windows: Ctrl+C copia se c'è una selezione, Ctrl+V incolla
+      term.attachCustomKeyEventHandler((e) => {
+        if (options.shiftEnterNewline && e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault()
+          // Esc + Invio: per Claude Code è «vai a capo»
+          if (e.type === 'keydown') void api.write(id, '\x1b\r').catch(() => undefined)
+          return false
+        }
+        if (e.type !== 'keydown' || !e.ctrlKey || e.altKey) return true
+        const key = e.key.toLowerCase()
+        if (key === 'v') return false
+        if (key === 'c' && term.hasSelection()) {
+          e.preventDefault()
+          void navigator.clipboard.writeText(term.getSelection()).catch(() => undefined)
+          term.clearSelection()
+          return false
+        }
+        return true
+      })
+      term.onData((data) => void api.write(id, data).catch(() => undefined))
+      term.onResize(({ cols, rows }) => void api.resize(id, cols, rows).catch(() => undefined))
+      const offData = api.onData((event) => {
+        if (event.id === id) term.write(event.data)
+      })
+      const offExit = api.onExit((event) => {
+        if (event.id !== id) return
+        term.write(`\r\n[processo terminato con codice ${event.code}]\r\n`)
+        set({ status: 'exited', error: '' })
+      })
+      const theme = new MutationObserver(() => {
+        term.options.theme = readTheme()
+      })
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
+      const host = document.createElement('div')
+      host.className = 'h-full w-full'
+      session = {
+        id,
+        term,
+        fit: fitAddon,
+        host,
+        dispose: () => {
+          offData()
+          offExit()
+          theme.disconnect()
+        },
+      }
+      mount()
+      await api.start({ id, shell, cwd, cols: term.cols, rows: term.rows })
+      // chiuso mentre la shell partiva: il processo appena nato va fermato
+      if (session?.id !== id) return void api.stop(id).catch(() => undefined)
+      // il riquadro può essere cambiato mentre la shell partiva
+      void api.resize(id, term.cols, term.rows).catch(() => undefined)
+      // la shell può essere già terminata: in quel caso lo stato è «exited»
+      if ((state.status as TerminalState['status']) === 'starting') set({ status: 'running', error: '' })
+    } catch (e) {
+      if (session && session.id !== id) return
+      discard()
+      set({ status: 'idle', error: cleanError(e) })
+    }
+  }
+
+  // ricaricando la finestra la pagina si perde: il processo non deve restare orfano
+  window.addEventListener('beforeunload', discard)
+
+  return {
+    useState: () => useSyncExternalStore(subscribe, () => state),
+    start,
+    close: () => {
+      discard()
+      set({ status: 'idle', error: '', cwd: '' })
+    },
+    fit: refit,
+    attach: (element) => {
+      container = element
+      mount()
+      return () => {
+        if (container === element) container = null
+        element.replaceChildren()
+      }
+    },
+  }
+}

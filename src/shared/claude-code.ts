@@ -1,4 +1,4 @@
-/** Sezione Claude: apre Claude Code in un terminale di sistema, nella cartella scelta dall'utente. */
+/** Sezione Claude: Claude Code nel terminale integrato, nella cartella scelta dall'utente. */
 export interface ClaudeCodeState {
   /** Il comando `claude` risponde. */
   installed: boolean

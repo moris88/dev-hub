@@ -1,7 +1,13 @@
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
-import { FolderOpen, Loader2, Terminal } from 'lucide-react'
+import { useAtom } from 'jotai'
+import { FolderOpen, Loader2, RotateCcw, Terminal, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { Badge, btnPrimary, btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+import { TerminalPane } from '../../components/TerminalPane'
+import { askConfirm, Badge, btnPrimary, btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+import { createTerminalController } from '../../lib/terminal-session'
+import { pendingClaudeDirAtom } from '../../store/atoms'
+
+const terminal = createTerminalController({ shiftEnterNewline: true })
 
 /** La cartella vale per questo computer, come il percorso a cui si riferisce. */
 const FOLDER_KEY = 'devhub.claude.dir'
@@ -20,12 +26,14 @@ const cleanError = (e: unknown): string =>
     '',
   )
 
-/** Sezione Claude: apre un terminale con Claude Code nella cartella scelta. Senza cartella non parte. */
+/** Sezione Claude: Claude Code nel terminale dell'app, nella cartella scelta. Senza cartella non parte. */
 export function ClaudeView() {
   const toast = useToast()
   const [folder, setFolder] = useState(readFolder)
   const [state, setState] = useState<ClaudeCodeState | null>(null)
-  const [opening, setOpening] = useState(false)
+  const session = terminal.useState()
+  const open = session.status !== 'idle'
+  const starting = session.status === 'starting'
   const dir = folder.trim()
 
   const check = useCallback(async () => {
@@ -40,14 +48,41 @@ export function ClaudeView() {
     void check()
   }, [check])
 
-  const change = (value: string) => {
+  const change = useCallback((value: string) => {
     setFolder(value)
     try {
       localStorage.setItem(FOLDER_KEY, value)
     } catch {
       // senza memoria locale la cartella vale finché la sezione resta aperta
     }
-  }
+  }, [])
+
+  const confirmEnd = useCallback(
+    async (action: string) =>
+      session.status !== 'running' ||
+      (await askConfirm({
+        title: `${action} Claude Code?`,
+        text: 'La sessione in corso verrà chiusa.',
+        confirmLabel: action,
+        danger: true,
+      })),
+    [session.status],
+  )
+
+  // «Apri in Claude» da una repo: la cartella diventa quella scelta e Claude Code parte lì
+  const [pending, setPending] = useAtom(pendingClaudeDirAtom)
+  useEffect(() => {
+    if (pending === null || !state || starting) return
+    setPending(null)
+    const target = pending.trim()
+    if (!target) return
+    change(target)
+    // già aperto in quella repo: si ritrova la sessione com'è
+    if (!state.installed || (session.status === 'running' && session.cwd === target)) return
+    void confirmEnd('Riavviare').then((ok) => {
+      if (ok) void terminal.start('claude', target)
+    })
+  }, [pending, state, starting, session.status, session.cwd, change, confirmEnd, setPending])
 
   const pick = async () => {
     try {
@@ -58,25 +93,17 @@ export function ClaudeView() {
     }
   }
 
-  const open = async (e: FormEvent) => {
+  const start = async (e: FormEvent) => {
     e.preventDefault()
-    if (!dir || !state?.installed || opening) return
-    setOpening(true)
-    try {
-      await window.desktop.claudeCode.open(dir)
-      toast('success', 'Terminale aperto con Claude Code.')
-    } catch (err) {
-      toast('error', cleanError(err))
-    } finally {
-      setOpening(false)
-    }
+    if (!dir || !state?.installed || starting) return
+    if (await confirmEnd('Riavviare')) await terminal.start('claude', dir)
   }
 
   return (
-    <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Claude"
-        text="Apre un terminale con Claude Code nella cartella che scegli. Claude Code deve essere installato sul computer."
+        text="Claude Code dentro Dev Hub, nella cartella che scegli. Resta aperto anche cambiando sezione."
       />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {!state ? (
@@ -96,30 +123,46 @@ export function ClaudeView() {
             </button>
           </>
         )}
+        {open && <span className="min-w-0 truncate text-slate-500">Aperto in {session.cwd}</span>}
       </div>
-      <form className="max-w-2xl space-y-3" onSubmit={(e) => void open(e)}>
-        <label className="block space-y-1 text-slate-400 text-xs" htmlFor="claude-folder">
-          Cartella di avvio
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="claude-folder"
-            className={`${field} min-w-0 flex-1 font-mono`}
-            placeholder="es. E:\\Progetti\\mia-app"
-            spellCheck={false}
-            value={folder}
-            onChange={(e) => change(e.target.value)}
-          />
-          <button type="button" className={btnSecondary} onClick={() => void pick()}>
-            <FolderOpen size={15} /> Scegli cartella…
-          </button>
-        </div>
-        {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
-        <button type="submit" className={btnPrimary} disabled={!dir || !state?.installed || opening}>
-          {opening ? <Loader2 size={15} className="animate-spin" /> : <Terminal size={15} />} Avvia Claude
-          Code
+      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => void start(e)}>
+        <input
+          aria-label="Cartella di avvio"
+          className={`${field} min-w-48 flex-1 font-mono`}
+          placeholder="Cartella di avvio, es. E:\\Progetti\\mia-app"
+          spellCheck={false}
+          value={folder}
+          onChange={(e) => change(e.target.value)}
+        />
+        <button type="button" className={btnSecondary} onClick={() => void pick()}>
+          <FolderOpen size={15} /> Scegli cartella…
+        </button>
+        <button type="submit" className={btnPrimary} disabled={!dir || !state?.installed || starting}>
+          {starting ? (
+            <Loader2 size={15} className="animate-spin" />
+          ) : open ? (
+            <RotateCcw size={15} />
+          ) : (
+            <Terminal size={15} />
+          )}{' '}
+          {open ? 'Riavvia Claude Code' : 'Avvia Claude Code'}
+        </button>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={!open}
+          onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
+        >
+          <X size={15} /> Chiudi
         </button>
       </form>
+      {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
+      {session.error && (
+        <p role="alert" className="text-amber-300 text-sm">
+          {session.error}
+        </p>
+      )}
+      <TerminalPane terminal={terminal} empty="Claude Code non è in esecuzione." />
     </div>
   )
 }
