@@ -35,6 +35,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { settingsAtom } from '../../store/atoms'
+import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
 import { ClaudeTab } from './ClaudeTab'
@@ -63,6 +64,7 @@ type Tab =
   | 'release'
   | 'review'
   | 'claude'
+  | 'audit'
   | 'pulls'
   | 'issues'
 
@@ -488,6 +490,7 @@ export function GitView() {
                       { id: 'release', label: 'Release' },
                       { id: 'review', label: 'Revisione AI' },
                       { id: 'claude', label: 'Claude' },
+                      { id: 'audit', label: 'Vulnerabilità' },
                       { id: 'pulls', label: 'Pull request' },
                       { id: 'issues', label: 'Issue' },
                     ]}
@@ -525,6 +528,8 @@ export function GitView() {
                       <ReviewTab key={active.id} repo={active} branches={branches} />
                     ) : tab === 'claude' ? (
                       <ClaudeTab key={active.id} repo={active} />
+                    ) : tab === 'audit' ? (
+                      <AuditTab key={active.id} repo={active} onChanged={refresh} />
                     ) : (
                       <GithubGate key={`${active.id}-${tab}`} repoId={active.id}>
                         {() =>

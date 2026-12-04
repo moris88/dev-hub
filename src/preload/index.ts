@@ -188,6 +188,11 @@ const api: DesktopApi = {
         rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
       },
     },
+    audit: {
+      run: (id) => invoke(IPC.git.auditRun, id),
+      fix: (id, runId) => invoke(IPC.git.auditFix, id, runId),
+      migrate: (id, input) => invoke(IPC.git.auditMigrate, id, input),
+    },
     claude: {
       list: (id) => invoke(IPC.git.claudeList, id),
       read: (id, kind, name) => invoke(IPC.git.claudeRead, id, kind, name),
