@@ -198,6 +198,10 @@ export async function mergePreview(cwd: string, source: string): Promise<MergePr
   const target = await currentBranch(cwd)
   if (!target) throw new Error('HEAD è staccato: passa a un ramo prima di unire.')
   if (source === target) throw new Error('Non puoi unire un ramo con se stesso.')
+  if (isProtectedBranch(target, await defaultBranch(cwd)))
+    throw new Error(
+      `Non si unisce dentro «${target}» da qui: main, master e il ramo predefinito si aggiornano con una pull request.`,
+    )
   if (!(await ok(cwd, ['rev-parse', '--verify', '--quiet', `${source}^{commit}`])))
     throw new Error(`Il ramo «${source}» non esiste.`)
   const count =

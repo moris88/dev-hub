@@ -321,6 +321,13 @@ describe.skipIf(!hasGit)('git: fetch, pull, push, rami e stash con un remoto ver
       await expect(git.branchMergeAbort('C')).rejects.toThrow(/nessun merge/)
     })
 
+    it('non si unisce dentro main (né master o il predefinito)', async () => {
+      sh(c, 'checkout', '-q', 'main')
+      await expect(git.branchMergePreview('C', 'ff-src')).rejects.toThrow(/pull request/)
+      await expect(git.branchMerge('C', { source: 'ff-src', mode: 'no-ff' })).rejects.toThrow(/pull request/)
+      expect(rev(c, 'main')).not.toBe(rev(c, 'ff-src'))
+    })
+
     it('su conflitto il merge resta in corso e si può annullare', async () => {
       sh(c, 'checkout', '-q', '-b', 'cf-base', 'main')
       sh(c, 'checkout', '-q', '-b', 'cf-src', 'cf-base')

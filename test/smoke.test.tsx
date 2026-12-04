@@ -3866,18 +3866,24 @@ describe('sezione Git', () => {
     expect(calls).toContain('branch-switch:feature/x:true:true')
   })
 
+  it('rami: sul ramo main non c’è il pulsante Unisci (si usa una pull request)', async () => {
+    await openGit()
+    await openTab('Rami')
+    expect(screen.queryByRole('button', { name: /^Unisci / })).toBeNull()
+  })
+
   it('rami: copia il nome negli appunti e unisce un ramo in quello corrente', async () => {
     const written: string[] = []
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: async (t: string) => void written.push(t) },
     })
-    await openGit()
+    await openGit({ status: async () => ({ ...baseStatus, branch: 'feature/y' }) })
     await openTab('Rami')
     await click(screen.getByRole('button', { name: 'Copia il nome di feature/x' }))
     expect(written).toEqual(['feature/x'])
 
-    await click(screen.getByRole('button', { name: 'Unisci feature/x in main' }))
+    await click(screen.getByRole('button', { name: 'Unisci feature/x in feature/y' }))
     await tick()
     const dlg = screen.getByRole('dialog', { name: 'Unisci ramo' })
     expect(within(dlg).getByText(/2 commit da integrare/)).toBeTruthy()

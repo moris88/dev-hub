@@ -224,7 +224,7 @@ export function BranchesTab({
               >
                 <Copy size={14} />
               </button>
-              {!b.current && current && (
+              {!b.current && current && !isProtectedBranch(current, '') && (
                 <button
                   type="button"
                   className={btnSecondary}
