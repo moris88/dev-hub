@@ -37,6 +37,7 @@ import {
 import { settingsAtom } from '../../store/atoms'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
+import { ClaudeTab } from './ClaudeTab'
 import { CloneModal } from './CloneModal'
 import { GithubGate } from './GithubGate'
 import { HistoryTab } from './HistoryTab'
@@ -53,7 +54,17 @@ import { StashTab } from './StashTab'
 import { SyncBar } from './SyncBar'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
-type Tab = 'changes' | 'history' | 'branches' | 'stash' | 'rebase' | 'release' | 'review' | 'pulls' | 'issues'
+type Tab =
+  | 'changes'
+  | 'history'
+  | 'branches'
+  | 'stash'
+  | 'rebase'
+  | 'release'
+  | 'review'
+  | 'claude'
+  | 'pulls'
+  | 'issues'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -476,6 +487,7 @@ export function GitView() {
                       { id: 'rebase', label: 'Rebase' },
                       { id: 'release', label: 'Release' },
                       { id: 'review', label: 'Revisione AI' },
+                      { id: 'claude', label: 'Claude' },
                       { id: 'pulls', label: 'Pull request' },
                       { id: 'issues', label: 'Issue' },
                     ]}
@@ -511,6 +523,8 @@ export function GitView() {
                       <RebaseTab key={active.id} repo={active} branches={branches} onChanged={refresh} />
                     ) : tab === 'review' ? (
                       <ReviewTab key={active.id} repo={active} branches={branches} />
+                    ) : tab === 'claude' ? (
+                      <ClaudeTab key={active.id} repo={active} />
                     ) : (
                       <GithubGate key={`${active.id}-${tab}`} repoId={active.id}>
                         {() =>
