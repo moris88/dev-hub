@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { askConfirm, Badge, btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { NameDialog } from './NameDialog'
+import { SettingsFormPanel } from './SettingsForm'
 
 type Selected = { kind: ClaudeKind; name: string }
 const NAMED: ClaudeKind[] = ['skill', 'rule', 'agent', 'command']
@@ -35,6 +36,13 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState<ClaudeKind | null>(null)
+  const [view, setView] = useState<'form' | 'json'>('form')
+  /** Cambia quando il testo viene sostituito da fuori (apertura, AI, annulla): i campi a righe si rigenerano. */
+  const [rev, setRev] = useState(0)
+  const replaceText = useCallback((t: string) => {
+    setText(t)
+    setRev((r) => r + 1)
+  }, [])
 
   const loadList = useCallback(async () => {
     try {
@@ -67,12 +75,13 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
       const d = await window.desktop.git.claude.read(repo.id, kind, name)
       setSel({ kind, name })
       setData(d)
-      setText(d.content)
+      replaceText(d.content)
     } catch (e) {
       toast('error', cleanError(e))
     }
   }
 
+  const isSettings = sel?.kind === 'settings' || sel?.kind === 'settings-local'
   const problem = useMemo(() => (sel ? validateClaudeContent(sel.kind, sel.name, text) : null), [sel, text])
 
   const save = async () => {
@@ -177,13 +186,37 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
                 <p className="mt-1 text-amber-200 text-xs">Il file non esiste ancora: questo è un modello.</p>
               )}
             </div>
-            <textarea
-              aria-label="Contenuto del file"
-              className={`${field} min-h-72 font-mono text-xs`}
-              spellCheck={false}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
+            {isSettings && (
+              <div className="flex gap-1" role="group" aria-label="Vista delle impostazioni">
+                {(['form', 'json'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    className={view === v ? btnPrimary : btnSecondary}
+                    onClick={() => setView(v)}
+                  >
+                    {v === 'form' ? 'Modulo' : 'JSON'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {isSettings && view === 'form' ? (
+              <SettingsFormPanel
+                key={`${data.path}-${rev}`}
+                text={text}
+                onText={setText}
+                shared={sel.kind === 'settings'}
+              />
+            ) : (
+              <textarea
+                aria-label="Contenuto del file"
+                className={`${field} min-h-72 font-mono text-xs`}
+                spellCheck={false}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            )}
             {problem && (
               <p role="alert" className="text-amber-200 text-xs">
                 {problem}
@@ -199,15 +232,15 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
                 {data.exists ? 'Salva' : 'Crea il file'}
               </button>
               {dirty && !data.template && (
-                <button type="button" className={btnSecondary} onClick={() => setText(data.content)}>
+                <button type="button" className={btnSecondary} onClick={() => replaceText(data.content)}>
                   Annulla le modifiche
                 </button>
               )}
             </div>
             {PLANNING_KINDS.includes(sel.kind) ? (
-              <PlanPanel key={sel.kind} repo={repo} kind={sel.kind} onUse={setText} />
+              <PlanPanel key={sel.kind} repo={repo} kind={sel.kind} onUse={replaceText} />
             ) : (
-              <GeneratePanel key={`${sel.kind}-${sel.name}`} repo={repo} sel={sel} onUse={setText} />
+              <GeneratePanel key={`${sel.kind}-${sel.name}`} repo={repo} sel={sel} onUse={replaceText} />
             )}
           </div>
         )}

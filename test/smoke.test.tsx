@@ -3316,6 +3316,52 @@ describe('sezione Git', () => {
     )
   })
 
+  it('scheda Claude: il modulo delle impostazioni genera il settings.json', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop
+    const saved: Record<string, unknown>[] = []
+    d.git.claude = {
+      list: async () => [
+        { kind: 'settings', name: '', path: '.claude/settings.json', exists: false, size: 0 },
+      ],
+      read: async () => ({
+        kind: 'settings',
+        name: '',
+        path: '.claude/settings.json',
+        exists: false,
+        content: '{\n  "permissions": { "allow": [], "deny": [] }\n}\n',
+        template: true,
+      }),
+      save: async (_id: string, i: Record<string, unknown>) => {
+        saved.push(i)
+        return { path: '.claude/settings.json', warning: '' }
+      },
+      preview: async () => ({ files: [], excluded: [], tree: 0, tokens: 0 }),
+    }
+    await openTab('Claude')
+    await tick()
+    await click(screen.getByRole('button', { name: /settings\.json/ }))
+    await tick()
+    await click(screen.getByLabelText(/Eseguire i test/))
+    await click(screen.getByLabelText(/Non leggere \.env Read/))
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText(/Comando da eseguire/), {
+          target: { value: 'npx biome check --write' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Crea il file' }))
+    await tick()
+    const body = JSON.parse(String(saved[0]?.content))
+    expect(body.permissions.allow).toEqual(['Bash(npm run test *)'])
+    expect(body.permissions.deny).toEqual(['Read(./.env)'])
+    expect(body.hooks.PostToolUse[0].hooks[0].command).toBe('npx biome check --write')
+    await click(screen.getByRole('button', { name: 'JSON' }))
+    expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toContain(
+      'Bash(npm run test *)',
+    )
+  })
+
   it('revisione AI: mostra cosa parte, poi il report filtrabile e lo salva come documento', async () => {
     await openGit()
     const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
