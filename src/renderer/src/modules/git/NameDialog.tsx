@@ -58,7 +58,6 @@ export function NameDialog({
         <label className="block font-medium text-slate-300 text-sm">
           {label}
           <input
-            // biome-ignore lint/a11y/noAutofocus: la finestra serve solo a scrivere questo nome
             autoFocus
             className={`${field} mt-1.5 font-mono`}
             spellCheck={false}

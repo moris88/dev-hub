@@ -59,7 +59,7 @@ const TABS: { id: Tab; label: string; icon: typeof CheckSquare }[] = [
 
 export function WorkView() {
   const [tab, setTab] = useState<Tab>('tasks')
-  const work = useWork()
+  const _work = useWork()
   const focusTask = useAtomValue(focusTaskAtom)
   const focusProject = useAtomValue(focusProjectAtom)
   // Dalla ricerca globale: porta sempre alla scheda dei task.

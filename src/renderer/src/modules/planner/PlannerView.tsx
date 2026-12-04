@@ -46,7 +46,7 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, iconBtn, Modal, showAlert, Tabs } from '../../components/ui'
+import { askConfirm, btnPrimary, btnSecondary, Modal, showAlert, Tabs } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
 import {
   notesAtom,

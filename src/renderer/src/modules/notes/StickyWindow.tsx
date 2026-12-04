@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, ListTodo, Pencil, Trash2, X } from 'lucide-reac
 import { useCallback, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { askConfirm, DialogHost, Tag } from '../../components/ui'
+import { askConfirm, Tag } from '../../components/ui'
 import { displayTitle, NOTE_BG } from '../../store/notes'
 
 const btn = 'p-1.5 hover:bg-black/10 disabled:opacity-40'

@@ -377,83 +377,79 @@ export function SettingsView({ dataDir }: { dataDir: string | null }) {
             </>
           )}
           {category === 'notifications' && (
-            <>
-              <section className="space-y-3" aria-label="Promemoria e cattura rapida">
-                <SectionTitle>Promemoria e cattura rapida</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  Notifiche di Windows per i task con «Avvisami» e per le call, attive finché Dev Hub è in
-                  esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
-                  finestra per annotare al volo.
-                </p>
-                <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
-                  <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={settings.reminders.enabled}
-                      onChange={(e) => saveReminders({ enabled: e.target.checked })}
-                    />
-                    Notifiche attive (scadenze di task e note, call)
-                  </label>
-                  <Label text="Avvisa le call (minuti prima)">
-                    <input
-                      type="number"
-                      min={0}
-                      max={120}
-                      className={field}
-                      defaultValue={settings.reminders.meetingLeadMinutes}
-                      onBlur={(e) =>
-                        saveReminders({
-                          meetingLeadMinutes: Math.min(120, Math.max(0, Number(e.target.value) || 0)),
-                        })
-                      }
-                    />
-                  </Label>
-                  <Label text="Ora delle scadenze con sola data (0-23)">
-                    <input
-                      type="number"
-                      min={0}
-                      max={23}
-                      className={field}
-                      defaultValue={settings.reminders.dueHour}
-                      onBlur={(e) =>
-                        saveReminders({ dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })
-                      }
-                    />
-                  </Label>
-                  <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={settings.reminders.quickCapture}
-                      onChange={(e) => saveReminders({ quickCapture: e.target.checked })}
-                    />
-                    Cattura rapida con scorciatoia globale
-                  </label>
-                  <Label text="Scorciatoia (es. CommandOrControl+Alt+N)">
-                    <input
-                      className={field}
-                      defaultValue={settings.reminders.quickShortcut}
-                      onBlur={(e) =>
-                        e.target.value.trim() && saveReminders({ quickShortcut: e.target.value.trim() })
-                      }
-                    />
-                  </Label>
-                </div>
-              </section>
-            </>
+            <section className="space-y-3" aria-label="Promemoria e cattura rapida">
+              <SectionTitle>Promemoria e cattura rapida</SectionTitle>
+              <p className="text-slate-400 text-sm">
+                Notifiche di Windows per i task con «Avvisami» e per le call, attive finché Dev Hub è in
+                esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
+                finestra per annotare al volo.
+              </p>
+              <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={settings.reminders.enabled}
+                    onChange={(e) => saveReminders({ enabled: e.target.checked })}
+                  />
+                  Notifiche attive (scadenze di task e note, call)
+                </label>
+                <Label text="Avvisa le call (minuti prima)">
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    className={field}
+                    defaultValue={settings.reminders.meetingLeadMinutes}
+                    onBlur={(e) =>
+                      saveReminders({
+                        meetingLeadMinutes: Math.min(120, Math.max(0, Number(e.target.value) || 0)),
+                      })
+                    }
+                  />
+                </Label>
+                <Label text="Ora delle scadenze con sola data (0-23)">
+                  <input
+                    type="number"
+                    min={0}
+                    max={23}
+                    className={field}
+                    defaultValue={settings.reminders.dueHour}
+                    onBlur={(e) =>
+                      saveReminders({ dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })
+                    }
+                  />
+                </Label>
+                <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={settings.reminders.quickCapture}
+                    onChange={(e) => saveReminders({ quickCapture: e.target.checked })}
+                  />
+                  Cattura rapida con scorciatoia globale
+                </label>
+                <Label text="Scorciatoia (es. CommandOrControl+Alt+N)">
+                  <input
+                    className={field}
+                    defaultValue={settings.reminders.quickShortcut}
+                    onBlur={(e) =>
+                      e.target.value.trim() && saveReminders({ quickShortcut: e.target.value.trim() })
+                    }
+                  />
+                </Label>
+              </div>
+            </section>
           )}
           {category === 'calendar' && (
-            <>
-              <section aria-label="Calendario">
-                <CalendarSettings
-                  key={JSON.stringify(plannerData.settings)}
-                  settings={plannerData.settings}
-                  onChange={(next) => {
-                    setPlannerData((current) => ({ ...current, settings: next }))
-                    toast('success', 'Impostazioni del calendario salvate.')
-                  }}
-                />
-              </section>
-            </>
+            <section aria-label="Calendario">
+              <CalendarSettings
+                key={JSON.stringify(plannerData.settings)}
+                settings={plannerData.settings}
+                onChange={(next) => {
+                  setPlannerData((current) => ({ ...current, settings: next }))
+                  toast('success', 'Impostazioni del calendario salvate.')
+                }}
+              />
+            </section>
           )}
         </div>
       </div>

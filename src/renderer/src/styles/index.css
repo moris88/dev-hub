@@ -233,12 +233,12 @@ body {
   border-top-color: var(--c-line);
 }
 
-.schedule-cell:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-}
-
 .schedule-cell:disabled {
   cursor: default;
+}
+
+.schedule-cell:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .schedule-cell-plus {
@@ -600,6 +600,7 @@ body {
   color: #292921;
   border-color: rgba(0, 0, 0, 0.15);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: dentro pre il code resta trasparente, come vuole `.md pre code` */
 .md-note code,
 .md-note pre {
   background: rgba(0, 0, 0, 0.1);
@@ -638,6 +639,7 @@ body {
 .md-print td {
   border-color: #cbd5e1;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: dentro pre il code resta trasparente, come vuole `.md pre code` */
 .md-print code,
 .md-print pre {
   background: #f1f5f9;

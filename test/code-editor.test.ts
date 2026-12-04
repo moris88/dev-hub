@@ -26,6 +26,7 @@ describe('colori del codice', () => {
         .map((t) => t.text)
         .join(''),
     ).toBe(code)
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: è il codice sorgente da colorare, non un template
     const tpl = 'const s = `ciao ${nome} e ${1 + 2}`\nconst r = /ab+c/gi'
     expect(
       highlightJs(tpl)

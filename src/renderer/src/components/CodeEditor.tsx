@@ -50,7 +50,6 @@ export function CodeEditor({
           <div ref={layer} className={`${TEXT} inline-block min-w-full text-slate-200`}>
             {tokens.map((t, i) =>
               t.type ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: i token si ricalcolano a ogni modifica
                 <span key={i} className={`tok-${t.type}`}>
                   {t.text}
                 </span>

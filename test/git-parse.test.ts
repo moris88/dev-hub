@@ -89,7 +89,7 @@ describe('git: status porcelain v2', () => {
 describe('git: log e dettaglio', () => {
   it('legge i commit con decorazioni e genitori', () => {
     const rec = (hash: string, parents: string, refs: string, subject: string) =>
-      ['\n' + hash, parents, 'Maurizio', 'm@x.it', '2026-12-03T10:00:00+01:00', refs, subject].join('\x1f') +
+      [`\n${hash}`, parents, 'Maurizio', 'm@x.it', '2026-12-03T10:00:00+01:00', refs, subject].join('\x1f') +
       '\x1e'
     const commits = parseLog(
       rec(HASH_A, HASH_B, 'HEAD -> main, origin/main, tag: v1', 'feat: uno') +

@@ -121,6 +121,10 @@ const api: DesktopApi = {
     unstage: (id, paths) => invoke(IPC.git.unstage, id, paths),
     discard: (id, paths) => invoke(IPC.git.discard, id, paths),
     commit: (id, input) => invoke(IPC.git.commit, id, input),
+    commitOps: {
+      cherryPick: (id, hash) => invoke(IPC.git.cherryPick, id, hash),
+      revert: (id, hash) => invoke(IPC.git.revert, id, hash),
+    },
     sync: {
       fetch: (id, runId) => invoke(IPC.git.fetch, id, runId),
       pull: (id, input) => invoke(IPC.git.pull, id, input),

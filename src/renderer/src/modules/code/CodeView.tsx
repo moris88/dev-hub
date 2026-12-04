@@ -285,7 +285,6 @@ function SnippetEditor({
           className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-sm"
         >
           {run?.segments.map((s, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: i pezzi si aggiungono solo in fondo
             <span key={i} className={s.stream === 'stderr' ? 'text-red-300' : undefined}>
               {s.text}
             </span>

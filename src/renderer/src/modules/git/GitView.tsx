@@ -95,7 +95,7 @@ export function GitView() {
 
   // Se la repo ricordata non esiste più si passa alla prima disponibile.
   useEffect(() => {
-    if (repos && repos.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
+    if (repos?.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
   }, [repos, activeId, select])
 
   const refresh = useCallback(async () => {
@@ -344,7 +344,12 @@ export function GitView() {
                         <p className="text-slate-500 text-sm">Leggo lo stato…</p>
                       )
                     ) : tab === 'history' ? (
-                      <HistoryTab key={active.id} repoId={active.id} branches={branches} />
+                      <HistoryTab
+                        key={active.id}
+                        repoId={active.id}
+                        branches={branches}
+                        onChanged={refresh}
+                      />
                     ) : tab === 'branches' ? (
                       <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
                     ) : (

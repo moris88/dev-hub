@@ -309,6 +309,8 @@ export interface LogQuery {
   author?: string
   /** Ramo o riferimento; assente = ramo corrente; 'all' = tutti. */
   ref?: string
+  /** Ordine topologico (figli prima dei genitori), necessario per disegnare il grafo. */
+  topo?: boolean
   path?: string
 }
 
