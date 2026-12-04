@@ -347,6 +347,11 @@ const api: DesktopApi = {
     close: () => invoke(IPC.quick.close),
     open: () => invoke(IPC.quick.open),
   },
+  nodeVersions: {
+    state: () => invoke(IPC.nodeVersions.state),
+    available: (manager) => invoke(IPC.nodeVersions.available, manager),
+    run: (manager, action, version) => invoke(IPC.nodeVersions.run, manager, action, version),
+  },
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),

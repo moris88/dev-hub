@@ -1256,6 +1256,62 @@ describe('impostazioni per categorie e tema', () => {
     expect(ran).toEqual(['new-doc', 'timer-25', 'quick'])
   })
 
+  it('Strumenti → Node.js: elenca le versioni, cambia, installa e rimuove con conferma', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const calls: string[] = []
+    const mgr = {
+      id: 'fnm',
+      label: 'fnm (Fast Node Manager)',
+      managerVersion: '1.37.0',
+      installed: [
+        { version: '20.11.0', current: true },
+        { version: '18.19.1', current: false },
+      ],
+    }
+    d.nodeVersions = {
+      state: async () => ({ managers: [mgr], active: '20.11.0' }),
+      available: async () => ['22.1.0', '20.11.0'],
+      run: async (m: string, a: string, v: string) => void calls.push(`${m}:${a}:${v}`),
+    }
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Node\.js/ }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    const card = screen.getByRole('region', { name: 'fnm (Fast Node Manager)' })
+    expect(within(card).getByText('in uso')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Usa 18.19.1' }))
+    })
+    expect(calls).toContain('fnm:use:18.19.1')
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Versioni disponibili' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect((within(card).getByLabelText('Versione da installare') as HTMLSelectElement).value).toBe('22.1.0')
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Installa' }))
+    })
+    expect(calls).toContain('fnm:install:22.1.0')
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Rimuovi 18.19.1' }))
+    })
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rimuovi' }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(calls).toContain('fnm:uninstall:18.19.1')
+  })
+
   it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop

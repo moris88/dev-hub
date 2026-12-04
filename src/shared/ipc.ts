@@ -102,6 +102,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { CountdownTimer } from './timers'
 import type {
@@ -348,6 +349,11 @@ export const IPC = {
     create: 'quick:create',
     ask: 'quick:ask',
     run: 'quick:run',
+  },
+  nodeVersions: {
+    state: 'node-versions:state',
+    available: 'node-versions:available',
+    run: 'node-versions:run',
   },
   events: {
     notesChanged: 'events:notes-changed',
@@ -920,6 +926,12 @@ export interface DesktopApi {
     run(id: string): Promise<void>
     close(): Promise<void>
     open(): Promise<void>
+  }
+  nodeVersions: {
+    /** Gestori di versioni di Node trovati (nvm, fnm) con le versioni installate. */
+    state(): Promise<NodeVersionsState>
+    available(manager: NodeManagerId): Promise<string[]>
+    run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
   }
   onNotesChanged(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void

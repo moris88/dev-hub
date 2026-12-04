@@ -31,6 +31,7 @@ import {
   type QuickCreateInput,
   type QuickOpenTarget,
 } from '@shared/ipc'
+import type { NodeVersionAction } from '@shared/node-versions'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -87,6 +88,7 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
+import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -642,6 +644,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       openMain({ view: 'email', id: saved.id })
     }
   })
+  ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
+  ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))
+  ipcMain.handle(IPC.nodeVersions.run, (_e, manager: unknown, action: NodeVersionAction, version: unknown) =>
+    nodeVersionsRun(manager, action, version),
+  )
   const runTray = createTrayRunner(showMainWindow)
   const trayIds = new Set(TRAY_ITEMS.map((i) => i.id))
   ipcMain.handle(IPC.quick.run, (_event, id: string) => {
