@@ -48,8 +48,8 @@ interface AiOutcome {
   redactions: Record<string, number>
   /** Parte del contenuto su cui si è lavorato (null = tutto il testo). */
   range: [number, number] | null
-  /** Titolo del documento nuovo creato in automatico. */
-  created: string
+  /** Il documento nuovo che si crea solo se lo chiedi: titolo, contenuto (con la selezione sostituita) e tag. */
+  proposal: { title: string; content: string; tags: string[] }
 }
 
 const cleanError = (e: unknown): string =>
@@ -65,14 +65,10 @@ const fmtDate = (iso: string): string =>
 function AiBar({
   hasKey,
   busy,
-  hint,
-  onHint,
   onRun,
 }: {
   hasKey: boolean
   busy: DocAiKind | null
-  hint: string
-  onHint: (v: string) => void
   onRun: (kind: DocAiKind) => void
 }) {
   return (
@@ -95,18 +91,8 @@ function AiBar({
         {busy === 'summarize' ? <Loader2 size={14} className="animate-spin" /> : <ListChecks size={14} />}{' '}
         {DOC_AI_LABELS.summarize}
       </button>
-      <input
-        aria-label="Indicazioni per l'AI"
-        className={`${fieldFixed} min-w-0 flex-1`}
-        placeholder="Indicazioni (facoltative): più formale, max 5 punti…"
-        value={hint}
-        maxLength={500}
-        onChange={(e) => onHint(e.target.value)}
-      />
       <span className="text-slate-500 text-xs">
-        {hasKey
-          ? 'Lavora sul testo selezionato, se c’è. Il risultato è un documento nuovo.'
-          : 'Serve la chiave API (Impostazioni).'}
+        {hasKey ? 'Lavora sul testo selezionato, se c’è.' : 'Serve la chiave API (Impostazioni).'}
       </span>
     </div>
   )
@@ -123,7 +109,6 @@ export function DocsView() {
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [hasKey, setHasKey] = useState(true)
-  const [aiHint, setAiHint] = useState('')
   const [aiBusy, setAiBusy] = useState<DocAiKind | null>(null)
   const [outcome, setOutcome] = useState<AiOutcome | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -189,16 +174,19 @@ export function DocsView() {
     const run = ++aiRun.current
     setAiBusy(kind)
     try {
-      const r = await window.desktop.documents.ai({ kind, text, hint: aiHint })
+      const r = await window.desktop.documents.ai({ kind, text, hint: '' })
       if (run !== aiRun.current) return
-      // il risultato è sempre un documento nuovo: l'originale (e la bozza in corso) non si toccano
       const content = range
         ? source.content.slice(0, range[0]) + r.text + source.content.slice(range[1])
         : r.text
       const title = `${kind === 'summarize' ? 'Riassunto' : 'Riscrittura'}: ${source.title.trim() || 'Senza titolo'}`
-      await save(newDoc({ title, content, tags: source.tags }))
-      setOutcome({ kind, text: r.text, redactions: r.redactions, range, created: title })
-      toast('success', `Creato «${title}» (lo trovi nell’elenco): l’originale è rimasto invariato.`)
+      setOutcome({
+        kind,
+        text: r.text,
+        redactions: r.redactions,
+        range,
+        proposal: { title, content, tags: source.tags },
+      })
     } catch (e) {
       if (run === aiRun.current) toast('error', cleanError(e))
     } finally {
@@ -206,6 +194,20 @@ export function DocsView() {
     }
   }
 
+  /** Salva il risultato come documento nuovo: quello corrente (e la bozza) non cambiano. */
+  const createFromOutcome = async () => {
+    if (!outcome) return
+    try {
+      await save(newDoc(outcome.proposal))
+      toast(
+        'success',
+        `Creato «${outcome.proposal.title}» (lo trovi nell’elenco): il documento corrente non è cambiato.`,
+      )
+      setOutcome(null)
+    } catch {
+      toast('error', 'Salvataggio non riuscito.')
+    }
+  }
   const applyReplace = () => {
     if (!outcome || !draft) return
     const [a, b] = outcome.range ?? [0, draft.content.length]
@@ -308,6 +310,9 @@ export function DocsView() {
                 </button>
               </>
             ) : null}
+            <button type="button" className={btnSecondary} onClick={() => void createFromOutcome()}>
+              <FilePlus2 size={14} /> Crea nuovo documento
+            </button>
             <button type="button" className={btnSecondary} onClick={() => void copyOutcome()}>
               <Copy size={14} /> Copia
             </button>
@@ -316,9 +321,6 @@ export function DocsView() {
             </button>
           </div>
         </div>
-        <p className="text-slate-400 text-xs">
-          Creato anche come documento «{outcome.created}»: l’originale è rimasto invariato.
-        </p>
         <div className="border border-slate-800 bg-slate-950 p-3">
           <Markdown>{outcome.text}</Markdown>
         </div>
@@ -424,13 +426,7 @@ export function DocsView() {
                   <Save size={14} /> Salva
                 </button>
               </div>
-              <AiBar
-                hasKey={hasKey}
-                busy={aiBusy}
-                hint={aiHint}
-                onHint={setAiHint}
-                onRun={(k) => void runAi(k)}
-              />
+              <AiBar hasKey={hasKey} busy={aiBusy} onRun={(k) => void runAi(k)} />
               {outcome && renderOutcome(true)}
               <div className="flex min-h-0 flex-1">
                 <textarea
