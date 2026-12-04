@@ -74,6 +74,7 @@ import { exportDocuments, readMarkdownFiles } from '../services/documents'
 import { runEmailAi } from '../services/email'
 import * as git from '../services/git'
 import { gitInfo } from '../services/git'
+import * as claude from '../services/git-claude'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitInit from '../services/git-init'
@@ -314,6 +315,18 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
+  )
+  ipcMain.handle(IPC.git.claudeList, (_e, id: string) => claude.claudeList(gid(id)))
+  ipcMain.handle(IPC.git.claudeRead, (_e, id: string, kind: unknown, name: unknown) =>
+    claude.claudeRead(gid(id), kind, name),
+  )
+  ipcMain.handle(IPC.git.claudeSave, (_e, id: string, input: unknown) => claude.claudeSave(gid(id), input))
+  ipcMain.handle(IPC.git.claudePreview, (_e, id: string) => claude.claudeContextPreview(gid(id)))
+  ipcMain.handle(IPC.git.claudeGenerate, (_e, id: string, input: unknown) =>
+    claude.claudeGenerate(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.claudePlan, (_e, id: string, input: unknown) =>
+    claude.claudePlanStep(gid(id), input),
   )
   ipcMain.handle(IPC.git.ghReleases, (_e, id: string, page: unknown) => ghub.githubReleases(gid(id), page))
   ipcMain.handle(IPC.git.ghReleaseCreate, (_e, id: string, input: unknown) =>

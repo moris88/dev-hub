@@ -188,6 +188,14 @@ const api: DesktopApi = {
         rewrite: (id, name, body) => invoke(IPC.git.ghReleaseRewrite, id, name, body),
       },
     },
+    claude: {
+      list: (id) => invoke(IPC.git.claudeList, id),
+      read: (id, kind, name) => invoke(IPC.git.claudeRead, id, kind, name),
+      save: (id, input) => invoke(IPC.git.claudeSave, id, input),
+      preview: (id) => invoke(IPC.git.claudePreview, id),
+      generate: (id, input) => invoke(IPC.git.claudeGenerate, id, input),
+      plan: (id, input) => invoke(IPC.git.claudePlan, id, input),
+    },
     release: {
       tags: (id, remote) => invoke(IPC.git.tagList, id, remote),
       createTag: (id, input) => invoke(IPC.git.tagCreate, id, input),

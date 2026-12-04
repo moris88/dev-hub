@@ -46,6 +46,16 @@ import type {
   SwitchOutcome,
   SyncOutcome,
 } from './git-branch'
+import type {
+  ClaudeContextPreview,
+  ClaudeFileData,
+  ClaudeFileInfo,
+  ClaudeGenerated,
+  ClaudeKind,
+  ClaudeSaveResult,
+  PlanQA,
+  PlanStep,
+} from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type {
   ParsedRebasePlan,
@@ -188,6 +198,12 @@ export const IPC = {
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
     reviewRun: 'git:review-run',
+    claudeList: 'git:claude-list',
+    claudeRead: 'git:claude-read',
+    claudeSave: 'git:claude-save',
+    claudePreview: 'git:claude-preview',
+    claudeGenerate: 'git:claude-generate',
+    claudePlan: 'git:claude-plan',
     tagList: 'git:tag-list',
     tagCreate: 'git:tag-create',
     tagDelete: 'git:tag-delete',
@@ -671,6 +687,23 @@ export interface DesktopApi {
         /** Riscrive le note per chi usa il prodotto (all'AI va solo il testo delle note). */
         rewrite(id: string, name: string, body: string): Promise<string>
       }
+    }
+    claude: {
+      /** File di Claude (.claude/, CLAUDE.md) e di pianificazione presenti nella repo. */
+      list(id: string): Promise<ClaudeFileInfo[]>
+      read(id: string, kind: ClaudeKind, name: string): Promise<ClaudeFileData>
+      save(id: string, input: { kind: ClaudeKind; name: string; content: string }): Promise<ClaudeSaveResult>
+      /** Cosa partirebbe verso l'AI (senza chiamarla). */
+      preview(id: string): Promise<ClaudeContextPreview>
+      generate(
+        id: string,
+        input: { kind: ClaudeKind; name: string; request: string },
+      ): Promise<ClaudeGenerated>
+      /** Un giro di pianificazione: domande oppure documento finito. */
+      plan(
+        id: string,
+        input: { kind: ClaudeKind; requirements: string; qa: PlanQA[]; round: number },
+      ): Promise<PlanStep>
     }
     release: {
       /** Tag della repo; con `remote` controlla anche quali sono su origin. */

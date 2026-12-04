@@ -3256,6 +3256,112 @@ describe('sezione Git', () => {
     expect(calls.some((c) => c.startsWith('tag-create:v9.0.0'))).toBe(true)
   })
 
+  it('scheda Claude: modello per un file nuovo, salvataggio e pianificazione a domande', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop
+    const saved: Record<string, unknown>[] = []
+    d.git.claude = {
+      list: async () => [
+        { kind: 'claude-md', name: '', path: 'CLAUDE.md', exists: false, size: 0 },
+        { kind: 'plan', name: '', path: 'PLAN.md', exists: false, size: 0 },
+      ],
+      read: async (_id: string, kind: string) => ({
+        kind,
+        name: '',
+        path: kind === 'plan' ? 'PLAN.md' : 'CLAUDE.md',
+        exists: kind === 'claude-md' && saved.length > 0,
+        content: kind === 'plan' ? '# Piano\n' : saved.length > 0 ? '# Generato\n' : '# Progetto\n',
+        template: !(kind === 'claude-md' && saved.length > 0),
+      }),
+      save: async (_id: string, i: Record<string, unknown>) => {
+        saved.push(i)
+        return { path: 'CLAUDE.md', warning: '' }
+      },
+      preview: async () => ({ files: [{ path: 'README.md', chars: 10 }], excluded: [], tree: 3, tokens: 20 }),
+      generate: async () => ({ content: '# Generato\n', notes: '', problem: null }),
+      plan: async (_id: string, i: { round: number }) =>
+        i.round === 1
+          ? { kind: 'questions', questions: ['Quale database?'] }
+          : { kind: 'document', content: '# Piano finito\n', notes: '' },
+    }
+    await openTab('Claude')
+    await tick()
+    await click(screen.getByRole('button', { name: /CLAUDE\.md/ }))
+    await tick()
+    const editor = screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement
+    expect(editor.value).toBe('# Progetto\n')
+    await click(screen.getByRole('button', { name: 'Genera' }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Usa nell’editor' }))
+    expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toBe('# Generato\n')
+    await click(screen.getByRole('button', { name: 'Crea il file' }))
+    await tick()
+    expect(saved).toEqual([{ kind: 'claude-md', name: '', content: '# Generato\n' }])
+    await click(screen.getByRole('button', { name: /PLAN\.md/ }))
+    await tick()
+    await act(
+      async () => void fireEvent.change(screen.getByLabelText('Requisiti'), { target: { value: 'Una app' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Inizia' }))
+    await tick()
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Quale database?'), { target: { value: 'SQLite' } }),
+    )
+    await click(screen.getByRole('button', { name: 'Continua' }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Usa nell’editor' }))
+    expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toBe(
+      '# Piano finito\n',
+    )
+  })
+
+  it('scheda Claude: il modulo delle impostazioni genera il settings.json', async () => {
+    await openGit()
+    const d = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop
+    const saved: Record<string, unknown>[] = []
+    d.git.claude = {
+      list: async () => [
+        { kind: 'settings', name: '', path: '.claude/settings.json', exists: false, size: 0 },
+      ],
+      read: async () => ({
+        kind: 'settings',
+        name: '',
+        path: '.claude/settings.json',
+        exists: false,
+        content: '{\n  "permissions": { "allow": [], "deny": [] }\n}\n',
+        template: true,
+      }),
+      save: async (_id: string, i: Record<string, unknown>) => {
+        saved.push(i)
+        return { path: '.claude/settings.json', warning: '' }
+      },
+      preview: async () => ({ files: [], excluded: [], tree: 0, tokens: 0 }),
+    }
+    await openTab('Claude')
+    await tick()
+    await click(screen.getByRole('button', { name: /settings\.json/ }))
+    await tick()
+    await click(screen.getByLabelText(/Eseguire i test/))
+    await click(screen.getByLabelText(/Non leggere \.env Read/))
+    await act(
+      async () =>
+        void fireEvent.change(screen.getByLabelText(/Comando da eseguire/), {
+          target: { value: 'npx biome check --write' },
+        }),
+    )
+    await click(screen.getByRole('button', { name: 'Crea il file' }))
+    await tick()
+    const body = JSON.parse(String(saved[0]?.content))
+    expect(body.permissions.allow).toEqual(['Bash(npm run test *)'])
+    expect(body.permissions.deny).toEqual(['Read(./.env)'])
+    expect(body.hooks.PostToolUse[0].hooks[0].command).toBe('npx biome check --write')
+    await click(screen.getByRole('button', { name: 'JSON' }))
+    expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toContain(
+      'Bash(npm run test *)',
+    )
+  })
+
   it('revisione AI: mostra cosa parte, poi il report filtrabile e lo salva come documento', async () => {
     await openGit()
     const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
