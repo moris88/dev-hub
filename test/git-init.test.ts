@@ -7,11 +7,17 @@ import { DEFAULT_SCAFFOLD } from '@shared/git-scaffold'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const store = vi.hoisted(() => ({ repos: new Map<string, unknown>() }))
-vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir() }, shell: { openPath: async () => '' } }))
+vi.mock('electron', () => ({
+  app: { getPath: () => os.tmpdir() },
+  shell: { openPath: async () => '' },
+}))
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
     listGitRepos: async () => [...store.repos.values()],
-    saveGitRepo: async (r: GitRepo) => (store.repos.set(r.id, r), r),
+    saveGitRepo: async (r: GitRepo) => {
+      store.repos.set(r.id, r)
+      return r
+    },
     removeGitRepo: async (id: string) => void store.repos.delete(id),
     readSettings: async () => ({ git: {} }),
   }),
@@ -28,7 +34,14 @@ try {
 const sh = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim()
 
-const base = { branch: 'main', userName: '', userEmail: '', remoteUrl: '', scaffold: null, runId: '' }
+const base = {
+  branch: 'main',
+  userName: '',
+  userEmail: '',
+  remoteUrl: '',
+  scaffold: null,
+  runId: '',
+}
 
 describe('validateInitRequest', () => {
   const ok = { ...base, parentDir: 'C:/progetti', name: 'nuovo' }
@@ -88,7 +101,12 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
   })
 
   it('senza autore né remote non scrive niente di superfluo; usa main se il ramo manca', async () => {
-    const { repo } = await initRepo({ ...base, branch: '', parentDir: tmp, name: 'minima' })
+    const { repo } = await initRepo({
+      ...base,
+      branch: '',
+      parentDir: tmp,
+      name: 'minima',
+    })
     const dir = path.join(tmp, 'minima')
     expect(repo.name).toBe('minima')
     expect(sh(dir, 'symbolic-ref', '--short', 'HEAD')).toBe('main')
@@ -119,7 +137,13 @@ describe.skipIf(!hasGit)('initRepo su cartelle vere', () => {
 
   it('se un passo fallisce toglie la cartella creata', async () => {
     await expect(
-      initRepo({ ...base, parentDir: tmp, name: 'fallita', userName: 'M', userEmail: 'x' }),
+      initRepo({
+        ...base,
+        parentDir: tmp,
+        name: 'fallita',
+        userName: 'M',
+        userEmail: 'x',
+      }),
     ).rejects.toThrow(/email/)
     await expect(fs.access(path.join(tmp, 'fallita'))).rejects.toThrow()
     expect(normalizeGitRepo({}).tags).toEqual([])

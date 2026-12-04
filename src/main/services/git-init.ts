@@ -109,7 +109,7 @@ export async function initRepo(raw: unknown): Promise<InitResult> {
   const dest = path.join(req.parentDir, req.name)
   const existing = await fs.readdir(dest).catch(() => null)
   if (existing && existing.length > 0) throw new Error(`La cartella «${req.name}» esiste già e non è vuota.`)
-  if (existing && existing.includes('.git')) throw new Error('La cartella contiene già una repo git.')
+  if (existing?.includes('.git')) throw new Error('La cartella contiene già una repo git.')
   await fs.mkdir(dest, { recursive: true })
   try {
     await runGitOk(dest, ['init', '-b', req.branch.trim()], { timeoutMs: 30_000 })
