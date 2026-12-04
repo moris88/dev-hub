@@ -174,6 +174,17 @@ const api: DesktopApi = {
         draft: (id, text) => invoke(IPC.git.ghIssueDraft, id, text),
       },
     },
+    release: {
+      tags: (id, remote) => invoke(IPC.git.tagList, id, remote),
+      createTag: (id, input) => invoke(IPC.git.tagCreate, id, input),
+      deleteTag: (id, name, remote) => invoke(IPC.git.tagDelete, id, name, remote),
+      pushTag: (id, name) => invoke(IPC.git.tagPush, id, name),
+      context: (id) => invoke(IPC.git.releaseContext, id),
+      aiPreview: (id, excludePaths) => invoke(IPC.git.releaseAiPreview, id, excludePaths),
+      notes: (id, input) => invoke(IPC.git.releaseNotes, id, input),
+      changelogInfo: (id, version) => invoke(IPC.git.releaseChangelog, id, version),
+      step: (id, input) => invoke(IPC.git.releaseStep, id, input),
+    },
     rebase: {
       list: (id, range) => invoke(IPC.git.rebaseList, id, range),
       aiPreview: (id, range, excludePaths) => invoke(IPC.git.rebaseAiPreview, id, range, excludePaths),

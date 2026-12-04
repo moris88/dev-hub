@@ -42,13 +42,14 @@ import { HooksModal } from './HooksModal'
 import { IssuesTab } from './IssuesTab'
 import { PullRequestTab } from './PullRequestTab'
 import { RebaseTab } from './RebaseTab'
+import { ReleaseTab } from './ReleaseTab'
 import { RepoDetailsModal } from './RepoDetailsModal'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncBar } from './SyncBar'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
-type Tab = 'changes' | 'history' | 'branches' | 'stash' | 'rebase' | 'review' | 'pulls' | 'issues'
+type Tab = 'changes' | 'history' | 'branches' | 'stash' | 'rebase' | 'release' | 'review' | 'pulls' | 'issues'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -461,6 +462,7 @@ export function GitView() {
                       { id: 'branches', label: 'Rami' },
                       { id: 'stash', label: 'Stash' },
                       { id: 'rebase', label: 'Rebase' },
+                      { id: 'release', label: 'Release' },
                       { id: 'review', label: 'Revisione AI' },
                       { id: 'pulls', label: 'Pull request' },
                       { id: 'issues', label: 'Issue' },
@@ -491,6 +493,8 @@ export function GitView() {
                       <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
                     ) : tab === 'stash' ? (
                       <StashTab key={active.id} repoId={active.id} status={status} onChanged={refresh} />
+                    ) : tab === 'release' ? (
+                      <ReleaseTab key={active.id} repo={active} onChanged={refresh} />
                     ) : tab === 'rebase' ? (
                       <RebaseTab key={active.id} repo={active} branches={branches} onChanged={refresh} />
                     ) : tab === 'review' ? (

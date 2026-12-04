@@ -71,6 +71,7 @@ import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitOpen from '../services/git-open'
 import * as rebase from '../services/git-rebase'
+import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -297,6 +298,23 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghIssueDraft, (_e, id: string, text: unknown) =>
     ghub.githubIssueDraft(gid(id), text),
   )
+  ipcMain.handle(IPC.git.tagList, (_e, id: string, remote: unknown) => release.tagList(gid(id), remote))
+  ipcMain.handle(IPC.git.tagCreate, (_e, id: string, input: unknown) => release.tagCreate(gid(id), input))
+  ipcMain.handle(IPC.git.tagDelete, (_e, id: string, name: unknown, remote: unknown) =>
+    release.tagDelete(gid(id), name, remote),
+  )
+  ipcMain.handle(IPC.git.tagPush, (_e, id: string, name: unknown) => release.tagPush(gid(id), name))
+  ipcMain.handle(IPC.git.releaseContext, (_e, id: string) => release.releaseContext(gid(id)))
+  ipcMain.handle(IPC.git.releaseAiPreview, (_e, id: string, ex: unknown) =>
+    release.releaseAiPreview(gid(id), ex),
+  )
+  ipcMain.handle(IPC.git.releaseNotes, (_e, id: string, input: unknown) =>
+    release.releaseNotes(gid(id), input),
+  )
+  ipcMain.handle(IPC.git.releaseChangelog, (_e, id: string, v: unknown) =>
+    release.releaseChangelogInfo(gid(id), v),
+  )
+  ipcMain.handle(IPC.git.releaseStep, (_e, id: string, input: unknown) => release.releaseStep(gid(id), input))
   ipcMain.handle(IPC.git.rebaseList, (_e, id: string, range: unknown) => rebase.rebaseList(gid(id), range))
   ipcMain.handle(IPC.git.rebaseAiPreview, (_e, id: string, range: unknown, ex: unknown) =>
     rebase.rebaseAiPreview(gid(id), range, ex),
