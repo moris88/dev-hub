@@ -96,6 +96,7 @@ export function newEmail(partial: Partial<EmailDraft> = {}): EmailDraft {
   return {
     id: newId(),
     title: '',
+    tags: [],
     context: '',
     mode: 'refine',
     draft: '',
@@ -143,6 +144,7 @@ export function newSnippet(partial: Partial<Snippet> = {}): Snippet {
   return {
     id: newId(),
     title: '',
+    tags: [],
     code: DEFAULT_SNIPPET_CODE,
     createdAt: now,
     updatedAt: now,
@@ -156,6 +158,7 @@ export function newApiRequest(partial: Partial<ApiRequest> = {}): ApiRequest {
   return {
     id: newId(),
     title: '',
+    tags: [],
     method: 'GET',
     url: '',
     params: [],

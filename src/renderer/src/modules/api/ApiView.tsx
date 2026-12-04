@@ -15,10 +15,12 @@ import {
   toCurl,
 } from '@shared/api'
 import { newApiRequest } from '@shared/factories'
+import { hasTag, matchesSearch } from '@shared/tags'
 import type { ApiRequest, AuthType, BodyType, HttpMethod } from '@shared/types'
 import { useAtom } from 'jotai'
 import { Copy, Globe, Loader2, Plus, Send, Square, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
@@ -290,6 +292,12 @@ function RequestEditor({
             placeholder="Titolo (facoltativo)"
             value={local.title}
             onChange={(e) => update({ title: e.target.value })}
+          />
+          <TagInput
+            label="Tag della richiesta"
+            className="w-56"
+            tags={local.tags}
+            onChange={(tags) => update({ tags })}
           />
           <button type="button" className={btnSecondary} onClick={() => void copyCurl()}>
             <Copy size={14} /> Copia cURL
@@ -567,10 +575,16 @@ export function ApiView() {
     }
   }, [focus, setFocus])
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return requests.filter((r) => !q || r.title.toLowerCase().includes(q) || r.url.toLowerCase().includes(q))
-  }, [requests, query])
+  const tagFilter = useTagFilter(requests)
+  const visible = useMemo(
+    () =>
+      requests.filter(
+        (r) =>
+          (!tagFilter.active || hasTag(r.tags, tagFilter.active)) &&
+          matchesSearch(query, [r.title, r.url], r.tags),
+      ),
+    [requests, query, tagFilter.active],
+  )
   const current = requests.find((r) => r.id === selected) ?? visible[0]
 
   const create = async () => {
@@ -578,6 +592,7 @@ export function ApiView() {
       const created = await save(newApiRequest())
       setSelected(created.id)
       setQuery('')
+      tagFilter.clear()
     } catch {
       toast('error', 'Impossibile creare la richiesta.')
     }
@@ -608,11 +623,12 @@ export function ApiView() {
         <div className="flex min-h-0 flex-col gap-2">
           <input
             aria-label="Cerca nelle richieste"
-            placeholder="Cerca nelle richieste…"
+            placeholder="Cerca per testo o #tag…"
             className={field}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <TagFilter filter={tagFilter} />
           <nav aria-label="Elenco richieste" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {visible.map((r) => (
               <button
@@ -629,7 +645,10 @@ export function ApiView() {
                     </span>
                     {requestTitle({ ...r, title: r.title || r.url })}
                   </span>
-                  <span className="block truncate text-slate-500 text-xs">{fmtDate(r.updatedAt)}</span>
+                  <span className="block truncate text-slate-500 text-xs">
+                    {fmtDate(r.updatedAt)}
+                    {!!r.tags?.length && ` · ${r.tags.join(', ')}`}
+                  </span>
                 </span>
               </button>
             ))}
@@ -639,7 +658,11 @@ export function ApiView() {
           </nav>
         </div>
 
-        <article className="flex min-h-0 min-w-0 flex-col border border-slate-800">
+        <article
+          className="flex min-h-0 min-w-0 flex-col border border-slate-800"
+          // Lavorando nell’editor l’elemento resta selezionato, anche se esce dal filtro (es. cambiando i tag).
+          onFocusCapture={() => current && setSelected(current.id)}
+        >
           {current ? (
             <RequestEditor
               key={current.id}

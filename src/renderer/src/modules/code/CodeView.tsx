@@ -2,6 +2,7 @@ import { formatDuration } from '@shared/api'
 import { newSnippet } from '@shared/factories'
 import type { SnippetRunResult } from '@shared/ipc'
 import { snippetTitle } from '@shared/snippets'
+import { hasTag, matchesSearch } from '@shared/tags'
 import type { Snippet } from '@shared/types'
 import { useAtom } from 'jotai'
 import {
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
+import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
@@ -209,6 +211,12 @@ function SnippetEditor({
           value={local.title}
           onChange={(e) => update({ title: e.target.value })}
         />
+        <TagInput
+          label="Tag dello snippet"
+          className="w-56"
+          tags={local.tags}
+          onChange={(tags) => update({ tags })}
+        />
         {run?.running ? (
           <button type="button" className={btnSecondary} onClick={stop}>
             <Square size={14} /> Interrompi
@@ -310,10 +318,16 @@ export function CodeView() {
     }
   }, [focus, setFocus])
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return snippets.filter((s) => !q || s.title.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
-  }, [snippets, query])
+  const tagFilter = useTagFilter(snippets)
+  const visible = useMemo(
+    () =>
+      snippets.filter(
+        (s) =>
+          (!tagFilter.active || hasTag(s.tags, tagFilter.active)) &&
+          matchesSearch(query, [s.title, s.code], s.tags),
+      ),
+    [snippets, query, tagFilter.active],
+  )
   const current = snippets.find((s) => s.id === selected) ?? visible[0]
 
   const create = async () => {
@@ -321,6 +335,7 @@ export function CodeView() {
       const created = await save(newSnippet())
       setSelected(created.id)
       setQuery('')
+      tagFilter.clear()
     } catch {
       toast('error', 'Impossibile creare lo snippet.')
     }
@@ -351,11 +366,12 @@ export function CodeView() {
         <div className="flex min-h-0 flex-col gap-2">
           <input
             aria-label="Cerca negli snippet"
-            placeholder="Cerca negli snippet…"
+            placeholder="Cerca per testo o #tag…"
             className={field}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <TagFilter filter={tagFilter} />
           <nav aria-label="Elenco snippet" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {visible.map((s) => (
               <button
@@ -367,7 +383,10 @@ export function CodeView() {
                 <SquareTerminal size={14} className="shrink-0" />
                 <span className="min-w-0">
                   <span className="block truncate">{snippetTitle(s)}</span>
-                  <span className="block truncate text-slate-500 text-xs">{fmtDate(s.updatedAt)}</span>
+                  <span className="block truncate text-slate-500 text-xs">
+                    {fmtDate(s.updatedAt)}
+                    {!!s.tags?.length && ` · ${s.tags.join(', ')}`}
+                  </span>
                 </span>
               </button>
             ))}
@@ -377,7 +396,11 @@ export function CodeView() {
           </nav>
         </div>
 
-        <article className="flex min-h-0 min-w-0 flex-col border border-slate-800">
+        <article
+          className="flex min-h-0 min-w-0 flex-col border border-slate-800"
+          // Lavorando nell’editor l’elemento resta selezionato, anche se esce dal filtro (es. cambiando i tag).
+          onFocusCapture={() => current && setSelected(current.id)}
+        >
           {current ? (
             <SnippetEditor
               key={current.id}

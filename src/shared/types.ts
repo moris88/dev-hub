@@ -143,6 +143,7 @@ export interface Doc {
 export interface EmailDraft {
   id: string
   title: string
+  tags: string[]
   /** Email ricevuta o conversazione a cui si risponde. */
   context: string
   /** `refine`: rifinisce la bozza scritta; `write`: scrive da zero seguendo le istruzioni. */
@@ -360,6 +361,7 @@ export interface SettingsPatch {
 export interface Snippet {
   id: string
   title: string
+  tags: string[]
   code: string
   createdAt: string
   updatedAt: string
@@ -382,6 +384,7 @@ export interface KeyValue {
 export interface ApiRequest {
   id: string
   title: string
+  tags: string[]
   method: HttpMethod
   url: string
   params: KeyValue[]

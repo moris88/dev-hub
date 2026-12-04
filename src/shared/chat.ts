@@ -463,7 +463,7 @@ export function pickableItems(data: ChatData): Record<ChatSourceId, PickItem[]> 
       .map((d) => ({ id: d.id, label: docTitle(d), hint: ymd(d.updatedAt), facets: tagFacets(d.tags) })),
     emails: (data.emails ?? [])
       .filter((e) => !e.deletedAt)
-      .map((e) => ({ id: e.id, label: emailTitle(e), hint: ymd(e.updatedAt), facets: [] })),
+      .map((e) => ({ id: e.id, label: emailTitle(e), hint: ymd(e.updatedAt), facets: tagFacets(e.tags) })),
     estimates: data.estimates
       .filter((e) => !e.deletedAt)
       .map((e) => ({
@@ -479,7 +479,7 @@ export function pickableItems(data: ChatData): Record<ChatSourceId, PickItem[]> 
         id: x.id,
         label: x.title.trim() || '(senza titolo)',
         hint: ymd(x.updatedAt),
-        facets: [],
+        facets: tagFacets(x.tags),
       })),
     requests: (data.requests ?? [])
       .filter((r) => !r.deletedAt)
@@ -487,7 +487,7 @@ export function pickableItems(data: ChatData): Record<ChatSourceId, PickItem[]> 
         id: r.id,
         label: r.title.trim() || r.url || '(senza titolo)',
         hint: r.method,
-        facets: [`metodo: ${r.method}`],
+        facets: [`metodo: ${r.method}`, ...tagFacets(r.tags)],
       })),
     sql: [
       ...(data.sqlQueries ?? [])
@@ -732,6 +732,7 @@ function render(
       ...emails.map((e) => {
         const meta = [
           e.subject ? `oggetto "${privacy.redact(e.subject)}"` : '',
+          (e.tags ?? []).length ? `tag ${privacy.redact(e.tags.join(','))}` : '',
           e.result ? 'risposta pronta' : 'bozza',
           `aggiornata ${ymd(e.updatedAt)}`,
         ]
@@ -748,7 +749,7 @@ function render(
       `## Codice: snippet JavaScript (${snippets.length})`,
       ...snippets.map((x) => {
         const code = x.code.trim()
-        return `- ${x.title.trim() || '(senza titolo)'} (aggiornato ${ymd(x.updatedAt)}; ${code.split('\n').length} righe)${
+        return `- ${x.title.trim() || '(senza titolo)'} (${(x.tags ?? []).length ? `tag ${x.tags.join(',')}; ` : ''}aggiornato ${ymd(x.updatedAt)}; ${code.split('\n').length} righe)${
           detail.code > 0 && code ? fenced('js', code, detail.code) : ''
         }`
       }),
@@ -765,6 +766,7 @@ function render(
           .filter((p) => p.enabled && p.key.trim())
           .map((p) => `${p.key}=${SENSITIVE_NAME.test(p.key) ? '***' : clip(p.value, 60)}`)
         const meta = [
+          (r.tags ?? []).length ? `tag ${r.tags.join(',')}` : '',
           r.auth.type !== 'none' ? `autenticazione ${r.auth.type} (non inclusa)` : '',
           params.length ? `parametri ${params.join(', ')}` : '',
           headers.length ? `header ${headers.join(', ')}` : '',

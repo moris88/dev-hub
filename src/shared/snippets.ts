@@ -1,3 +1,4 @@
+import { cleanTags } from './tags'
 import type { Snippet } from './types'
 
 /** Tempo massimo di esecuzione di uno snippet. */
@@ -32,6 +33,7 @@ export function normalizeSnippet(raw: Partial<Snippet>): Snippet {
   return {
     id: text(raw.id, ''),
     title: text(raw.title, ''),
+    tags: cleanTags(raw.tags),
     code: text(raw.code, '').slice(0, SNIPPET_MAX_CODE),
     createdAt: created,
     updatedAt: text(raw.updatedAt, created),

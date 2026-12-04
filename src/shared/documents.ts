@@ -1,5 +1,7 @@
 import type { Doc } from './types'
 
+export { parseTags } from './tags'
+
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 /** Nome file valido su Windows (senza estensione) ricavato dal titolo. */
@@ -42,18 +44,6 @@ export const docTitle = (d: Pick<Doc, 'title' | 'content'>): string =>
     ?.replace(/^#+\s*/, '')
     .slice(0, 60) ||
   'Documento senza titolo'
-
-/** Tag da una riga "a, b, c": senza vuoti né doppioni, al massimo 12. */
-export function parseTags(text: string): string[] {
-  return [
-    ...new Set(
-      text
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
-    ),
-  ].slice(0, 12)
-}
 
 /** Dimensione massima di un documento importato. */
 export const MAX_DOC_BYTES = 2 * 1024 * 1024

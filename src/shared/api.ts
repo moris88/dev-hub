@@ -1,3 +1,4 @@
+import { cleanTags } from './tags'
 import type { ApiRequest, AuthType, BodyType, HttpMethod, KeyValue } from './types'
 
 export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
@@ -177,6 +178,7 @@ export function normalizeApiRequest(raw: Partial<ApiRequest>): ApiRequest {
   return {
     id: text(raw.id, ''),
     title: text(raw.title, ''),
+    tags: cleanTags(raw.tags),
     method: METHODS.find((m) => m === raw.method) ?? 'GET',
     url: text(raw.url, ''),
     params: kv(raw.params),

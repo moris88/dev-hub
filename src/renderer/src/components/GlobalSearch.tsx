@@ -175,7 +175,7 @@ export function GlobalSearch() {
       }
     }
     for (const m of emails) {
-      if (!m.deletedAt && match(m.title, m.subject, m.context, m.draft, m.result)) {
+      if (!m.deletedAt && match(m.title, m.subject, m.context, m.draft, m.result, m.tags?.join(' ') ?? '')) {
         out.push({
           key: `m-${m.id}`,
           group: 'Email',
@@ -190,7 +190,7 @@ export function GlobalSearch() {
       }
     }
     for (const s of snippets) {
-      if (!s.deletedAt && match(s.title, s.code)) {
+      if (!s.deletedAt && match(s.title, s.code, s.tags?.join(' ') ?? '')) {
         out.push({
           key: `c-${s.id}`,
           group: 'Codice',
@@ -205,7 +205,7 @@ export function GlobalSearch() {
       }
     }
     for (const r of requests) {
-      if (!r.deletedAt && match(r.title, r.url)) {
+      if (!r.deletedAt && match(r.title, r.url, r.tags?.join(' ') ?? '')) {
         out.push({
           key: `r-${r.id}`,
           group: 'API',

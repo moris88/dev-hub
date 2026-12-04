@@ -23,6 +23,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { TagInput } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
@@ -314,6 +315,13 @@ export function EmailEditor({
           <Trash2 size={14} /> Elimina
         </button>
       </div>
+
+      <TagInput
+        label="Tag della bozza"
+        className="w-full shrink-0"
+        tags={local.tags}
+        onChange={(tags) => update({ tags })}
+      />
 
       <Block
         title="Email ricevuta"

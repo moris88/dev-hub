@@ -2,6 +2,7 @@ import { DOC_AI_LABELS, type DocAiKind } from '@shared/doc-ai'
 import { docTitle, parseTags, titleFromMarkdown } from '@shared/documents'
 import { REDACTION_LABELS } from '@shared/email/redact'
 import { newDoc } from '@shared/factories'
+import { hasTag, matchesSearch } from '@shared/tags'
 import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
 import {
@@ -18,10 +19,10 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TagFilter, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
-  chip,
   Empty,
   field,
   fieldFixed,
@@ -106,7 +107,6 @@ export function DocsView() {
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [query, setQuery] = useState('')
-  const [activeTag, setActiveTag] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [hasKey, setHasKey] = useState(true)
   const [aiBusy, setAiBusy] = useState<DocAiKind | null>(null)
@@ -126,23 +126,16 @@ export function DocsView() {
     }
   }, [focusDoc, setFocusDoc])
 
-  const allTags = useMemo(
-    () => [...new Set(docs.flatMap((d) => d.tags))].sort((a, b) => a.localeCompare(b, 'it')),
-    [docs],
+  const tagFilter = useTagFilter(docs)
+  const visible = useMemo(
+    () =>
+      docs.filter(
+        (d) =>
+          (!tagFilter.active || hasTag(d.tags, tagFilter.active)) &&
+          matchesSearch(query, [docTitle(d), d.content], d.tags),
+      ),
+    [docs, query, tagFilter.active],
   )
-  // Se il tag attivo non esiste più (documento eliminato o tag rinominato) il filtro si spegne da solo.
-  const tagFilter = activeTag && allTags.includes(activeTag) ? activeTag : null
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return docs.filter(
-      (d) =>
-        (!tagFilter || d.tags.includes(tagFilter)) &&
-        (!q ||
-          docTitle(d).toLowerCase().includes(q) ||
-          d.content.toLowerCase().includes(q) ||
-          d.tags.some((t) => t.toLowerCase().includes(q))),
-    )
-  }, [docs, query, tagFilter])
   const current = docs.find((d) => d.id === selected) ?? (draft ? undefined : visible[0])
   const editing = draft !== null
 
@@ -355,26 +348,12 @@ export function DocsView() {
         <div className="flex min-h-0 flex-col gap-2">
           <input
             aria-label="Cerca nei documenti"
-            placeholder="Cerca nei documenti…"
+            placeholder="Cerca per testo o #tag…"
             className={field}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {allTags.length > 0 && (
-            <div role="group" aria-label="Filtra per tag" className="flex flex-wrap gap-1">
-              {allTags.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={tagFilter === t}
-                  onClick={() => setActiveTag(tagFilter === t ? null : t)}
-                  className={chip(tagFilter === t, true)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
+          <TagFilter filter={tagFilter} />
           {editing && <p className="text-slate-500 text-xs">Salva o annulla per cambiare documento.</p>}
           <nav aria-label="Elenco documenti" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {visible.map((d) => (
@@ -390,7 +369,7 @@ export function DocsView() {
                   <span className="block truncate">{docTitle(d)}</span>
                   <span className="block truncate text-slate-500 text-xs">
                     {fmtDate(d.updatedAt)}
-                    {d.tags.length > 0 && ` · ${d.tags.join(', ')}`}
+                    {!!d.tags?.length && ` · ${d.tags.join(', ')}`}
                   </span>
                 </span>
               </button>

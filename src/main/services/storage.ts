@@ -26,6 +26,7 @@ import {
   type SqlQuery,
 } from '@shared/sql'
 import { normalizeSystemPrompt } from '@shared/system-prompt'
+import { cleanTags } from '@shared/tags'
 import { type CountdownTimer, normalizeTimer } from '@shared/timers'
 import { normalizeTray } from '@shared/tray'
 import {
@@ -359,7 +360,7 @@ export class DataStorage {
         id: d.id,
         title: typeof d.title === 'string' ? d.title : '',
         content: typeof d.content === 'string' ? d.content : '',
-        tags: Array.isArray(d.tags) ? d.tags.filter((t): t is string => typeof t === 'string') : [],
+        tags: cleanTags(d.tags),
         createdAt: d.createdAt ?? new Date(0).toISOString(),
         updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0).toISOString(),
         deletedAt: d.deletedAt ?? null,
@@ -395,6 +396,7 @@ export class DataStorage {
     return {
       id: base.id,
       title: text(raw.title, ''),
+      tags: cleanTags(raw.tags),
       context: text(raw.context, ''),
       mode: raw.mode === 'write' ? 'write' : 'refine',
       draft: text(raw.draft, ''),
