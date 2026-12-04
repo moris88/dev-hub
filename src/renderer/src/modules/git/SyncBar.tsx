@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, CloudDownload } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm, btnSecondary, useToast } from '../../components/ui'
 import { HookResults, useHookOutput } from './HookOutput'
+import { PushProgress } from './PushProgress'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -153,6 +154,7 @@ export function SyncBar({
           </p>
         )}
       </div>
+      {busy === 'push' && <PushProgress repo={repo} live={live} />}
       {failure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
           <p className="text-red-200">{failure.message}</p>

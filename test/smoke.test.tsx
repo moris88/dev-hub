@@ -2768,6 +2768,7 @@ describe('sezione Git', () => {
       ghRemote?: boolean
       rebaseState?: Record<string, unknown>
       readme?: Record<string, unknown> | null
+      onGitOutput?: (listener: (e: Record<string, string>) => void) => () => void
     } = {},
   ) {
     calls.length = 0
@@ -3515,7 +3516,7 @@ describe('sezione Git', () => {
         truncated: false,
       }),
     }
-    d.onGitOutput = () => () => undefined
+    d.onGitOutput = options.onGitOutput ?? (() => () => undefined)
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -4540,6 +4541,32 @@ describe('sezione Git', () => {
     )
     await tick()
     expect(calls).toContain('pull:true')
+  })
+
+  it('durante un push con hook pre-push di Git dice che un comando è in esecuzione', async () => {
+    const listeners = new Set<(e: Record<string, string>) => void>()
+    const emit = (runId: string, hookId: string, text: string) => {
+      for (const l of listeners) l({ repoId: 'r1', runId, hookId, stream: 'stderr', text })
+    }
+    let finish: () => void = () => undefined
+    await openGit({
+      onGitOutput: (l) => {
+        listeners.add(l)
+        return () => void listeners.delete(l)
+      },
+      push: (input) =>
+        new Promise((resolve) => {
+          emit(String(input.runId), 'native-pre-push', '')
+          emit(String(input.runId), 'sync', 'eseguo i test\n')
+          finish = () => resolve({ ok: true, message: 'Push completato.', hooks: [] })
+        }),
+    })
+    await click(screen.getByRole('button', { name: /^Push/ }))
+    const panel = screen.getByRole('region', { name: 'Avanzamento del push' })
+    expect(within(panel).getByRole('status').textContent).toContain('hook pre-push')
+    expect(within(panel).getByRole('log').textContent).toContain('eseguo i test')
+    await act(async () => finish())
+    expect(screen.queryByRole('region', { name: 'Avanzamento del push' })).toBeNull()
   })
 
   it('un push rifiutato offre il push forzato solo dopo conferma', async () => {

@@ -1,3 +1,5 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
 import type { GitRepo, HookResult } from '@shared/git'
 import { hooksNeedTrust } from '@shared/git'
 import {
@@ -22,6 +24,7 @@ import {
   validateBranchName,
 } from '@shared/git-branch'
 import { explainGitError } from '@shared/git-parse'
+import { NATIVE_PRE_PUSH_ID } from '@shared/git-push'
 import { emitOutput, runHooks } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
 
@@ -72,6 +75,24 @@ async function remotes(cwd: string): Promise<string[]> {
         .map((l) => l.trim())
         .filter(Boolean)
     : []
+}
+
+/** Vero se `git push` eseguirà un hook `pre-push` della repo (anche con `core.hooksPath`, es. husky). */
+export async function hasNativePrePush(cwd: string): Promise<boolean> {
+  const r = await runGit(cwd, ['rev-parse', '--git-path', 'hooks/pre-push'], { timeoutMs: 15_000 })
+  if (r.code !== 0) return false
+  const file = path.resolve(cwd, r.stdout.trim())
+  try {
+    const stat = await fs.stat(file)
+    if (!stat.isFile() || (process.platform !== 'win32' && !(stat.mode & 0o111))) return false
+    // husky 9 crea in `.husky/_` un avvio per ogni hook: conta solo se esiste quello scritto dall'utente.
+    const dir = path.dirname(file)
+    if (path.basename(dir) === '_' && path.basename(path.dirname(dir)) === '.husky')
+      await fs.access(path.join(path.dirname(dir), 'pre-push'))
+    return true
+  } catch {
+    return false
+  }
 }
 
 // ───────── Rami ─────────
@@ -375,13 +396,40 @@ export async function push(repo: GitRepo, input: PushInput): Promise<SyncOutcome
   }
   if (input.forceWithLease) args.push('--force-with-lease')
   if (input.skipHooks) args.push('--no-verify')
+  const native = !input.skipHooks && (await hasNativePrePush(cwd))
+  const stream = streamer(repo.id, input.runId)
+  if (native)
+    emitOutput({
+      repoId: repo.id,
+      runId: input.runId,
+      hookId: NATIVE_PRE_PUSH_ID,
+      stream: 'stderr',
+      text: '',
+    })
+  stream('')
+  const startedAt = Date.now()
   const r = await runGit(cwd, args, {
     exclusive: true,
     timeoutMs: NETWORK_TIMEOUT,
-    onStderr: streamer(repo.id, input.runId),
+    onStderr: stream,
+    ...(native ? { onStdout: stream } : {}),
   })
   if (r.timedOut) return failed('git', 'Il remoto non ha risposto in tempo.', { hooks })
-  if (r.code !== 0) return failed('git', explainGitError(out(r)), { hooks })
+  if (r.code !== 0) {
+    // Con un hook di Git il motivo sta spesso nel suo output: si mostra insieme all'errore.
+    if (native && !/\[(remote )?rejected\]/.test(out(r)))
+      hooks.push({
+        id: NATIVE_PRE_PUSH_ID,
+        label: 'Output di git push (con hook pre-push)',
+        command: 'git push',
+        status: 'failed',
+        blocking: true,
+        code: r.code,
+        output: `${r.stdout}\n${r.stderr}`.slice(-20_000),
+        durationMs: Date.now() - startedAt,
+      })
+    return failed('git', explainGitError(out(r)), { hooks })
+  }
   return {
     ok: true,
     message: /Everything up-to-date/i.test(out(r))

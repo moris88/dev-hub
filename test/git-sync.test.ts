@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { promises as fs } from 'node:fs'
+import { chmodSync, promises as fs, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { type GitRepo, hooksHash, normalizeGitRepo, normalizeHooks } from '@shared/git'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { setOutputSink } from '../src/main/services/git-hooks'
 
 const store = vi.hoisted(() => ({ repos: new Map<string, unknown>() }))
 vi.mock('../src/main/services/app-config', () => ({
@@ -104,6 +105,27 @@ describe.skipIf(!hasGit)('git: fetch, pull, push, rami e stash con un remoto ver
     expect(skipped.ok).toBe(true)
     setRepo('A', { hooks: normalizeHooks({}), hooksTrust: '' })
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'push: un hook pre-push di Git viene segnalato e mostrato',
+    async () => {
+      const hook = path.join(a, '.git', 'hooks', 'pre-push')
+      writeFileSync(hook, '#!/bin/sh\necho controllo-nativo\nexit 1\n')
+      chmodSync(hook, 0o755)
+      const events: { hookId: string; text: string }[] = []
+      setOutputSink((e) => events.push(e))
+      await commitIn(a, 'z.txt', 'z\n', 'feat: z')
+      const r = await git.pushRepo('A', { ...run, forceWithLease: false, skipHooks: false })
+      setOutputSink(null)
+      rmSync(hook)
+      // Il commit di prova non resta per i test successivi.
+      sh(a, 'reset', '-q', '--hard', 'HEAD~1')
+      expect(r.ok).toBe(false)
+      expect(r.hooks[0]?.output).toContain('controllo-nativo')
+      expect(events.some((e) => e.hookId === 'native-pre-push')).toBe(true)
+      expect(events.some((e) => e.hookId === 'sync' && e.text.includes('controllo-nativo'))).toBe(true)
+    },
+  )
 
   it('push forzato: rifiutato su main, permesso con lease sugli altri rami', async () => {
     sh(a, 'checkout', '-q', 'main')
