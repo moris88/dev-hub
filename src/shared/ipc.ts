@@ -56,12 +56,9 @@ import type {
   EstimateResult,
   Note,
   Priority,
-  Project,
   PublicSettings,
   SettingsPatch,
   Snippet,
-  Sprint,
-  Task,
   WeekPlannerData,
 } from './types'
 

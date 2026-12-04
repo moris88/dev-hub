@@ -790,7 +790,6 @@ function IssueList({ issues }: { issues: Issue[] }) {
     <ul aria-label="Problemi trovati" className="space-y-1.5">
       {issues.map((i, n) => (
         <li
-          // biome-ignore lint/suspicious/noArrayIndexKey: elenco statico, ricalcolato a ogni modifica
           key={n}
           role={i.severity === 'error' ? 'alert' : undefined}
           className={`border-l-2 px-3 py-1.5 text-sm ${

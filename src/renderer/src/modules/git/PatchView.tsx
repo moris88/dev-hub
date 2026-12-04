@@ -15,7 +15,6 @@ export function PatchView({ patch }: { patch: string }) {
                   : line.startsWith('diff ')
                     ? 'font-semibold text-slate-200'
                     : 'text-slate-400'
-        // biome-ignore lint/suspicious/noArrayIndexKey: righe di un diff, ordine fisso
         return (
           <div key={i} className={tone}>
             {line || ' '}

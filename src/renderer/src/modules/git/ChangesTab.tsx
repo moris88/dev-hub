@@ -13,16 +13,7 @@ import { splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import { Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import {
-  askConfirm,
-  btnPrimary,
-  btnSecondary,
-  Empty,
-  field,
-  iconBtn,
-  iconBtnDanger,
-  useToast,
-} from '../../components/ui'
+import { askConfirm, btnPrimary, Empty, field, iconBtn, iconBtnDanger, useToast } from '../../components/ui'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { HookLive, HookResults, useHookOutput } from './HookOutput'
 import { PatchView } from './PatchView'

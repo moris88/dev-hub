@@ -13,7 +13,7 @@ import {
 } from '@shared/timers'
 import { Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger, useToast } from '../../components/ui'
+import { btnPrimary, btnSecondary, field, iconBtnDanger, useToast } from '../../components/ui'
 
 /** Una cifra a pannello: al cambio la metà alta cade e quella nuova si alza, come sui tabelloni a palette. */
 function Flap({ ch, color }: { ch: string; color: string }) {
@@ -54,12 +54,10 @@ function Board({ clock, state }: { clock: string; state: 'run' | 'pause' | 'done
     >
       {clock.split('').map((ch, i) =>
         ch === ':' ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: posizione fissa nel display
           <span key={i} aria-hidden="true" className={`px-0.5 font-bold text-3xl ${color}`}>
             :
           </span>
         ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: posizione fissa nel display
           <Flap key={i} ch={ch} color={color} />
         ),
       )}

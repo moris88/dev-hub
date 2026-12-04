@@ -2368,7 +2368,12 @@ describe('sezione Git', () => {
         open: async (id: string) => repos.find((r) => r.id === id),
         reveal: async () => undefined,
       },
-      status: options.status ?? (async (id: string) => (calls.push(`status:${id}`), baseStatus)),
+      status:
+        options.status ??
+        (async (id: string) => {
+          calls.push(`status:${id}`)
+          return baseStatus
+        }),
       branches: async () => ['main', 'feature/x'],
       fileDiff: async (_id: string, req: Record<string, unknown>) => {
         calls.push(`diff:${req.kind}:${req.path}`)
@@ -2478,12 +2483,14 @@ describe('sezione Git', () => {
           calls.push(`stash-push:${i.message}:${i.includeUntracked}`)
           return 'ok'
         },
-        apply: async (_id: string, n: number) => (
-          calls.push(`stash-apply:${n}`), { message: 'Applicato.', conflicts: false }
-        ),
-        pop: async (_id: string, n: number) => (
-          calls.push(`stash-pop:${n}`), { message: 'Ripristinato.', conflicts: false }
-        ),
+        apply: async (_id: string, n: number) => {
+          calls.push(`stash-apply:${n}`)
+          return { message: 'Applicato.', conflicts: false }
+        },
+        pop: async (_id: string, n: number) => {
+          calls.push(`stash-pop:${n}`)
+          return { message: 'Ripristinato.', conflicts: false }
+        },
         drop: async (_id: string, n: number) => void calls.push(`stash-drop:${n}`),
         show: async () => ({ patch: '@@ -1 +1 @@\n-a\n+b', truncated: false }),
         branch: async (_id: string, n: number, name: string) => void calls.push(`stash-branch:${n}:${name}`),
@@ -2633,12 +2640,14 @@ describe('sezione Git', () => {
     await openGit()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
     d.git.commitOps = {
-      cherryPick: async (_id: string, h: string) => (
-        calls.push(`cherry:${h.slice(0, 3)}`), { message: 'Applicato.', conflicts: false }
-      ),
-      revert: async (_id: string, h: string) => (
-        calls.push(`revert:${h.slice(0, 3)}`), { message: 'Annullato.', conflicts: false }
-      ),
+      cherryPick: async (_id: string, h: string) => {
+        calls.push(`cherry:${h.slice(0, 3)}`)
+        return { message: 'Applicato.', conflicts: false }
+      },
+      revert: async (_id: string, h: string) => {
+        calls.push(`revert:${h.slice(0, 3)}`)
+        return { message: 'Annullato.', conflicts: false }
+      },
     }
     await click(screen.getByRole('button', { name: 'Cronologia' }))
     await tick()

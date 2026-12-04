@@ -95,7 +95,7 @@ export function GitView() {
 
   // Se la repo ricordata non esiste più si passa alla prima disponibile.
   useEffect(() => {
-    if (repos && repos.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
+    if (repos?.length && !repos.some((r) => r.id === activeId)) select(repos[0]?.id ?? null)
   }, [repos, activeId, select])
 
   const refresh = useCallback(async () => {

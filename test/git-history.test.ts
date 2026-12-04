@@ -30,6 +30,8 @@ try {
 const sh = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim()
 
+// Git vero: sul runner Windows della CI processi lenti e file in parallelo superano i limiti predefiniti.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 })
 describe.skipIf(!hasGit)('cronologia a grafo e azioni sui commit', () => {
   let tmp = ''
   let root = ''
@@ -47,6 +49,8 @@ describe.skipIf(!hasGit)('cronologia a grafo e azioni sui commit', () => {
     sh(root, 'init', '-q', '-b', 'main')
     sh(root, 'config', 'user.email', 't@t.it')
     sh(root, 'config', 'user.name', 'Test')
+    // Ignora core.autocrlf globale (attivo anche sul runner Windows): riscriverebbe i fine riga.
+    sh(root, 'config', 'core.autocrlf', 'false')
     store.repos.set('R', normalizeGitRepo({ id: 'R', name: 'repo', path: root }))
   })
   afterAll(async () => fs.rm(tmp, { recursive: true, force: true }))

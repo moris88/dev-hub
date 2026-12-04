@@ -16,7 +16,6 @@ export function ResultTable({ columns, rows }: { columns: string[]; rows: unknow
             #
           </th>
           {columns.map((c, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: i nomi delle colonne possono ripetersi
             <th
               key={i}
               scope="col"
@@ -29,11 +28,9 @@ export function ResultTable({ columns, rows }: { columns: string[]; rows: unknow
       </thead>
       <tbody>
         {shown.map((row, r) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: le righe non hanno un id
           <tr key={r} className="border-slate-800/60 border-b hover:bg-slate-800/40">
             <td className="px-2 py-1 text-right text-slate-500">{r + 1}</td>
             {row.map((v, c) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: colonne per posizione
               <td
                 key={c}
                 title={typeof v === 'string' && v.length > 60 ? v : undefined}
