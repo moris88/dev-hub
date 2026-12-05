@@ -158,9 +158,6 @@ nav {
   color: var(--muted);
   cursor: pointer;
 }
-.theme-switch button:hover {
-  color: var(--strong);
-}
 .theme-switch button[aria-pressed="true"] {
   background: var(--active);
   color: var(--strong);
@@ -367,9 +364,6 @@ nav {
   border: 1px solid var(--line);
   color: var(--text);
   font-size: 0.875rem;
-}
-.points li + li {
-  margin-top: 0.5rem;
 }
 
 .two-columns {
@@ -623,4 +617,12 @@ kbd {
   html {
     scroll-behavior: auto;
   }
+}
+
+/* In fondo per rispettare l'ordine di specificità (Biome noDescendingSpecificity) */
+.theme-switch button:hover {
+  color: var(--strong);
+}
+.points li + li {
+  margin-top: 0.5rem;
 }
