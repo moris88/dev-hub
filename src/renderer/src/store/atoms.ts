@@ -47,6 +47,7 @@ export const plannerDataAtom = atom<PlannerData>({
 })
 
 export type View =
+  | 'attachments'
   | 'dashboard'
   | 'board'
   | 'chat'
@@ -75,6 +76,8 @@ export const focusTaskAtom = atom<string | null>(null)
 /** Aperture richieste dalla ricerca globale (le consumano le rispettive viste). */
 export const focusNoteAtom = atom<string | null>(null)
 export const focusDocAtom = atom<string | null>(null)
+/** La cattura appena salvata, da evidenziare negli Allegati. */
+export const focusAttachmentAtom = atom<string | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
 /** Snippet e richieste da aprire quando si entra nella rispettiva sezione (da ricerca globale). */

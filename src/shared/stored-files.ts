@@ -1,0 +1,68 @@
+/** Sezione Allegati: i file nella cartella dati e a cosa sono collegati. Codice puro. */
+import type { Attachment, Estimate, Note, Task } from './types'
+
+/** Cartella (in `attachments/`) delle catture dal «+» e dal menu dell'icona, e dei file senza task o nota. */
+export const CAPTURES_OWNER = 'catture'
+
+export interface StoredFile extends Attachment {
+  ownerId: string
+}
+
+export type FileSource = 'capture' | 'task' | 'note' | 'estimate' | 'orphan'
+
+export const SOURCE_LABEL: Record<FileSource, string> = {
+  capture: 'Catture e file liberi',
+  task: 'Task',
+  note: 'Note adesive',
+  estimate: 'Stime AI',
+  orphan: 'Non collegati',
+}
+
+export interface ListedFile extends StoredFile {
+  source: FileSource
+  /** Titolo del task, della nota o della stima. */
+  owner: string
+  /** L'elemento a cui è collegato è nel cestino. */
+  trashed: boolean
+}
+
+export function classifyFiles(
+  files: StoredFile[],
+  data: { tasks: Task[]; notes: Note[]; estimates: Estimate[] },
+): ListedFile[] {
+  const tasks = new Map(data.tasks.map((t) => [t.id, t]))
+  const notes = new Map(data.notes.map((n) => [n.id, n]))
+  const estimates = new Map(data.estimates.map((e) => [e.input.sourceId ?? e.id, e]))
+  return files.map((file) => {
+    const as = (source: FileSource, owner: string, trashed = false, name = file.name): ListedFile => ({
+      ...file,
+      name,
+      source,
+      owner,
+      trashed,
+    })
+    if (file.ownerId === CAPTURES_OWNER) return as('capture', '')
+    // collegato solo se l'elemento elenca davvero quel file
+    const find = (list: Attachment[] | undefined) => list?.find((a) => a.id === file.id)
+    const task = tasks.get(file.ownerId)
+    const inTask = find(task?.attachments)
+    if (task && inTask) return as('task', task.title, !!task.deletedAt, inTask.name)
+    const note = notes.get(file.ownerId)
+    const inNote = find(note?.attachments)
+    if (note && inNote)
+      return as('note', note.title || note.content.split('\n')[0] || 'Nota', !!note.deletedAt, inNote.name)
+    const estimate = estimates.get(file.ownerId)
+    const inEstimate = find(estimate?.input.files)
+    if (estimate && inEstimate) return as('estimate', estimate.name, !!estimate.deletedAt, inEstimate.name)
+    return as('orphan', '')
+  })
+}
+
+export function usageBySource(files: ListedFile[]): { source: FileSource; count: number; bytes: number }[] {
+  return (Object.keys(SOURCE_LABEL) as FileSource[]).map((source) => {
+    const own = files.filter((f) => f.source === source)
+    return { source, count: own.length, bytes: totalBytes(own) }
+  })
+}
+
+export const totalBytes = (files: { size: number }[]): number => files.reduce((n, f) => n + f.size, 0)

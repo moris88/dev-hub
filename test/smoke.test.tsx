@@ -4,10 +4,12 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataStorage } from '../src/main/services/storage'
 import { App } from '../src/renderer/src/App'
 import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
+import { viewAtom } from '../src/renderer/src/store/atoms'
 import { newNote, newTask } from '../src/shared/factories'
 import { DEFAULT_GIT_SETTINGS } from '../src/shared/git'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
@@ -5298,5 +5300,100 @@ describe('sezione Git', () => {
       info: { available: false, version: '', supported: false, problem: 'Git non è installato.' },
     })
     expect(screen.getByText('Git non è installato.')).toBeTruthy()
+  })
+})
+
+describe('sezione Allegati e task in nota adesiva', () => {
+  async function start(extra: Record<string, unknown>, override: Record<string, unknown>) {
+    snap = { ...snapshot, ...extra }
+    getDefaultStore().set(viewAtom, 'dashboard') // la vista resta tra un test e l'altro
+    const d = desktop() as unknown as Record<string, unknown>
+    Object.assign(d, override)
+    ;(window as unknown as { desktop: unknown }).desktop = d
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as never
+    Element.prototype.scrollIntoView ??= () => undefined
+    await act(async () => {
+      render(<App />)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+  }
+  const click = (el: HTMLElement) =>
+    act(async () => {
+      fireEvent.click(el)
+    })
+
+  it('dopo una cattura dal «+» apre Allegati, con spazio occupato ed elimina dopo conferma', async () => {
+    let files = [
+      {
+        ownerId: 'catture',
+        id: 'f1',
+        name: 'cattura.txt',
+        mime: 'text/plain',
+        size: 2048,
+        addedAt: '2026-12-05T10:00:00.000Z',
+      },
+    ]
+    const removed: string[] = []
+    await start(
+      {},
+      {
+        attachments: {
+          listAll: async () => files,
+          remove: async (owner: string, id: string) => {
+            removed.push(`${owner}/${id}`)
+            files = []
+          },
+        },
+      },
+    )
+    await act(async () => {
+      quickListener?.({ view: 'attachments', id: 'f1' } as never)
+    })
+    expect(screen.getByRole('list', { name: 'Elenco allegati' }).textContent).toContain('cattura.txt')
+    expect(screen.getByText(/1 file · 2\.0 KB/)).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Elimina cattura.txt' }))
+    expect(removed).toEqual([])
+    await click(screen.getByRole('button', { name: 'Elimina' }))
+    expect(removed).toEqual(['catture/f1'])
+    expect(screen.queryByRole('list', { name: 'Elenco allegati' })).toBeNull()
+  })
+
+  it('un task si copia in una nota adesiva con i suoi allegati', async () => {
+    const att = { id: 'a1', name: 'x.txt', mime: 'text/plain', size: 1, addedAt: '' }
+    const task = newTask({ title: 'Da copiare', attachments: [att] })
+    const saved: { title: string; taskId: string | null; attachments: unknown[] }[] = []
+    const calls: string[] = []
+    await start(
+      { tasks: [task] },
+      {
+        notes: {
+          list: async () => [],
+          save: async (n: (typeof saved)[number]) => {
+            saved.push(n)
+            return n
+          },
+        },
+        attachments: {
+          copy: async (from: string) => {
+            calls.push(`copy:${from}`)
+            return [{ ...att, id: 'a2' }]
+          },
+        },
+        sticky: { open: async () => void calls.push('sticky') },
+      },
+    )
+    await click(screen.getAllByRole('button', { name: /progetti|task/i })[0] as HTMLElement)
+    await click(screen.getByRole('button', { name: 'Copia Da copiare in una nota adesiva' }))
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    expect(calls).toEqual([`copy:${task.id}`, 'sticky'])
+    expect(saved.at(-1)).toMatchObject({ title: 'Da copiare', taskId: task.id, attachments: [{ id: 'a2' }] })
   })
 })

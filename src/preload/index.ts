@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 /** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
 const QUICK_VIEWS = new Set([
+  'attachments',
   'code',
   'api',
   'email',
@@ -70,6 +71,9 @@ const api: DesktopApi = {
     open: (taskId, id) => invoke(IPC.attachments.open, taskId, id),
     remove: (taskId, id) => invoke(IPC.attachments.remove, taskId, id),
     removeTask: (taskId) => invoke(IPC.attachments.removeTask, taskId),
+    listAll: () => invoke(IPC.attachments.listAll),
+    reveal: (ownerId, id) => invoke(IPC.attachments.reveal, ownerId, id),
+    copy: (from, to, ids) => invoke(IPC.attachments.copy, from, to, ids),
   },
   files: {
     saveText: (defaultName, content, filterName, ext) =>

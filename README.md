@@ -22,6 +22,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | ----------------- | ------------------------------------------------------------------------------------------ |
 | 📊 Panoramica     | Dashboard, Bacheca                                                                         |
 | 🗓️ Organizzazione | Stime AI, Progetti e task (elenco e Kanban), Calendario, Allarmi e countdown, Note adesive |
+| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                   |
 | ✍️ Scrittura      | Email, Documenti                                                                           |
 | 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, Planning                 |
 | 🔧 Utilità        | Strumenti (JSON, validatori, colori, terminale, Node.js, Docker…), Backup                  |

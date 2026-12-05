@@ -151,6 +151,7 @@ import type {
 } from './planning/types'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
+import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type {
@@ -208,6 +209,9 @@ export const IPC = {
     open: 'attachments:open',
     remove: 'attachments:remove',
     removeTask: 'attachments:remove-task',
+    listAll: 'attachments:list-all',
+    reveal: 'attachments:reveal',
+    copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
   snippets: {
@@ -521,6 +525,7 @@ export interface QuickCreateInput {
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
   view:
+    | 'attachments'
     | 'code'
     | 'api'
     | 'email'
@@ -719,6 +724,11 @@ export interface DesktopApi {
     /** Apre il file con l'app predefinita di Windows. */
     open(taskId: string, attachmentId: string): Promise<void>
     remove(taskId: string, attachmentId: string): Promise<void>
+    /** Tutti i file della cartella dati, per la sezione Allegati. */
+    listAll(): Promise<StoredFile[]>
+    /** Mostra il file nella cartella del sistema. */
+    reveal(ownerId: string, attachmentId: string): Promise<void>
+    copy(fromId: string, toId: string, attachmentIds: string[]): Promise<Attachment[]>
     removeTask(taskId: string): Promise<void>
   }
   files: {

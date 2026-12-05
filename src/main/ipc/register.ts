@@ -59,6 +59,8 @@ import {
   addAttachment,
   addFromPaths,
   attachmentPath,
+  copyAttachments,
+  listAllAttachments,
   readAttachment,
   removeAttachment,
   removeTaskAttachments,
@@ -979,6 +981,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
   ipcMain.handle(IPC.attachments.remove, (_event, taskId: string, id: string) => removeAttachment(taskId, id))
   ipcMain.handle(IPC.attachments.removeTask, (_event, taskId: string) => removeTaskAttachments(taskId))
+  ipcMain.handle(IPC.attachments.listAll, () => listAllAttachments())
+  ipcMain.handle(IPC.attachments.reveal, async (_event, ownerId: string, id: string) =>
+    shell.showItemInFolder(await attachmentPath(ownerId, id)),
+  )
+  ipcMain.handle(IPC.attachments.copy, (_event, from: string, to: string, ids: unknown) =>
+    copyAttachments(String(from), String(to), ids),
+  )
 
   // ───── Backup ZIP di tutti i dati ─────
   ipcMain.handle(IPC.backup.exportZip, async (event): Promise<BackupResult> => {

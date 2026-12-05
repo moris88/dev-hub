@@ -6,7 +6,6 @@ const sticky: string[] = []
 let hasData = true
 
 vi.mock('electron', () => ({
-  app: { getPath: () => require('node:os').tmpdir() },
   clipboard: { write: async (i: unknown) => void sent.push(['clipboard', i]) },
   ClipboardItem: class {},
   Notification: Object.assign(
@@ -39,6 +38,12 @@ vi.mock('../src/main/services/app-config', () => ({
       return d
     },
   }),
+}))
+vi.mock('../src/main/services/attachments', () => ({
+  addAttachment: async (owner: string, name: string) => {
+    sent.push(['allegato', `${owner}/${name}`])
+    return { id: 'file-1', name, mime: 'image/png', size: 3, addedAt: '2026-12-05T10:00:00.000Z' }
+  },
 }))
 vi.mock('../src/main/services/quick-capture', () => ({ openQuickWindow: () => sent.push(['quick', null]) }))
 vi.mock('../src/main/services/screen-capture', () => ({
@@ -81,13 +86,15 @@ describe('azioni del menu dell’area di notifica', () => {
     const id = (saved.docs[0] as { id: string }).id
     expect(sent).toContainEqual(['events:quick-open', { view: 'docs', id }])
   })
-  it('cattura: copia negli appunti e avvisa; se annulli non fa nulla', async () => {
+  it('cattura: salva negli Allegati, copia negli appunti e apre la sezione; se annulli non fa nulla', async () => {
     run('capture-region')
     await flush()
     expect(sent.some(([c]) => c === 'notify')).toBe(false)
     run('capture-all')
     await new Promise((r) => setTimeout(r, 30))
     expect(sent.map(([c]) => c)).toEqual(expect.arrayContaining(['clipboard', 'notify']))
+    expect(sent).toContainEqual(['allegato', 'catture/tray-test-cattura.png'])
+    expect(sent).toContainEqual(['events:quick-open', { view: 'attachments', id: 'file-1' }])
   })
   it('timer: parte un countdown della durata scelta e le finestre si aggiornano', async () => {
     run('timer-15')

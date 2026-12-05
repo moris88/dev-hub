@@ -87,7 +87,7 @@ function Thumb({
 }
 
 /** Visualizzazione a tutto schermo con frecce, tastiera e contatore. */
-function Lightbox({
+export function Lightbox({
   taskId,
   images,
   start,

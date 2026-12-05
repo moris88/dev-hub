@@ -1,7 +1,7 @@
 import { isOverdue, localDateKey } from '@shared/dates'
 import { formatMinutes, isRunning, trackedMinutes } from '@shared/time'
 import type { Project, Status, Task } from '@shared/types'
-import { CalendarClock, Columns3, EyeOff, Paperclip, Play, Square } from 'lucide-react'
+import { CalendarClock, Columns3, EyeOff, Paperclip, Play, Square, StickyNote } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, btnSecondary } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL, STATUS_LABEL } from '../../lib/labels'
@@ -26,12 +26,14 @@ export function KanbanBoard({
   onOpen,
   onMove,
   onToggleTimer,
+  onToNote,
 }: {
   tasks: Task[]
   projectById: Map<string, Project>
   onOpen: (task: Task) => void
   onMove: (task: Task, status: Status) => void
   onToggleTimer: (task: Task) => void
+  onToNote: (task: Task) => void
 }) {
   const [dragId, setDragId] = useState<string | null>(null)
   const [over, setOver] = useState<Status | null>(null)
@@ -187,10 +189,19 @@ export function KanbanBoard({
                               {t.estimateMinutes !== null && ` / ${formatMinutes(t.estimateMinutes)}`}
                             </span>
                           )}
+                          <button
+                            type="button"
+                            className="ml-auto p-1 hover:text-white"
+                            aria-label={`Copia ${t.title} in una nota adesiva`}
+                            title="Copia in nota adesiva"
+                            onClick={() => onToNote(t)}
+                          >
+                            <StickyNote size={13} />
+                          </button>
                           {!t.completed && (
                             <button
                               type="button"
-                              className={`ml-auto p-1 hover:text-white ${isRunning(t) ? 'text-emerald-300' : ''}`}
+                              className={`p-1 hover:text-white ${isRunning(t) ? 'text-emerald-300' : ''}`}
                               aria-label={
                                 isRunning(t)
                                   ? `Ferma il cronometro di ${t.title}`

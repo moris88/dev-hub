@@ -1,11 +1,11 @@
-import { promises as fs } from 'node:fs'
-import path from 'node:path'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet } from '@shared/factories'
 import { IPC } from '@shared/ipc'
+import { CAPTURES_OWNER } from '@shared/stored-files'
 import { startTimer } from '@shared/timers'
 import { TRAY_SECTIONS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
-import { app, BrowserWindow, ClipboardItem, clipboard, Notification } from 'electron'
+import { BrowserWindow, ClipboardItem, clipboard, Notification } from 'electron'
 import { getStorage, hasStorage } from './app-config'
+import { addAttachment } from './attachments'
 import { openQuickWindow } from './quick-capture'
 import { type CapturedFile, capture } from './screen-capture'
 import { openStickyWindow } from './sticky-manager'
@@ -38,13 +38,13 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     showMainWindow().webContents.send(IPC.events.quickOpen, { view: 'docs', id: doc.id })
   }
 
-  /** Cattura dal menu: salva i PNG in Immagini/Dev Hub e copia la prima immagine negli appunti. */
+  /** Cattura dal «+» o dal menu dell'icona: va negli Allegati, negli appunti, e l'app si apre lì. */
   const captureTo = async (kind: 'region' | 'all') => {
+    if (!needsData()) return
     const files: CapturedFile[] = await capture({ kind })
     if (!files.length) return
-    const dir = path.join(app.getPath('pictures'), 'Dev Hub')
-    await fs.mkdir(dir, { recursive: true })
-    for (const f of files) await fs.writeFile(path.join(dir, f.name), f.png)
+    const saved = []
+    for (const f of files) saved.push(await addAttachment(CAPTURES_OWNER, f.name, f.png))
     const first = files[0]
     if (first)
       await clipboard
@@ -55,8 +55,10 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     if (Notification.isSupported())
       new Notification({
         title: 'Cattura salvata',
-        body: `${files.length === 1 ? 'Copiata negli appunti e salvata' : 'Salvate'} in ${dir}`,
+        body:
+          files.length === 1 ? 'Copiata negli appunti e salvata negli Allegati' : 'Salvate negli Allegati',
       }).show()
+    showMainWindow().webContents.send(IPC.events.quickOpen, { view: 'attachments', id: saved[0]?.id })
   }
   const timers = new Map<string, number>(TRAY_TIMER_MINUTES.map((m) => [trayTimerId(m), m]))
   const startCountdown = async (minutes: number) => {
