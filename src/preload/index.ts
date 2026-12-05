@@ -425,6 +425,66 @@ const api: DesktopApi = {
       }
     },
   },
+  planning: {
+    pickFolder: () => invoke(IPC.planning.pickFolder),
+    inspect: (folder) => invoke(IPC.planning.inspect, folder),
+    start: (folder, scenario, replace) => invoke(IPC.planning.start, folder, scenario, replace),
+    saveRequirements: (folder, id, value) => invoke(IPC.planning.requirements, folder, id, value),
+    advance: (folder, id) => invoke(IPC.planning.advance, folder, id),
+    back: (folder, id, step) => invoke(IPC.planning.back, folder, id, step),
+    setPaused: (folder, id, paused) => invoke(IPC.planning.pause, folder, id, paused),
+    discard: (folder) => invoke(IPC.planning.discard, folder),
+    generate: (folder, id, request) => invoke(IPC.planning.generate, folder, id, request),
+    cancel: (runId) => invoke(IPC.planning.cancel, runId),
+    saveDraft: (folder, id, name, content) => invoke(IPC.planning.draft, folder, id, name, content),
+    saveAnswers: (folder, id, answers) => invoke(IPC.planning.answers, folder, id, answers),
+    adopt: (folder, id, name) => invoke(IPC.planning.adopt, folder, id, name),
+    approve: (folder, id, name, overwrite) => invoke(IPC.planning.approve, folder, id, name, overwrite),
+    execution: {
+      info: (folder, id) => invoke(IPC.planning.execInfo, folder, id),
+      start: (folder, id, branch) => invoke(IPC.planning.execStart, folder, id, branch),
+      setPauseEachTask: (folder, id, value) => invoke(IPC.planning.execPauseEach, folder, id, value),
+      run: (folder, id, runId) => invoke(IPC.planning.execRun, folder, id, runId),
+      mark: (folder, id, taskId, action) => invoke(IPC.planning.execMark, folder, id, taskId, action),
+      restore: (folder, id, taskId, force) => invoke(IPC.planning.execRestore, folder, id, taskId, force),
+      diff: (folder, id, taskId) => invoke(IPC.planning.execDiff, folder, id, taskId),
+      reload: (folder, id) => invoke(IPC.planning.execReload, folder, id),
+      bugs: (folder) => invoke(IPC.planning.bugs, folder),
+      scripts: (folder, id) => invoke(IPC.planning.scripts, folder, id),
+      setChecks: (folder, id, checks) => invoke(IPC.planning.checksSet, folder, id, checks),
+      check: (folder, id, taskId, runId) => invoke(IPC.planning.checksRun, folder, id, taskId, runId),
+      fix: (folder, id, taskId, runId) => invoke(IPC.planning.taskFix, folder, id, taskId, runId),
+      install: (folder, id, installId, runId) => invoke(IPC.planning.install, folder, id, installId, runId),
+      rejectInstall: (folder, id, installId) => invoke(IPC.planning.installReject, folder, id, installId),
+    },
+    closing: {
+      info: (folder, id) => invoke(IPC.planning.closingInfo, folder, id),
+      validate: (folder, id) => invoke(IPC.planning.validate, folder, id),
+      reportProblem: (folder, id, problem) => invoke(IPC.planning.problem, folder, id, problem),
+      skip: (folder, id, name) => invoke(IPC.planning.docSkip, folder, id, name),
+      finish: (folder, id, removeDocs) => invoke(IPC.planning.finish, folder, id, removeDocs),
+    },
+    onProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, out: unknown) => {
+        const o = out as { runId?: unknown; type?: unknown; text?: unknown; file?: unknown }
+        if (
+          typeof o?.runId === 'string' &&
+          typeof o.text === 'string' &&
+          (o.type === 'status' || o.type === 'text' || o.type === 'code')
+        )
+          listener({
+            runId: o.runId,
+            type: o.type,
+            text: o.text,
+            file: typeof o.file === 'string' ? o.file : undefined,
+          })
+      }
+      ipcRenderer.on(IPC.events.planningProgress, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.planningProgress, handler)
+      }
+    },
+  },
   claudeCode: {
     state: () => invoke(IPC.claudeCode.state),
     pickFolder: () => invoke(IPC.claudeCode.pickFolder),

@@ -32,6 +32,7 @@ import {
   type QuickOpenTarget,
 } from '@shared/ipc'
 import type { NodeVersionAction } from '@shared/node-versions'
+import type { PlanningProgress } from '@shared/planning/types'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -97,6 +98,12 @@ import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
+import * as planningAgent from '../services/planning/agent'
+import * as planningClosing from '../services/planning/closing'
+import * as planningDocs from '../services/planning/documents'
+import * as planningExec from '../services/planning/execute'
+import * as planningRuns from '../services/planning/runs'
+import * as planning from '../services/planning/session'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -764,6 +771,105 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     resizeTerminal(e.sender.id, id, cols, rows),
   )
   ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
+  ipcMain.handle(IPC.planning.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
+  ipcMain.handle(IPC.planning.inspect, (_e, folder: unknown) => planning.inspectFolder(folder))
+  ipcMain.handle(IPC.planning.start, (_e, folder: unknown, scenario: unknown, replace: unknown) =>
+    planning.startSession(folder, scenario, replace),
+  )
+  ipcMain.handle(IPC.planning.requirements, (_e, folder: unknown, id: unknown, value: unknown) =>
+    planning.saveRequirements(folder, id, value),
+  )
+  ipcMain.handle(IPC.planning.advance, (_e, folder: unknown, id: unknown) => planning.advance(folder, id))
+  ipcMain.handle(IPC.planning.back, (_e, folder: unknown, id: unknown, step: unknown) =>
+    planning.backTo(folder, id, step),
+  )
+  ipcMain.handle(IPC.planning.pause, (_e, folder: unknown, id: unknown, paused: unknown) =>
+    planning.setPaused(folder, id, paused),
+  )
+  ipcMain.handle(IPC.planning.discard, (_e, folder: unknown) => planning.discardSession(folder))
+  ipcMain.handle(IPC.planning.generate, (event, folder: unknown, id: unknown, request: unknown) =>
+    planningAgent.generate(folder, id, request, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.events.planningProgress, progress)
+    }),
+  )
+  ipcMain.handle(IPC.planning.cancel, (_e, runId: unknown) => planningRuns.cancelRun(runId))
+  ipcMain.handle(IPC.planning.execInfo, (_e, folder: unknown, id: unknown) =>
+    planningExec.executionInfo(folder, id),
+  )
+  ipcMain.handle(IPC.planning.execStart, (_e, folder: unknown, id: unknown, branch: unknown) =>
+    planningExec.startExecution(folder, id, branch),
+  )
+  ipcMain.handle(IPC.planning.execPauseEach, (_e, folder: unknown, id: unknown, value: unknown) =>
+    planningExec.setPauseEachTask(folder, id, value),
+  )
+  ipcMain.handle(IPC.planning.execRun, (event, folder: unknown, id: unknown, runId: unknown) =>
+    planningExec.runTask(folder, id, runId, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.events.planningProgress, progress)
+    }),
+  )
+  ipcMain.handle(IPC.planning.execMark, (_e, folder: unknown, id: unknown, task: unknown, action: unknown) =>
+    planningExec.markTask(folder, id, task, action),
+  )
+  ipcMain.handle(
+    IPC.planning.execRestore,
+    (_e, folder: unknown, id: unknown, task: unknown, force: unknown) =>
+      planningExec.restoreTask(folder, id, task, force),
+  )
+  ipcMain.handle(IPC.planning.execDiff, (_e, folder: unknown, id: unknown, task: unknown) =>
+    planningExec.taskDiff(folder, id, task),
+  )
+  ipcMain.handle(IPC.planning.execReload, (_e, folder: unknown, id: unknown) =>
+    planningExec.reloadTasks(folder, id),
+  )
+  ipcMain.handle(IPC.planning.bugs, (_e, folder: unknown) => planningExec.readBugs(folder))
+  ipcMain.handle(IPC.planning.scripts, (_e, folder: unknown, id: unknown) =>
+    planningExec.scriptsInfo(folder, id),
+  )
+  ipcMain.handle(IPC.planning.checksSet, (_e, folder: unknown, id: unknown, checks: unknown) =>
+    planningExec.setChecks(folder, id, checks),
+  )
+  const planningSink = (sender: Electron.WebContents) => (progress: PlanningProgress) => {
+    if (!sender.isDestroyed()) sender.send(IPC.events.planningProgress, progress)
+  }
+  ipcMain.handle(IPC.planning.checksRun, (e, folder: unknown, id: unknown, task: unknown, run: unknown) =>
+    planningExec.checkNow(folder, id, task, run, planningSink(e.sender)),
+  )
+  ipcMain.handle(IPC.planning.taskFix, (e, folder: unknown, id: unknown, task: unknown, run: unknown) =>
+    planningExec.fixTask(folder, id, task, run, planningSink(e.sender)),
+  )
+  ipcMain.handle(IPC.planning.install, (e, folder: unknown, id: unknown, item: unknown, run: unknown) =>
+    planningExec.install(folder, id, item, run, planningSink(e.sender)),
+  )
+  ipcMain.handle(IPC.planning.installReject, (_e, folder: unknown, id: unknown, item: unknown) =>
+    planningExec.rejectInstall(folder, id, item),
+  )
+  ipcMain.handle(IPC.planning.closingInfo, (_e, folder: unknown, id: unknown) =>
+    planningClosing.closingInfo(folder, id),
+  )
+  ipcMain.handle(IPC.planning.validate, (_e, folder: unknown, id: unknown) =>
+    planningClosing.validate(folder, id),
+  )
+  ipcMain.handle(IPC.planning.problem, (_e, folder: unknown, id: unknown, text: unknown) =>
+    planningClosing.reportProblem(folder, id, text),
+  )
+  ipcMain.handle(IPC.planning.docSkip, (_e, folder: unknown, id: unknown, name: unknown) =>
+    planningClosing.skipDoc(folder, id, name),
+  )
+  ipcMain.handle(IPC.planning.finish, (_e, folder: unknown, id: unknown, remove: unknown) =>
+    planningClosing.finish(folder, id, remove),
+  )
+  ipcMain.handle(IPC.planning.draft, (_e, folder: unknown, id: unknown, name: unknown, content: unknown) =>
+    planningDocs.saveDraft(folder, id, name, content),
+  )
+  ipcMain.handle(IPC.planning.answers, (_e, folder: unknown, id: unknown, answers: unknown) =>
+    planningDocs.saveAnswers(folder, id, answers),
+  )
+  ipcMain.handle(IPC.planning.adopt, (_e, folder: unknown, id: unknown, name: unknown) =>
+    planningDocs.adoptDoc(folder, id, name),
+  )
+  ipcMain.handle(IPC.planning.approve, (_e, folder: unknown, id: unknown, name: unknown, over: unknown) =>
+    planningDocs.approveDoc(folder, id, name, over),
+  )
   ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
   ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>
     pickDirectory(event, 'Scegli la cartella in cui avviare Claude Code'),

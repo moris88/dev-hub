@@ -63,6 +63,7 @@ export type View =
   | 'sql'
   | 'git'
   | 'claude'
+  | 'planning'
   | 'backup'
   | 'settings'
   | 'trash'
@@ -83,6 +84,10 @@ export const focusRequestAtom = atom<string | null>(null)
 export const pendingAskAtom = atom<string | null>(null)
 /** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
 export const pendingClaudeDirAtom = atom<string | null>(null)
+/** Cartella arrivata dal pulsante «Planning» di Git: la sezione la compila e azzera l'atomo. */
+export const pendingPlanningDirAtom = atom<string | null>(null)
+/** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */
+export const openPlanningAtom = atom<string | null>(null)
 /** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */
 export const pendingToolAtom = atom<string | null>(null)
 /** Repo di cui mostrare gli script entrando in Git (dall'elenco dei terminali aperti). */

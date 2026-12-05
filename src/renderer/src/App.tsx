@@ -12,6 +12,7 @@ import {
   GitBranch,
   Globe,
   LayoutDashboard,
+  ListChecks,
   Mail,
   Pin,
   Search,
@@ -45,6 +46,7 @@ import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
+import { PlanningView } from './modules/planning/PlanningView'
 import { SettingsView } from './modules/settings/SettingsView'
 import { SqlView } from './modules/sql/SqlView'
 import { ToolsView } from './modules/tools/ToolsView'
@@ -83,6 +85,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'claude', label: 'Claude', icon: Terminal },
+  { id: 'planning', label: 'Planning', icon: ListChecks },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
@@ -291,6 +294,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <SqlView />
           ) : view === 'git' ? (
             <GitView />
+          ) : view === 'planning' ? (
+            <PlanningView />
           ) : view === 'claude' ? (
             <ClaudeView />
           ) : view === 'backup' ? (

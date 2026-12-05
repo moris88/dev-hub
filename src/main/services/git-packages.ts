@@ -33,7 +33,7 @@ async function packageFile(id: string): Promise<{ root: string; file: string; co
 }
 
 /** Dal lockfile; se manca si va per il campo `packageManager`, altrimenti npm. */
-async function detect(root: string, declared: string): Promise<PmDetection> {
+export async function detect(root: string, declared: string): Promise<PmDetection> {
   const files = await fs.readdir(root)
   const found = detectPackageManager(files, declared, files.includes('.yarnrc.yml'))
   if (found) return found
@@ -110,7 +110,7 @@ export async function packagesSave(id: string, content: unknown, expected: unkno
  * Su Windows cmd cerca i programmi prima nella cartella corrente: un `pnpm.cmd` nella repo verrebbe
  * eseguito al posto del gestore vero.
  */
-async function refuseShadow(root: string, pm: string): Promise<void> {
+export async function refuseShadow(root: string, pm: string): Promise<void> {
   if (process.platform !== 'win32') return
   const names = ['exe', 'cmd', 'bat', 'com'].map((ext) => `${pm}.${ext}`)
   const shadow = (await fs.readdir(root)).find((f) => names.includes(f.toLowerCase()))
