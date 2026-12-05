@@ -464,6 +464,30 @@ kbd {
 .faq {
   margin-top: 1.5rem;
 }
+.badge {
+  padding: 0 0.5rem;
+  border: 1px solid var(--accent);
+  color: var(--accent-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.beta {
+  padding-bottom: 1.5rem;
+}
+.beta-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.beta-box > div {
+  flex: 1 1 24rem;
+}
+.beta-box h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+}
 .after-steps {
   margin-block: 1.5rem;
 }
