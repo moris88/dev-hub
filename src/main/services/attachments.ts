@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import type { StoredFile } from '@shared/stored-files'
 import { type Attachment, MAX_ATTACHMENT_BYTES } from '@shared/types'
 import { getStorage } from './app-config'
 import { ID_PATTERN } from './storage'
@@ -91,4 +92,45 @@ export async function removeAttachment(taskId: string, attId: string): Promise<v
 
 export async function removeTaskAttachments(taskId: string): Promise<void> {
   await fs.rm(taskDir(taskId), { recursive: true, force: true })
+}
+
+const STORED_NAME = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-(.+)$/i
+
+/** Tutti i file in `attachments/`, con la loro dimensione. Link e nomi non riconosciuti si ignorano. */
+export async function listAllAttachments(): Promise<StoredFile[]> {
+  const root = path.join(getStorage().dir, 'attachments')
+  const folders = await fs.readdir(root, { withFileTypes: true }).catch(() => [])
+  const out: StoredFile[] = []
+  for (const folder of folders) {
+    if (!folder.isDirectory() || !ID_PATTERN.test(folder.name)) continue
+    const dir = path.join(root, folder.name)
+    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const match = entry.isFile() ? STORED_NAME.exec(entry.name) : null
+      if (!match) continue
+      const stat = await fs.stat(path.join(dir, entry.name)).catch(() => null)
+      if (!stat) continue
+      const [, id = '', name = ''] = match
+      out.push({
+        ownerId: folder.name,
+        id,
+        name,
+        mime: mimeFromName(name),
+        size: stat.size,
+        addedAt: stat.mtime.toISOString(),
+      })
+    }
+  }
+  return out.sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+}
+
+/** Copia alcuni allegati sotto un altro elemento; quelli il cui file manca si saltano. */
+export async function copyAttachments(from: string, to: string, ids: unknown): Promise<Attachment[]> {
+  const out: Attachment[] = []
+  for (const id of Array.isArray(ids) ? ids.slice(0, 200) : []) {
+    const file = await fileOf(from, String(id)).catch(() => null)
+    if (!file) continue
+    const name = path.basename(file).slice(String(id).length + 1)
+    out.push(await addAttachment(to, name, new Uint8Array(await fs.readFile(file))))
+  }
+  return out
 }

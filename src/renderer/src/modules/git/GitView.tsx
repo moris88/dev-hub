@@ -11,6 +11,7 @@ import {
   FolderPlus,
   GitBranch,
   Link2,
+  ListChecks,
   Pencil,
   Plus,
   RefreshCw,
@@ -35,7 +36,13 @@ import {
   Tabs,
   useToast,
 } from '../../components/ui'
-import { pendingClaudeDirAtom, pendingScriptsAtom, settingsAtom, viewAtom } from '../../store/atoms'
+import {
+  pendingClaudeDirAtom,
+  pendingPlanningDirAtom,
+  pendingScriptsAtom,
+  settingsAtom,
+  viewAtom,
+} from '../../store/atoms'
 import { ActionsTab } from './ActionsTab'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
@@ -96,6 +103,7 @@ export function GitView() {
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
   const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
+  const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [cloneOpen, setCloneOpen] = useState(false)
@@ -442,6 +450,17 @@ export function GitView() {
                     }}
                   >
                     <Bot size={14} /> Apri in Claude
+                  </button>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    title="Pianifica un lavoro su questa repo"
+                    onClick={() => {
+                      setPlanningDir(active.path)
+                      setView('planning')
+                    }}
+                  >
+                    <ListChecks size={14} /> Planning
                   </button>
                   <button type="button" className={btnSecondary} onClick={() => setHooksOpen(true)}>
                     <Terminal size={14} /> Hook

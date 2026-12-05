@@ -47,6 +47,7 @@ export const plannerDataAtom = atom<PlannerData>({
 })
 
 export type View =
+  | 'attachments'
   | 'dashboard'
   | 'board'
   | 'chat'
@@ -63,6 +64,7 @@ export type View =
   | 'sql'
   | 'git'
   | 'claude'
+  | 'planning'
   | 'backup'
   | 'settings'
   | 'trash'
@@ -74,6 +76,8 @@ export const focusTaskAtom = atom<string | null>(null)
 /** Aperture richieste dalla ricerca globale (le consumano le rispettive viste). */
 export const focusNoteAtom = atom<string | null>(null)
 export const focusDocAtom = atom<string | null>(null)
+/** La cattura appena salvata, da evidenziare negli Allegati. */
+export const focusAttachmentAtom = atom<string | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
 /** Snippet e richieste da aprire quando si entra nella rispettiva sezione (da ricerca globale). */
@@ -83,6 +87,10 @@ export const focusRequestAtom = atom<string | null>(null)
 export const pendingAskAtom = atom<string | null>(null)
 /** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
 export const pendingClaudeDirAtom = atom<string | null>(null)
+/** Cartella arrivata dal pulsante «Planning» di Git: la sezione la compila e azzera l'atomo. */
+export const pendingPlanningDirAtom = atom<string | null>(null)
+/** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */
+export const openPlanningAtom = atom<string | null>(null)
 /** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */
 export const pendingToolAtom = atom<string | null>(null)
 /** Repo di cui mostrare gli script entrando in Git (dall'elenco dei terminali aperti). */

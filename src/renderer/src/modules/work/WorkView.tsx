@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
   Square,
+  StickyNote,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -49,6 +50,7 @@ import { focusProjectAtom, focusTaskAtom, projectsAtom, sprintsAtom } from '../.
 import { useWork } from '../../store/work'
 import { KanbanBoard } from './KanbanBoard'
 import { TaskEditor } from './TaskEditor'
+import { useTaskToNote } from './useTaskToNote'
 
 type Tab = 'tasks' | 'projects' | 'sprints'
 const TABS: { id: Tab; label: string; icon: typeof CheckSquare }[] = [
@@ -86,6 +88,7 @@ function TasksTab() {
   const work = useWork()
   const projects = useAtomValue(projectsAtom)
   const sprints = useAtomValue(sprintsAtom)
+  const toNote = useTaskToNote()
   const [focus, setFocus] = useAtom(focusTaskAtom)
   const [focusProject, setFocusProject] = useAtom(focusProjectAtom)
   const [search, setSearch] = useState('')
@@ -261,6 +264,7 @@ function TasksTab() {
           onOpen={(task) => setEditing({ task, isNew: false })}
           onMove={(task, next) => work.saveTask({ ...task, status: next })}
           onToggleTimer={(task) => (isRunning(task) ? work.stopTimer() : work.startTimer(task.id))}
+          onToNote={(task) => void toNote(task)}
         />
       ) : (
         <ul className="divide-y divide-slate-800 border border-slate-800">
@@ -338,6 +342,15 @@ function TasksTab() {
                     })}
                   </span>
                 )}
+                <button
+                  type="button"
+                  className={iconBtn}
+                  aria-label={`Copia ${t.title} in una nota adesiva`}
+                  title="Copia in nota adesiva"
+                  onClick={() => void toNote(t)}
+                >
+                  <StickyNote size={15} />
+                </button>
                 <button
                   type="button"
                   className={iconBtn}

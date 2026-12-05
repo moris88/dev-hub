@@ -19,6 +19,7 @@ export interface UsageData {
 export const USAGE_KEEP_DAYS = 400
 
 export const FEATURE_LABEL: Record<string, string> = {
+  planning: 'Planning',
   actions: 'GitHub Actions',
   estimate: 'Stima progetto',
   task: 'Note → task',
@@ -56,6 +57,10 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_migration_guide: 'migration',
   submit_workflow: 'actions',
   submit_job_diagnosis: 'actions',
+  select_planning_files: 'planning',
+  submit_survey: 'planning',
+  submit_task_changes: 'planning',
+  submit_doc_update: 'planning',
 }
 
 /** Funzione (per il riepilogo) a partire dal nome dello strumento forzato della chiamata. */

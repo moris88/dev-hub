@@ -2,7 +2,7 @@ import { newId, nowIso } from '@shared/factories'
 import { RECURRENCE_LABEL } from '@shared/time'
 import type { Attachment, Priority, Recurrence, Status, Task } from '@shared/types'
 import { useAtomValue } from 'jotai'
-import { Eye, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { AttachmentsField } from '../../components/Attachments'
 import {
@@ -21,6 +21,7 @@ import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, STATUSES } from '../../lib/la
 import { projectsAtom, sprintsAtom, tasksAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { TimeSection } from './TimeSection'
+import { useTaskToNote } from './useTaskToNote'
 
 export function TaskEditor({
   task,
@@ -40,6 +41,7 @@ export function TaskEditor({
   )
   const allSprints = useAtomValue(sprintsAtom)
   const work = useWork()
+  const toNote = useTaskToNote()
   // Il tempo registrato si salva subito (il cronometro può girare mentre il form è aperto).
   const stored = useAtomValue(tasksAtom).find((t) => t.id === task.id)
   const [draft, setDraft] = useState<Task>(task)
@@ -74,11 +76,10 @@ export function TaskEditor({
   }
   const set = <K extends keyof Task>(key: K, value: Task[K]) => setDraft((d) => ({ ...d, [key]: value }))
 
-  const submit = () => {
-    saved.current = true
-    for (const a of removed.current) void window.desktop.attachments.remove(task.id, a.id)
+  /** Il task com'è ora nel modulo, modifiche non ancora salvate comprese. */
+  const current = (): Task => {
     const minutes = hours.trim() === '' ? null : Math.max(0, Math.round(Number(hours.replace(',', '.')) * 60))
-    onSave({
+    return {
       ...draft,
       timeEntries: stored?.timeEntries ?? draft.timeEntries,
       title: draft.title.trim(),
@@ -91,7 +92,12 @@ export function TaskEditor({
             .filter(Boolean),
         ),
       ],
-    })
+    }
+  }
+  const submit = () => {
+    saved.current = true
+    for (const a of removed.current) void window.desktop.attachments.remove(task.id, a.id)
+    onSave(current())
     onClose()
   }
 
@@ -112,6 +118,17 @@ export function TaskEditor({
               }}
             >
               <Trash2 size={15} /> Sposta nel cestino
+            </button>
+          )}
+          {!isNew && (
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={!draft.title.trim()}
+              onClick={() => void toNote(current())}
+              title="Crea una nota adesiva con testo, sottotask, tag e allegati di questo task"
+            >
+              <StickyNote size={15} /> Copia in nota adesiva
             </button>
           )}
           <button type="button" className={btnSecondary} onClick={close}>

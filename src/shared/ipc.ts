@@ -127,8 +127,31 @@ import type {
 } from './github'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
+import type {
+  ApprovedScript,
+  ApproveResult,
+  CheckRun,
+  ClosingInfo,
+  ContextDoc,
+  DocName,
+  ExecutionInfo,
+  GenerateRequest,
+  GenerateResult,
+  InstallResult,
+  PlanningFolderInfo,
+  PlanningProgress,
+  PlanningSession,
+  Requirements,
+  RestoreResult,
+  Scenario,
+  ScriptsInfo,
+  StepId,
+  TaskDiff,
+  TaskOutcome,
+} from './planning/types'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
+import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type {
@@ -186,6 +209,9 @@ export const IPC = {
     open: 'attachments:open',
     remove: 'attachments:remove',
     removeTask: 'attachments:remove-task',
+    listAll: 'attachments:list-all',
+    reveal: 'attachments:reveal',
+    copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
   snippets: {
@@ -428,6 +454,42 @@ export const IPC = {
     resize: 'terminal:resize',
     stop: 'terminal:stop',
   },
+  planning: {
+    pickFolder: 'planning:pick-folder',
+    inspect: 'planning:inspect',
+    start: 'planning:start',
+    requirements: 'planning:requirements',
+    advance: 'planning:advance',
+    back: 'planning:back',
+    pause: 'planning:pause',
+    discard: 'planning:discard',
+    generate: 'planning:generate',
+    cancel: 'planning:cancel',
+    draft: 'planning:draft',
+    answers: 'planning:answers',
+    adopt: 'planning:adopt',
+    approve: 'planning:approve',
+    execInfo: 'planning:exec-info',
+    execStart: 'planning:exec-start',
+    execPauseEach: 'planning:exec-pause-each',
+    execRun: 'planning:exec-run',
+    execMark: 'planning:exec-mark',
+    execRestore: 'planning:exec-restore',
+    execDiff: 'planning:exec-diff',
+    execReload: 'planning:exec-reload',
+    bugs: 'planning:bugs',
+    scripts: 'planning:scripts',
+    checksSet: 'planning:checks-set',
+    checksRun: 'planning:checks-run',
+    taskFix: 'planning:task-fix',
+    install: 'planning:install',
+    installReject: 'planning:install-reject',
+    closingInfo: 'planning:closing-info',
+    validate: 'planning:validate',
+    problem: 'planning:problem',
+    docSkip: 'planning:doc-skip',
+    finish: 'planning:finish',
+  },
   claudeCode: {
     state: 'claude-code:state',
     pickFolder: 'claude-code:pick-folder',
@@ -437,6 +499,7 @@ export const IPC = {
     stop: 'node-packages:stop',
   },
   events: {
+    planningProgress: 'events:planning-progress',
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
@@ -462,6 +525,7 @@ export interface QuickCreateInput {
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
   view:
+    | 'attachments'
     | 'code'
     | 'api'
     | 'email'
@@ -660,6 +724,11 @@ export interface DesktopApi {
     /** Apre il file con l'app predefinita di Windows. */
     open(taskId: string, attachmentId: string): Promise<void>
     remove(taskId: string, attachmentId: string): Promise<void>
+    /** Tutti i file della cartella dati, per la sezione Allegati. */
+    listAll(): Promise<StoredFile[]>
+    /** Mostra il file nella cartella del sistema. */
+    reveal(ownerId: string, attachmentId: string): Promise<void>
+    copy(fromId: string, toId: string, attachmentIds: string[]): Promise<Attachment[]>
     removeTask(taskId: string): Promise<void>
   }
   files: {
@@ -1099,6 +1168,62 @@ export interface DesktopApi {
     stop(id: string): Promise<void>
     onData(listener: (event: TerminalData) => void): () => void
     onExit(listener: (event: TerminalExit) => void): () => void
+  }
+  planning: {
+    pickFolder(): Promise<string | null>
+    inspect(folder: string): Promise<PlanningFolderInfo>
+    /** Con `replace` la sessione già presente finisce in archivio. */
+    start(folder: string, scenario: Scenario, replace: boolean): Promise<PlanningSession>
+    saveRequirements(folder: string, id: string, requirements: Requirements): Promise<PlanningSession>
+    advance(folder: string, id: string): Promise<PlanningSession>
+    back(folder: string, id: string, step: StepId): Promise<PlanningSession>
+    setPaused(folder: string, id: string, paused: boolean): Promise<PlanningSession>
+    discard(folder: string): Promise<void>
+    /** Chiama l'AI; l'avanzamento arriva da `onProgress`. */
+    generate(folder: string, id: string, request: GenerateRequest): Promise<GenerateResult>
+    cancel(runId: string): Promise<void>
+    saveDraft(folder: string, id: string, name: DocName, content: string): Promise<PlanningSession>
+    saveAnswers(
+      folder: string,
+      id: string,
+      answers: { id: string; answer: string }[],
+    ): Promise<PlanningSession>
+    /** Usa come bozza il file già presente nella cartella. */
+    adopt(folder: string, id: string, name: DocName): Promise<PlanningSession>
+    /** Scrive il documento nella cartella; senza `overwrite` non sostituisce un file diverso. */
+    approve(folder: string, id: string, name: DocName, overwrite: boolean): Promise<ApproveResult>
+    onProgress(listener: (progress: PlanningProgress) => void): () => void
+    execution: {
+      info(folder: string, id: string): Promise<ExecutionInfo>
+      /** `branch` vuoto = si resta sul ramo corrente. */
+      start(folder: string, id: string, branch: string): Promise<PlanningSession>
+      setPauseEachTask(folder: string, id: string, value: boolean): Promise<PlanningSession>
+      /** Esegue il prossimo task; l'avanzamento arriva da `onProgress`, si interrompe con `cancel`. */
+      run(folder: string, id: string, runId: string): Promise<TaskOutcome>
+      mark(folder: string, id: string, taskId: string, action: 'done' | 'skip'): Promise<PlanningSession>
+      restore(folder: string, id: string, taskId: string, force: boolean): Promise<RestoreResult>
+      diff(folder: string, id: string, taskId: string): Promise<TaskDiff[]>
+      reload(folder: string, id: string): Promise<PlanningSession>
+      bugs(folder: string): Promise<string>
+      scripts(folder: string, id: string): Promise<ScriptsInfo>
+      /** Approva gli script scelti, ciascuno con il comando mostrato. */
+      setChecks(folder: string, id: string, checks: ApprovedScript[]): Promise<PlanningSession>
+      /** Senza `taskId` è solo una prova. Uscita su `onProgress`, si interrompe con `cancel`. */
+      check(folder: string, id: string, taskId: string, runId: string): Promise<CheckRun>
+      fix(folder: string, id: string, taskId: string, runId: string): Promise<TaskOutcome>
+      install(folder: string, id: string, installId: string, runId: string): Promise<InstallResult>
+      rejectInstall(folder: string, id: string, installId: string): Promise<PlanningSession>
+    }
+    closing: {
+      info(folder: string, id: string): Promise<ClosingInfo>
+      /** L'utente conferma che i test sono andati bene. */
+      validate(folder: string, id: string): Promise<PlanningSession>
+      /** Aggiunge un bug e un task, e torna all'esecuzione. */
+      reportProblem(folder: string, id: string, problem: string): Promise<PlanningSession>
+      skip(folder: string, id: string, name: ContextDoc): Promise<PlanningSession>
+      /** Archivia la sessione; con `removeDocs` toglie anche PLAN.md e TODO.md. */
+      finish(folder: string, id: string, removeDocs: boolean): Promise<void>
+    }
   }
   claudeCode: {
     state(): Promise<ClaudeCodeState>

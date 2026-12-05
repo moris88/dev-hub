@@ -1,83 +1,211 @@
-# Dev Hub
+# 🧰 Dev Hub
 
-App desktop (Windows 11) che riunisce in un'unica applicazione stime AI, progetti/sprint/task, calendario settimanale
-e note adesive. Electron + React 19 + Tailwind v4 + TypeScript. Solo API Anthropic.
+**La cassetta degli attrezzi di uno sviluppatore, in un'unica app desktop.**
+Stime con l'AI, progetti e calendario, note, Git, API, SQL, terminale e un assistente che conosce i tuoi dati.
+Pensata per Windows 11, con interfaccia in italiano, e costruita con Electron, React 19, Tailwind v4 e TypeScript.
 
-## Moduli
+Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
-- **Dashboard**: KPI, task per settimana, ore tracciate, stimato vs reale, burndown dello sprint, distribuzioni per stato/priorità/scadenza/progetto.
-- **Stime AI**: genera stime, task e sprint (anteprima modificabile), li affina con un prompt e li applica a un progetto. Allegati .md/.pdf come contesto dei campi di testo, stima PDF precedente molto simile da cui l'AI parte e fa il merge delle ore, testing/buffer/richieste attivabili con una casella e percentuale di AI che riduce le ore di sviluppo.
-- **Assistente AI**: più conversazioni (elenco a sinistra, nuova, elimina; la vecchia chat unica viene migrata da sola) in una chat che conosce progetti, sprint, task, note, documenti, email e stime (letti da disco a ogni domanda, sola lettura) e risponde in base ai tuoi dati. Cronologia salvata in `chat.json`. Comandi: `/clear` cancella tutto, `/compact [istruzioni]` la riassume per liberare contesto, `/fork` la clona in una conversazione nuova e separata (stessi messaggi e contesto), `/rename titolo`, `/undo` (toglie l'ultima domanda), `/retry` (rigenera l'ultima risposta), `/usage` (token per gruppo di dati), `/export` (salva la conversazione in Documenti), `/task titolo` e `/note testo` (creano un task o una nota), `/email bozza` (rifinisce una bozza e la salva nella sezione Email), `/help`. Con «Dati nel contesto» scegli quali gruppi di dati includere (per conversazione) e, con «Scegli», anche i singoli elementi (certi task, sprint, note, email, documenti…) o tutti quelli con un certo tag, progetto o sprint: meno dati, meno token. Tra i dati ci sono anche gli snippet di **Codice**, le richieste **API** (senza autenticazione né header o parametri sensibili) e **SQL** (query salvate, connessioni senza password, file CSV). Con la graffetta allegano **PDF e Markdown** (max 5 per conversazione, 100.000 caratteri di testo ciascuno; i PDF scansionati senza testo non si leggono): il testo entra nel contesto finché non li rimuovi e viene inviato così com'è, senza oscuramento. Un indicatore mostra quanto contesto è occupato (stima) e, oltre il 60%, suggerisce di compattare.
-- **Email**: rifinisci una bozza o scrivi una risposta da zero con l'AI di Anthropic (la stessa chiave e lo stesso modello delle altre sezioni). Incolli l'email ricevuta, scegli chi scrivi, tono, dettaglio, lingua e struttura; puoi generare l'oggetto, chiedere modifiche con annulla, controllare il testo (controlli locali + suggerimenti AI), copiarlo (HTML o testo). Prima dell'invio ad Anthropic email, telefoni, IBAN, codici fiscali, P.IVA, carte e chiavi diventano segnaposto e vengono rimessi nella risposta. Le bozze vanno nel Cestino, nella ricerca globale e nel contesto dell'Assistente AI (sempre oscurate); testo aggiuntivo e termini vietati sono in Impostazioni → Email.
-- **Documenti**: i tuoi documenti in Markdown. Li scrivi o importi da file `.md`, li cerchi (anche per tag), li modifichi e li elimini (prima nel Cestino). Da Impostazioni puoi salvarli come file `.md` in una cartella a scelta. Sono letti anche dall'Assistente AI. In modifica, i pulsanti **Riscrivi meglio** e **Riassumi** lavorano sul testo o sulla parte selezionata e mostrano il risultato con _Sostituisci_ (la selezione o il testo nella bozza), _Aggiungi in fondo_, _Copia_ e **_Crea nuovo documento_** («Riscrittura: …» o «Riassunto: …», con gli stessi tag; con una selezione è il documento intero con quella parte sostituita): il documento corrente e la bozza restano intatti, e nulla viene creato finché non lo chiedi. Nella lettura i pulsanti AI non ci sono. Anche qui i dati personali sono oscurati prima dell'invio.
-- **Codice**: un piccolo IDE per snippet JavaScript, graficamente come i Documenti. L'editor colora la sintassi come VS Code (parole chiave, stringhe, numeri, funzioni, variabili…), ha i numeri di riga e il pulsante _Formatta_ (Prettier, Maiusc+Alt+F). Incolli o scrivi il codice, premi _Esegui_ (Ctrl+Invio) e vedi l'output (stdout/stderr) e il codice di uscita, come con `node file.js` da terminale. Usa il Node incluso in Dev Hub (stessa versione di Electron), CommonJS di default, ES module se il codice usa `import`/`export`/`await` in cima. Limiti: 30 s di tempo massimo, 1 MB di output, nessun input da tastiera, cartella di lavoro temporanea. _Interrompi_ ferma il processo.
-- **API**: client HTTP stile Postman. Scegli metodo e URL, aggiungi parametri, header, body (JSON, testo o form) e autenticazione (Bearer/Basic), invia e leggi stato, tempi, dimensione, header e corpo (JSON formattato). _Copia cURL_, redirect e timeout configurabili. Le richieste partono dal tuo computer; risposta massima 5 MB. Le credenziali sono salvate **in chiaro** nella cartella dei dati (e nel backup) e non vanno mai all'Assistente AI (che vede solo metodo, URL ripulito e header non sensibili).
-- **SQL**: carica uno o più file **CSV** (separatore riconosciuto da solo, tipi dedotti, nomi di colonna ripuliti) e interrogali con SQL, anche con JOIN tra file: ogni CSV è una tabella della sorgente «CSV» (SQLite in memoria; il file originale non cambia e viene riletto se lo modifichi). Oppure collegati a un database **SQLite** (file), **PostgreSQL**, **MySQL/MariaDB** o **SQL Server**. Pannello dello schema (tabelle e colonne, clic per inserire un `SELECT`), esecuzione con Ctrl+Invio (solo del testo selezionato, se c'è), risultati in tabella comprimibile e «Copia CSV», query salvate. Una sola istruzione per volta; `INSERT/UPDATE/DELETE/DDL` chiedono **sempre conferma** (e il main le rifiuta senza). Limiti: 5000 righe di risultato, 60 s, CSV fino a 100 MB; le query su CSV/SQLite girano nel processo principale, quindi una query molto pesante può bloccare l'app per qualche secondo. Le password delle connessioni sono salvate **in chiaro** nella cartella dei dati (e nel backup).
-- **Backup**: crea archivi **ZIP protetti da password** dalle cartelle dei tuoi progetti (porta in Dev Hub l'app backup-cli). Scegli la cartella, spunta le voci da includere e le _opzioni per sviluppatori_ (`.env`, chiavi, file AI, `.github`, Docker, editor, `.git`, `node_modules`, build, log; di default restano fuori `.git`, `.next`, `node_modules`, build e log; gli altri `.zip` e le cartelle `backup_*` sono sempre esclusi). La password è casuale (14 caratteri, generatore crittografico), si vede **una sola volta** e non viene salvata: il riquadro non si chiude finché non confermi di averla copiata, e resta anche se cambi sezione durante il lavoro. **Estrai**: scegli ZIP, destinazione e password; i file vanno in una cartella nuova `extracted_<nome>_<data>` (niente sovrascritture; con password errata la cartella viene tolta; i percorsi che uscirebbero dalla cartella sono rifiutati). Nota: la cifratura è lo ZIP standard (ZipCrypto), compatibile con 7-Zip, Windows ed `extract` di backup-cli, ma più debole di AES: per dati molto sensibili usa un archivio cifrato con AES (es. 7-Zip).
-- **Strumenti**: utility per sviluppatori in locale: JSON (con vista ad albero: oggetti e array si aprono e chiudono, «Espandi/Comprimi tutto»), Base64, URL, JWT, timestamp, UUID/password, hash, schedulazioni AWS (cron/rate/at), regex, colori (con **contagocce a tutto schermo** per prelevare un colore da qualsiasi punto del desktop: cattura una foto degli schermi, clic = scegli, Esc/clic destro = annulla), stili maiuscole/minuscole, confronto testi, **validatori** di YAML, XML, HTML e SQL (MySQL, MariaDB, PostgreSQL, SQLite, SQL Server) con riga e colonna degli errori, avvisi (id doppi, `alt` mancante…) e versione formattata per YAML e XML, **generatore di testo** segnaposto (latino o italiano) a parole, frasi o paragrafi, anche in HTML.
-- **Progetti e task**: progetti (con tag; la priorità si assegna nel Calendario), sprint, task, sottotask, commenti, allegati anche sulle note (carosello immagini a schermo intero), cestino.
-  Vista elenco e **Kanban**, **time tracking** (start/stop), **task ricorrenti**.
-- **Calendario**: planner settimanale (call, meet, ferie, budget ore per progetto). Scheda **Priorità progetti**: per ogni settimana scegli quali progetti (o task singoli, in P3) vanno in P1/P2/P3 e il budget di ore; un progetto non può stare in due priorità nella stessa settimana. Ferie, emergenze e meeting si inseriscono anche per settimane successive; storico delle settimane passate in sola lettura. I task aperti diventano blocchi
-  (priorità: Ferie/Permessi > Obbligatori/Meeting > Emergenza > P1 > P2 > P3 > Altro), con avviso di overflow,
-  **«Proponi la settimana con AI»**, retrospettiva con ore per slot e PDF dei task completati, export/import .ics.
-- **Note adesive**: note Markdown (con barra di formattazione, allegati e scadenza con notifica) anche come post-it sul desktop (dal post-it puoi cambiare il titolo con l'icona «T»: Invio salva, Esc annulla); «In task» con riscrittura AI opzionale.
+- [Cosa c'è dentro](#-cosa-cè-dentro)
+- [Avvio rapido](#-avvio-rapido)
+- [Com'è fatta](#-comè-fatta)
+- [La tua prima funzione](#-la-tua-prima-funzione)
+- [Convenzioni](#-convenzioni)
+- [Test e verifiche](#-test-e-verifiche)
+- [Dati e sicurezza](#-dati-e-sicurezza)
+- [Pull request e release](#-pull-request-e-release)
+- [Qualcosa non va?](#-qualcosa-non-va)
 
-## Funzioni trasversali
+## 📦 Cosa c'è dentro
 
-- **Ricerca globale** `Ctrl+K`: task, progetti, note, stime, nomi degli allegati.
-- **Git** (ottava fase di un piano a nove): elenco delle tue repo locali con i percorsi salvati, per passare da una all'altra con un clic (ricordata l'ultima usata; se una cartella viene spostata c'è _Ricollega_). Per ogni repo: **Modifiche** (in stage, modificati, non tracciati, conflitti, ramo corrente, avanti/indietro rispetto all'upstream, avviso di merge/rebase a metà; per file _metti/togli dallo stage_ e _scarta_ con conferma, diff del file selezionato, **commit** con verifica delle Conventional Commits e output in diretta dei comandi) e **Cronologia** (commit con rami e tag, ricerca nei messaggi, filtro per ramo, **grafo** dei rami come `git log --all --graph` con etichette di ramo/tag/HEAD, dettaglio con file, righe aggiunte/tolte e diff colorato; dal dettaglio _Crea ramo qui_, _Cherry-pick_ e _Annulla (revert)_ con conferma, su conflitto resta l'operazione in corso da chiudere col terminale). Usa il `git` installato (serve la versione 2.30 o successiva); il flag _Blocca AI_ segna le repo i cui dati non devono mai andare all'AI (usato dalle fasi successive). **Nuova repo**: scegli la cartella madre e un nome e Dev Hub crea la cartella con `git init` (ramo iniziale `main`, modificabile), imposta se vuoi nome ed email dell'autore (proposti da quelli globali di git, salvati solo nella repo) e l'indirizzo di `origin` (solo registrato, nessuna connessione); rifiuta cartelle non vuote o già repo e, se qualcosa fallisce, toglie la cartella creata. Facoltativo: **progetto iniziale** in TypeScript: Vite + React, **Next.js** (App Router) o Vite senza framework, con Tailwind CSS, Vitest, commitlint, secretlint e husky a scelta e un solo strumento di qualità del codice tra **Biome** ed **ESLint + Prettier** (o nessuno); i file sono generati da Dev Hub, i pacchetti installati con il **gestore a scelta (pnpm, npm o yarn)** (ultima versione, con l'output in diretta; con ESLint TypeScript resta alla serie 6 perché typescript-eslint non supporta ancora la 7) e i file riformattati col linter scelto. Serve il gestore scelto e la rete. Husky attiva `commit-msg` (commitlint) e `pre-commit` (secretlint); non viene fatto nessun commit. Se pnpm manca o l'installazione fallisce la repo resta creata con i file e compaiono i comandi da eseguire a mano. **Clona**: incolla l'indirizzo (https, ssh, `utente@host:percorso`), scegli la cartella e il nome e la repo viene clonata e aggiunta all'elenco, con l'avanzamento in diretta; se imposti una cartella predefinita in Impostazioni → Git non te la chiede ogni volta. **Hook**: per ogni repo scegli i comandi da eseguire su _pre-commit_, _commit-msg_ (con `{msgFile}`) e _pre-push_; girano solo da Dev Hub, in una shell nella cartella della repo, con timeout, bloccanti o solo avviso, e vanno approvati la prima volta e a ogni modifica. In Impostazioni → Git: lingua predefinita dei messaggi (italiano), verifica delle Conventional Commits ed elenco delle repo da non inviare mai all'AI. **Messaggio con AI**: «Suggerisci con AI» legge il diff in stage e propone un messaggio in Conventional Commits (lingua predefinita italiano, nessuna riga `Co-Authored-By`), copiando lo stile degli ultimi commit e le regole di `CONTRIBUTING.md`/`CLAUDE.md`/commitlint e le note che scrivi per la repo; la prima volta per repo vedi un riepilogo di cosa parte (file inviati ed esclusi, stima dei token). Lockfile, `.env`, chiavi, file generati e binari non vengono mai inviati, più i glob che aggiungi per repo; se nel diff compare un possibile segreto (chiavi, token, password) il file va escluso per proseguire. Se le modifiche mescolano più argomenti l'AI propone di dividerle in commit separati (_Prepara il commit_ lascia in stage solo quei file). Una repo segnata _Non inviare all'AI_ non invia mai nulla. **Sincronizza**: _Fetch_ (con `--prune`), _Pull_ con la strategia scelta per repo (solo avanzamento, rebase o merge; con modifiche in corso propone di accantonarle e riapplicarle) e _Push_ (imposta l'upstream se manca, esegue gli hook pre-push, mai forzato di default: dopo un rifiuto compare _push forzato_ con `--force-with-lease`, dopo una conferma rossa e mai su main/master/ramo predefinito), con l'avanzamento in diretta. **Rami**: elenco con upstream, avanti/indietro e «già integrato», crea (da un altro ramo, con nome validato), passa a (anche dai remoti, accantonando e riapplicando le modifiche in corso), rinomina, elimina (con seconda conferma se ci sono commit non integrati; main/master/predefinito e ramo corrente protetti) ed elimina dal remoto; **copia il nome** del ramo negli appunti e **unisci** un ramo (locale o remoto) in quello corrente con un merge locale: anteprima dei commit da integrare, a scelta solo avanzamento (`--ff-only`, disponibile se non ci sono divergenze) o con commit di merge (`--no-ff`); non si può unire dentro main, master o il ramo predefinito (si aggiornano con una pull request: il pulsante non compare), non parte con modifiche non committate, su conflitto il merge resta in corso e compare _Annulla merge_. **Stash**: accantona (con messaggio, anche i file non tracciati), anteprima del diff, applica, ripristina e rimuovi, crea un ramo dallo stash, elimina; su conflitto lo stash resta salvo. **Revisione AI**: scegli cosa rivedere (modifiche in stage, tutte quelle non committate, un commit o il ramo rispetto a una base), vedi cosa parte (file, esclusi, possibili segreti che restano fuori, token, numero di chiamate) e solo dopo invii; l'AI segnala accessibilità (WCAG), sicurezza (OWASP), bug, refactoring, **duplicazione del codice**, prestazioni, miglioramenti e test, con gravità, file e riga, spiegazione e suggerimento con esempio. Diff grandi divisi in gruppi di file (massimo 6) con riepilogo finale; opzione per inviare anche il contenuto dei file modificati. Il report si filtra per categoria e gravità, il clic sul file apre il diff, si salva come documento (tag `revisione-ai`) o si copia in Markdown. Sono suggerimenti, non verdetti: non bloccano commit o push. **GitHub** (solo GitHub.com): in Impostazioni → Git incolli un token personale, che viene verificato e salvato cifrato dal sistema (DPAPI su Windows) fuori dalla cartella dati e dai backup, e mai esposto all'interfaccia; senza cifratura disponibile non lo salva. **Pull request**: elenco con stato, creazione dal ramo corrente (già pubblicato) con titolo e descrizione scritti dall'AI da commit e diff, seguendo il modello `.github/pull_request_template.md` e le note della repo, con le stesse esclusioni e lo stesso controllo dei segreti del commit AI; titolo e descrizione restano modificabili, anche come bozza e con etichette. **Issue**: filtri per stato, etichetta e testo, dettaglio con commenti, commento, chiusura come completata o non pianificata, riapertura, creazione (etichette, assegnatario, milestone) anche da un testo libero con la bozza dell'AI (all'AI va solo ciò che scrivi). **Rebase**: scegli gli ultimi N commit, quelli non ancora pubblicati o quelli rispetto a un ramo (max 50, senza merge), e per ognuno _mantieni_, _riscrivi il messaggio_, _unisci_ (con o senza messaggio) o _elimina_, riordinandoli con le frecce; vedi in anteprima i commit che ne risultano. «Proponi con l'AI» mostra prima cosa parte (stesse esclusioni e stesso controllo dei segreti delle altre funzioni AI) e poi propone un piano e i messaggi, che restano modificabili. Prima di partire salva un backup (`refs/devhub/backup/<ramo>-<data>`) con il comando per tornare indietro; non parte con modifiche non committate (a meno di accantonarle e riapplicarle), né su commit pubblicati senza una conferma esplicita, né su un ramo protetto con commit pubblicati. Su conflitto compaiono i file, _Apri_, _Continua_, _Salta_ e _Annulla rebase_. **Claude**: scheda per i file di Claude Code della repo: `CLAUDE.md`, `.claude/settings.json` e `settings.local.json`, skill, regole, subagent e comandi (elenco dei file presenti, modello di partenza per quelli nuovi, controllo di forma prima di salvare: JSON rigoroso, frontmatter, nome uguale alla cartella; avviso se `settings.local.json` non è ignorato da git). _Scrivi con Claude_ crea o migliora il file partendo dall'elenco dei file della repo, da `README.md`, `package.json` (script e nomi dei pacchetti, senza versioni) e dai file di istruzioni esistenti; prima vedi cosa parte, `.env`, chiavi, lockfile e file con possibili segreti non partono mai, e una repo «Non inviare all'AI» non invia nulla. Il risultato va nell'editor e non viene salvato finché non premi _Salva_. Per `settings.json` e `settings.local.json` c'è un **modulo con checkbox e campi** (modalità predefinita, permessi pronti come «eseguire i test» o «non leggere .env» più regole libere, comando dopo ogni modifica di file come hook, variabili d'ambiente con avviso sui segreti, memoria automatica) che genera il JSON; le chiavi e gli hook che il modulo non conosce restano intatti e la vista _JSON_ resta modificabile. **Pianificazione**: per `PLAN.md`, `TODO.md`, `BUGS.md`, `REVIEW.md` e `TESTING.md` scrivi i requisiti e Claude ti fa domande (fino a 5 per giro, massimo 6 giri) finché il piano non ha dubbi, poi produce il documento, aggiornando quello esistente invece di ricominciare. **Vulnerabilità**: audit delle dipendenze col gestore rilevato dal lockfile (npm, pnpm o yarn; serve la rete e non parte da solo). Elenco per pacchetto con gravità, diretta/indiretta, versioni vulnerabili e correzione (nessuna, compatibile o con salto di versione maggiore), filtro per gravità e dettagli sull'avviso. **Correggi automaticamente** esegue `npm audit fix`, `pnpm audit --fix=update` (ririsolve il lockfile; con pnpm vecchi ripiega su `--fix`) o, con Yarn 1, l'aggiornamento dei soli pacchetti con correzione compatibile; mai salti di versione maggiore, solo con package.json e lockfile senza modifiche non committate, con output in diretta e nuovo audit alla fine (le modifiche restano da committare). **Correzione forzata** (compare se restano pacchetti con correzione a versione maggiore, dopo conferma): `npm audit fix --force`; pnpm e Yarn 1 non hanno un `--force`, quindi porta all'ultima versione le dipendenze dirette vulnerabili (`pnpm update --latest`, `yarn upgrade --latest`) e con pnpm poi `audit --fix=override` per le indirette; con Yarn 1 le indirette restano a mano. Può rompere la compatibilità: provare prima di committare. Il report si salva nei documenti (tag `audit-vulnerabilita`) o si copia in Markdown. Per i salti di versione maggiore **Guida alla migrazione**: l'AI riceve solo il nome del pacchetto, la versione e le righe di codice che lo importano (niente file riservati né segreti, mai su repo «Non inviare all'AI») e scrive cosa cambia, i comandi e le modifiche per ogni punto d'uso, da verificare sulle note di rilascio; non modifica nulla. Con Yarn 2+ (`yarn npm audit`) il formato non è stato verificato e la correzione automatica non c'è. **Elenco repo**: campo di ricerca (nome, percorso, descrizione, tag: tutte le parole devono comparire), descrizione e tag per repo (matita accanto al nome; i tag già usati sono suggeriti e diventano chip per filtrare l'elenco, combinabili con la ricerca), _Apri GitHub_ accanto a _Clona_ (attivo se `origin` è su GitHub.com), _terminale_ e _VS Code_ nella cartella della repo (serve il comando `code` nel PATH) e conteggio delle modifiche come pillola accanto alla scheda. **README**: il pulsante _README_ accanto al nome della repo apre in un popup, in sola lettura, il README della cartella principale (Markdown reso, altrimenti testo semplice; le immagini non si caricano e resta il testo alternativo; file oltre 512 KB tagliati). **Release**: scheda **Tag** (elenco con tipo, data e commit; _Controlla cosa è pubblicato_ confronta con `origin`; crea tag annotati su HEAD senza mai sovrascriverne uno esistente, con avviso su albero sporco o commit non pubblicato; pubblica uno o tutti; elimina in locale o, a parte e con conferma rossa, dal remoto) e flusso **Nuova release**: controlli (albero pulito, ramo, allineamento col remoto), versione suggerita dai Conventional Commits dall'ultimo tag (`feat` → minor, `fix` → patch, `!`/`BREAKING CHANGE` → major, in 0.x solo minor/patch; se i messaggi non sono convenzionali non finge certezze), note scritte dall'AI per chi usa il prodotto (riepilogo di cosa parte prima di inviare, stesse esclusioni e controllo segreti delle altre funzioni AI; il diff entra solo per i commit dal messaggio poco chiaro; le voci che non si riferiscono a commit reali vengono scartate), voce di `CHANGELOG.md` in stile Keep a Changelog mostrata prima di scriverla, messaggio del tag modificabile e, a scelta, aggiornamento di `version` in `package.json`. Poi tre passi, ciascuno con conferma e interrompibile: commit del changelog, tag annotato, push di ramo e tag (mai forzato). **Release GitHub** (solo GitHub.com, serve il permesso _Contents_ del token): scheda con elenco delle release (bozza e pre-release segnalate), _Apri su GitHub_, modifica, _Pubblica_ per le bozze, eliminazione con conferma (il tag resta) e creazione da un tag locale o nuovo; le note si generano con GitHub (PR unite e contributori, dall'ultima release o da un tag a scelta) e si possono **riscrivere con l'AI** per chi usa il prodotto (all'AI va solo il testo delle note, mai codice; bloccato se la repo è «Non inviare all'AI»). Dal dettaglio di un commit _Crea tag qui…_ crea un tag annotato su quel commit.
-- **Menu dell'icona nell'area di notifica e «+» della sidebar**: le voci si scelgono in Impostazioni → Menu rapido (aprire l'app o una sezione, nuova nota/documento/codice/API/email, cattura dello schermo intero o di una porzione in `Immagini/Dev Hub` e negli appunti, timer da 5 a 60 minuti con notifica) e le stesse azioni compaiono nel «+» della sidebar. Cattura e appunti si appoggiano a Electron e non sono verificati su tutti i sistemi.
-- **Strumenti → Node.js**: versioni di Node installate con nvm, nvm-windows o fnm (se presenti): installa, rimuovi, passa a una versione e vedi quella in uso. Con nvm-windows il cambio di versione può richiedere privilegi di amministratore.
-- **Strumenti → Docker**: solo via comando `docker` (anche senza Docker Desktop); se manca o il demone non risponde la sezione è disabilitata con il motivo. Container (avvia, ferma, riavvia, log, elimina), volumi e reti (elenco ed eliminazione con conferma) e `docker compose` (up, down, stato, log) per le repo che hanno un file compose. Non genera Dockerfile né compose con l'AI e non apre una shell nel container.
-- **Bacheca**: task di oggi ed eventi del calendario più i post-it con scadenza su una bacheca virtuale, dove i post-it si spostano e si ridimensionano (la posizione resta salvata).
-- **Rebase su un ramo e review delle PR**: nella scheda Rebase la modalità predefinita è «Rebase su un ramo» come in GitHub Desktop (scelta del ramo base, anteprima dei commit, backup, conflitti guidati, push forzato con `--force-with-lease` a fine lavoro). Nell'elenco delle pull request «Rivedi» apre il diff per file, le conversazioni sulle righe (con risposta), i commenti in sospeso e l'invio con Commenta, Approva o Richiedi modifiche (serve il permesso _Pull requests_ del token).
-- **Allarmi**: sveglie con notifica di Windows in stile sveglia (resta a schermo, suona e offre Posticipa/Ignora di sistema), singole o ricorrenti (ogni giorno, Lun–Ven, weekend o giorni a scelta), con interruttore on/off, suono facoltativo e pulsante _Prova_. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica; una sveglia mancata per più di 10 minuti non suona. Include i **countdown**: tempi pronti (1, 5, 10, 15, 20, 30, 45, 60, 90 min, 2 ore) o durata a scelta, con display a cifre in stile tabellone dei treni, pausa, +1 min, riavvia e notifica di Windows allo scadere.
-- **Cattura rapida** `Ctrl+Alt+N` (configurabile): mini finestra (aperta anche dal «+» della sidebar e dal menu dell'icona nell'area di notifica) per aggiungere al volo una nota, un task, un documento, uno snippet di codice, una richiesta API, una bozza email o fare una domanda all'AI (Tab cambia tipo; documento, codice, API, email e domanda aprono la finestra principale sull'elemento).
-- **Promemoria** nativi di Windows per scadenze dei task («Avvisami») e call; attivi finché l'app è in esecuzione (anche nell'area di notifica).
-- **Aggiornamenti automatici** dalle release GitHub (electron-updater): controllo all'avvio e ogni 6 ore, download in background, riavvio su conferma. Solo nell'app installata.
-- **Impostazioni per categorie** (Aspetto, Generale, Intelligenza artificiale (chiave, modello e istruzioni di sistema personalizzate inviate a ogni richiesta AI), Dati e backup, Notifiche, Calendario). In **Aspetto**: tema scuro, chiaro o come Windows, e colore primario (preset o colore libero) per bottoni, schede attive e link; la scelta vale per questo computer.
-- **Utilizzo token** (Impostazioni → Intelligenza artificiale): ogni chiamata AI di Dev Hub (stime, note → task, retrospettiva, piano settimanale, assistente, documenti, email e tutte le funzioni Git) registra i token riportati da Anthropic, per giorno, modello e funzione, in `ai-usage.json` (solo numeri: né testi né chiavi; storico di 400 giorni). Il pannello mostra i totali per oggi, 7 giorni, mese, 30 giorni o tutto, il grafico per giorno, le tabelle per funzione e per modello, la lettura dalla cache a parte (costa molto meno), l'esportazione CSV e l'azzeramento. Il **tetto mensile** è solo un avviso (barra verde, gialla da 80%, rossa oltre): non blocca le richieste. Non conta l'uso su claude.ai o altri strumenti.
-- **Allegati dal post-it e cattura dello schermo**: il post-it ha in basso «Allega» (scelta file, oppure trascinamento e incolla con Ctrl+V, anche di screenshot) e «Cattura», con un elenco compatto di allegati da aprire o togliere. «Cattura» (disponibile anche nel campo Allegati di task e note nella finestra principale) offre _Tutti gli schermi_ (un PNG per schermo), un singolo schermo (con più di uno collegato) o _Una porzione dello schermo_: sullo schermo sotto il puntatore compare l'istantanea «congelata» e si trascina il rettangolo (Esc o clic destro annullano; il file è alla risoluzione reale). Le finestre di Dev Hub si nascondono un attimo per non finire nell'immagine; i file si chiamano `schermata-<data>-<ora>-…png` e restano allegati della nota.
-- **Esporta / Importa ZIP** di tutti i dati (allegati inclusi) da Impostazioni.
+| Area              | Sezioni                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------ |
+| 📊 Panoramica     | Dashboard, Bacheca                                                                         |
+| 🗓️ Organizzazione | Stime AI, Progetti e task (elenco e Kanban), Calendario, Allarmi e countdown, Note adesive |
+| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                   |
+| ✍️ Scrittura      | Email, Documenti                                                                           |
+| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, Planning                 |
+| 🔧 Utilità        | Strumenti (JSON, validatori, colori, terminale, Node.js, Docker…), Backup                  |
+| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo        |
 
-## Dati
+Il comportamento di ogni sezione, limiti compresi, è raccontato in **[FUNZIONALITA.md](FUNZIONALITA.md)**.
 
-Tutto in JSON nella cartella scelta al primo avvio:
+## 🚀 Avvio rapido
 
-```
-settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json  chats/<id>.json
-notes/<id>.json   alarms/<id>.json   timers/<id>.json   documents/<id>.json   emails/<id>.json   snippets/<id>.json   gitrepos/<id>.json   requests/<id>.json   sqlconn/<id>.json   sqlcsv/<id>.json   sqlqueries/<id>.json   calendar/<lunedì>.json   attachments/<id>/…   backups/
-```
+### Cosa ti serve
 
-La chiave Anthropic è in `settings.json` (in chiaro, scelta voluta): non lasciarla in cartelle sincronizzate o condivise.
+| Strumento                     | Versione         | Quando                               |
+| ----------------------------- | ---------------- | ------------------------------------ |
+| [Node.js](https://nodejs.org) | 24 o superiore   | sempre                               |
+| [pnpm](https://pnpm.io)       | 11               | sempre (`corepack enable` lo attiva) |
+| [Git](https://git-scm.com)    | 2.30 o superiore | sezione Git e relativi test          |
+| Chiave API Anthropic          |                  | solo per le funzioni AI              |
+| Docker, Claude Code           |                  | solo per le sezioni omonime          |
+| Python 3 con Pillow           |                  | solo per rigenerare l'icona          |
 
-## Sviluppo
+### Tre comandi
 
-```
+```bash
+git clone https://github.com/moris88/dev-hub.git
+cd dev-hub
 pnpm install
-pnpm dev                    # sviluppo
-pnpm test                   # vitest
-pnpm typecheck && pnpm lint
-pnpm package                # installer Windows in release/
-python3 scripts/make-icon.py   # rigenera build/icon.ico e icon.png (serve Pillow)
+pnpm dev
 ```
 
-Requisiti: Node ≥ 24, pnpm 11.
+Al primo avvio l'app ti chiede **dove salvare i dati**: durante lo sviluppo scegli una cartella di prova,
+non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni → Intelligenza artificiale_.
 
-## Pull request
+### Comandi di tutti i giorni
 
-Il workflow `.github/workflows/pullrequest.yml` parte su ogni pull request verso `main` (runner Windows, Node 24): `pnpm lint` (Biome), `pnpm test` e `pnpm build` (che include il typecheck). Un nuovo push sulla stessa PR annulla la verifica precedente.
+| Comando                        | Cosa fa                                              |
+| ------------------------------ | ---------------------------------------------------- |
+| `pnpm dev`                     | avvia l'app con ricarica automatica dell'interfaccia |
+| `pnpm test`                    | esegue i test (Vitest)                               |
+| `pnpm typecheck`               | controlla i tipi                                     |
+| `pnpm lint`                    | controlla stile e problemi (Biome)                   |
+| `pnpm format`                  | corregge ciò che Biome sa correggere                 |
+| `pnpm build`                   | typecheck e build in `out/`                          |
+| `pnpm start`                   | avvia la build                                       |
+| `pnpm package`                 | crea l'installer Windows in `release/`               |
+| `python3 scripts/make-icon.py` | rigenera `build/icon.ico` e `icon.png`               |
 
-## Release
+> 💡 L'interfaccia si ricarica da sola; dopo una modifica a **main** o **preload** riavvia `pnpm dev`.
 
-Il workflow `.github/workflows/release.yml` parte quando **pubblichi una release** su GitHub: usa il tag (es. `v0.2.0`)
-come versione, esegue typecheck/lint/test, compila l'installer NSIS per Windows e allega alla release
-`Dev-Hub-Setup-<versione>.exe` (+ `.blockmap` e `latest.yml`). Si può rilanciare a mano da _Actions → Release → Run workflow_
-indicando il tag.
+## 🏗️ Com'è fatta
 
-L'app installata si aggiorna da sola leggendo `latest.yml` dall'ultima release (repo `moris88/dev-hub`, da tenere **pubblico**,
-altrimenti serve un token; owner/repo si cambiano in `build.publish` del package.json).
+Un'app Electron ha mondi separati che si parlano con messaggi (IPC):
+
+```mermaid
+flowchart LR
+  R["🖥️ Renderer<br/>React + Jotai"] -- window.desktop --> P["🌉 Preload<br/>ponte tipizzato"]
+  P -- IPC --> M["⚙️ Main<br/>Node.js"]
+  M --> D[("📁 File JSON")]
+  M --> A["🤖 Anthropic"]
+  M --> G["🐙 git, GitHub, shell, database"]
+```
+
+L'interfaccia **non** tocca direttamente disco, processi o chiave API: chiede al processo principale, che controlla
+l'input e fa il lavoro.
 
 ```
-git tag v0.2.0 && git push origin v0.2.0   # poi crea la release da quel tag su GitHub
+src/
+├── main/                 processo principale
+│   ├── ipc/register.ts   tutti gli handler IPC
+│   └── services/         il lavoro vero: dati, AI, Git, terminale, SQL, planning/…
+├── preload/index.ts      espone window.desktop
+├── renderer/src/         interfaccia
+│   ├── modules/          una cartella per sezione
+│   ├── components/       pezzi riusabili (parti da ui.tsx)
+│   ├── store/            atomi Jotai e salvataggio (DataSync.tsx)
+│   └── lib/              utilità dell'interfaccia
+└── shared/               codice puro, usato da entrambi i lati (alias @shared)
+test/                     test Vitest
 ```
+
+**La regola che tiene tutto in ordine:** la logica sta in `shared/` (pura e testabile), gli effetti in
+`main/services/`, la presentazione in `renderer/`.
+
+## ✨ La tua prima funzione
+
+Mettiamo di voler contare le note. È un esempio, non c'è nel codice: servono quattro passi.
+
+```ts
+// 1. src/shared/ipc.ts: il canale e il contratto
+export const IPC = { notes: { count: 'notes:count' /* … */ } }
+export interface DesktopApi {
+  notes: { count(): Promise<number> /* … */ }
+}
+
+// 2. src/preload/index.ts: il ponte
+count: () => invoke(IPC.notes.count),
+  // 3. src/main/ipc/register.ts: il lavoro (la logica non banale va in services/)
+  ipcMain.handle(IPC.notes.count, async () => (await getStorage().listNotes()).length)
+
+// 4. nel renderer
+const total = await window.desktop.notes.count()
+```
+
+Poi riavvia `pnpm dev`, aggiungi un test e passa le [verifiche](#-test-e-verifiche).
+
+Altre ricette utili:
+
+- **Nuovo campo in un dato salvato:** aggiungilo alla funzione che crea l'oggetto e alla normalizzazione in
+  `services/storage.ts`, così i file vecchi continuano ad aprirsi.
+- **Nuova chiamata AI:** passa da `services/ai.ts` e chiama `recordUsage` dopo ogni richiesta, altrimenti
+  non compare nel consumo dei token.
+- **Nuova sezione:** una cartella in `modules/`, la vista in `store/atoms.ts` e la voce di menu in `App.tsx`.
+
+## 📐 Convenzioni
+
+- **TypeScript strict**, formattazione e lint con **Biome**: apici singoli, niente punti e virgola, righe fino a 110.
+- **Testi dell'interfaccia in italiano.**
+- **Componenti condivisi:** pulsanti, campi, schede e conferme arrivano da `components/ui.tsx`.
+  Niente `window.confirm`: si usano `askConfirm` e `showAlert`.
+- **Stile squadrato**, senza esadecimali nei componenti. `emerald-*` significa «colore primario»
+  (cambia con il tema), non «verde».
+- **Il preload resta CommonJS:** non aggiungere `"type": "module"` al `package.json`.
+- **Input del renderer = input non fidato:** il main valida percorsi, id e argomenti.
+
+📖 Prima di mettere mano a un'area, leggi la voce corrispondente in **[CLAUDE.md](CLAUDE.md)**: raccoglie scelte,
+vincoli e trappole di ogni parte del progetto. Vale per le persone e per gli assistenti AI.
+
+## ✅ Test e verifiche
+
+Prima di aprire una pull request:
+
+```bash
+pnpm lint && pnpm test && pnpm build
+```
+
+- I test stanno in `test/`; quelli dell'interfaccia usano jsdom (`// @vitest-environment jsdom`).
+- I test di Git creano repository vere in cartelle temporanee e si saltano se `git` manca.
+- Alcuni test usano un finto gestore di pacchetti e su Windows vengono saltati.
+- Le parti legate a Electron (cattura schermo, notifiche, terminale…) e l'aspetto grafico **vanno provati a mano**.
+
+## 🔐 Dati e sicurezza
+
+Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
+
+```
+settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
+chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
+sqlqueries/  sqlconn/  sqlcsv/  calendar/  attachments/  backups/
+```
+
+> ⚠️ **Da sapere:** la chiave Anthropic, le credenziali delle richieste API e le password dei database sono salvate
+> **in chiaro** in quella cartella (e nei backup). Non metterla in posti condivisi e non allegare quei file a una issue.
+
+Il token GitHub fa eccezione: è cifrato dal sistema operativo e resta fuori dalla cartella dei dati.
+Nell'interfaccia la chiave Anthropic non arriva mai: sa solo se c'è.
+
+Il backup dei dati (_Impostazioni_) esporta e importa uno ZIP. La sezione **Backup** è un'altra cosa:
+crea archivi protetti da password dei tuoi progetti, con cifratura ZipCrypto, più debole di AES.
+
+## 🚢 Pull request e release
+
+**Pull request** verso `main`: GitHub Actions (`pullrequest.yml`, Windows, Node 24) esegue `pnpm lint`,
+`pnpm build` e `pnpm test`.
+
+**Release:** crea il tag, poi pubblica la release su GitHub.
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`release.yml` usa il tag come versione, verifica tutto, compila l'installer NSIS e allega
+`Dev-Hub-Setup-<versione>.exe`, il `.blockmap` e `latest.yml`. Si può rilanciare da _Actions → Release → Run workflow_.
+
+L'app installata si aggiorna da sola leggendo l'ultima release di `moris88/dev-hub`, che deve restare
+**pubblico** (proprietario e repo si cambiano in `build.publish` nel `package.json`).
+
+## 🆘 Qualcosa non va?
+
+| Sintomo                                      | Prova così                                   |
+| -------------------------------------------- | -------------------------------------------- |
+| Electron non parte dopo l'installazione      | `pnpm electron:install`                      |
+| Una modifica a main o preload non si vede    | riavvia `pnpm dev`                           |
+| `window.desktop.…` non è una funzione        | controlla i quattro passi dell'IPC e riavvia |
+| Le funzioni AI non rispondono                | verifica chiave e modello in Impostazioni    |
+| Gli aggiornamenti non funzionano in sviluppo | è normale: valgono solo per l'app installata |
+
+Buon lavoro! 🎉

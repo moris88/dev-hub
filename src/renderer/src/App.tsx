@@ -12,7 +12,9 @@ import {
   GitBranch,
   Globe,
   LayoutDashboard,
+  ListChecks,
   Mail,
+  Paperclip,
   Pin,
   Search,
   Settings,
@@ -33,6 +35,7 @@ import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './compon
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
+import { AttachmentsView } from './modules/attachments/AttachmentsView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
@@ -45,12 +48,14 @@ import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
+import { PlanningView } from './modules/planning/PlanningView'
 import { SettingsView } from './modules/settings/SettingsView'
 import { SqlView } from './modules/sql/SqlView'
 import { ToolsView } from './modules/tools/ToolsView'
 import { TrashView, useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
+  focusAttachmentAtom,
   focusDocAtom,
   focusEmailAtom,
   focusRequestAtom,
@@ -75,6 +80,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
   { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
+  { id: 'attachments', label: 'Allegati', icon: Paperclip },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
@@ -83,6 +89,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'claude', label: 'Claude', icon: Terminal },
+  { id: 'planning', label: 'Planning', icon: ListChecks },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
   { id: 'trash', label: 'Cestino', icon: Trash2 },
@@ -167,6 +174,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const setFocusRequest = useSetAtom(focusRequestAtom)
   const setFocusEmail = useSetAtom(focusEmailAtom)
   const setFocusDoc = useSetAtom(focusDocAtom)
+  const setFocusAttachment = useSetAtom(focusAttachmentAtom)
   const setPendingAsk = useSetAtom(pendingAskAtom)
   const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), [setToasts])
 
@@ -179,11 +187,20 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           else if (t.view === 'api') setFocusRequest(t.id)
           else if (t.view === 'email') setFocusEmail(t.id)
           else if (t.view === 'docs') setFocusDoc(t.id)
+          else if (t.view === 'attachments') setFocusAttachment(t.id)
         }
         if (t.view === 'chat' && t.text) setPendingAsk(t.text)
         setView(t.view)
       }),
-    [setView, setFocusSnippet, setFocusRequest, setFocusEmail, setFocusDoc, setPendingAsk],
+    [
+      setView,
+      setFocusSnippet,
+      setFocusRequest,
+      setFocusEmail,
+      setFocusDoc,
+      setFocusAttachment,
+      setPendingAsk,
+    ],
   )
 
   // Dal post-it sul desktop: apri la conversione in task.
@@ -275,6 +292,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <AlarmsView />
           ) : view === 'notes' ? (
             <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
+          ) : view === 'attachments' ? (
+            <AttachmentsView />
           ) : view === 'chat' ? (
             <ChatView />
           ) : view === 'tools' ? (
@@ -291,6 +310,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <SqlView />
           ) : view === 'git' ? (
             <GitView />
+          ) : view === 'planning' ? (
+            <PlanningView />
           ) : view === 'claude' ? (
             <ClaudeView />
           ) : view === 'backup' ? (
