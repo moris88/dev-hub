@@ -364,8 +364,7 @@ export function EmailEditor({
         {local.mode === 'refine' ? (
           <textarea
             aria-label="Bozza"
-            className={`${field} resize-y`}
-            rows={16}
+            className={`${field} field-sizing-content min-h-40 resize-y`}
             placeholder="Scrivi la bozza: l'AI la rifinisce nel tono e nella lingua scelti"
             value={local.draft}
             onChange={(e) => update({ draft: e.target.value })}
@@ -373,8 +372,7 @@ export function EmailEditor({
         ) : (
           <textarea
             aria-label="Indicazioni"
-            className={`${field} resize-y`}
-            rows={5}
+            className={`${field} field-sizing-content min-h-24 resize-y`}
             placeholder="Cosa vuoi dire? Es.: conferma la call di giovedì, chiedi i log dell'errore, proponi un'alternativa"
             value={local.instructions}
             onChange={(e) => update({ instructions: e.target.value })}

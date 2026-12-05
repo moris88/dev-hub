@@ -22,12 +22,41 @@ for (const [i, tab] of tabs.entries()) {
   })
 }
 
-// Una schermata compare solo se il file esiste in screenshots/: altrimenti resta il segnaposto.
-for (const img of document.querySelectorAll('.shot img')) {
+// Una schermata compare solo se il file esiste: altrimenti resta il segnaposto. Col tema chiaro si usa
+// la versione in screenshots/light/ e, finché manca, quella scura in screenshots/.
+const LIGHT_DIR = 'screenshots/light/'
+const missingShots = new Set()
+const shots = [...document.querySelectorAll('.shot img')].map((img) => {
+  const file = img.getAttribute('src').split('/').pop()
+  return { img, dark: `screenshots/${file}`, light: `${LIGHT_DIR}${file}` }
+})
+
+function themeShots() {
+  const useLight = document.documentElement.dataset.theme === 'light'
+  for (const { img, dark, light } of shots) {
+    const source = useLight && !missingShots.has(light) ? light : dark
+    if (img.getAttribute('src') !== source) img.src = source
+  }
+}
+
+for (const { img } of shots) {
   const show = () => img.parentElement.classList.add('has-image')
   if (img.complete && img.naturalWidth > 0) show()
-  else img.addEventListener('load', show)
+  img.addEventListener('load', show)
+  img.addEventListener('error', () => {
+    const source = img.getAttribute('src')
+    if (!source.startsWith(LIGHT_DIR)) {
+      img.parentElement.classList.remove('has-image')
+      return
+    }
+    missingShots.add(source)
+    themeShots()
+  })
 }
+
+themeShots()
+// theme.js scrive data-theme su <html>, anche quando cambia il tema di sistema.
+new MutationObserver(themeShots).observe(document.documentElement, { attributeFilter: ['data-theme'] })
 
 // Il pulsante punta all'installer dell'ultima release. Se GitHub non risponde resta il link alla pagina.
 async function updateDownload() {

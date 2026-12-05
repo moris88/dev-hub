@@ -26,4 +26,6 @@ Se GitHub non risponde, porta alla pagina dell'ultima release.
 - Testi: `index.html`.
 - Tema chiaro, scuro o di sistema: `theme.js` (la scelta resta nel browser); colori in cima a `style.css`.
 - Ricerca (`Ctrl+K`): in `script.js`, legge i testi direttamente dalla pagina.
-- Schermate: `screenshots/` (elenco in [LEGGIMI.md](screenshots/LEGGIMI.md)).
+- Schermate: `screenshots/` per il tema scuro e `screenshots/light/` per quello chiaro, con gli stessi
+  nomi. Dopo averle aggiunte esegui dalla radice `python scripts/fit-screenshots.py` (richiede Pillow):
+  le porta a 1680×960, la forma del riquadro.

@@ -311,7 +311,7 @@ nav {
 }
 .shot {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 7 / 4;
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--panel);
@@ -338,7 +338,8 @@ nav {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: top;
   opacity: 0;
 }
 .shot.has-image img {
@@ -353,6 +354,9 @@ nav {
   display: grid;
   gap: 1rem;
   margin-top: 1rem;
+}
+.more {
+  margin-top: 0.5rem;
 }
 .panel-text h3 {
   margin-bottom: 0.25rem;
@@ -444,6 +448,27 @@ kbd {
 }
 .steps h3 {
   margin-bottom: 0.25rem;
+}
+.section-intro {
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+.lead a {
+  color: var(--strong);
+  text-decoration-color: var(--accent);
+  text-underline-offset: 4px;
+}
+.note {
+  padding: 1rem;
+  border: 1px solid var(--line-strong);
+  border-left: 2px solid var(--accent);
+}
+.note h3 {
+  margin-bottom: 0.25rem;
+}
+.facts-three,
+.faq {
+  margin-top: 1.5rem;
 }
 .after-steps {
   margin-block: 1.5rem;
@@ -542,8 +567,12 @@ kbd {
   .panel-text {
     grid-template-columns: 1fr 1fr;
   }
-  .shortcuts {
+  .shortcuts,
+  .facts-three {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .faq {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 @media (min-width: 1024px) {
@@ -556,6 +585,9 @@ kbd {
   }
   .steps {
     grid-template-columns: repeat(4, 1fr);
+  }
+  .steps.steps-three {
+    grid-template-columns: repeat(3, 1fr);
   }
   .window-body {
     display: grid;
