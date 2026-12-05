@@ -16,6 +16,12 @@ Apri `index.html` nel browser.
 
 `.vercelignore`, sempre nella radice, tiene l'app desktop fuori dal deploy.
 
+## Motori di ricerca
+
+L'indirizzo pubblico è `https://devhub.mauriziotolomeo.it`. È scritto in `index.html` (canonical, Open
+Graph, dati strutturati), `robots.txt` e `sitemap.xml`: se cambia, va aggiornato in tutti e tre.
+L'anteprima per i social è `assets/og.png` (1200×630).
+
 ## Come funziona il download
 
 Il pulsante chiede a GitHub l'ultima release di `moris88/dev-hub` e punta al suo installer `.exe`.
