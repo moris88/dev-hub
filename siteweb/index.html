@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dev Hub, la cassetta degli attrezzi dello sviluppatore</title>
+    <meta name="description" content="App desktop per Windows 11 con stime AI, progetti, calendario, note, Git, API, SQL e un assistente che conosce i tuoi dati.">
+    <meta name="author" content="Maurizio Tolomeo">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#080d12">
+    <link rel="icon" type="image/png" href="assets/icon.png">
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <header class="wrap header">
+      <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="36" height="36">Dev Hub</a>
+      <div class="header-end">
+        <nav aria-label="Principale">
+        <a class="link wide-only" href="#sezioni">Sezioni</a>
+        <a class="link wide-only" href="#installazione">Installazione</a>
+        <a class="link" href="https://github.com/moris88/dev-hub">GitHub</a>
+        <a class="link" href="https://mauriziotolomeo.it">Il mio sito</a>
+      </nav>
+        <div class="theme-switch" role="group" aria-label="Tema" hidden>
+          <button type="button" data-theme-choice="light" aria-pressed="false" aria-label="Tema chiaro" title="Tema chiaro"><svg class="icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></svg></button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Tema scuro" title="Tema scuro"><svg class="icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></button>
+          <button type="button" data-theme-choice="system" aria-pressed="false" aria-label="Come il sistema" title="Come il sistema"><svg class="icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2" /> <line x1="8" x2="16" y1="21" y2="21" /> <line x1="12" x2="12" y1="17" y2="21" /></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="wrap hero">
+        <h1>Il tuo lavoro di sviluppatore, in una sola app.</h1>
+        <div class="hero-row">
+          <p class="lead mist">Dev Hub riunisce stime, progetti, calendario, note, Git, API, SQL e terminale in un’app desktop per Windows, con un assistente AI che parte dai tuoi dati.</p>
+          <div class="download">
+            <div class="download-row">
+              <a class="button" data-download href="https://github.com/moris88/dev-hub/releases/latest">
+                <svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></svg>
+                Scarica per Windows
+              </a>
+              <a class="button secondary" href="https://github.com/moris88/dev-hub/releases">Tutte le versioni</a>
+            </div>
+            <p class="meta mist" data-meta>Windows 11</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap explorer" id="sezioni" aria-label="Le sezioni dell’app">
+        <div class="window">
+          <div class="titlebar">
+            <span class="brand"><img src="assets/icon.png" alt="" width="18" height="18">Dev Hub</span>
+            <span class="window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="window-body">
+          <div class="sidebar">
+            <button type="button" class="search" data-search-open aria-keyshortcuts="Control+K" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg><span>Cerca…</span><small>Ctrl K</small></button>
+            <div class="tablist" role="tablist" aria-label="Sezioni dell’app" aria-orientation="vertical">
+              <button type="button" class="tab" role="tab" id="tab-dashboard" aria-controls="panel-dashboard" aria-selected="true" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></svg>Dashboard</button>
+              <button type="button" class="tab" role="tab" id="tab-stime-ai" aria-controls="panel-stime-ai" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg>Stime AI</button>
+              <button type="button" class="tab" role="tab" id="tab-progetti-kanban" aria-controls="panel-progetti-kanban" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2" /> <path d="M8 10v4" /> <path d="M12 10v2" /> <path d="M16 10v6" /></svg>Progetti e task</button>
+              <button type="button" class="tab" role="tab" id="tab-calendario" aria-controls="panel-calendario" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="M8 13h.01" /> <path d="M12 13h.01" /> <path d="M16 13h.01" /> <path d="M8 17h.01" /> <path d="M12 17h.01" /> <path d="M16 17h.01" /></svg>Calendario</button>
+              <button type="button" class="tab" role="tab" id="tab-allarmi" aria-controls="panel-allarmi" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8" /> <path d="M12 9v4l2 2" /> <path d="M5 3 2 6" /> <path d="m22 6-3-3" /> <path d="M6.38 18.7 4 21" /> <path d="M17.64 18.67 20 21" /></svg>Allarmi</button>
+              <button type="button" class="tab" role="tab" id="tab-note-adesive" aria-controls="panel-note-adesive" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z" /> <path d="M15 3v5a1 1 0 0 0 1 1h5" /></svg>Note adesive</button>
+              <button type="button" class="tab" role="tab" id="tab-strumenti" aria-controls="panel-strumenti" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" /></svg>Strumenti</button>
+              <button type="button" class="tab" role="tab" id="tab-email" aria-controls="panel-email" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" /> <rect x="2" y="4" width="20" height="16" rx="2" /></svg>Email</button>
+              <button type="button" class="tab" role="tab" id="tab-documenti" aria-controls="panel-documenti" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></svg>Documenti</button>
+              <button type="button" class="tab" role="tab" id="tab-codice" aria-controls="panel-codice" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 11 2-2-2-2" /> <path d="M11 13h4" /> <rect width="18" height="18" x="3" y="3" rx="2" ry="2" /></svg>Codice</button>
+              <button type="button" class="tab" role="tab" id="tab-api" aria-controls="panel-api" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></svg>API</button>
+              <button type="button" class="tab" role="tab" id="tab-sql" aria-controls="panel-sql" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5v14a9 3 0 0 0 18 0V5" /> <path d="M3 12a9 3 0 0 0 18 0" /></svg>SQL</button>
+              <button type="button" class="tab" role="tab" id="tab-git" aria-controls="panel-git" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6a9 9 0 0 0-9 9V3" /> <circle cx="18" cy="6" r="3" /> <circle cx="6" cy="18" r="3" /></svg>Git</button>
+              <button type="button" class="tab" role="tab" id="tab-claude-code" aria-controls="panel-claude-code" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19h8" /> <path d="m4 17 6-6-6-6" /></svg>Claude</button>
+              <button type="button" class="tab" role="tab" id="tab-planning" aria-controls="panel-planning" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8" /> <path d="M13 12h8" /> <path d="M13 19h8" /> <path d="m3 17 2 2 4-4" /> <path d="m3 7 2 2 4-4" /></svg>Planning</button>
+              <button type="button" class="tab" role="tab" id="tab-backup" aria-controls="panel-backup" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1" /> <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /> <path d="M10 12h4" /></svg>Backup</button>
+              <span class="separator" role="presentation"></span>
+              <button type="button" class="tab" role="tab" id="tab-assistente-ai" aria-controls="panel-assistente-ai" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8" /> <rect width="16" height="12" x="4" y="8" rx="2" /> <path d="M2 14h2" /> <path d="M20 14h2" /> <path d="M15 13v2" /> <path d="M9 13v2" /></svg>Assistente AI</button>
+            </div>
+          </div>
+          <div class="panels">
+          <div class="panel" role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard">
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Dashboard</p>
+                <code>dashboard.png</code>
+              </div>
+              <img src="screenshots/dashboard.png" alt="Schermata della sezione Dashboard di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>La settimana in un colpo d’occhio</h3>
+                <p class="mist">Indicatori, ore tracciate e andamento dello sprint, calcolati sui tuoi progetti.</p>
+              </div>
+              <ul class="points">
+                  <li>Stimato contro reale</li>
+                  <li>Burndown dello sprint</li>
+                  <li>Task per stato, priorità e scadenza</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-stime-ai" aria-labelledby="tab-stime-ai" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Stime AI</p>
+                <code>stime-ai.png</code>
+              </div>
+              <img src="screenshots/stime-ai.png" alt="Schermata della sezione Stime AI di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Dalla richiesta a stima, task e sprint</h3>
+                <p class="mist">Descrivi il lavoro, controlla l’anteprima, affinala con un prompt e applicala a un progetto.</p>
+              </div>
+              <ul class="points">
+                  <li>Allegati PDF e Markdown come contesto</li>
+                  <li>Parte da una stima precedente simile</li>
+                  <li>Testing e buffer attivabili</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-progetti-kanban" aria-labelledby="tab-progetti-kanban" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Progetti e task</p>
+                <code>progetti-kanban.png</code>
+              </div>
+              <img src="screenshots/progetti-kanban.png" alt="Schermata della sezione Progetti e task di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Elenco o Kanban, con il tempo tracciato</h3>
+                <p class="mist">Progetti, sprint, task, sottotask, commenti e allegati nello stesso posto.</p>
+              </div>
+              <ul class="points">
+                  <li>Avvia e ferma il timer sul task</li>
+                  <li>Task ricorrenti</li>
+                  <li>Un task diventa una nota adesiva</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-calendario" aria-labelledby="tab-calendario" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Calendario</p>
+                <code>calendario.png</code>
+              </div>
+              <img src="screenshots/calendario.png" alt="Schermata della sezione Calendario di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Un planner che distribuisce i task</h3>
+                <p class="mist">Scegli le priorità della settimana e i task aperti diventano blocchi, con avviso se non ci stanno.</p>
+              </div>
+              <ul class="points">
+                  <li>Proposta della settimana con l’AI</li>
+                  <li>Ferie, meeting ed emergenze in anticipo</li>
+                  <li>Import ed export .ics</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-note-adesive" aria-labelledby="tab-note-adesive" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Note adesive</p>
+                <code>note-adesive.png</code>
+              </div>
+              <img src="screenshots/note-adesive.png" alt="Schermata della sezione Note adesive di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Post-it veri, sul desktop</h3>
+                <p class="mist">Note in Markdown con allegati e scadenze, anche come finestre sempre a portata.</p>
+              </div>
+              <ul class="points">
+                  <li>Catture dello schermo allegate</li>
+                  <li>Notifica alla scadenza</li>
+                  <li>Da nota a task</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-assistente-ai" aria-labelledby="tab-assistente-ai" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Assistente AI</p>
+                <code>assistente-ai.png</code>
+              </div>
+              <img src="screenshots/assistente-ai.png" alt="Schermata della sezione Assistente AI di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Una chat che conosce il tuo lavoro</h3>
+                <p class="mist">Risponde partendo da progetti, task, note e documenti. Scegli tu cosa entra nel contesto.</p>
+              </div>
+              <ul class="points">
+                  <li>Più conversazioni salvate</li>
+                  <li>Allegati PDF e Markdown</li>
+                  <li>Comandi come /compact, /fork ed /export</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-email" aria-labelledby="tab-email" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Email</p>
+                <code>email.png</code>
+              </div>
+              <img src="screenshots/email.png" alt="Schermata della sezione Email di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Bozze migliori, dati personali oscurati</h3>
+                <p class="mist">Rifinisci o scrivi una risposta scegliendo tono, lingua e dettaglio.</p>
+              </div>
+              <ul class="points">
+                  <li>Email, telefoni e IBAN diventano segnaposto</li>
+                  <li>Controlli sul testo</li>
+                  <li>Copia in HTML o testo semplice</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-documenti" aria-labelledby="tab-documenti" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Documenti</p>
+                <code>documenti.png</code>
+              </div>
+              <img src="screenshots/documenti.png" alt="Schermata della sezione Documenti di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>I tuoi appunti tecnici in Markdown</h3>
+                <p class="mist">Scrivi, importa e cerca per tag. L’AI riscrive o riassume senza toccare l’originale.</p>
+              </div>
+              <ul class="points">
+                  <li>Import di file .md</li>
+                  <li>Esportazione in cartella</li>
+                  <li>Letti anche dall’assistente</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-git" aria-labelledby="tab-git" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Git e GitHub</p>
+                <code>git.png</code>
+              </div>
+              <img src="screenshots/git.png" alt="Schermata della sezione Git e GitHub di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Commit, rami, PR e release</h3>
+                <p class="mist">Le tue repository in un elenco, con diff, grafo, rebase guidato e revisione del codice con l’AI.</p>
+              </div>
+              <ul class="points">
+                  <li>Messaggi in Conventional Commits</li>
+                  <li>Pull request, issue e Actions</li>
+                  <li>Controllo dei segreti prima di inviare all’AI</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-codice" aria-labelledby="tab-codice" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Codice</p>
+                <code>codice.png</code>
+              </div>
+              <img src="screenshots/codice.png" alt="Schermata della sezione Codice di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Prova uno snippet JavaScript al volo</h3>
+                <p class="mist">Un piccolo editor con sintassi colorata che esegue il codice con Node.</p>
+              </div>
+              <ul class="points">
+                  <li>Ctrl+Invio per eseguire</li>
+                  <li>Formattazione con Prettier</li>
+                  <li>CommonJS ed ES module</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-api" aria-labelledby="tab-api" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: API</p>
+                <code>api.png</code>
+              </div>
+              <img src="screenshots/api.png" alt="Schermata della sezione API di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Un client HTTP senza uscire dall’app</h3>
+                <p class="mist">Metodo, parametri, header, body e autenticazione, con tempi e dimensioni della risposta.</p>
+              </div>
+              <ul class="points">
+                  <li>Richieste salvate</li>
+                  <li>Copia come cURL</li>
+                  <li>JSON formattato</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-sql" aria-labelledby="tab-sql" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: SQL</p>
+                <code>sql.png</code>
+              </div>
+              <img src="screenshots/sql.png" alt="Schermata della sezione SQL di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Query su CSV e database</h3>
+                <p class="mist">Carica un CSV e interrogalo, oppure collegati a SQLite, PostgreSQL, MySQL o SQL Server.</p>
+              </div>
+              <ul class="points">
+                  <li>JOIN tra file CSV</li>
+                  <li>Schema a portata di clic</li>
+                  <li>Le scritture chiedono sempre conferma</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-planning" aria-labelledby="tab-planning" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Planning</p>
+                <code>planning.png</code>
+              </div>
+              <img src="screenshots/planning.png" alt="Schermata della sezione Planning di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Dai requisiti al codice, un passo alla volta</h3>
+                <p class="mist">Un percorso guidato che pianifica e modifica i file di un progetto, solo con la tua approvazione.</p>
+              </div>
+              <ul class="points">
+                  <li>PLAN.md e TODO.md nella cartella</li>
+                  <li>Diff e annullamento per ogni task</li>
+                  <li>Nessun commit automatico</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-claude-code" aria-labelledby="tab-claude-code" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Claude Code</p>
+                <code>claude-code.png</code>
+              </div>
+              <img src="screenshots/claude-code.png" alt="Schermata della sezione Claude Code di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Claude Code nella cartella giusta</h3>
+                <p class="mist">Un terminale integrato per aprire Claude Code nel progetto che scegli. Richiede il comando claude installato.</p>
+              </div>
+              <ul class="points">
+                  <li>Si apre anche dalla sezione Git</li>
+                  <li>Non parte mai da solo</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-strumenti" aria-labelledby="tab-strumenti" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Strumenti</p>
+                <code>strumenti.png</code>
+              </div>
+              <img src="screenshots/strumenti.png" alt="Schermata della sezione Strumenti di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Le utility che cercheresti online</h3>
+                <p class="mist">JSON, JWT, regex, hash, colori, validatori, terminale, versioni di Node e Docker.</p>
+              </div>
+              <ul class="points">
+                  <li>Funzionano in locale</li>
+                  <li>Contagocce su tutto lo schermo</li>
+                  <li>Terminale vero</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-allarmi" aria-labelledby="tab-allarmi" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Allarmi</p>
+                <code>allarmi.png</code>
+              </div>
+              <img src="screenshots/allarmi.png" alt="Schermata della sezione Allarmi di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Sveglie e countdown</h3>
+                <p class="mist">Notifiche di Windows singole o ricorrenti, e timer con display in stile tabellone.</p>
+              </div>
+              <ul class="points">
+                  <li>Funzionano con la finestra chiusa</li>
+                  <li>Posticipa o ignora</li>
+              </ul>
+            </div>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-backup" aria-labelledby="tab-backup" hidden>
+            <div class="shot">
+              <div class="shot-empty">
+                <p>Schermata: Backup</p>
+                <code>backup.png</code>
+              </div>
+              <img src="screenshots/backup.png" alt="Schermata della sezione Backup di Dev Hub" loading="lazy">
+            </div>
+            <div class="panel-text">
+              <div>
+                <h3>Archivi ZIP protetti da password</h3>
+                <p class="mist">Scegli cosa includere dal progetto. La password generata si vede una volta sola.</p>
+              </div>
+              <ul class="points">
+                  <li>Filtri per node_modules, .git e .env</li>
+                  <li>Estrazione senza sovrascritture</li>
+                  <li>Cifratura ZipCrypto, più debole di AES</li>
+              </ul>
+            </div>
+          </div>
+          </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="data bordered" aria-labelledby="dati-titolo">
+        <div class="wrap two-columns">
+          <div>
+            <h2 id="dati-titolo">I dati restano sul tuo computer</h2>
+            <p class="lead">Niente account Dev Hub e niente server di mezzo: tutto è salvato in file JSON nella cartella che scegli tu, e si esporta in un unico ZIP.</p>
+          </div>
+          <dl class="facts">
+            <div><dt>Quando usi l’AI</dt><dd>Il testo necessario alla richiesta viene inviato ad Anthropic con la tua chiave.</dd></div>
+            <div><dt>Repository riservate</dt><dd>Puoi segnare una repo come “Non inviare all’AI” e nulla del suo contenuto parte.</dd></div>
+            <div><dt>Da sapere sulle credenziali</dt><dd>Chiave Anthropic, credenziali API e password dei database sono salvate in chiaro nella cartella dei dati: non metterla in posti condivisi. Il token GitHub invece è cifrato dal sistema.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="wrap block" aria-labelledby="tasti-titolo">
+        <h2 id="tasti-titolo">Pensata per la tastiera</h2>
+        <ul class="shortcuts">
+          <li><p class="keys"><kbd>Ctrl</kbd><kbd>K</kbd></p><h3>Cerca ovunque</h3><p class="mist">Task, progetti, note, stime e allegati da un unico campo.</p></li>
+          <li><p class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>N</kbd></p><h3>Cattura rapida</h3><p class="mist">Una mini finestra per salvare un’idea senza perdere il filo.</p></li>
+          <li><p class="keys"><kbd>Ctrl</kbd><kbd>Invio</kbd></p><h3>Esegui</h3><p class="mist">Lancia uno snippet in Codice o una query in SQL.</p></li>
+        </ul>
+      </section>
+
+      <section class="wrap block bordered" id="installazione" aria-labelledby="installa-titolo">
+        <h2 id="installa-titolo">Dal download al primo task</h2>
+        <ol class="steps">
+          <li><h3>Scarica l’installer</h3><p class="mist">Il file .exe arriva dall’ultima release pubblicata su GitHub.</p></li>
+          <li><h3>Installa</h3><p class="mist">Scegli la cartella di installazione. Se Windows SmartScreen mostra un avviso, apri “Ulteriori informazioni” e poi “Esegui comunque”.</p></li>
+          <li><h3>Scegli dove salvare i dati</h3><p class="mist">Al primo avvio indichi una cartella: i tuoi file restano lì.</p></li>
+          <li><h3>Attiva l’AI, se ti serve</h3><p class="mist">Inserisci la tua chiave API Anthropic nelle impostazioni. L’uso è addebitato da Anthropic.</p></li>
+        </ol>
+        <p class="mist after-steps">L’app installata controlla gli aggiornamenti e li propone da sola.</p>
+        <div class="download">
+            <div class="download-row">
+              <a class="button" data-download href="https://github.com/moris88/dev-hub/releases/latest">
+                <svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></svg>
+                Scarica per Windows
+              </a>
+              <a class="button secondary" href="https://github.com/moris88/dev-hub/releases">Tutte le versioni</a>
+            </div>
+            <p class="meta mist" data-meta>Windows 11</p>
+          </div>
+      </section>
+    </main>
+
+    <footer class="bordered">
+      <div class="wrap footer">
+        <p>Dev Hub è sviluppato da <a class="link" href="https://mauriziotolomeo.it">Maurizio Tolomeo</a>.</p>
+        <a class="link" href="https://github.com/moris88/dev-hub">Codice sorgente e segnalazioni su GitHub</a>
+      </div>
+    </footer>
+    <dialog class="search-dialog" aria-label="Cerca nel sito">
+      <div class="search-field">
+        <svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg>
+        <input type="search" role="combobox" aria-label="Cerca nel sito" aria-controls="search-results" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Cerca una sezione o una funzione…">
+        <button type="button" class="search-close" data-search-close>Esc</button>
+      </div>
+      <div class="search-results" id="search-results" role="listbox" aria-label="Risultati"></div>
+      <p class="search-empty" role="status" hidden>Nessun risultato. Prova con “git”, “note” o “backup”.</p>
+    </dialog>
+  </body>
+</html>

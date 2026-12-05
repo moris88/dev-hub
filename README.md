@@ -59,7 +59,7 @@ non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni â†
 
 | Comando                        | Cosa fa                                              |
 | ------------------------------ | ---------------------------------------------------- |
-| `pnpm dev`                     | avvia l'app con ricarica automatica dell'interfaccia |
+| `pnpm dev`                     | avvia l'app con ricarica automatica e DevTools aperti |
 | `pnpm test`                    | esegue i test (Vitest)                               |
 | `pnpm typecheck`               | controlla i tipi                                     |
 | `pnpm lint`                    | controlla stile e problemi (Biome)                   |

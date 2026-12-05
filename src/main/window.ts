@@ -53,8 +53,8 @@ export function createMainWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => {
     win.show()
-    // DevTools solo con ENVIRONMENT=development, dopo che la finestra è visibile.
-    if (process.env.ENVIRONMENT === 'development') win.webContents.openDevTools({ mode: 'detach' })
+    // DevTools solo con `pnpm dev` (l'URL del dev server esiste solo lì), in una finestra a parte.
+    if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.webContents.openDevTools({ mode: 'detach' })
   })
 
   // Alla X si chiede: metti in background (tray) oppure chiudi l'app.

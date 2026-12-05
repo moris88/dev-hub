@@ -1,0 +1,6 @@
+# Su Vercel va solo il sito: l'app desktop resta fuori.
+/*
+!/vercel.json
+!/siteweb
+/siteweb/README.md
+/siteweb/screenshots/LEGGIMI.md
