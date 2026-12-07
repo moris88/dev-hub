@@ -1,11 +1,14 @@
 import { requestTitle } from '@shared/api'
 import { docTitle } from '@shared/documents'
 import { emailTitle } from '@shared/email/titles'
+import { messageSubject } from '@shared/mail'
 import { promptTitle } from '@shared/prompts'
 import { snippetTitle } from '@shared/snippets'
+import { useAtomValue } from 'jotai'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, btnDanger, btnSecondary, Confirm, Empty, iconBtn, PageHeader } from '../../components/ui'
+import { mailMessagesAtom } from '../../store/atoms'
 import { usePrompts, useRequests, useSnippets } from '../../store/codeApi'
 import { useDocs } from '../../store/documents'
 import { useEmails } from '../../store/emails'
@@ -21,6 +24,7 @@ export function useTrashCount(): number {
   const { trashed: trashedSnippets } = useSnippets()
   const { trashed: trashedPrompts } = usePrompts()
   const { trashed: trashedRequests } = useRequests()
+  const mailTrashed = useAtomValue(mailMessagesAtom).filter((m) => m.deletedAt)
   return (
     work.tasks.filter((t) => t.deletedAt).length +
     work.projects.filter((p) => p.deletedAt).length +
@@ -31,7 +35,8 @@ export function useTrashCount(): number {
     trashedEmails.length +
     trashedSnippets.length +
     trashedPrompts.length +
-    trashedRequests.length
+    trashedRequests.length +
+    mailTrashed.length
   )
 }
 
@@ -43,6 +48,7 @@ export function TrashView() {
   const snippets = useSnippets()
   const prompts = usePrompts()
   const requests = useRequests()
+  const mailTrashed = useAtomValue(mailMessagesAtom).filter((m) => m.deletedAt)
   const [purge, setPurge] = useState<{ label: string; run: () => void } | null>(null)
   const items = [
     ...work.projects
@@ -100,6 +106,14 @@ export function TrashView() {
       at: d.deletedAt ?? '',
       restore: () => void docs.restore(d),
       purge: () => void docs.remove(d.id),
+    })),
+    ...mailTrashed.map((m) => ({
+      key: `posta${m.id}`,
+      kind: 'Posta',
+      name: messageSubject(m),
+      at: m.deletedAt ?? '',
+      restore: () => void window.desktop.mail.trash(m.id, false),
+      purge: () => void window.desktop.mail.purge(m.id),
     })),
     ...emails.trashed.map((m) => ({
       key: `m${m.id}`,

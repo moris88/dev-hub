@@ -184,7 +184,6 @@ import type {
   EstimateInput,
   EstimateResult,
   MailAccount,
-  MailMessage,
   Note,
   Priority,
   Prompt,
@@ -246,8 +245,6 @@ export const IPC = {
     accountSave: 'mail:account-save',
     accountRemove: 'mail:account-remove',
     fetch: 'mail:fetch',
-    importRaw: 'mail:import-raw',
-    importFiles: 'mail:import-files',
     report: 'mail:report',
     trash: 'mail:trash',
     send: 'mail:send',
@@ -828,9 +825,7 @@ export interface DesktopApi {
     accountRemove(id: string): Promise<void>
     /** Scarica le ultime email della posta in arrivo, in sola lettura. */
     fetch(accountId: string): Promise<{ added: number; checked: number }>
-    importRaw(raw: string): Promise<MailMessage>
     /** Apre la finestra di scelta e importa i file .eml selezionati. */
-    importFiles(): Promise<{ imported: number; cancelled: boolean }>
     /** Crea un task, una nota o un documento dall'email e la collega. */
     report(
       messageId: string,

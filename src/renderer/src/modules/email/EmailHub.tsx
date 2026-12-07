@@ -1,10 +1,11 @@
 import { useAtom } from 'jotai'
 import { Tabs } from '../../components/ui'
 import { emailTabAtom } from '../../store/atoms'
+import { ContactsView } from '../contacts/ContactsView'
 import { MailView } from '../mail/MailView'
 import { EmailView } from './EmailView'
 
-/** Sezione Email unica: la posta delle caselle e le bozze scritte con l'AI. */
+/** Sezione Email unica: posta delle caselle, bozze con l'AI e rubrica dei contatti. */
 export function EmailHub() {
   const [tab, setTab] = useAtom(emailTabAtom)
   return (
@@ -15,12 +16,17 @@ export function EmailHub() {
           tabs={[
             { id: 'posta', label: 'Posta' },
             { id: 'bozze', label: 'Bozze AI' },
+            { id: 'rubrica', label: 'Rubrica' },
           ]}
           value={tab}
           onChange={setTab}
         />
       </div>
-      <div className="min-h-0 flex-1">{tab === 'posta' ? <MailView /> : <EmailView />}</div>
+      <div className="min-h-0 flex-1">
+        {tab === 'posta' && <MailView />}
+        {tab === 'bozze' && <EmailView />}
+        {tab === 'rubrica' && <ContactsView />}
+      </div>
     </div>
   )
 }

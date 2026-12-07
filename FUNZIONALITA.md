@@ -61,7 +61,7 @@ Libreria di prompt per Claude, con generatore, variabili e prova.
 
 ## Rubrica
 
-Contatti con nome, email, telefono, azienda, note e tag, e la spunta **da richiamare** per ritrovarli in un colpo solo.
+La rubrica è la scheda «Rubrica» della sezione Email (accanto a Posta e Bozze AI). Contatti con nome, email, telefono, azienda, note e tag, e la spunta **da richiamare** per ritrovarli in un colpo solo.
 
 - **Nuovo contatto** o **Modifica**: nome obbligatorio; l'email, se scritta, deve avere una forma valida. I tag si scrivono separati da virgola (massimo 10).
 - **Da richiamare**: un clic segna o toglie il contatto; il filtro «Solo da richiamare» mostra solo quelli segnati, con il conteggio.
@@ -71,20 +71,18 @@ Contatti con nome, email, telefono, azienda, note e tag, e la spunta **da richia
 
 ## Posta
 
-Caselle di posta generiche (IMAP e SMTP), email ricevute e importate, segnalazioni verso task, note e documenti.
+Email ricevute dalle caselle configurate, risposte e segnalazioni verso task, note e documenti.
 
 La posta è nella sezione **Email**, scheda «Posta»; le bozze scritte con l'AI stanno nella scheda «Bozze AI» della stessa sezione.
 
-- **Caselle**: si configurano con un form generico. Ci sono preset per Zoho (.com e .eu), Gmail e Outlook; ogni campo resta modificabile. Il preset Zoho per account organizzativi usa `imappro` e `smtppro`. Con la verifica in due passaggi serve una password specifica per l'app; IMAP va attivato nelle impostazioni del provider.
+- **Caselle**: si configurano in Impostazioni → Email, con un form generico. Ci sono preset per Zoho (.com e .eu), Gmail e Outlook; ogni campo resta modificabile. Il preset Zoho per account organizzativi usa `imappro` e `smtppro`. Con la verifica in due passaggi serve una password specifica per l'app; IMAP va attivato nelle impostazioni del provider.
 - **Prova connessione**: verifica posta in arrivo e in uscita senza salvare nulla. Gli errori non mostrano la password.
 - **Password**: cifrata con la protezione del sistema operativo e salvata fuori dalla cartella dati. Non entra nel backup: dopo un ripristino va inserita di nuovo. Senza cifratura di sistema non viene salvata.
 - **Aggiorna**: scarica le ultime 50 email della posta in arrivo, in sola lettura. Nulla viene cancellato o spostato sul server. Le email già scaricate non si duplicano.
-- **Importa .eml**: importa uno o più file `.eml` scelti dal computer. Un'email già importata non si duplica.
 - **Segnala**: crea un task, una nota o un documento con oggetto, mittente, data, allegati e corpo dell'email. L'email ricorda cosa ha creato («Segnalata: Task»). Non serve la rete.
-- **Incolla email**: incolli il sorgente di un'email (intestazioni e corpo) e la importi senza file.
 - **Rispondi**: il messaggio parte solo dopo la conferma, che mostra casella mittente, destinatario, Cc e oggetto. Il messaggio di risposta tiene il filo della conversazione quando l'email originale ha un Message-ID.
 - **Bozza con l'AI** (dentro Rispondi): scegli una repo come contesto (facoltativo) e istruzioni brevi. «Vedi cosa parte» mostra il testo esatto che andrebbe all'AI prima di inviarlo. «Genera bozza» chiede conferma e riempie oggetto e messaggio, che poi rivedi e invii come sopra; l'AI non invia nulla. Con «Oscura i dati personali» attivo (predefinito) indirizzi, telefoni e simili diventano segnaposto e tornano ai valori reali nella bozza; disattivandolo compare un avviso e il testo parte così com'è. Il README della repo è incluso solo se la scegli; una repo segnata «Non inviare all'AI» blocca la richiesta.
 - **Cestino**: sposta l'email nell'app senza cancellarla dalla casella. Dal filtro «Cestino» la ripristini o la elimini per sempre (con conferma; le segnalazioni già create restano).
 - Le email (corpo compreso) si salvano su disco e vanno nel backup ZIP.
-- Limiti: il corpo viene troncato oltre 500.000 caratteri; si leggono al massimo 50 email per aggiornamento; i file `.eml` oltre 25 MB sono saltati; gli allegati si vedono solo per nome, senza scaricarli.
+- Limiti: il corpo viene troncato oltre 500.000 caratteri; si leggono al massimo 50 email per aggiornamento; gli allegati si vedono solo per nome, senza scaricarli.
 - Le email non entrano nel contesto dell'Assistente AI; passano all'AI solo per la bozza di risposta descritta sopra.

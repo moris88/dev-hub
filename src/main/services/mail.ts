@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { promises as fs } from 'node:fs'
-import { createPrivacySession, type RedactionSummary } from '@shared/email/redact'
+import type { RedactionSummary } from '@shared/email/redact'
+import { createPrivacySession } from '@shared/email/redact'
 import { newDoc, newNote, newTask } from '@shared/factories'
 import {
   buildReplyPrompt,
@@ -27,7 +27,7 @@ import {
   reportTitle,
   validateMailAccountInput,
 } from '@shared/mail'
-import type { MailAccount, MailMessage } from '@shared/types'
+import type { MailAccount } from '@shared/types'
 import { ImapFlow, type ImapFlow as ImapFlowClient } from 'imapflow'
 import { type ParsedMail, simpleParser } from 'mailparser'
 import nodemailer from 'nodemailer'
@@ -253,21 +253,7 @@ export async function mailFetch(
 }
 
 /** Importa un'email da un file .eml (o testo grezzo). Un'email già importata non si duplica. */
-export async function mailImportRaw(raw: string | Buffer, notify: () => void): Promise<MailMessage> {
-  const parsed = await simpleParser(raw)
-  const storage = getStorage()
-  const messageId = parsed.messageId ?? `import-${randomUUID()}`
-  const existing = (await storage.listMailMessages()).find(
-    (m) => m.messageId === messageId && m.source === 'import',
-  )
-  if (existing) return existing
-  const message = toMessage(parsed, { source: 'import', accountId: null, fallbackId: messageId })
-  const saved = await storage.saveMailMessage(message)
-  notify()
-  return saved
-}
 
-/** Segnala un'email: crea un task, una nota o un documento con il contenuto dell'email, e lo ricorda sulla voce. */
 export async function mailReport(
   messageId: string,
   kind: ReportKind,
@@ -351,19 +337,6 @@ export async function mailSend(input: MailSendInput): Promise<{ messageId: strin
   }
 }
 
-/** Importa più file .eml scelti dall'utente. Ogni file oltre il limite o non regolare viene saltato. */
-export async function mailImportFiles(paths: string[], notify: () => void): Promise<{ imported: number }> {
-  let imported = 0
-  for (const file of paths.slice(0, 50)) {
-    const stat = await fs.stat(file)
-    if (!stat.isFile() || stat.size > 25_000_000) continue
-    await mailImportRaw(await fs.readFile(file), () => undefined)
-    imported++
-  }
-  notify()
-  return { imported }
-}
-
 /** Testo che partirebbe verso l'AI: email e, se scelto, README della repo. Con `redact` i dati personali sono oscurati. */
 async function replyContext(input: MailReplyInput): Promise<{
   text: string
@@ -391,7 +364,8 @@ async function replyContext(input: MailReplyInput): Promise<{
   return { text: session ? session.redact(prompt) : prompt, session, repoName: repo?.name ?? null }
 }
 
-/** Anteprima di ciò che partirebbe verso l'AI, prima della conferma. */
+/** Importa più file .eml scelti dall'utente. Ogni file oltre il limite o non regolare viene saltato. */
+
 export async function mailReplyContext(input: MailReplyInput): Promise<MailReplyContext> {
   const c = await replyContext(input)
   return {

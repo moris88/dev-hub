@@ -92,14 +92,13 @@ vi.mock('nodemailer', () => ({
 import {
   mailAccountSave,
   mailFetch,
-  mailImportFiles,
-  mailImportRaw,
   mailReport,
   mailSend,
   mailSetTrashed,
   mailTest,
 } from '../src/main/services/mail'
 import { readMailPassword } from '../src/main/services/mail-secrets'
+import { normalizeMailMessage } from '../src/shared/mail'
 
 const EML = (id: string, subject: string) =>
   [
@@ -112,6 +111,23 @@ const EML = (id: string, subject: string) =>
     '',
     'Quando salvo la pratica compare un errore 500.',
   ].join('\r\n')
+
+function seed(id: string, subject: string) {
+  const now = '2026-12-01T10:00:00.000Z'
+  const m = normalizeMailMessage({
+    id,
+    messageId: `<${id}@x.it>`,
+    accountId: 'acc1',
+    from: 'Cliente <cliente@x.it>',
+    to: 'io@azienda.it',
+    subject,
+    text: 'Quando salvo la pratica compare un errore 500.',
+    date: now,
+    receivedAt: now,
+  })
+  h.messages.push(m as unknown as Record<string, unknown>)
+  return m
+}
 
 const input = {
   name: 'Lavoro',
@@ -184,40 +200,9 @@ describe('lettura in sola lettura', () => {
   })
 })
 
-describe('importazione .eml', () => {
-  it('legge oggetto, mittente, data e corpo dal file', async () => {
-    const m = await mailImportRaw(EML('imp1', 'Il portale non salva'), notify)
-    expect(m).toMatchObject({
-      source: 'import',
-      accountId: null,
-      subject: 'Il portale non salva',
-      from: expect.stringContaining('cliente@x.it'),
-      messageId: '<imp1@x.it>',
-    })
-    expect(m.date).toBe('2026-12-01T10:00:00.000Z')
-    expect(m.text).toContain('errore 500')
-  })
-
-  it('un file già importato non si duplica', async () => {
-    await mailImportRaw(EML('dup', 'Ciao'), notify)
-    await mailImportRaw(EML('dup', 'Ciao'), notify)
-    expect(h.messages).toHaveLength(1)
-  })
-
-  it('importa più file con un limite e ignora le cartelle', async () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'eml-'))
-    const { writeFileSync } = await import('node:fs')
-    const one = path.join(dir, 'uno.eml')
-    writeFileSync(one, EML('f1', 'File uno'))
-    const result = await mailImportFiles([one, dir], notify)
-    expect(result.imported).toBe(1)
-    expect(h.messages).toHaveLength(1)
-  })
-})
-
 describe('segnalazioni', () => {
   it('crea un task con titolo e corpo dell’email, e lo ricorda sull’email', async () => {
-    const m = await mailImportRaw(EML('seg1', 'Errore in pratica'), notify)
+    const m = await seed('seg1', 'Errore in pratica')
     const r = await mailReport(m.id, 'task', notify)
     expect(r.kind).toBe('task')
     expect(h.tasks).toHaveLength(1)
@@ -227,7 +212,7 @@ describe('segnalazioni', () => {
   })
 
   it('crea nota e documento con lo stesso contenuto', async () => {
-    const m = await mailImportRaw(EML('seg2', 'Richiesta'), notify)
+    const m = await seed('seg2', 'Richiesta')
     await mailReport(m.id, 'note', notify)
     await mailReport(m.id, 'doc', notify)
     expect(h.notes).toHaveLength(1)
@@ -237,13 +222,13 @@ describe('segnalazioni', () => {
   })
 
   it('un tipo non valido o un’email assente sono errori', async () => {
-    const m = await mailImportRaw(EML('seg3', 'X'), notify)
+    const m = await seed('seg3', 'X')
     await expect(mailReport(m.id, 'bug' as never, notify)).rejects.toThrow('Tipo di segnalazione')
     await expect(mailReport('inesistente', 'task', notify)).rejects.toThrow('Email non trovata')
   })
 
   it('il cestino nasconde l’email senza cancellarla', async () => {
-    const m = await mailImportRaw(EML('tr1', 'Da togliere'), notify)
+    const m = await seed('tr1', 'Da togliere')
     await mailSetTrashed(m.id, true, notify)
     expect(h.messages[0]?.deletedAt).toEqual(expect.any(String))
     await mailSetTrashed(m.id, false, notify)

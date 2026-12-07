@@ -122,8 +122,6 @@ import {
   mailAccountRemove,
   mailAccountSave,
   mailFetch,
-  mailImportFiles,
-  mailImportRaw,
   mailPurge,
   mailReplyContext,
   mailReplyDraft,
@@ -204,21 +202,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.fetch, (_event, accountId: string) =>
     mailFetch(String(accountId ?? ''), notifyData),
   )
-  ipcMain.handle(IPC.mail.importRaw, (_event, raw: string) => {
-    if (typeof raw !== 'string' || raw.length > 25_000_000) throw new Error('Testo dell’email non valido.')
-    return mailImportRaw(raw, notifyData)
-  })
-  ipcMain.handle(IPC.mail.importFiles, async (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender) ?? undefined
-    const options = {
-      title: 'Importa email',
-      properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[],
-      filters: [{ name: 'Email', extensions: ['eml'] }],
-    }
-    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-    if (result.canceled) return { imported: 0, cancelled: true }
-    return { ...(await mailImportFiles(result.filePaths, notifyData)), cancelled: false }
-  })
   ipcMain.handle(
     IPC.mail.report,
     (_event, messageId: string, kind: ReportKind, edited?: { title: string; content: string }) =>

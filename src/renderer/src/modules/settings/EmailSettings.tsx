@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { field, Label, SectionTitle, useToast } from '../../components/ui'
 import { type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
+import { MailAccountsPanel } from '../mail/MailAccountsPanel'
 
 /** Preferenze della sezione Email: valgono per questo computer. */
 export function EmailSettings() {
@@ -40,6 +41,8 @@ export function EmailSettings() {
       <p className="text-slate-500 text-xs">
         Il pulsante «Controlla» segnala se uno di questi termini compare nell'email.
       </p>
+      <SectionTitle>Caselle di posta</SectionTitle>
+      <MailAccountsPanel />
     </section>
   )
 }
