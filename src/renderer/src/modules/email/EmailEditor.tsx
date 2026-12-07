@@ -10,6 +10,7 @@ import {
 import { REDACTION_LABELS } from '@shared/email/redact'
 import type { EmailAiRequest, EmailAiResult } from '@shared/ipc'
 import type { EmailDraft } from '@shared/types'
+import { useAtomValue } from 'jotai'
 import {
   ChevronRight,
   ClipboardPaste,
@@ -37,6 +38,8 @@ import {
 } from '../../components/ui'
 import { copyEmail } from '../../lib/emailCopy'
 import { loadEmailPrefs, parseTerms } from '../../lib/emailPrefs'
+import { mailAccountsAtom } from '../../store/atoms'
+import { markdownToPlain, ReplyModal } from '../mail/ReplyModal'
 
 const cleanError = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -160,6 +163,8 @@ export function EmailEditor({
   const [review, setReview] = useState('')
   const [reviseText, setReviseText] = useState('')
   const [editingResult, setEditingResult] = useState(false)
+  const mailAccounts = useAtomValue(mailAccountsAtom)
+  const [mailing, setMailing] = useState(false)
   const [history, setHistory] = useState<string[]>([])
 
   // I controlli valgono per il testo attuale: se cambia, il risultato vecchio non è più vero.
@@ -498,6 +503,36 @@ export function EmailEditor({
               <button type="button" className={btnSecondary} onClick={() => setEditingResult((v) => !v)}>
                 {editingResult ? 'Anteprima' : 'Modifica testo'}
               </button>
+              <button
+                type="button"
+                className={btnSecondary}
+                onClick={() =>
+                  mailAccounts.length > 0
+                    ? setMailing(true)
+                    : toast('error', 'Aggiungi prima una casella nella scheda Posta.')
+                }
+              >
+                Invia per posta
+              </button>
+              {mailing && (
+                <ReplyModal
+                  accounts={mailAccounts}
+                  initialAccountId={
+                    mailAccounts.find((a) => a.id === local.reply?.accountId)?.id ??
+                    mailAccounts[0]?.id ??
+                    null
+                  }
+                  prefill={{
+                    to: local.reply?.to ?? '',
+                    cc: local.reply?.cc ?? '',
+                    subject: local.subject || local.reply?.subject || '',
+                    text: markdownToPlain(local.result || local.draft),
+                    replyToMessageId: local.reply?.replyToMessageId ?? null,
+                  }}
+                  onClose={() => setMailing(false)}
+                  onSent={() => setMailing(false)}
+                />
+              )}
               <button type="button" className={btnPrimary} onClick={() => void copy('email')}>
                 <Copy size={14} /> Copia email
               </button>

@@ -488,6 +488,44 @@ kbd {
   margin-bottom: 0.25rem;
   font-size: 1rem;
 }
+.releases {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.releases > li {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.releases > li.current {
+  border-color: var(--accent);
+}
+.release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.release-head h3 {
+  margin: 0;
+}
+.changes {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.changes li {
+  padding-left: 1rem;
+  border-left: 2px solid var(--line-strong);
+}
+.changes code {
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--accent-soft);
+}
 .after-steps {
   margin-block: 1.5rem;
 }

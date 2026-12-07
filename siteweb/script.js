@@ -106,7 +106,9 @@ const sectionEntries = tabs.map((tab) => {
   }
 })
 
-const pageEntries = [...document.querySelectorAll('.facts > div, .shortcuts li, .steps li')].map((block) => {
+const pageEntries = [
+  ...document.querySelectorAll('.facts > div, .shortcuts li, .steps li, .releases > li'),
+].map((block) => {
   const title = block.querySelector('h3, dt')
   return {
     title: textOf(title),

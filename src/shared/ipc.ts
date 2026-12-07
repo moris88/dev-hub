@@ -13,6 +13,7 @@ import type {
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
+import type { ContactImportResult, ContactSaveInput } from './contacts'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
@@ -126,6 +127,15 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type {
+  MailAccountInput,
+  MailReplyContext,
+  MailReplyDraft,
+  MailReplyInput,
+  MailSendInput,
+  MailTestResult,
+  ReportKind,
+} from './mail'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
@@ -166,12 +176,14 @@ import type {
   Attachment,
   CollectionMap,
   CollectionName,
+  Contact,
   DataSnapshot,
   Doc,
   EmailDraft,
   Estimate,
   EstimateInput,
   EstimateResult,
+  MailAccount,
   Note,
   Priority,
   Prompt,
@@ -223,6 +235,25 @@ export const IPC = {
     copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  contacts: {
+    save: 'contacts:save',
+    remove: 'contacts:remove',
+    import: 'contacts:import',
+  },
+  mail: {
+    test: 'mail:test',
+    accountSave: 'mail:account-save',
+    accountRemove: 'mail:account-remove',
+    fetch: 'mail:fetch',
+    report: 'mail:report',
+    trash: 'mail:trash',
+    send: 'mail:send',
+    replyContext: 'mail:reply-context',
+    replyDraft: 'mail:reply-draft',
+    purge: 'mail:purge',
+    downloadAttachment: 'mail:download-attachment',
+    notify: 'mail:notify',
+  },
   prompts: {
     list: 'prompts:list',
     save: 'prompts:save',
@@ -782,6 +813,40 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  contacts: {
+    save(input: ContactSaveInput): Promise<Contact>
+    remove(id: string): Promise<void>
+    importFile(fileName: string, text: string): Promise<ContactImportResult>
+  }
+  mail: {
+    /** Prova posta in arrivo e in uscita con i dati del form, senza salvare. */
+    test(input: MailAccountInput & { password: string }): Promise<MailTestResult>
+    /** Crea o aggiorna una casella; la password (se data) si cifra, altrimenti resta quella salvata. */
+    accountSave(input: MailAccountInput & { password: string | null }): Promise<MailAccount>
+    accountRemove(id: string): Promise<void>
+    /** Scarica le ultime email della posta in arrivo, in sola lettura. */
+    fetch(accountId: string): Promise<{ added: number; checked: number }>
+    /** Apre la finestra di scelta e importa i file .eml selezionati. */
+    /** Crea un task, una nota o un documento dall'email e la collega. */
+    report(
+      messageId: string,
+      kind: ReportKind,
+      edited?: { title: string; content: string },
+    ): Promise<{ kind: ReportKind; id: string }>
+    trash(messageId: string, trashed: boolean): Promise<void>
+    /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
+    send(input: MailSendInput): Promise<{ messageId: string }>
+    /** Cosa partirebbe verso l'AI per una risposta (con o senza oscuramento), prima di inviare. */
+    replyContext(input: MailReplyInput): Promise<MailReplyContext>
+    /** Bozza di risposta dall'AI: non invia nulla. */
+    replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
+    /** Elimina per sempre un'email già nel cestino dell'app. */
+    purge(messageId: string): Promise<void>
+    /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */
+    downloadAttachment(messageId: string, index: number): Promise<string>
+    /** Mostra una notifica di Windows sulla posta (nuove email). */
+    notify(body: string): Promise<void>
   }
   prompts: {
     list(): Promise<Prompt[]>

@@ -2,10 +2,13 @@ import type { CollectionMap, CollectionName, PlannerData, WeekPlannerData } from
 import { type PrimitiveAtom, useAtom, useSetAtom } from 'jotai'
 import { useEffect, useRef } from 'react'
 import {
+  contactsAtom,
   docsAtom,
   emailsAtom,
   estimatesAtom,
   loadedAtom,
+  mailAccountsAtom,
+  mailMessagesAtom,
   notesAtom,
   plannerDataAtom,
   projectsAtom,
@@ -64,6 +67,9 @@ export function DataSync({ children }: { children: React.ReactNode }) {
   const setEmails = useSetAtom(emailsAtom)
   const setSnippets = useSetAtom(snippetsAtom)
   const setPrompts = useSetAtom(promptsAtom)
+  const setMailAccounts = useSetAtom(mailAccountsAtom)
+  const setMailMessages = useSetAtom(mailMessagesAtom)
+  const setContacts = useSetAtom(contactsAtom)
   const setRequests = useSetAtom(requestsAtom)
   const setSettings = useSetAtom(settingsAtom)
   const setPlanner = useSetAtom(plannerDataAtom)
@@ -108,6 +114,9 @@ export function DataSync({ children }: { children: React.ReactNode }) {
       setEmails(Array.isArray(data.emails) ? data.emails : [])
       setSnippets(Array.isArray(data.snippets) ? data.snippets : [])
       setPrompts(Array.isArray(data.prompts) ? data.prompts : [])
+      setMailAccounts(Array.isArray(data.mailAccounts) ? data.mailAccounts : [])
+      setMailMessages(Array.isArray(data.mailMessages) ? data.mailMessages : [])
+      setContacts(Array.isArray(data.contacts) ? data.contacts : [])
       setRequests(Array.isArray(data.requests) ? data.requests : [])
       setSettings(data.settings)
       setPlanner(plannerData)
@@ -132,6 +141,9 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     setEmails,
     setSnippets,
     setPrompts,
+    setMailAccounts,
+    setMailMessages,
+    setContacts,
     setRequests,
     setSettings,
     setPlanner,

@@ -1,5 +1,5 @@
 /** Sezione Allegati: i file nella cartella dati e a cosa sono collegati. Codice puro. */
-import type { Attachment, Estimate, Note, Task } from './types'
+import type { Attachment, Estimate, MailMessage, Note, Task } from './types'
 
 /** Cartella (in `attachments/`) delle catture dal «+» e dal menu dell'icona, e dei file senza task o nota. */
 export const CAPTURES_OWNER = 'catture'
@@ -8,13 +8,14 @@ export interface StoredFile extends Attachment {
   ownerId: string
 }
 
-export type FileSource = 'capture' | 'task' | 'note' | 'estimate' | 'orphan'
+export type FileSource = 'capture' | 'task' | 'note' | 'estimate' | 'mail' | 'orphan'
 
 export const SOURCE_LABEL: Record<FileSource, string> = {
   capture: 'Catture e file liberi',
   task: 'Task',
   note: 'Note adesive',
   estimate: 'Stime AI',
+  mail: 'Email',
   orphan: 'Non collegati',
 }
 
@@ -28,11 +29,12 @@ export interface ListedFile extends StoredFile {
 
 export function classifyFiles(
   files: StoredFile[],
-  data: { tasks: Task[]; notes: Note[]; estimates: Estimate[] },
+  data: { tasks: Task[]; notes: Note[]; estimates: Estimate[]; mails?: MailMessage[] },
 ): ListedFile[] {
   const tasks = new Map(data.tasks.map((t) => [t.id, t]))
   const notes = new Map(data.notes.map((n) => [n.id, n]))
   const estimates = new Map(data.estimates.map((e) => [e.input.sourceId ?? e.id, e]))
+  const mails = new Map((data.mails ?? []).map((m) => [m.id, m]))
   return files.map((file) => {
     const as = (source: FileSource, owner: string, trashed = false, name = file.name): ListedFile => ({
       ...file,
@@ -54,6 +56,9 @@ export function classifyFiles(
     const estimate = estimates.get(file.ownerId)
     const inEstimate = find(estimate?.input.files)
     if (estimate && inEstimate) return as('estimate', estimate.name, !!estimate.deletedAt, inEstimate.name)
+    const mail = mails.get(file.ownerId)
+    const inMail = mail?.attachments.find((a) => a.savedId === file.id)
+    if (mail && inMail) return as('mail', mail.subject || '(senza oggetto)', !!mail.deletedAt, inMail.name)
     return as('orphan', '')
   })
 }

@@ -47,9 +47,10 @@ import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
-import { EmailView } from './modules/email/EmailView'
+import { EmailHub } from './modules/email/EmailHub'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
+import { MailAutoRefresh } from './modules/mail/MailAutoRefresh'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
@@ -165,6 +166,7 @@ export function App() {
 
   return (
     <DataSync>
+      <MailAutoRefresh />
       <Shell dataDir={state.dataDir} version={state.version} buildDate={state.buildDate} />
     </DataSync>
   )
@@ -366,7 +368,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           ) : view === 'tools' ? (
             <ToolsView />
           ) : view === 'email' ? (
-            <EmailView />
+            <EmailHub />
           ) : view === 'docs' ? (
             <DocsView />
           ) : view === 'prompts' ? (

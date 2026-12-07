@@ -3,9 +3,12 @@ import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import { DEFAULT_TRAY } from '@shared/tray'
 import type {
   ApiRequest,
+  Contact,
   Doc,
   EmailDraft,
   Estimate,
+  MailAccount,
+  MailMessage,
   Note,
   PlannerData,
   Project,
@@ -29,6 +32,9 @@ export const docsAtom = atom<Doc[]>([])
 export const emailsAtom = atom<EmailDraft[]>([])
 export const snippetsAtom = atom<Snippet[]>([])
 export const promptsAtom = atom<Prompt[]>([])
+export const mailAccountsAtom = atom<MailAccount[]>([])
+export const mailMessagesAtom = atom<MailMessage[]>([])
+export const contactsAtom = atom<Contact[]>([])
 export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
@@ -83,6 +89,9 @@ export const focusDocAtom = atom<string | null>(null)
 export const focusAttachmentAtom = atom<string | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
+export const emailTabAtom = atom<'posta' | 'bozze' | 'rubrica'>('posta')
+/** Email selezionata in Posta: resta anche se la vista si ricarica. */
+export const selectedMailIdAtom = atom<string | null>(null)
 /** Prompt da aprire quando si entra nella sezione (da ricerca globale). */
 export const focusPromptAtom = atom<string | null>(null)
 

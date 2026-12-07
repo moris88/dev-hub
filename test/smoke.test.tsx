@@ -1102,6 +1102,9 @@ describe('sezione email', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
     })
+    await act(async () => {
+      fireEvent.click(screen.getByText('Bozze AI'))
+    })
   }
 
   async function pick(title: string) {
@@ -1131,6 +1134,7 @@ describe('sezione email', () => {
     createdAt: '2026-12-01T10:00:00.000Z',
     updatedAt: '2026-12-02T10:00:00.000Z',
     deletedAt: null,
+    reply: null,
     ...over,
   })
 

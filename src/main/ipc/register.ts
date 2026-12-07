@@ -7,6 +7,7 @@ import { collectionError, prepareRequest, variablesError } from '@shared/api-col
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
+import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
 import type {
@@ -33,6 +34,7 @@ import {
   type QuickCreateInput,
   type QuickOpenTarget,
 } from '@shared/ipc'
+import type { MailAccountInput, MailReplyInput, MailSendInput, ReportKind } from '@shared/mail'
 import type { NodeVersionAction } from '@shared/node-versions'
 import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
@@ -95,6 +97,7 @@ import {
 } from '../services/chat'
 import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
+import { contactImport, contactRemove, contactSave } from '../services/contacts'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
 import { exportDocuments, readMarkdownFiles } from '../services/documents'
@@ -115,6 +118,20 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
+import {
+  mailAccountRemove,
+  mailAccountSave,
+  mailDownloadAttachment,
+  mailFetch,
+  mailPurge,
+  mailReplyContext,
+  mailReplyDraft,
+  mailReport,
+  mailSend,
+  mailSetTrashed,
+  mailTest,
+} from '../services/mail'
+import { mailNotify } from '../services/mail-notify'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
@@ -176,6 +193,40 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.emails.remove, (_event, id: string) => getStorage().removeEmail(id))
   ipcMain.handle(IPC.emails.ai, (_event, request: EmailAiRequest) => runEmailAi(request))
   // ───── Codice (snippet JavaScript) e API (richieste HTTP) ─────
+  const notifyData = () => broadcast(IPC.events.dataDirChanged)
+  ipcMain.handle(IPC.mail.test, (_event, input: MailAccountInput & { password: string }) => mailTest(input))
+  ipcMain.handle(IPC.mail.accountSave, (_event, input: MailAccountInput & { password: string | null }) =>
+    mailAccountSave(input, notifyData),
+  )
+  ipcMain.handle(IPC.mail.accountRemove, (_event, id: string) =>
+    mailAccountRemove(String(id ?? ''), notifyData),
+  )
+  ipcMain.handle(IPC.mail.fetch, (_event, accountId: string) =>
+    mailFetch(String(accountId ?? ''), notifyData),
+  )
+  ipcMain.handle(
+    IPC.mail.report,
+    (_event, messageId: string, kind: ReportKind, edited?: { title: string; content: string }) =>
+      mailReport(String(messageId ?? ''), kind, notifyData, edited),
+  )
+  ipcMain.handle(IPC.mail.trash, (_event, messageId: string, trashed: boolean) =>
+    mailSetTrashed(String(messageId ?? ''), Boolean(trashed), notifyData),
+  )
+  ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
+  ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
+  ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
+  ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
+  ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.contacts.import, (_event, fileName: string, text: string) =>
+    contactImport(String(fileName ?? ''), String(text ?? ''), notifyData),
+  )
+  ipcMain.handle(IPC.mail.purge, (_event, messageId: string) =>
+    mailPurge(String(messageId ?? ''), notifyData),
+  )
+  ipcMain.handle(IPC.mail.downloadAttachment, (_event, messageId: string, index: number) =>
+    mailDownloadAttachment(String(messageId ?? ''), Number(index), notifyData),
+  )
+  ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
     getStorage().savePrompt(normalizePrompt(prompt)),

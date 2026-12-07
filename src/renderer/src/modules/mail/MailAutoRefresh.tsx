@@ -1,0 +1,47 @@
+import { useAtomValue } from 'jotai'
+import { useEffect, useRef } from 'react'
+import { loadEmailPrefs } from '../../lib/emailPrefs'
+import { mailAccountsAtom } from '../../store/atoms'
+
+/** Controlla ogni minuto se è il momento di aggiornare la posta (impostazione in Impostazioni → Email). */
+const TICK_MS = 60_000
+
+/**
+ * Aggiornamento automatico della posta: scarica tutte le caselle alla scadenza scelta
+ * e mostra una notifica di Windows se arrivano email nuove. Non renderizza nulla.
+ */
+export function MailAutoRefresh() {
+  const accounts = useAtomValue(mailAccountsAtom)
+  const accountsRef = useRef(accounts)
+  const lastRunRef = useRef(Date.now())
+  const runningRef = useRef(false)
+  accountsRef.current = accounts
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const { autoRefreshMinutes, notifyNewMail } = loadEmailPrefs()
+      if (autoRefreshMinutes <= 0 || runningRef.current) return
+      if (Date.now() - lastRunRef.current < autoRefreshMinutes * 60_000) return
+      runningRef.current = true
+      lastRunRef.current = Date.now()
+      void (async () => {
+        try {
+          for (const account of accountsRef.current) {
+            const result = await window.desktop.mail.fetch(account.id)
+            if (result.added > 0 && notifyNewMail) {
+              const text = `${result.added} ${result.added === 1 ? 'nuova email' : 'nuove email'} in ${account.name}`
+              await window.desktop.mail.notify(text)
+            }
+          }
+        } catch {
+          /* casella non raggiungibile: si riprova alla scadenza successiva */
+        } finally {
+          runningRef.current = false
+        }
+      })()
+    }, TICK_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return null
+}

@@ -14,8 +14,10 @@ import {
   normalizeSources,
 } from '@shared/chat'
 import { normalizeAttachments } from '@shared/chat-attachments'
+import { normalizeContact } from '@shared/contacts'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
+import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MODEL } from '@shared/models'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import { normalizePrompt } from '@shared/prompts'
@@ -42,10 +44,14 @@ import {
   COLLECTIONS,
   type CollectionMap,
   type CollectionName,
+  type Contact,
   type DataSnapshot,
   DEFAULT_REMINDERS,
   type Doc,
   type EmailDraft,
+  type EmailReplyRef,
+  type MailAccount,
+  type MailMessage,
   type Note,
   type Project,
   type Prompt,
@@ -96,6 +102,20 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
  *   settings.json · projects.json · sprints.json · tasks.json · estimates.json
  *   notes/<id>.json · calendar/<lunedì>.json · backups/<data>/…
  */
+/** Destinatari di risposta salvati con la bozza email: solo testi, altrimenti null. */
+function normalizeReplyRef(raw: unknown): EmailReplyRef | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<EmailReplyRef>
+  const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 2000) : '')
+  return {
+    accountId: typeof r.accountId === 'string' ? r.accountId : null,
+    to: str(r.to),
+    cc: str(r.cc),
+    subject: str(r.subject),
+    replyToMessageId: typeof r.replyToMessageId === 'string' ? r.replyToMessageId.slice(0, 998) : null,
+  }
+}
+
 export class DataStorage {
   constructor(readonly dir: string) {}
 
@@ -111,6 +131,9 @@ export class DataStorage {
     await fs.mkdir(this.file('emails'), { recursive: true })
     await fs.mkdir(this.file('snippets'), { recursive: true })
     await fs.mkdir(this.file('prompts'), { recursive: true })
+    await fs.mkdir(this.file('mailaccounts'), { recursive: true })
+    await fs.mkdir(this.file('mailmessages'), { recursive: true })
+    await fs.mkdir(this.file('contacts'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -427,6 +450,7 @@ export class DataStorage {
       createdAt: created,
       updatedAt: text(raw.updatedAt, created),
       deletedAt: typeof raw.deletedAt === 'string' ? raw.deletedAt : null,
+      reply: normalizeReplyRef(raw.reply),
     }
   }
 
@@ -519,6 +543,19 @@ export class DataStorage {
   listPrompts = (): Promise<Prompt[]> => this.listDir('prompts', normalizePrompt)
   savePrompt = (prompt: Prompt): Promise<Prompt> => this.saveInDir('prompts', prompt, normalizePrompt)
   removePrompt = (id: string): Promise<void> => this.removeFromDir('prompts', id)
+
+  listMailAccounts = (): Promise<MailAccount[]> => this.listDir('mailaccounts', normalizeMailAccount)
+  saveMailAccount = (account: MailAccount): Promise<MailAccount> =>
+    this.saveInDir('mailaccounts', account, normalizeMailAccount)
+  removeMailAccount = (id: string): Promise<void> => this.removeFromDir('mailaccounts', id)
+
+  listMailMessages = (): Promise<MailMessage[]> => this.listDir('mailmessages', normalizeMailMessage)
+  saveMailMessage = (message: MailMessage): Promise<MailMessage> =>
+    this.saveInDir('mailmessages', message, normalizeMailMessage)
+  removeMailMessage = (id: string): Promise<void> => this.removeFromDir('mailmessages', id)
+  listContacts = (): Promise<Contact[]> => this.listDir('contacts', normalizeContact)
+  saveContact = (contact: Contact): Promise<Contact> => this.saveInDir('contacts', contact, normalizeContact)
+  removeContact = (id: string): Promise<void> => this.removeFromDir('contacts', id)
 
   listRequests = (): Promise<ApiRequest[]> => this.listDir('requests', normalizeApiRequest)
   saveRequest = (request: ApiRequest): Promise<ApiRequest> =>
@@ -661,6 +698,9 @@ export class DataStorage {
       emails,
       snippets,
       prompts,
+      mailAccounts,
+      mailMessages,
+      contacts,
       requests,
       weeks,
     ] = await Promise.all([
@@ -674,6 +714,9 @@ export class DataStorage {
       this.listEmails(),
       this.listSnippets(),
       this.listPrompts(),
+      this.listMailAccounts(),
+      this.listMailMessages(),
+      this.listContacts(),
       this.listRequests(),
       this.listWeeks(),
     ])
@@ -688,6 +731,9 @@ export class DataStorage {
       emails,
       snippets,
       prompts,
+      mailAccounts,
+      mailMessages,
+      contacts,
       requests,
       weeks,
     }

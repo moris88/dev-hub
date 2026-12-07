@@ -140,6 +140,15 @@ export interface Doc {
 }
 
 /** Bozza di email: contesto, testo, parametri di scrittura e risultato dell'AI (sezione Email). */
+/** Destinatari di una risposta a un'email ricevuta, conservati con la bozza per non perderli. */
+export interface EmailReplyRef {
+  accountId: string | null
+  to: string
+  cc: string
+  subject: string
+  replyToMessageId: string | null
+}
+
 export interface EmailDraft {
   id: string
   title: string
@@ -166,6 +175,8 @@ export interface EmailDraft {
   updatedAt: string
   /** Se valorizzato la bozza è nel cestino. */
   deletedAt: string | null
+  /** Risposta a un'email ricevuta: destinatari e filo della conversazione. */
+  reply: EmailReplyRef | null
 }
 
 export interface Note {
@@ -503,6 +514,9 @@ export interface DataSnapshot {
   emails: EmailDraft[]
   snippets: Snippet[]
   prompts: Prompt[]
+  mailAccounts: MailAccount[]
+  mailMessages: MailMessage[]
+  contacts: Contact[]
   requests: ApiRequest[]
   weeks: Record<string, WeekPlannerData>
 }
@@ -515,3 +529,92 @@ export interface CollectionMap {
 }
 export type CollectionName = keyof CollectionMap
 export const COLLECTIONS: CollectionName[] = ['projects', 'sprints', 'tasks', 'estimates']
+
+/** Sicurezza della connessione a un server di posta. */
+export type MailSecurity = 'ssl' | 'starttls' | 'none'
+
+/** Casella configurata: solo i parametri di connessione. La password sta cifrata fuori dalla cartella dati. */
+export interface MailAccount {
+  id: string
+  name: string
+  imapHost: string
+  imapPort: number
+  imapSecurity: MailSecurity
+  smtpHost: string
+  smtpPort: number
+  smtpSecurity: MailSecurity
+  user: string
+  lastFetchAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** Da dove arriva l'email: dalla casella (sola lettura) o da un file .eml importato. */
+export type MailSource = 'imap' | 'import'
+
+/** Un'email segnalata: diventa task, nota o documento, e la voce ricorda da dove viene. */
+export interface MailLink {
+  kind: 'task' | 'note' | 'doc'
+  id: string
+}
+
+/** Email completa, corpo compreso, salvata su disco. */
+/** Ricevuta (INBOX) o inviata (cartella Posta inviata della casella). */
+export type MailDirection = 'in' | 'out'
+
+/** Allegato di un'email: il contenuto resta sul server finché non lo scarichi (savedId = copia nell'app). */
+export interface MailAttachment {
+  name: string
+  size: number
+  /** Posizione tra gli allegati del messaggio sul server. */
+  index: number
+  savedId: string | null
+}
+
+/** Cartella e UID dell'email sul server. */
+export interface MailRemote {
+  folder: string
+  uid: number
+}
+
+export interface MailMessage {
+  id: string
+  accountId: string | null
+  source: MailSource
+  direction: MailDirection
+  /** Radice della conversazione (primo Message-ID della catena); null per le email scaricate prima dei thread. */
+  threadRoot: string | null
+  /** Header Message-ID (o un identificativo generato se manca). */
+  messageId: string
+  from: string
+  to: string
+  cc: string
+  subject: string
+  /** ISO 8601, null se l'header Date manca o non è valido. */
+  date: string | null
+  /** Corpo in testo semplice. */
+  text: string
+  attachments: MailAttachment[]
+  /** Dove sta l'email sul server, per scaricare gli allegati solo al clic (null per le email vecchie). */
+  remote: MailRemote | null
+  links: MailLink[]
+  receivedAt: string
+  createdAt: string
+  updatedAt: string
+  /** Se valorizzato l'email è nel cestino. */
+  deletedAt: string | null
+}
+
+/** Contatto della rubrica; `callBack` lo segna come da richiamare. */
+export interface Contact {
+  id: string
+  name: string
+  email: string
+  phone: string
+  company: string
+  notes: string
+  tags: string[]
+  callBack: boolean
+  createdAt: string
+  updatedAt: string
+}
