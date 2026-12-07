@@ -1,4 +1,4 @@
-import { LOG_PAGE_SIZE } from '@shared/git'
+import { type CommitDetail, type GitCommit, LOG_PAGE_SIZE } from '@shared/git'
 import { validateBranchName } from '@shared/git-branch'
 import { layoutGraph } from '@shared/git-graph'
 import { validateTagName } from '@shared/git-release'

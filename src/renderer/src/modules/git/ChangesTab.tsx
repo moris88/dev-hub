@@ -1,3 +1,12 @@
+import type {
+  FileChange,
+  FileDiff,
+  FileState,
+  GitRepo,
+  GitSettings,
+  GitStatus,
+  HookResult,
+} from '@shared/git'
 import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
 import { splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
