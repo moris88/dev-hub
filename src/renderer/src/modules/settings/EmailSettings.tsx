@@ -1,9 +1,10 @@
 import { DEFAULT_SIGNATURE_HTML, escapeHtml } from '@shared/email/signature'
 import { useAtomValue } from 'jotai'
 import { useState } from 'react'
+import { useNow } from '../../lib/useNow'
 import { btnSecondary, field, Label, SectionTitle, useToast } from '../../components/ui'
 import { AUTO_REFRESH_OPTIONS, type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
-import { mailAccountsAtom } from '../../store/atoms'
+import { mailAccountsAtom, mailLastSyncAtom } from '../../store/atoms'
 import { MailAccountsPanel } from '../mail/MailAccountsPanel'
 
 /** Preferenze della sezione Email: valgono per questo computer. */
@@ -82,6 +83,7 @@ export function EmailSettings() {
             </option>
           ))}
         </select>
+        <NextSyncCountdown minutes={prefs.autoRefreshMinutes} />
       </Label>
       <label className="flex items-center gap-2 text-slate-300 text-sm">
         <input
@@ -107,5 +109,29 @@ export function EmailSettings() {
       </Label>
       <MailAccountsPanel />
     </section>
+  )
+}
+
+const two = (n: number): string => String(n).padStart(2, '0')
+
+/** Quanto manca al prossimo controllo automatico della posta, e quando è avvenuto l'ultimo. */
+function NextSyncCountdown({ minutes }: { minutes: number }) {
+  const last = useAtomValue(mailLastSyncAtom)
+  const now = useNow(1000, minutes > 0)
+  if (minutes <= 0) return <p className="text-slate-500 text-xs">Aggiornamento automatico disattivato.</p>
+  if (last === 0) return <p className="text-slate-500 text-xs">Il primo controllo partirà a breve.</p>
+  const lastAt = new Date(last)
+  const left = Math.ceil((last + minutes * 60_000 - now.getTime()) / 1000)
+  return (
+    <div className="space-y-0.5 text-xs">
+      <p className="font-mono text-sky-300 tabular-nums" aria-live="off">
+        {left > 0
+          ? `Prossimo controllo tra ${two(Math.floor(left / 60))}:${two(left % 60)}`
+          : 'Controllo in corso…'}
+      </p>
+      <p className="text-slate-500">
+        Ultimo controllo alle {two(lastAt.getHours())}:{two(lastAt.getMinutes())}:{two(lastAt.getSeconds())}
+      </p>
+    </div>
   )
 }

@@ -1,10 +1,10 @@
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useRef } from 'react'
 import { loadEmailPrefs } from '../../lib/emailPrefs'
-import { mailAccountsAtom } from '../../store/atoms'
+import { mailAccountsAtom, mailLastSyncAtom } from '../../store/atoms'
 
-/** Controlla ogni minuto se è il momento di aggiornare la posta (impostazione in Impostazioni → Email). */
-const TICK_MS = 60_000
+/** Controlla ogni 5 secondi se è il momento di aggiornare la posta (impostazione in Impostazioni → Email). */
+const TICK_MS = 5_000
 
 /**
  * Aggiornamento automatico della posta: scarica tutte le caselle alla scadenza scelta
@@ -14,16 +14,19 @@ export function MailAutoRefresh() {
   const accounts = useAtomValue(mailAccountsAtom)
   const accountsRef = useRef(accounts)
   const lastRunRef = useRef(Date.now())
+  const setLastSync = useSetAtom(mailLastSyncAtom)
   const runningRef = useRef(false)
   accountsRef.current = accounts
 
   useEffect(() => {
+    setLastSync(lastRunRef.current)
     const timer = window.setInterval(() => {
       const { autoRefreshMinutes, notifyNewMail } = loadEmailPrefs()
       if (autoRefreshMinutes <= 0 || runningRef.current) return
       if (Date.now() - lastRunRef.current < autoRefreshMinutes * 60_000) return
       runningRef.current = true
       lastRunRef.current = Date.now()
+      setLastSync(lastRunRef.current)
       void (async () => {
         try {
           // Una casella che fallisce non deve fermare le altre; l'errore va nel log, non è silenzioso.
