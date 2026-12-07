@@ -6,6 +6,8 @@ import type {
   Doc,
   EmailDraft,
   Estimate,
+  MailAccount,
+  MailMessage,
   Note,
   PlannerData,
   Project,
@@ -29,6 +31,8 @@ export const docsAtom = atom<Doc[]>([])
 export const emailsAtom = atom<EmailDraft[]>([])
 export const snippetsAtom = atom<Snippet[]>([])
 export const promptsAtom = atom<Prompt[]>([])
+export const mailAccountsAtom = atom<MailAccount[]>([])
+export const mailMessagesAtom = atom<MailMessage[]>([])
 export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
@@ -51,6 +55,7 @@ export const plannerDataAtom = atom<PlannerData>({
 export type View =
   | 'attachments'
   | 'prompts'
+  | 'mail'
   | 'dashboard'
   | 'board'
   | 'chat'

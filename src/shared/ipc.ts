@@ -179,8 +179,11 @@ import type {
   PublicSettings,
   SettingsPatch,
   Snippet,
+  MailAccount,
+  MailMessage,
   WeekPlannerData,
 } from './types'
+import type { MailAccountInput, MailSendInput, MailTestResult, ReportKind } from './mail'
 
 /** Nomi dei canali IPC: unica fonte di verità per main, preload e renderer. */
 export const IPC = {
@@ -223,6 +226,17 @@ export const IPC = {
     copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  mail: {
+    test: 'mail:test',
+    accountSave: 'mail:account-save',
+    accountRemove: 'mail:account-remove',
+    fetch: 'mail:fetch',
+    importRaw: 'mail:import-raw',
+    importFiles: 'mail:import-files',
+    report: 'mail:report',
+    trash: 'mail:trash',
+    send: 'mail:send',
+  },
   prompts: {
     list: 'prompts:list',
     save: 'prompts:save',
@@ -782,6 +796,23 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  mail: {
+    /** Prova posta in arrivo e in uscita con i dati del form, senza salvare. */
+    test(input: MailAccountInput & { password: string }): Promise<MailTestResult>
+    /** Crea o aggiorna una casella; la password (se data) si cifra, altrimenti resta quella salvata. */
+    accountSave(input: MailAccountInput & { password: string | null }): Promise<MailAccount>
+    accountRemove(id: string): Promise<void>
+    /** Scarica le ultime email della posta in arrivo, in sola lettura. */
+    fetch(accountId: string): Promise<{ added: number; checked: number }>
+    importRaw(raw: string): Promise<MailMessage>
+    /** Apre la finestra di scelta e importa i file .eml selezionati. */
+    importFiles(): Promise<{ imported: number; cancelled: boolean }>
+    /** Crea un task, una nota o un documento dall'email e la collega. */
+    report(messageId: string, kind: ReportKind): Promise<{ kind: ReportKind; id: string }>
+    trash(messageId: string, trashed: boolean): Promise<void>
+    /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
+    send(input: MailSendInput): Promise<{ messageId: string }>
   }
   prompts: {
     list(): Promise<Prompt[]>

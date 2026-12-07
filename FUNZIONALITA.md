@@ -58,3 +58,19 @@ Libreria di prompt per Claude, con generatore, variabili e prova.
 - **Esporta**: copia testo o Markdown, oppure salva come documento con tag «prompt».
 - Il consumo dei token compare in Impostazioni → Consumo. Il tetto mensile avvisa soltanto.
 - Limiti: prompt fino a 50.000 caratteri, dati di contesto fino a 20.000 caratteri. I prompt entrano nel backup ZIP e nel cestino; non entrano nel contesto dell'Assistente AI.
+
+## Posta
+
+Caselle di posta generiche (IMAP e SMTP), email ricevute e importate, segnalazioni verso task, note e documenti.
+
+- **Caselle**: si configurano con un form generico. Ci sono preset per Zoho (.com e .eu), Gmail e Outlook; ogni campo resta modificabile. Il preset Zoho per account organizzativi usa `imappro` e `smtppro`. Con la verifica in due passaggi serve una password specifica per l'app; IMAP va attivato nelle impostazioni del provider.
+- **Prova connessione**: verifica posta in arrivo e in uscita senza salvare nulla. Gli errori non mostrano la password.
+- **Password**: cifrata con la protezione del sistema operativo e salvata fuori dalla cartella dati. Non entra nel backup: dopo un ripristino va inserita di nuovo. Senza cifratura di sistema non viene salvata.
+- **Aggiorna**: scarica le ultime 50 email della posta in arrivo, in sola lettura. Nulla viene cancellato o spostato sul server. Le email già scaricate non si duplicano.
+- **Importa .eml**: importa uno o più file `.eml` scelti dal computer. Un'email già importata non si duplica.
+- **Segnala**: crea un task, una nota o un documento con oggetto, mittente, data, allegati e corpo dell'email. L'email ricorda cosa ha creato («Segnalata: Task»). Non serve la rete.
+- **Rispondi**: il messaggio parte solo dopo la conferma, che mostra casella mittente, destinatario, Cc e oggetto. Il messaggio di risposta tiene il filo della conversazione quando l'email originale ha un Message-ID.
+- **Cestino**: sposta l'email nell'app senza cancellarla dalla casella.
+- Le email (corpo compreso) si salvano su disco e vanno nel backup ZIP.
+- Limiti: il corpo viene troncato oltre 500.000 caratteri; si leggono al massimo 50 email per aggiornamento; i file `.eml` oltre 25 MB sono saltati; gli allegati si vedono solo per nome, senza scaricarli.
+- Per ora le email non entrano nel contesto dell'AI: la generazione di risposte con l'AI e il contesto della repo sono il passo successivo.

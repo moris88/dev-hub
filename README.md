@@ -213,3 +213,7 @@ Buon lavoro! 🎉
 ## Prompt (sezione)
 
 Libreria di prompt con generatore a domande, variabili `{{nome}}`, prova e miglioramento. File coinvolti: `src/shared/prompts.ts` (tipi, variabili, normalizzazione), `src/shared/prompt-ai.ts` (prompt di sistema, tool `submit_prompt`/`submit_prompt_questions`/`submit_prompt_improve`, parser), `src/main/services/prompt-ai.ts` (chiamate AI, prova, contesto con oscuramento e filtri Git, `recordUsage('prompt')`), `src/main/services/storage.ts` (`prompts/<id>.json`), IPC `prompts:*`, UI `src/renderer/src/modules/prompts/PromptsView.tsx`. Test: `test/prompts.test.ts`, `test/prompt-service.test.ts`.
+
+## Posta (sezione)
+
+Caselle IMAP/SMTP generiche, lettura in sola lettura, importazione `.eml`, segnalazioni e invio con conferma. File coinvolti: `src/shared/mail.ts` (presets, validazione, normalizzazione, testi delle segnalazioni), `src/shared/types.ts` (`MailAccount`, `MailMessage`), `src/main/services/mail.ts` (IMAP con `imapflow`, parsing con `mailparser`, SMTP con `nodemailer`), `src/main/services/mail-secrets.ts` (password cifrate con `safeStorage`), storage `mailaccounts/` e `mailmessages/`, IPC `mail:*`, UI `src/renderer/src/modules/mail/MailView.tsx`. Test: `test/mail.test.ts`, `test/mail-service.test.ts` (IMAP e SMTP simulati).

@@ -503,6 +503,8 @@ export interface DataSnapshot {
   emails: EmailDraft[]
   snippets: Snippet[]
   prompts: Prompt[]
+  mailAccounts: MailAccount[]
+  mailMessages: MailMessage[]
   requests: ApiRequest[]
   weeks: Record<string, WeekPlannerData>
 }
@@ -515,3 +517,55 @@ export interface CollectionMap {
 }
 export type CollectionName = keyof CollectionMap
 export const COLLECTIONS: CollectionName[] = ['projects', 'sprints', 'tasks', 'estimates']
+
+/** Sicurezza della connessione a un server di posta. */
+export type MailSecurity = 'ssl' | 'starttls' | 'none'
+
+/** Casella configurata: solo i parametri di connessione. La password sta cifrata fuori dalla cartella dati. */
+export interface MailAccount {
+  id: string
+  name: string
+  imapHost: string
+  imapPort: number
+  imapSecurity: MailSecurity
+  smtpHost: string
+  smtpPort: number
+  smtpSecurity: MailSecurity
+  user: string
+  lastFetchAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** Da dove arriva l'email: dalla casella (sola lettura) o da un file .eml importato. */
+export type MailSource = 'imap' | 'import'
+
+/** Un'email segnalata: diventa task, nota o documento, e la voce ricorda da dove viene. */
+export interface MailLink {
+  kind: 'task' | 'note' | 'doc'
+  id: string
+}
+
+/** Email completa, corpo compreso, salvata su disco. */
+export interface MailMessage {
+  id: string
+  accountId: string | null
+  source: MailSource
+  /** Header Message-ID (o un identificativo generato se manca). */
+  messageId: string
+  from: string
+  to: string
+  cc: string
+  subject: string
+  /** ISO 8601, null se l'header Date manca o non è valido. */
+  date: string | null
+  /** Corpo in testo semplice. */
+  text: string
+  attachments: { name: string; size: number }[]
+  links: MailLink[]
+  receivedAt: string
+  createdAt: string
+  updatedAt: string
+  /** Se valorizzato l'email è nel cestino. */
+  deletedAt: string | null
+}

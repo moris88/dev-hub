@@ -25,6 +25,7 @@ import {
   SquareTerminal,
   StickyNote,
   Terminal,
+  Inbox,
   Timer,
   Trash2,
   Wrench,
@@ -53,6 +54,7 @@ import { GitView } from './modules/git/GitView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
+import { MailView } from './modules/mail/MailView'
 import { PromptsView } from './modules/prompts/PromptsView'
 import { SettingsView } from './modules/settings/SettingsView'
 import { SqlView } from './modules/sql/SqlView'
@@ -92,6 +94,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'docs', label: 'Documenti', icon: BookOpen },
   { id: 'code', label: 'Codice', icon: SquareTerminal },
   { id: 'prompts', label: 'Prompt', icon: Sparkles },
+  { id: 'mail', label: 'Posta', icon: Inbox },
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
@@ -369,6 +372,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <EmailView />
           ) : view === 'docs' ? (
             <DocsView />
+          ) : view === 'mail' ? (
+            <MailView />
           ) : view === 'prompts' ? (
             <PromptsView />
           ) : view === 'code' ? (

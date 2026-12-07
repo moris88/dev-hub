@@ -325,6 +325,17 @@ const api: DesktopApi = {
     schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
     test: (connection) => invoke(IPC.sql.test, connection),
   },
+  mail: {
+    test: (input) => invoke(IPC.mail.test, input),
+    accountSave: (input) => invoke(IPC.mail.accountSave, input),
+    accountRemove: (id) => invoke(IPC.mail.accountRemove, id),
+    fetch: (accountId) => invoke(IPC.mail.fetch, accountId),
+    importRaw: (raw) => invoke(IPC.mail.importRaw, raw),
+    importFiles: () => invoke(IPC.mail.importFiles),
+    report: (messageId, kind) => invoke(IPC.mail.report, messageId, kind),
+    trash: (messageId, trashed) => invoke(IPC.mail.trash, messageId, trashed),
+    send: (input) => invoke(IPC.mail.send, input),
+  },
   prompts: {
     list: () => invoke(IPC.prompts.list),
     save: (prompt) => invoke(IPC.prompts.save, prompt),

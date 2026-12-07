@@ -35,6 +35,7 @@ import {
 } from '@shared/ipc'
 import type { NodeVersionAction } from '@shared/node-versions'
 import type { PlanningProgress } from '@shared/planning/types'
+import type { MailAccountInput, MailSendInput, ReportKind } from '@shared/mail'
 import { normalizePrompt } from '@shared/prompts'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
@@ -124,6 +125,17 @@ import * as planningExec from '../services/planning/execute'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
 import { promptAnswer, promptContext, promptGenerate, promptImprove, promptRun } from '../services/prompt-ai'
+import {
+  mailAccountRemove,
+  mailAccountSave,
+  mailFetch,
+  mailImportFiles,
+  mailImportRaw,
+  mailReport,
+  mailSend,
+  mailSetTrashed,
+  mailTest,
+} from '../services/mail'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -176,6 +188,35 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.emails.remove, (_event, id: string) => getStorage().removeEmail(id))
   ipcMain.handle(IPC.emails.ai, (_event, request: EmailAiRequest) => runEmailAi(request))
   // ───── Codice (snippet JavaScript) e API (richieste HTTP) ─────
+  const notifyData = () => broadcast(IPC.events.dataDirChanged)
+  ipcMain.handle(IPC.mail.test, (_event, input: MailAccountInput & { password: string }) => mailTest(input))
+  ipcMain.handle(IPC.mail.accountSave, (_event, input: MailAccountInput & { password: string | null }) =>
+    mailAccountSave(input, notifyData),
+  )
+  ipcMain.handle(IPC.mail.accountRemove, (_event, id: string) => mailAccountRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.mail.fetch, (_event, accountId: string) => mailFetch(String(accountId ?? ''), notifyData))
+  ipcMain.handle(IPC.mail.importRaw, (_event, raw: string) => {
+    if (typeof raw !== 'string' || raw.length > 25_000_000) throw new Error('Testo dell’email non valido.')
+    return mailImportRaw(raw, notifyData)
+  })
+  ipcMain.handle(IPC.mail.importFiles, async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    const options = {
+      title: 'Importa email',
+      properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[],
+      filters: [{ name: 'Email', extensions: ['eml'] }],
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (result.canceled) return { imported: 0, cancelled: true }
+    return { ...(await mailImportFiles(result.filePaths, notifyData)), cancelled: false }
+  })
+  ipcMain.handle(IPC.mail.report, (_event, messageId: string, kind: ReportKind) =>
+    mailReport(String(messageId ?? ''), kind, notifyData),
+  )
+  ipcMain.handle(IPC.mail.trash, (_event, messageId: string, trashed: boolean) =>
+    mailSetTrashed(String(messageId ?? ''), Boolean(trashed), notifyData),
+  )
+  ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
     getStorage().savePrompt(normalizePrompt(prompt)),
