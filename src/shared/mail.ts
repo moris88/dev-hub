@@ -257,8 +257,8 @@ export interface MailSendInput {
   text: string
   /** Message-ID dell'email a cui si risponde, per tenere il filo nella casella del destinatario. */
   replyToMessageId: string | null
-  /** Versione HTML (testo + firma), oppure null per il solo testo. */
-  html: string | null
+  /** Versione HTML (testo + firma), oppure assente/null per il solo testo. */
+  html?: string | null
 }
 
 /** Risposta con l'AI: limiti, prompt di sistema e tool per la bozza. */

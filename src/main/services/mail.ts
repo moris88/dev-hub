@@ -528,7 +528,8 @@ export async function mailDownloadAttachment(
     const lock = await client.getMailboxLock(remote.folder, { readOnly: true })
     try {
       const msg = await client.fetchOne(String(remote.uid), { source: true }, { uid: true })
-      if (!msg?.source) throw new Error('Email non trovata sul server.')
+      if (!msg) throw new Error('Email non trovata sul server.')
+      if (!msg.source) throw new Error('Email non trovata sul server.')
       const parsed = await simpleParser(msg.source)
       const part = parsed.attachments?.[index]
       if (!part) throw new Error('Allegato non trovato sul server.')
