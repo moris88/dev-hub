@@ -126,6 +126,15 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type {
+  MailAccountInput,
+  MailReplyContext,
+  MailReplyDraft,
+  MailReplyInput,
+  MailSendInput,
+  MailTestResult,
+  ReportKind,
+} from './mail'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
@@ -172,6 +181,8 @@ import type {
   Estimate,
   EstimateInput,
   EstimateResult,
+  MailAccount,
+  MailMessage,
   Note,
   Priority,
   Prompt,
@@ -179,11 +190,8 @@ import type {
   PublicSettings,
   SettingsPatch,
   Snippet,
-  MailAccount,
-  MailMessage,
   WeekPlannerData,
 } from './types'
-import type { MailAccountInput, MailSendInput, MailTestResult, ReportKind } from './mail'
 
 /** Nomi dei canali IPC: unica fonte di verità per main, preload e renderer. */
 export const IPC = {
@@ -236,6 +244,9 @@ export const IPC = {
     report: 'mail:report',
     trash: 'mail:trash',
     send: 'mail:send',
+    replyContext: 'mail:reply-context',
+    replyDraft: 'mail:reply-draft',
+    purge: 'mail:purge',
   },
   prompts: {
     list: 'prompts:list',
@@ -813,6 +824,12 @@ export interface DesktopApi {
     trash(messageId: string, trashed: boolean): Promise<void>
     /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
     send(input: MailSendInput): Promise<{ messageId: string }>
+    /** Cosa partirebbe verso l'AI per una risposta (con o senza oscuramento), prima di inviare. */
+    replyContext(input: MailReplyInput): Promise<MailReplyContext>
+    /** Bozza di risposta dall'AI: non invia nulla. */
+    replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
+    /** Elimina per sempre un'email già nel cestino dell'app. */
+    purge(messageId: string): Promise<void>
   }
   prompts: {
     list(): Promise<Prompt[]>

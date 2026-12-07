@@ -33,9 +33,9 @@ import {
   type QuickCreateInput,
   type QuickOpenTarget,
 } from '@shared/ipc'
+import type { MailAccountInput, MailReplyInput, MailSendInput, ReportKind } from '@shared/mail'
 import type { NodeVersionAction } from '@shared/node-versions'
 import type { PlanningProgress } from '@shared/planning/types'
-import type { MailAccountInput, MailSendInput, ReportKind } from '@shared/mail'
 import { normalizePrompt } from '@shared/prompts'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
@@ -116,6 +116,20 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
+import {
+  mailAccountRemove,
+  mailAccountSave,
+  mailFetch,
+  mailImportFiles,
+  mailImportRaw,
+  mailPurge,
+  mailReplyContext,
+  mailReplyDraft,
+  mailReport,
+  mailSend,
+  mailSetTrashed,
+  mailTest,
+} from '../services/mail'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
@@ -125,17 +139,6 @@ import * as planningExec from '../services/planning/execute'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
 import { promptAnswer, promptContext, promptGenerate, promptImprove, promptRun } from '../services/prompt-ai'
-import {
-  mailAccountRemove,
-  mailAccountSave,
-  mailFetch,
-  mailImportFiles,
-  mailImportRaw,
-  mailReport,
-  mailSend,
-  mailSetTrashed,
-  mailTest,
-} from '../services/mail'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -193,8 +196,12 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.accountSave, (_event, input: MailAccountInput & { password: string | null }) =>
     mailAccountSave(input, notifyData),
   )
-  ipcMain.handle(IPC.mail.accountRemove, (_event, id: string) => mailAccountRemove(String(id ?? ''), notifyData))
-  ipcMain.handle(IPC.mail.fetch, (_event, accountId: string) => mailFetch(String(accountId ?? ''), notifyData))
+  ipcMain.handle(IPC.mail.accountRemove, (_event, id: string) =>
+    mailAccountRemove(String(id ?? ''), notifyData),
+  )
+  ipcMain.handle(IPC.mail.fetch, (_event, accountId: string) =>
+    mailFetch(String(accountId ?? ''), notifyData),
+  )
   ipcMain.handle(IPC.mail.importRaw, (_event, raw: string) => {
     if (typeof raw !== 'string' || raw.length > 25_000_000) throw new Error('Testo dell’email non valido.')
     return mailImportRaw(raw, notifyData)
@@ -217,6 +224,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     mailSetTrashed(String(messageId ?? ''), Boolean(trashed), notifyData),
   )
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
+  ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
+  ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
+  ipcMain.handle(IPC.mail.purge, (_event, messageId: string) =>
+    mailPurge(String(messageId ?? ''), notifyData),
+  )
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
     getStorage().savePrompt(normalizePrompt(prompt)),

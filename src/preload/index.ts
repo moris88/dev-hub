@@ -335,6 +335,9 @@ const api: DesktopApi = {
     report: (messageId, kind) => invoke(IPC.mail.report, messageId, kind),
     trash: (messageId, trashed) => invoke(IPC.mail.trash, messageId, trashed),
     send: (input) => invoke(IPC.mail.send, input),
+    replyContext: (input) => invoke(IPC.mail.replyContext, input),
+    replyDraft: (input) => invoke(IPC.mail.replyDraft, input),
+    purge: (messageId) => invoke(IPC.mail.purge, messageId),
   },
   prompts: {
     list: () => invoke(IPC.prompts.list),

@@ -69,8 +69,10 @@ Caselle di posta generiche (IMAP e SMTP), email ricevute e importate, segnalazio
 - **Aggiorna**: scarica le ultime 50 email della posta in arrivo, in sola lettura. Nulla viene cancellato o spostato sul server. Le email già scaricate non si duplicano.
 - **Importa .eml**: importa uno o più file `.eml` scelti dal computer. Un'email già importata non si duplica.
 - **Segnala**: crea un task, una nota o un documento con oggetto, mittente, data, allegati e corpo dell'email. L'email ricorda cosa ha creato («Segnalata: Task»). Non serve la rete.
+- **Incolla email**: incolli il sorgente di un'email (intestazioni e corpo) e la importi senza file.
 - **Rispondi**: il messaggio parte solo dopo la conferma, che mostra casella mittente, destinatario, Cc e oggetto. Il messaggio di risposta tiene il filo della conversazione quando l'email originale ha un Message-ID.
-- **Cestino**: sposta l'email nell'app senza cancellarla dalla casella.
+- **Bozza con l'AI** (dentro Rispondi): scegli una repo come contesto (facoltativo) e istruzioni brevi. «Vedi cosa parte» mostra il testo esatto che andrebbe all'AI prima di inviarlo. «Genera bozza» chiede conferma e riempie oggetto e messaggio, che poi rivedi e invii come sopra; l'AI non invia nulla. Con «Oscura i dati personali» attivo (predefinito) indirizzi, telefoni e simili diventano segnaposto e tornano ai valori reali nella bozza; disattivandolo compare un avviso e il testo parte così com'è. Il README della repo è incluso solo se la scegli; una repo segnata «Non inviare all'AI» blocca la richiesta.
+- **Cestino**: sposta l'email nell'app senza cancellarla dalla casella. Dal filtro «Cestino» la ripristini o la elimini per sempre (con conferma; le segnalazioni già create restano).
 - Le email (corpo compreso) si salvano su disco e vanno nel backup ZIP.
 - Limiti: il corpo viene troncato oltre 500.000 caratteri; si leggono al massimo 50 email per aggiornamento; i file `.eml` oltre 25 MB sono saltati; gli allegati si vedono solo per nome, senza scaricarli.
-- Per ora le email non entrano nel contesto dell'AI: la generazione di risposte con l'AI e il contesto della repo sono il passo successivo.
+- Le email non entrano nel contesto dell'Assistente AI; passano all'AI solo per la bozza di risposta descritta sopra.

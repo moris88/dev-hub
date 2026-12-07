@@ -1,16 +1,16 @@
-import { describe, expect, it } from 'vitest'
 import {
   linkedLabel,
   MAIL_PRESETS,
+  type MailAccountInput,
   messageSubject,
   normalizeMailAccount,
   normalizeMailMessage,
   reportBody,
   reportTitle,
   validateMailAccountInput,
-  type MailAccountInput,
 } from '@shared/mail'
 import type { MailMessage } from '@shared/types'
+import { describe, expect, it } from 'vitest'
 
 const valid: MailAccountInput = {
   name: 'Lavoro',
@@ -79,7 +79,12 @@ describe('presets', () => {
 
 describe('normalizzazione', () => {
   it('ripara una casella incompleta con valori di default', () => {
-    const a = normalizeMailAccount({ id: 'a1', name: 'x', imapPort: 'nope' as never, imapSecurity: 'boh' as never })
+    const a = normalizeMailAccount({
+      id: 'a1',
+      name: 'x',
+      imapPort: 'nope' as never,
+      imapSecurity: 'boh' as never,
+    })
     expect(a.imapPort).toBe(993)
     expect(a.imapSecurity).toBe('ssl')
     expect(a.lastFetchAt).toBeNull()
@@ -116,8 +121,15 @@ describe('testi delle segnalazioni', () => {
 
   it('segna le email già segnalate', () => {
     expect(linkedLabel(message())).toBe('')
-    expect(linkedLabel(message({ links: [{ kind: 'task', id: 't1' }, { kind: 'doc', id: 'd1' }] }))).toBe(
-      'Segnalata: Task, Documento',
-    )
+    expect(
+      linkedLabel(
+        message({
+          links: [
+            { kind: 'task', id: 't1' },
+            { kind: 'doc', id: 'd1' },
+          ],
+        }),
+      ),
+    ).toBe('Segnalata: Task, Documento')
   })
 })

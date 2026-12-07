@@ -110,14 +110,18 @@ export function validateMailAccountInput(input: MailAccountInput): string | null
   if (input.id !== undefined && !ID_PATTERN.test(input.id)) return 'Identificativo della casella non valido.'
   const name = typeof input.name === 'string' ? input.name.trim() : ''
   if (!name) return 'Dai un nome alla casella.'
-  if (name.length > MAIL_ACCOUNT_NAME_MAX) return `Il nome è troppo lungo (massimo ${MAIL_ACCOUNT_NAME_MAX} caratteri).`
-  if (!HOST_PATTERN.test(String(input.imapHost ?? '').trim())) return 'Server di posta in arrivo (IMAP) non valido.'
-  if (!HOST_PATTERN.test(String(input.smtpHost ?? '').trim())) return 'Server di posta in uscita (SMTP) non valido.'
+  if (name.length > MAIL_ACCOUNT_NAME_MAX)
+    return `Il nome è troppo lungo (massimo ${MAIL_ACCOUNT_NAME_MAX} caratteri).`
+  if (!HOST_PATTERN.test(String(input.imapHost ?? '').trim()))
+    return 'Server di posta in arrivo (IMAP) non valido.'
+  if (!HOST_PATTERN.test(String(input.smtpHost ?? '').trim()))
+    return 'Server di posta in uscita (SMTP) non valido.'
   if (!isPort(input.imapPort)) return 'Porta IMAP non valida (1–65535).'
   if (!isPort(input.smtpPort)) return 'Porta SMTP non valida (1–65535).'
   if (!isMailSecurity(input.imapSecurity)) return 'Sicurezza IMAP non valida.'
   if (!isMailSecurity(input.smtpSecurity)) return 'Sicurezza SMTP non valida.'
-  if (!USER_PATTERN.test(String(input.user ?? '').trim())) return 'Inserisci l’indirizzo o l’utente della casella.'
+  if (!USER_PATTERN.test(String(input.user ?? '').trim()))
+    return 'Inserisci l’indirizzo o l’utente della casella.'
   return null
 }
 
@@ -185,7 +189,8 @@ export function normalizeMailMessage(raw: Partial<MailMessage>): MailMessage {
   }
 }
 
-export const messageSubject = (m: Pick<MailMessage, 'subject'>): string => m.subject.trim() || '(senza oggetto)'
+export const messageSubject = (m: Pick<MailMessage, 'subject'>): string =>
+  m.subject.trim() || '(senza oggetto)'
 
 export type ReportKind = 'task' | 'note' | 'doc'
 
@@ -241,4 +246,90 @@ export interface MailSendInput {
   text: string
   /** Message-ID dell'email a cui si risponde, per tenere il filo nella casella del destinatario. */
   replyToMessageId: string | null
+}
+
+/** Risposta con l'AI: limiti, prompt di sistema e tool per la bozza. */
+export const SEND_SUBJECT_LIMIT = 998
+export const MAIL_REPLY_CONTEXT_MAX = 20_000
+export const MAIL_REPLY_README_MAX = 20_000
+export const MAIL_REPLY_INSTRUCTIONS_MAX = 1000
+
+export const MAIL_REPLY_SYSTEM = `Scrivi bozze di risposta a email di lavoro, nella lingua dell'email.
+Usa solo le informazioni presenti nell'email e nel contesto della repo. Non inventare fatti, date, prezzi o tempi.
+Se mancano informazioni utili, dillo con una frase neutra oppure lascia un segnaposto tra parentesi quadre.
+Tono professionale e breve. Chiudi con una formula generica, senza firma con nomi propri.
+I segnaposto nella forma [TIPO_n] (per esempio [EMAIL_1]) indicano dati personali: lasciali invariati nella risposta.`
+
+export const MAIL_REPLY_TOOL = {
+  name: 'submit_mail_reply',
+  description: 'Consegna la bozza di risposta, con oggetto e testo.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      subject: { type: 'string' as const, description: 'Oggetto della risposta' },
+      text: { type: 'string' as const, description: 'Testo della risposta' },
+    },
+    required: ['subject', 'text'],
+  },
+}
+
+/** Email in forma di testo per il prompt: intestazioni e corpo tagliato al limite. */
+export function emailForReply(m: MailMessage): string {
+  const head = [
+    `Da: ${m.from || 'non indicato'}`,
+    `A: ${m.to || 'non indicato'}`,
+    ...(m.cc ? [`Cc: ${m.cc}`] : []),
+    `Data: ${m.date ?? 'non indicata'}`,
+    `Oggetto: ${messageSubject(m)}`,
+  ].join('\n')
+  return `${head}\n\n${m.text.trim().slice(0, MAIL_REPLY_CONTEXT_MAX) || '(corpo vuoto)'}`
+}
+
+/** Prompt utente: istruzioni, email e, se scelto, il README della repo come contesto. */
+export function buildReplyPrompt(args: {
+  email: string
+  repo: { name: string; readme: string | null } | null
+  instructions: string
+}): string {
+  const parts = [
+    `<istruzioni>\n${args.instructions.trim() || 'Rispondi in modo utile e cortese.'}\n</istruzioni>`,
+    `<email>\n${args.email}\n</email>`,
+  ]
+  if (args.repo)
+    parts.push(
+      `<repo nome="${args.repo.name.replace(/"/g, '')}">\n${args.repo.readme ?? '(nessun README nella repo)'}\n</repo>`,
+    )
+  return parts.join('\n\n')
+}
+
+/** Legge la bozza del modello: oggetto e testo obbligatori, con i limiti del testo. */
+export function parseMailReply(raw: unknown): { subject: string; text: string } {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const subject = typeof o.subject === 'string' ? o.subject.trim().slice(0, SEND_SUBJECT_LIMIT) : ''
+  const text = typeof o.text === 'string' ? o.text.trim() : ''
+  if (!text) throw new Error("L'AI non ha restituito una bozza: riprova.")
+  if (text.length > MAIL_TEXT_MAX) throw new Error('La bozza è troppo lunga: chiedi una risposta più breve.')
+  return { subject: subject || 'Re: (senza oggetto)', text }
+}
+
+/** Richiesta dal renderer: la scelta di oscurare o meno è esplicita. */
+export interface MailReplyInput {
+  messageId: string
+  repoId: string | null
+  redact: boolean
+  instructions: string
+}
+
+/** Cosa partirebbe verso l'AI, prima di inviare. */
+export interface MailReplyContext {
+  text: string
+  redacted: boolean
+  redactions: Record<string, number>
+  repoName: string | null
+}
+
+export interface MailReplyDraft {
+  subject: string
+  text: string
+  redactions: Record<string, number>
 }

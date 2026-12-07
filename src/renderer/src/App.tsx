@@ -11,6 +11,7 @@ import {
   FolderKanban,
   GitBranch,
   Globe,
+  Inbox,
   LayoutDashboard,
   ListChecks,
   Mail,
@@ -25,7 +26,6 @@ import {
   SquareTerminal,
   StickyNote,
   Terminal,
-  Inbox,
   Timer,
   Trash2,
   Wrench,
@@ -51,10 +51,10 @@ import { DocsView } from './modules/docs/DocsView'
 import { EmailView } from './modules/email/EmailView'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
+import { MailView } from './modules/mail/MailView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
-import { MailView } from './modules/mail/MailView'
 import { PromptsView } from './modules/prompts/PromptsView'
 import { SettingsView } from './modules/settings/SettingsView'
 import { SqlView } from './modules/sql/SqlView'

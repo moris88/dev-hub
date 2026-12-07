@@ -16,9 +16,9 @@ import {
 import { normalizeAttachments } from '@shared/chat-attachments'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
+import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MODEL } from '@shared/models'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
-import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { normalizePrompt } from '@shared/prompts'
 import { normalizeSnippet } from '@shared/snippets'
 import {
@@ -47,10 +47,10 @@ import {
   DEFAULT_REMINDERS,
   type Doc,
   type EmailDraft,
-  type Note,
-  type Project,
   type MailAccount,
   type MailMessage,
+  type Note,
+  type Project,
   type Prompt,
   type PublicSettings,
   type SettingsPatch,
