@@ -385,6 +385,8 @@ export interface ApiRequest {
   id: string
   title: string
   tags: string[]
+  /** Collezione di appartenenza (`apicollections/<id>.json`); null = non assegnata. */
+  collectionId: string | null
   method: HttpMethod
   url: string
   params: KeyValue[]
@@ -401,6 +403,29 @@ export interface ApiRequest {
   createdAt: string
   updatedAt: string
   deletedAt: string | null
+}
+
+/** Coppia chiave/valore di una collezione o di un environment (variabili `{{nome}}`). */
+export type ApiVariable = KeyValue
+
+/** Collezione di richieste API (`apicollections/<id>.json`). `baseUrl` è disponibile come variabile `{{baseUrl}}`. */
+export interface ApiCollection {
+  id: string
+  name: string
+  description: string
+  baseUrl: string
+  variables: ApiVariable[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Environment (dev, staging, prod…) con i valori delle variabili `{{nome}}` (`apienvs/<id>.json`). */
+export interface ApiEnvironment {
+  id: string
+  name: string
+  variables: ApiVariable[]
+  createdAt: string
+  updatedAt: string
 }
 
 /** Tutto ciò che il renderer carica all'avvio. */

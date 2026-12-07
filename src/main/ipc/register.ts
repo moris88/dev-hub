@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { METHODS } from '@shared/api'
+import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
@@ -44,7 +45,17 @@ import {
 import type { TerminalData, TerminalExit } from '@shared/terminal'
 import type { CountdownTimer } from '@shared/timers'
 import { TRAY_ITEMS } from '@shared/tray'
-import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
+import type {
+  ApiCollection,
+  ApiEnvironment,
+  ApiRequest,
+  Attachment,
+  CollectionName,
+  Doc,
+  EmailDraft,
+  Note,
+  Snippet,
+} from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
@@ -586,8 +597,40 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.requests.list, () => getStorage().listRequests())
   ipcMain.handle(IPC.requests.save, (_event, request: ApiRequest) => getStorage().saveRequest(request))
   ipcMain.handle(IPC.requests.remove, (_event, id: string) => getStorage().removeRequest(String(id ?? '')))
-  ipcMain.handle(IPC.requests.send, (_event, runId: string, request: ApiRequest) =>
-    sendRequest(String(runId ?? ''), request),
+  ipcMain.handle(
+    IPC.requests.send,
+    async (_event, runId: string, request: ApiRequest, environmentId?: unknown) => {
+      const storage = getStorage()
+      const [collections, environments] = await Promise.all([
+        storage.listApiCollections(),
+        storage.listApiEnvironments(),
+      ])
+      const ready = prepareRequest(
+        request,
+        collections,
+        environments,
+        typeof environmentId === 'string' ? environmentId : null,
+      )
+      return sendRequest(String(runId ?? ''), ready)
+    },
+  )
+  ipcMain.handle(IPC.apiCollections.list, () => getStorage().listApiCollections())
+  ipcMain.handle(IPC.apiCollections.save, (_event, collection: ApiCollection) => {
+    const problem = collectionError(collection)
+    if (problem) throw new Error(problem)
+    return getStorage().saveApiCollection(collection)
+  })
+  ipcMain.handle(IPC.apiCollections.remove, (_event, id: string) =>
+    getStorage().removeApiCollection(String(id ?? '')),
+  )
+  ipcMain.handle(IPC.apiEnvironments.list, () => getStorage().listApiEnvironments())
+  ipcMain.handle(IPC.apiEnvironments.save, (_event, environment: ApiEnvironment) => {
+    const problem = variablesError(environment?.variables ?? [])
+    if (problem) throw new Error(problem)
+    return getStorage().saveApiEnvironment(environment)
+  })
+  ipcMain.handle(IPC.apiEnvironments.remove, (_event, id: string) =>
+    getStorage().removeApiEnvironment(String(id ?? '')),
   )
   ipcMain.handle(IPC.requests.cancel, (_event, runId: string) => cancelRequest(String(runId ?? '')))
   ipcMain.handle(IPC.documents.ai, (_event, request) => runDocAi(request))

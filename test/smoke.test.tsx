@@ -2025,6 +2025,8 @@ describe('sezioni Codice e API', () => {
         }
       },
     }
+    d.apiCollections = crud([])
+    d.apiEnvironments = crud([])
     d.requests = {
       ...crud(requestStore),
       send: async (_id: string, r: Record<string, unknown>) => {

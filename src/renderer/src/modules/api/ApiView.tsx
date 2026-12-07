@@ -14,12 +14,13 @@ import {
   statusTone,
   toCurl,
 } from '@shared/api'
+import { unresolvedPlaceholders, variableMap } from '@shared/api-collections'
 import { newApiRequest } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
-import type { ApiRequest, AuthType, BodyType, HttpMethod } from '@shared/types'
+import type { ApiCollection, ApiEnvironment, ApiRequest, AuthType, BodyType, HttpMethod } from '@shared/types'
 import { useAtom } from 'jotai'
-import { Copy, Globe, Loader2, Plus, Send, Square, Trash2 } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { Copy, Folder, Globe, Loader2, Plus, Send, Settings2, Square, Trash2 } from 'lucide-react'
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
@@ -27,6 +28,7 @@ import {
   Empty,
   field,
   fieldFixed,
+  iconBtn,
   Label,
   listItem,
   PageHeader,
@@ -36,7 +38,10 @@ import {
 import { useAutosave } from '../../lib/useAutosave'
 import { focusRequestAtom } from '../../store/atoms'
 import { useRequests } from '../../store/codeApi'
+import { ApiManageModal } from './ApiManageModal'
 import { KeyValueEditor } from './KeyValueEditor'
+
+const ENV_KEY = 'devhub.api.env'
 
 const fmtDate = (iso: string): string =>
   new Date(iso).toLocaleDateString('it-IT', {
@@ -204,10 +209,14 @@ function RequestEditor({
   request,
   onSave,
   onDelete,
+  collections,
+  environment,
 }: {
   request: ApiRequest
   onSave: (r: ApiRequest) => Promise<ApiRequest>
   onDelete: () => void
+  collections: ApiCollection[]
+  environment: ApiEnvironment | null
 }) {
   const toast = useToast()
   const { local, update, flush } = useAutosave(request, onSave, () =>
@@ -234,7 +243,7 @@ function RequestEditor({
     setLoading(true)
     let next: Outcome
     try {
-      next = { response: await window.desktop.requests.send(id, local) }
+      next = { response: await window.desktop.requests.send(id, local, environment?.id ?? null) }
     } catch (e) {
       next = { error: cleanError(e) }
     }
@@ -264,6 +273,11 @@ function RequestEditor({
   }
 
   const pathNames = useMemo(() => pathVarNames(local.url), [local.url])
+  const collection = collections.find((c) => c.id === local.collectionId) ?? null
+  const missing = useMemo(
+    () => unresolvedPlaceholders(local, variableMap(collection, environment)),
+    [local, collection, environment],
+  )
   const setPathVar = (name: string, value: string) =>
     update({
       pathVars: local.pathVars.some((v) => v.key === name)
@@ -293,6 +307,19 @@ function RequestEditor({
             value={local.title}
             onChange={(e) => update({ title: e.target.value })}
           />
+          <select
+            aria-label="Collezione"
+            className={`${fieldFixed} w-44`}
+            value={local.collectionId ?? ''}
+            onChange={(e) => update({ collectionId: e.target.value || null })}
+          >
+            <option value="">Non assegnata</option>
+            {collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name || 'Senza nome'}
+              </option>
+            ))}
+          </select>
           <TagInput
             label="Tag della richiesta"
             className="w-56"
@@ -338,6 +365,12 @@ function RequestEditor({
             </button>
           )}
         </div>
+        {missing.length > 0 && (
+          <p role="alert" className="text-amber-300 text-xs">
+            Variabili senza valore: {missing.map((m) => `{{${m}}}`).join(', ')}. Scegli un environment o
+            definiscile nella collezione.
+          </p>
+        )}
       </div>
 
       <div className="max-h-[46%] shrink-0 overflow-y-auto border-slate-800 border-b">
@@ -564,6 +597,31 @@ function RequestEditor({
 export function ApiView() {
   const { requests, save, trash } = useRequests()
   const toast = useToast()
+  const [collections, setCollections] = useState<ApiCollection[]>([])
+  const [environments, setEnvironments] = useState<ApiEnvironment[]>([])
+  const [envId, setEnvId] = useState<string | null>(() => localStorage.getItem(ENV_KEY))
+  const [managing, setManaging] = useState(false)
+  const environment = environments.find((e) => e.id === envId) ?? null
+
+  const reloadLists = useCallback(async () => {
+    const [c, e] = await Promise.all([
+      window.desktop.apiCollections.list(),
+      window.desktop.apiEnvironments.list(),
+    ])
+    setCollections(Array.isArray(c) ? c : [])
+    setEnvironments(Array.isArray(e) ? e : [])
+  }, [])
+  useEffect(() => {
+    reloadLists().catch(() => undefined)
+  }, [reloadLists])
+
+  const chooseEnv = (id: string) => {
+    const value = id || null
+    setEnvId(value)
+    if (value) localStorage.setItem(ENV_KEY, value)
+    else localStorage.removeItem(ENV_KEY)
+  }
+
   const [focus, setFocus] = useAtom(focusRequestAtom)
   const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -586,6 +644,23 @@ export function ApiView() {
     [requests, query, tagFilter.active],
   )
   const current = requests.find((r) => r.id === selected) ?? visible[0]
+
+  // Richieste raggruppate per collezione; le altre (o quelle di una collezione eliminata) in fondo.
+  const groups = useMemo(() => {
+    const known = new Set(collections.map((c) => c.id))
+    return [
+      ...collections.map((c) => ({
+        key: c.id,
+        name: c.name || 'Senza nome',
+        items: visible.filter((r) => r.collectionId === c.id),
+      })),
+      {
+        key: 'none',
+        name: 'Non assegnate',
+        items: visible.filter((r) => !r.collectionId || !known.has(r.collectionId)),
+      },
+    ].filter((g) => g.items.length > 0)
+  }, [collections, visible])
 
   const create = async () => {
     try {
@@ -628,29 +703,62 @@ export function ApiView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <div className="flex gap-1">
+            <select
+              aria-label="Environment"
+              className={`${fieldFixed} min-w-0 flex-1`}
+              value={environment?.id ?? ''}
+              onChange={(e) => chooseEnv(e.target.value)}
+            >
+              <option value="">Nessun environment</option>
+              {environments.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name || 'Senza nome'}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className={iconBtn}
+              aria-label="Gestisci collezioni ed environment"
+              title="Gestisci collezioni ed environment"
+              onClick={() => setManaging(true)}
+            >
+              <Settings2 size={14} />
+            </button>
+          </div>
           <TagFilter filter={tagFilter} />
           <nav aria-label="Elenco richieste" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-            {visible.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setSelected(r.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(r.id === current?.id)}`}
-              >
-                <Globe size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate">
-                    <span className={`mr-1.5 font-semibold text-xs ${METHOD_COLOR[r.method]}`}>
-                      {r.method}
+            {groups.map((g) => (
+              <div key={g.key} className="space-y-1">
+                {(collections.length > 0 || g.key !== 'none') && (
+                  <p className="flex items-center gap-1.5 px-1 pt-2 font-medium text-slate-500 text-xs">
+                    <Folder size={12} /> {g.name}
+                  </p>
+                )}
+                {g.items.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setSelected(r.id)}
+                    className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(r.id === current?.id)}`}
+                  >
+                    <Globe size={14} className="shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        <span className={`mr-1.5 font-semibold text-xs ${METHOD_COLOR[r.method]}`}>
+                          {r.method}
+                        </span>
+                        {requestTitle({ ...r, title: r.title || r.url })}
+                      </span>
+                      <span className="block truncate text-slate-500 text-xs">
+                        {fmtDate(r.updatedAt)}
+                        {!!r.tags?.length && ` · ${r.tags.join(', ')}`}
+                      </span>
                     </span>
-                    {requestTitle({ ...r, title: r.title || r.url })}
-                  </span>
-                  <span className="block truncate text-slate-500 text-xs">
-                    {fmtDate(r.updatedAt)}
-                    {!!r.tags?.length && ` · ${r.tags.join(', ')}`}
-                  </span>
-                </span>
-              </button>
+                  </button>
+                ))}
+              </div>
             ))}
             {requests.length > 0 && visible.length === 0 && (
               <p className="text-slate-500 text-sm">Nessun risultato.</p>
@@ -669,6 +777,8 @@ export function ApiView() {
               request={current}
               onSave={save}
               onDelete={() => void remove(current)}
+              collections={collections}
+              environment={environment}
             />
           ) : (
             <div className="p-5">
@@ -677,6 +787,14 @@ export function ApiView() {
           )}
         </article>
       </div>
+      {managing && (
+        <ApiManageModal
+          collections={collections}
+          environments={environments}
+          onReload={reloadLists}
+          onClose={() => setManaging(false)}
+        />
+      )}
     </div>
   )
 }

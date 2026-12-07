@@ -158,7 +158,8 @@ export interface ApiResponse {
   url: string
 }
 
-const kv = (raw: unknown): KeyValue[] =>
+/** Coppie chiave/valore da file: scarta le voci non valide e limita il numero. */
+export const normalizeKeyValues = (raw: unknown): KeyValue[] =>
   (Array.isArray(raw) ? raw : [])
     .filter((x): x is Partial<KeyValue> => !!x && typeof x === 'object')
     .map((x, i) => ({
@@ -181,12 +182,13 @@ export function normalizeApiRequest(raw: Partial<ApiRequest>): ApiRequest {
     tags: cleanTags(raw.tags),
     method: METHODS.find((m) => m === raw.method) ?? 'GET',
     url: text(raw.url, ''),
-    params: kv(raw.params),
-    pathVars: kv(raw.pathVars),
-    headers: kv(raw.headers),
+    collectionId: typeof raw.collectionId === 'string' && raw.collectionId ? raw.collectionId : null,
+    params: normalizeKeyValues(raw.params),
+    pathVars: normalizeKeyValues(raw.pathVars),
+    headers: normalizeKeyValues(raw.headers),
     bodyType: BODY_TYPES.find((b) => b.id === raw.bodyType)?.id ?? 'none',
     body: text(raw.body, '').slice(0, 2_000_000),
-    form: kv(raw.form),
+    form: normalizeKeyValues(raw.form),
     auth: {
       type: AUTH_TYPES.find((a) => a.id === auth.type)?.id ?? 'none',
       token: text(auth.token, ''),

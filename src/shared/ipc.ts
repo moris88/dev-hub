@@ -155,6 +155,8 @@ import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type {
+  ApiCollection,
+  ApiEnvironment,
   ApiRequest,
   Attachment,
   CollectionMap,
@@ -387,6 +389,16 @@ export const IPC = {
     remove: 'requests:remove',
     send: 'requests:send',
     cancel: 'requests:cancel',
+  },
+  apiCollections: {
+    list: 'api-collections:list',
+    save: 'api-collections:save',
+    remove: 'api-collections:remove',
+  },
+  apiEnvironments: {
+    list: 'api-environments:list',
+    save: 'api-environments:save',
+    remove: 'api-environments:remove',
   },
   alarms: {
     list: 'alarms:list',
@@ -1059,9 +1071,23 @@ export interface DesktopApi {
     save(request: ApiRequest): Promise<ApiRequest>
     /** Eliminazione definitiva (dal cestino). */
     remove(id: string): Promise<void>
-    /** Invia la richiesta dal processo principale (niente CORS) e restituisce la risposta. */
-    send(runId: string, request: ApiRequest): Promise<ApiResponse>
+    /**
+     * Invia la richiesta dal processo principale (niente CORS) e restituisce la risposta.
+     * `environmentId` (facoltativo) sceglie l'environment per sostituire i segnaposto `{{nome}}`.
+     */
+    send(runId: string, request: ApiRequest, environmentId?: string | null): Promise<ApiResponse>
     cancel(runId: string): Promise<void>
+  }
+  apiCollections: {
+    list(): Promise<ApiCollection[]>
+    save(collection: ApiCollection): Promise<ApiCollection>
+    /** Elimina la collezione; le sue richieste diventano «non assegnate». */
+    remove(id: string): Promise<void>
+  }
+  apiEnvironments: {
+    list(): Promise<ApiEnvironment[]>
+    save(environment: ApiEnvironment): Promise<ApiEnvironment>
+    remove(id: string): Promise<void>
   }
   emails: {
     list(): Promise<EmailDraft[]>

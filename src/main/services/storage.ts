@@ -3,6 +3,7 @@ import path from 'node:path'
 import { normalizeBudget, normalizeUsage, type UsageData } from '@shared/ai-usage'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { normalizeApiRequest } from '@shared/api'
+import { normalizeCollection, normalizeEnvironment } from '@shared/api-collections'
 import {
   type ChatFile,
   type ChatMessage,
@@ -30,6 +31,8 @@ import { cleanTags } from '@shared/tags'
 import { type CountdownTimer, normalizeTimer } from '@shared/timers'
 import { normalizeTray } from '@shared/tray'
 import {
+  type ApiCollection,
+  type ApiEnvironment,
   type ApiRequest,
   type AppSettings,
   COLLECTIONS,
@@ -103,6 +106,8 @@ export class DataStorage {
     await fs.mkdir(this.file('emails'), { recursive: true })
     await fs.mkdir(this.file('snippets'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
+    await fs.mkdir(this.file('apicollections'), { recursive: true })
+    await fs.mkdir(this.file('apienvs'), { recursive: true })
     await fs.mkdir(this.file('sqlconn'), { recursive: true })
     await fs.mkdir(this.file('sqlcsv'), { recursive: true })
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
@@ -507,6 +512,16 @@ export class DataStorage {
   saveRequest = (request: ApiRequest): Promise<ApiRequest> =>
     this.saveInDir('requests', request, normalizeApiRequest)
   removeRequest = (id: string): Promise<void> => this.removeFromDir('requests', id)
+
+  listApiCollections = (): Promise<ApiCollection[]> => this.listDir('apicollections', normalizeCollection)
+  saveApiCollection = (collection: ApiCollection): Promise<ApiCollection> =>
+    this.saveInDir('apicollections', collection, normalizeCollection)
+  removeApiCollection = (id: string): Promise<void> => this.removeFromDir('apicollections', id)
+
+  listApiEnvironments = (): Promise<ApiEnvironment[]> => this.listDir('apienvs', normalizeEnvironment)
+  saveApiEnvironment = (environment: ApiEnvironment): Promise<ApiEnvironment> =>
+    this.saveInDir('apienvs', environment, normalizeEnvironment)
+  removeApiEnvironment = (id: string): Promise<void> => this.removeFromDir('apienvs', id)
 
   listSqlConnections = (): Promise<SqlConnection[]> => this.listDir('sqlconn', normalizeConnection)
   saveSqlConnection = (c: SqlConnection): Promise<SqlConnection> =>

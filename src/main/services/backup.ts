@@ -12,6 +12,8 @@ const NESTED = [
   { dir: 'gitrepos', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'snippets', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'requests', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'apicollections', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'apienvs', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'sqlconn', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'sqlcsv', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'sqlqueries', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },

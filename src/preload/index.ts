@@ -350,8 +350,18 @@ const api: DesktopApi = {
     list: () => invoke(IPC.requests.list),
     save: (request) => invoke(IPC.requests.save, request),
     remove: (id) => invoke(IPC.requests.remove, id),
-    send: (runId, request) => invoke(IPC.requests.send, runId, request),
+    send: (runId, request, environmentId) => invoke(IPC.requests.send, runId, request, environmentId ?? null),
     cancel: (runId) => invoke(IPC.requests.cancel, runId),
+  },
+  apiCollections: {
+    list: () => invoke(IPC.apiCollections.list),
+    save: (collection) => invoke(IPC.apiCollections.save, collection),
+    remove: (id) => invoke(IPC.apiCollections.remove, id),
+  },
+  apiEnvironments: {
+    list: () => invoke(IPC.apiEnvironments.list),
+    save: (environment) => invoke(IPC.apiEnvironments.save, environment),
+    remove: (id) => invoke(IPC.apiEnvironments.remove, id),
   },
   documents: {
     ai: (request) => invoke(IPC.documents.ai, request),
