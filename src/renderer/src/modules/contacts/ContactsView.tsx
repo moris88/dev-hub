@@ -14,29 +14,19 @@ export function ContactsView() {
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const [onlyCallBack, setOnlyCallBack] = useState(false)
   const [editing, setEditing] = useState<Contact | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
-
-  const callBackCount = contacts.filter((c) => c.callBack).length
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
     return contacts
-      .filter((c) => !onlyCallBack || c.callBack)
       .filter(
         (c) =>
           !q ||
           [c.name, c.email, c.phone, c.company, c.tags.join(' ')].some((v) => v.toLowerCase().includes(q)),
       )
-      .sort((a, b) => Number(b.callBack) - Number(a.callBack) || a.name.localeCompare(b.name, 'it'))
-  }, [contacts, query, onlyCallBack])
-
-  const toggleCallBack = (c: Contact) => {
-    void window.desktop.contacts
-      .save({ ...c, callBack: !c.callBack })
-      .catch((error: unknown) => toast('error', message(error)))
-  }
+      .sort((a, b) => a.name.localeCompare(b.name, 'it'))
+  }, [contacts, query])
 
   const remove = (c: Contact) => {
     void askConfirm({
@@ -103,20 +93,13 @@ export function ContactsView() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={onlyCallBack} onChange={(e) => setOnlyCallBack(e.target.checked)} />
-          Solo da richiamare ({callBackCount})
-        </label>
       </div>
 
       <ul className="divide-y divide-slate-800 border border-slate-800">
         {visible.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-slate-100 text-sm">
-                {c.name}
-                {c.callBack && <span className="ml-2 text-amber-300 text-xs">da richiamare</span>}
-              </p>
+              <p className="truncate text-slate-100 text-sm">{c.name}</p>
               <p className="truncate text-slate-500 text-xs">
                 {[c.email, c.phone, c.company].filter(Boolean).join(' · ') || '—'}
               </p>
@@ -124,9 +107,6 @@ export function ContactsView() {
                 <p className="text-slate-500 text-xs">{c.tags.map((t) => `#${t}`).join(' ')}</p>
               )}
             </div>
-            <button type="button" className={btnSecondary} onClick={() => toggleCallBack(c)}>
-              {c.callBack ? 'Segna come richiamato' : 'Da richiamare'}
-            </button>
             <button type="button" className={btnSecondary} onClick={() => setEditing(c)}>
               Modifica
             </button>
@@ -230,14 +210,6 @@ function ContactModal({ contact, onClose }: { contact: Contact | null; onClose: 
             onChange={(e) => set('notes', e.target.value)}
           />
         </Field>
-        <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input
-            type="checkbox"
-            checked={form.callBack}
-            onChange={(e) => set('callBack', e.target.checked)}
-          />
-          Da richiamare
-        </label>
         <div className="flex gap-2">
           <button type="button" className={btnPrimary} disabled={busy} onClick={() => void save()}>
             Salva

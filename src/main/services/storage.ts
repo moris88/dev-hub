@@ -49,6 +49,7 @@ import {
   DEFAULT_REMINDERS,
   type Doc,
   type EmailDraft,
+  type EmailReplyRef,
   type MailAccount,
   type MailMessage,
   type Note,
@@ -101,6 +102,20 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
  *   settings.json · projects.json · sprints.json · tasks.json · estimates.json
  *   notes/<id>.json · calendar/<lunedì>.json · backups/<data>/…
  */
+/** Destinatari di risposta salvati con la bozza email: solo testi, altrimenti null. */
+function normalizeReplyRef(raw: unknown): EmailReplyRef | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<EmailReplyRef>
+  const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 2000) : '')
+  return {
+    accountId: typeof r.accountId === 'string' ? r.accountId : null,
+    to: str(r.to),
+    cc: str(r.cc),
+    subject: str(r.subject),
+    replyToMessageId: typeof r.replyToMessageId === 'string' ? r.replyToMessageId.slice(0, 998) : null,
+  }
+}
+
 export class DataStorage {
   constructor(readonly dir: string) {}
 
@@ -435,6 +450,7 @@ export class DataStorage {
       createdAt: created,
       updatedAt: text(raw.updatedAt, created),
       deletedAt: typeof raw.deletedAt === 'string' ? raw.deletedAt : null,
+      reply: normalizeReplyRef(raw.reply),
     }
   }
 

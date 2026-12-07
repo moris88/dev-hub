@@ -50,6 +50,7 @@ import { DocsView } from './modules/docs/DocsView'
 import { EmailHub } from './modules/email/EmailHub'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
+import { MailAutoRefresh } from './modules/mail/MailAutoRefresh'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
@@ -165,6 +166,7 @@ export function App() {
 
   return (
     <DataSync>
+      <MailAutoRefresh />
       <Shell dataDir={state.dataDir} version={state.version} buildDate={state.buildDate} />
     </DataSync>
   )

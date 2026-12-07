@@ -27,12 +27,13 @@ import {
   reportTitle,
   validateMailAccountInput,
 } from '@shared/mail'
-import type { MailAccount } from '@shared/types'
+import type { MailAccount, MailDirection, MailMessage, MailRemote } from '@shared/types'
 import { ImapFlow, type ImapFlow as ImapFlowClient } from 'imapflow'
 import { type ParsedMail, simpleParser } from 'mailparser'
 import nodemailer from 'nodemailer'
 import { callTool } from './ai'
 import { getStorage } from './app-config'
+import { addAttachment, readAttachment } from './attachments'
 import { readReadme } from './git-readme'
 import { mailPasswordSaved, readMailPassword, removeMailPassword, saveMailPassword } from './mail-secrets'
 
@@ -164,19 +165,41 @@ async function credentialsFor(accountId: string): Promise<{ account: MailAccount
   return { account, password }
 }
 
+/** Radice della conversazione: il primo Message-ID di References, altrimenti In-Reply-To, altrimenti l'email stessa. */
+function threadRootOf(parsed: ParsedMail, own: string): string {
+  const refs = Array.isArray(parsed.references)
+    ? parsed.references
+    : parsed.references
+      ? [parsed.references]
+      : []
+  const first = refs.find((r) => typeof r === 'string' && r.trim() !== '')
+  if (first) return first.trim()
+  if (typeof parsed.inReplyTo === 'string' && parsed.inReplyTo.trim()) return parsed.inReplyTo.trim()
+  return own
+}
+
 /** Dal messaggio analizzato alla forma salvata su disco. */
 function toMessage(
   parsed: ParsedMail,
-  origin: { source: 'imap' | 'import'; accountId: string | null; fallbackId: string },
+  origin: {
+    source: 'imap' | 'import'
+    direction: MailDirection
+    accountId: string | null
+    fallbackId: string
+    remote: MailRemote | null
+  },
 ) {
   const now = new Date().toISOString()
   const date = parsed.date && !Number.isNaN(parsed.date.getTime()) ? parsed.date.toISOString() : null
   const text = (parsed.text ?? '').slice(0, MAIL_TEXT_MAX)
+  const messageId = parsed.messageId ?? origin.fallbackId
   return normalizeMailMessage({
     id: randomUUID(),
     accountId: origin.accountId,
     source: origin.source,
-    messageId: parsed.messageId ?? origin.fallbackId,
+    direction: origin.direction,
+    threadRoot: threadRootOf(parsed, messageId),
+    messageId,
     from: parsed.from?.text ?? '',
     to: parsed.to
       ? Array.isArray(parsed.to)
@@ -191,10 +214,13 @@ function toMessage(
     subject: parsed.subject ?? '',
     date,
     text,
-    attachments: (parsed.attachments ?? []).map((a) => ({
+    attachments: (parsed.attachments ?? []).map((a, index) => ({
       name: a.filename ?? 'allegato',
       size: a.size ?? 0,
+      index,
+      savedId: null,
     })),
+    remote: origin.remote,
     links: [],
     receivedAt: now,
     createdAt: now,
@@ -203,15 +229,38 @@ function toMessage(
   })
 }
 
-/** Scarica le ultime email della posta in arrivo, in sola lettura. Le già presenti non si duplicano. */
+/** Nomi comuni della cartella delle email inviate, se il server non dichiara la sua. */
+const SENT_FOLDER_NAMES = [
+  'Sent',
+  'Sent Items',
+  'Sent Messages',
+  'Inviate',
+  'Posta inviata',
+  'Elementi inviati',
+  '[Gmail]/Sent Mail',
+]
+
+/** Cartella delle email inviate: quella marcata \\Sent, altrimenti una dai nomi comuni. */
+async function sentFolderPath(client: ImapFlowClient): Promise<string | null> {
+  const boxes = await client.list()
+  const marked = boxes.find((b) => b.specialUse === '\\Sent')
+  if (marked) return marked.path
+  return (
+    boxes.find((b) => SENT_FOLDER_NAMES.includes(b.name) || SENT_FOLDER_NAMES.includes(b.path))?.path ?? null
+  )
+}
+
+/** Scarica le ultime email ricevute e inviate della casella, in sola lettura. Le già presenti non si duplicano. */
 export async function mailFetch(
   accountId: string,
   notify: () => void,
 ): Promise<{ added: number; checked: number }> {
   const { account, password } = await credentialsFor(accountId)
   const storage = getStorage()
-  const known = new Set(
-    (await storage.listMailMessages()).filter((m) => m.accountId === accountId).map((m) => m.messageId),
+  const known = new Map(
+    (await storage.listMailMessages())
+      .filter((m) => m.accountId === accountId)
+      .map((m) => [m.messageId, m] as const),
   )
   const client = imapClient({
     host: account.imapHost,
@@ -224,25 +273,47 @@ export async function mailFetch(
   let checked = 0
   await client.connect()
   try {
-    const lock = await client.getMailboxLock('INBOX', { readOnly: true })
-    try {
-      const total = client.mailbox && typeof client.mailbox === 'object' ? client.mailbox.exists : 0
-      if (total > 0) {
-        const start = Math.max(1, total - MAIL_FETCH_LIMIT + 1)
-        for await (const msg of client.fetch(`${start}:${total}`, { source: true, uid: true })) {
-          checked++
-          if (!msg.source) continue
-          const parsed = await simpleParser(msg.source)
-          const fallbackId = `uid-${msg.uid}@${account.id}`
-          const message = toMessage(parsed, { source: 'imap', accountId, fallbackId })
-          if (known.has(message.messageId)) continue
-          known.add(message.messageId)
-          await storage.saveMailMessage(message)
-          added++
+    const folders: { path: string; direction: MailDirection }[] = [{ path: 'INBOX', direction: 'in' }]
+    const sent = await sentFolderPath(client).catch(() => null)
+    if (sent) folders.push({ path: sent, direction: 'out' })
+    for (const folder of folders) {
+      const lock = await client.getMailboxLock(folder.path, { readOnly: true })
+      try {
+        const total = client.mailbox && typeof client.mailbox === 'object' ? client.mailbox.exists : 0
+        if (total > 0) {
+          const start = Math.max(1, total - MAIL_FETCH_LIMIT + 1)
+          for await (const msg of client.fetch(`${start}:${total}`, { source: true, uid: true })) {
+            checked++
+            if (!msg.source) continue
+            const parsed = await simpleParser(msg.source)
+            const fallbackId = `uid-${folder.direction}-${msg.uid}@${account.id}`
+            const message = toMessage(parsed, {
+              source: 'imap',
+              direction: folder.direction,
+              accountId,
+              fallbackId,
+              remote: { folder: folder.path, uid: msg.uid },
+            })
+            const prev = known.get(message.messageId)
+            if (prev) {
+              // Email scaricate prima dei thread: si completa solo la radice della conversazione.
+              if (prev.threadRoot === null) {
+                await storage.saveMailMessage({
+                  ...prev,
+                  threadRoot: message.threadRoot,
+                  updatedAt: new Date().toISOString(),
+                })
+              }
+              continue
+            }
+            known.set(message.messageId, message)
+            await storage.saveMailMessage(message)
+            added++
+          }
         }
+      } finally {
+        lock.release()
       }
-    } finally {
-      lock.release()
     }
   } finally {
     await client.logout().catch(() => undefined)
@@ -327,6 +398,7 @@ export async function mailSend(input: MailSendInput): Promise<{ messageId: strin
       ...(input.cc.trim() ? { cc: input.cc.trim() } : {}),
       subject,
       text: input.text,
+      ...(input.html ? { html: input.html } : {}),
       ...(input.replyToMessageId
         ? { inReplyTo: input.replyToMessageId, references: input.replyToMessageId }
         : {}),
@@ -397,4 +469,85 @@ export async function mailPurge(messageId: string, notify: () => void): Promise<
   if (!message.deletedAt) throw new Error('Sposta prima l’email nel cestino.')
   await storage.removeMailMessage(messageId)
   notify()
+}
+
+/** Cartella e UID di un'email sul server, cercati dal Message-ID (per le email scaricate prima del riferimento). */
+async function findRemote(client: ImapFlowClient, message: MailMessage): Promise<MailRemote | null> {
+  if (!message.messageId.startsWith('<')) return null
+  const folders = [message.direction === 'out' ? await sentFolderPath(client) : 'INBOX']
+  for (const folder of folders) {
+    if (!folder) continue
+    const lock = await client.getMailboxLock(folder, { readOnly: true })
+    try {
+      const found = await client.search({ header: { 'message-id': message.messageId } }, { uid: true })
+      const uid = found ? found[found.length - 1] : undefined
+      if (uid !== undefined) return { folder, uid }
+    } finally {
+      lock.release()
+    }
+  }
+  return null
+}
+
+/** Scarica un allegato dell'email dal server solo al clic e lo salva tra gli allegati dell'app, collegato all'email. */
+export async function mailDownloadAttachment(
+  messageId: string,
+  index: number,
+  notify: () => void,
+): Promise<string> {
+  const storage = getStorage()
+  const message = (await storage.listMailMessages()).find((m) => m.id === messageId && !m.deletedAt)
+  if (!message) throw new Error('Email non trovata.')
+  const att = message.attachments.find((a) => a.index === index)
+  if (!att) throw new Error('Allegato non trovato.')
+  if (att.savedId) {
+    // Già scaricato: se il file esiste ancora nell'app non si riscarica.
+    const present = await readAttachment(message.id, att.savedId).then(
+      () => true,
+      () => false,
+    )
+    if (present) return att.savedId
+  }
+  if (!message.accountId) throw new Error('Email senza casella: impossibile scaricare l’allegato.')
+  const { account, password } = await credentialsFor(message.accountId)
+  const client = imapClient({
+    host: account.imapHost,
+    port: account.imapPort,
+    security: account.imapSecurity,
+    user: account.user,
+    password,
+  })
+  let content: Buffer | null = null
+  let name = att.name
+  let remote: MailRemote | null = message.remote
+  await client.connect()
+  try {
+    // Email scaricate prima di questa funzione: si ritrova sul server dal Message-ID.
+    remote ??= await findRemote(client, message)
+    if (!remote) throw new Error('Email non più presente nella casella: impossibile scaricare l’allegato.')
+    const lock = await client.getMailboxLock(remote.folder, { readOnly: true })
+    try {
+      const msg = await client.fetchOne(String(remote.uid), { source: true }, { uid: true })
+      if (!msg?.source) throw new Error('Email non trovata sul server.')
+      const parsed = await simpleParser(msg.source)
+      const part = parsed.attachments?.[index]
+      if (!part) throw new Error('Allegato non trovato sul server.')
+      content = part.content
+      name = part.filename ?? att.name
+    } finally {
+      lock.release()
+    }
+  } finally {
+    await client.logout().catch(() => undefined)
+  }
+  if (!content) throw new Error('Allegato non scaricato.')
+  const saved = await addAttachment(message.id, name, new Uint8Array(content))
+  await storage.saveMailMessage({
+    ...message,
+    remote,
+    attachments: message.attachments.map((a) => (a.index === index ? { ...a, savedId: saved.id } : a)),
+    updatedAt: new Date().toISOString(),
+  })
+  notify()
+  return saved.id
 }

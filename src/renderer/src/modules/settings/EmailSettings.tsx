@@ -1,12 +1,16 @@
+import { DEFAULT_SIGNATURE_HTML, escapeHtml } from '@shared/email/signature'
+import { useAtomValue } from 'jotai'
 import { useState } from 'react'
-import { field, Label, SectionTitle, useToast } from '../../components/ui'
-import { type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
+import { btnSecondary, field, Label, SectionTitle, useToast } from '../../components/ui'
+import { AUTO_REFRESH_OPTIONS, type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
+import { mailAccountsAtom } from '../../store/atoms'
 import { MailAccountsPanel } from '../mail/MailAccountsPanel'
 
 /** Preferenze della sezione Email: valgono per questo computer. */
 export function EmailSettings() {
   const toast = useToast()
   const [prefs, setPrefs] = useState<EmailPrefs>(loadEmailPrefs)
+  const accounts = useAtomValue(mailAccountsAtom)
 
   const commit = (next: EmailPrefs) => {
     setPrefs(next)
@@ -30,6 +34,30 @@ export function EmailSettings() {
           onBlur={() => toast('success', 'Preferenze email salvate.')}
         />
       </Label>
+      <Label text="Firma (HTML) aggiunta alle email inviate">
+        <textarea
+          className={`${field} min-h-32 resize-y font-mono text-xs`}
+          rows={6}
+          value={prefs.signatureHtml}
+          onChange={(e) => commit({ ...prefs, signatureHtml: e.target.value })}
+          onBlur={() => toast('success', 'Firma salvata.')}
+        />
+      </Label>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => commit({ ...prefs, signatureHtml: DEFAULT_SIGNATURE_HTML })}
+        >
+          Ripristina firma predefinita
+        </button>
+      </div>
+      <iframe
+        title="Anteprima firma"
+        sandbox=""
+        srcDoc={`<div style="font-family: sans-serif">${prefs.signatureHtml || escapeHtml('(firma vuota)')}</div>`}
+        className="h-64 w-full border border-slate-800 bg-white"
+      />
       <Label text="Termini da evitare (separati da virgola)">
         <input
           className={field}
@@ -42,6 +70,41 @@ export function EmailSettings() {
         Il pulsante «Controlla» segnala se uno di questi termini compare nell'email.
       </p>
       <SectionTitle>Caselle di posta</SectionTitle>
+      <Label text="Aggiornamento automatico">
+        <select
+          className={field}
+          value={prefs.autoRefreshMinutes}
+          onChange={(e) => commit({ ...prefs, autoRefreshMinutes: Number(e.target.value) })}
+        >
+          {AUTO_REFRESH_OPTIONS.map((min) => (
+            <option key={min} value={min}>
+              {min === 0 ? 'Disattivato' : `Ogni ${min} minuti`}
+            </option>
+          ))}
+        </select>
+      </Label>
+      <label className="flex items-center gap-2 text-slate-300 text-sm">
+        <input
+          type="checkbox"
+          checked={prefs.notifyNewMail}
+          onChange={(e) => commit({ ...prefs, notifyNewMail: e.target.checked })}
+        />
+        Notifica di Windows quando arrivano nuove email
+      </label>
+      <Label text="Casella predefinita in Posta">
+        <select
+          className={field}
+          value={prefs.defaultMailAccountId}
+          onChange={(e) => commit({ ...prefs, defaultMailAccountId: e.target.value })}
+        >
+          <option value="">La prima della lista</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} ({a.user})
+            </option>
+          ))}
+        </select>
+      </Label>
       <MailAccountsPanel />
     </section>
   )

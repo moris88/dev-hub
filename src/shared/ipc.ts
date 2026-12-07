@@ -251,6 +251,8 @@ export const IPC = {
     replyContext: 'mail:reply-context',
     replyDraft: 'mail:reply-draft',
     purge: 'mail:purge',
+    downloadAttachment: 'mail:download-attachment',
+    notify: 'mail:notify',
   },
   prompts: {
     list: 'prompts:list',
@@ -841,6 +843,10 @@ export interface DesktopApi {
     replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
     /** Elimina per sempre un'email già nel cestino dell'app. */
     purge(messageId: string): Promise<void>
+    /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */
+    downloadAttachment(messageId: string, index: number): Promise<string>
+    /** Mostra una notifica di Windows sulla posta (nuove email). */
+    notify(body: string): Promise<void>
   }
   prompts: {
     list(): Promise<Prompt[]>

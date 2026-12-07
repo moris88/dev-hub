@@ -121,6 +121,7 @@ import { cancelRequest, sendRequest } from '../services/http'
 import {
   mailAccountRemove,
   mailAccountSave,
+  mailDownloadAttachment,
   mailFetch,
   mailPurge,
   mailReplyContext,
@@ -130,6 +131,7 @@ import {
   mailSetTrashed,
   mailTest,
 } from '../services/mail'
+import { mailNotify } from '../services/mail-notify'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
@@ -221,6 +223,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.purge, (_event, messageId: string) =>
     mailPurge(String(messageId ?? ''), notifyData),
   )
+  ipcMain.handle(IPC.mail.downloadAttachment, (_event, messageId: string, index: number) =>
+    mailDownloadAttachment(String(messageId ?? ''), Number(index), notifyData),
+  )
+  ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
     getStorage().savePrompt(normalizePrompt(prompt)),

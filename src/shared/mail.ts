@@ -1,6 +1,6 @@
 // Posta: presets dei server, validazione delle caselle, normalizzazione delle email e testi delle segnalazioni.
 // Puro e testato: niente Electron, niente rete.
-import type { MailAccount, MailMessage, MailSecurity } from './types'
+import type { MailAccount, MailAttachment, MailMessage, MailSecurity } from './types'
 
 export const MAIL_TEXT_MAX = 500_000
 export const MAIL_ATTACHMENTS_MAX = 100
@@ -155,9 +155,14 @@ export function normalizeMailMessage(raw: Partial<MailMessage>): MailMessage {
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
   const attachments = Array.isArray(raw.attachments)
     ? raw.attachments
-        .filter((a): a is { name: string; size: number } => !!a && typeof a.name === 'string')
+        .filter((a): a is MailAttachment => !!a && typeof a.name === 'string')
         .slice(0, MAIL_ATTACHMENTS_MAX)
-        .map((a) => ({ name: a.name.slice(0, 200), size: typeof a.size === 'number' ? a.size : 0 }))
+        .map((a, i) => ({
+          name: a.name.slice(0, 200),
+          size: typeof a.size === 'number' ? a.size : 0,
+          index: typeof a.index === 'number' ? a.index : i,
+          savedId: typeof a.savedId === 'string' && ID_PATTERN.test(a.savedId) ? a.savedId : null,
+        }))
     : []
   const links = Array.isArray(raw.links)
     ? raw.links.filter(
@@ -173,6 +178,12 @@ export function normalizeMailMessage(raw: Partial<MailMessage>): MailMessage {
     id: typeof raw.id === 'string' && ID_PATTERN.test(raw.id) ? raw.id : '',
     accountId: typeof raw.accountId === 'string' && ID_PATTERN.test(raw.accountId) ? raw.accountId : null,
     source: raw.source === 'imap' ? 'imap' : 'import',
+    direction: raw.direction === 'out' ? 'out' : 'in',
+    threadRoot: typeof raw.threadRoot === 'string' ? raw.threadRoot.slice(0, 998) : null,
+    remote:
+      raw.remote && typeof raw.remote.folder === 'string' && typeof raw.remote.uid === 'number'
+        ? { folder: raw.remote.folder.slice(0, 500), uid: raw.remote.uid }
+        : null,
     messageId: str(raw.messageId, 998),
     from: str(raw.from, 500),
     to: str(raw.to, 2000),
@@ -246,6 +257,8 @@ export interface MailSendInput {
   text: string
   /** Message-ID dell'email a cui si risponde, per tenere il filo nella casella del destinatario. */
   replyToMessageId: string | null
+  /** Versione HTML (testo + firma), oppure null per il solo testo. */
+  html: string | null
 }
 
 /** Risposta con l'AI: limiti, prompt di sistema e tool per la bozza. */

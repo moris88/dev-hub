@@ -55,6 +55,7 @@
         <a class="link wide-only" href="#sezioni">Sezioni</a>
         <a class="link wide-only" href="#senza-codice">Senza codice</a>
         <a class="link wide-only" href="#installazione">Installazione</a>
+        <a class="link wide-only" href="#versioni">Versioni</a>
         <a class="link" href="https://github.com/moris88/dev-hub">GitHub</a>
         <a class="link" href="https://mauriziotolomeo.it">Il mio sito</a>
       </nav>
@@ -558,6 +559,67 @@
             </div>
             <p class="meta mist" data-meta>Windows 11</p>
           </div>
+      </section>
+
+      <section class="wrap block bordered" id="versioni" aria-labelledby="versioni-titolo">
+        <h2 id="versioni-titolo">Novità e versioni</h2>
+        <p class="lead section-intro">Cosa è cambiato in ogni versione, dalla più recente. L’app installata ti avvisa quando ne esce una nuova.</p>
+        <ol class="releases">
+          <li class="current">
+            <div class="release-head"><h3>Versione 0.4.0</h3><span class="badge">Corrente</span></div>
+            <p class="mist">In preparazione: queste novità sono già nel ramo principale e usciranno con la prossima versione.</p>
+            <ul class="changes">
+              <li>API: collezioni con URL di base e ambienti (sviluppo, test, produzione) con variabili tra doppie graffe, come <code>{{baseUrl}}</code>.</li>
+              <li>API: documentazione OpenAPI 3.1 generata dalle richieste salvate, con le risposte già ricevute come esempi.</li>
+              <li>API: mock server locale per ogni collezione, con ritardi ed errori simulati.</li>
+              <li>API: codice pronto da incollare (fetch, axios, Python, PHP). L’invio si ferma se manca il valore di una variabile.</li>
+              <li>Prompt: nuova sezione per scrivere e salvare prompt per Claude, con domande di chiarimento, variabili e prova col modello scelto nelle impostazioni.</li>
+              <li>Claude: gestione dei file di Claude Code, validi per tutte le repo o solo per quella scelta (<code>CLAUDE.md</code>, impostazioni, skill, regole, comandi e agenti).</li>
+              <li>Barra laterale comprimibile, con timer, terminali e mock server in versione compatta.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.3.1</h3><span class="mist">5 dicembre 2026</span></div>
+            <ul class="changes">
+              <li>Planning: percorso guidato che pianifica e modifica i file di un progetto, con la tua approvazione a ogni passo.</li>
+              <li>Nuova sezione Allegati, con tutti i file dell’app e un visualizzatore a schermo intero per le immagini.</li>
+              <li>Un task si può copiare in una nota adesiva, allegati compresi.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.3.0</h3><span class="mist">5 dicembre 2026</span></div>
+            <ul class="changes">
+              <li>Git: prima di generare le note di rilascio l’app controlla di essere sul ramo giusto.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.2.0</h3><span class="mist">5 dicembre 2026</span></div>
+            <ul class="changes">
+              <li>Git: nuove schede Pacchetti, Environment, .gitignore e Actions, con diagnosi AI dei job falliti.</li>
+              <li>Git: puoi segnare i falsi positivi dei segreti e provare gli hook dalla stessa finestra.</li>
+              <li>Strumenti: terminale integrato e installazione di pacchetti npm globali. I terminali in corso compaiono nella barra laterale.</li>
+              <li>Claude Code si apre in un terminale nella cartella scelta.</li>
+              <li>Tag e filtro per tag anche in email, snippet e richieste API.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.1.0 – 0.1.4</h3><span class="mist">4 dicembre 2026</span></div>
+            <ul class="changes">
+              <li>Menu dell’icona nell’area di notifica personalizzabile e menu del «+» nella barra laterale.</li>
+              <li>Strumenti: versioni di Node.js e Docker. Nuova Bacheca con i post-it spostabili.</li>
+              <li>Git: rebase guidato, review delle pull request e README della repo.</li>
+              <li>Consumo di token per giorno e funzione, con tetto mensile.</li>
+              <li>Assistente AI in fondo alla barra laterale; allegati e cattura dello schermo dal post-it.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.0.1 – 0.0.3</h3><span class="mist">3 dicembre 2026</span></div>
+            <ul class="changes">
+              <li>Prime versioni: Assistente AI, email, SQL e backup.</li>
+            </ul>
+          </li>
+        </ol>
+        <p class="mist after-steps">Il dettaglio completo, con i file da scaricare, è nella <a href="https://github.com/moris88/dev-hub/releases">pagina delle release</a>.</p>
       </section>
 
       <section class="wrap block bordered" aria-labelledby="domande-titolo">

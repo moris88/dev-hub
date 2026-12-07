@@ -341,6 +341,8 @@ const api: DesktopApi = {
     replyContext: (input) => invoke(IPC.mail.replyContext, input),
     replyDraft: (input) => invoke(IPC.mail.replyDraft, input),
     purge: (messageId) => invoke(IPC.mail.purge, messageId),
+    downloadAttachment: (messageId, index) => invoke(IPC.mail.downloadAttachment, messageId, index),
+    notify: (body) => invoke(IPC.mail.notify, body),
   },
   prompts: {
     list: () => invoke(IPC.prompts.list),

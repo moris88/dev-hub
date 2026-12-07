@@ -90,6 +90,8 @@ export const focusAttachmentAtom = atom<string | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
 export const emailTabAtom = atom<'posta' | 'bozze' | 'rubrica'>('posta')
+/** Email selezionata in Posta: resta anche se la vista si ricarica. */
+export const selectedMailIdAtom = atom<string | null>(null)
 /** Prompt da aprire quando si entra nella sezione (da ricerca globale). */
 export const focusPromptAtom = atom<string | null>(null)
 

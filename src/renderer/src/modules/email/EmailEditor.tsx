@@ -517,13 +517,17 @@ export function EmailEditor({
               {mailing && (
                 <ReplyModal
                   accounts={mailAccounts}
-                  initialAccountId={mailAccounts[0]?.id ?? null}
+                  initialAccountId={
+                    mailAccounts.find((a) => a.id === local.reply?.accountId)?.id ??
+                    mailAccounts[0]?.id ??
+                    null
+                  }
                   prefill={{
-                    to: '',
-                    cc: '',
-                    subject: local.subject,
+                    to: local.reply?.to ?? '',
+                    cc: local.reply?.cc ?? '',
+                    subject: local.subject || local.reply?.subject || '',
                     text: markdownToPlain(local.result || local.draft),
-                    replyToMessageId: null,
+                    replyToMessageId: local.reply?.replyToMessageId ?? null,
                   }}
                   onClose={() => setMailing(false)}
                   onSent={() => setMailing(false)}

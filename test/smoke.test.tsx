@@ -1134,6 +1134,7 @@ describe('sezione email', () => {
     createdAt: '2026-12-01T10:00:00.000Z',
     updatedAt: '2026-12-02T10:00:00.000Z',
     deletedAt: null,
+    reply: null,
     ...over,
   })
 

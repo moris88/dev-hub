@@ -1,7 +1,10 @@
+import { composeHtml, escapeHtml } from '@shared/email/signature'
 import type { MailAccount } from '@shared/types'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
+import { loadEmailPrefs } from '../../lib/emailPrefs'
+import { ContactPicker } from './ContactPicker'
 
 /** Dati iniziali del messaggio: destinatario, oggetto e testo, poi modificabili. */
 export interface ReplyPrefill {
@@ -50,7 +53,13 @@ export function ReplyModal({
   const [subject, setSubject] = useState(prefill.subject)
   const [text, setText] = useState(prefill.text)
   const [busy, setBusy] = useState(false)
+  const [signature] = useState(() => loadEmailPrefs().signatureHtml)
+  const [withSignature, setWithSignature] = useState(true)
+  const [preview, setPreview] = useState(false)
   const account = accounts.find((a) => a.id === accountId)
+  const html = withSignature ? composeHtml(text, signature) : null
+  const previewHtml =
+    html ?? `<div style="font-family: sans-serif">${escapeHtml(text).replace(/\r?\n/g, '<br>')}</div>`
 
   const send = () => {
     if (!account) return toast('error', 'Configura prima una casella per inviare.')
@@ -70,6 +79,7 @@ export function ReplyModal({
           subject,
           text,
           replyToMessageId: prefill.replyToMessageId,
+          html,
         })
         toast('info', 'Messaggio inviato.')
         onSent()
@@ -108,10 +118,10 @@ export function ReplyModal({
           </select>
         </Field>
         <Field label="A">
-          <input className={`${field} w-full`} value={to} onChange={(e) => setTo(e.target.value)} />
+          <ContactPicker value={to} onChange={setTo} />
         </Field>
         <Field label="Cc">
-          <input className={`${field} w-full`} value={cc} onChange={(e) => setCc(e.target.value)} />
+          <ContactPicker value={cc} onChange={setCc} />
         </Field>
         <Field label="Oggetto">
           <input className={`${field} w-full`} value={subject} onChange={(e) => setSubject(e.target.value)} />
@@ -124,6 +134,29 @@ export function ReplyModal({
             onChange={(e) => setText(e.target.value)}
           />
         </Field>
+        <div className="flex flex-wrap items-center gap-3">
+          {signature.trim() && (
+            <label className="flex items-center gap-2 text-slate-300 text-sm">
+              <input
+                type="checkbox"
+                checked={withSignature}
+                onChange={(e) => setWithSignature(e.target.checked)}
+              />
+              Aggiungi la firma
+            </label>
+          )}
+          <button type="button" className={btnSecondary} onClick={() => setPreview((p) => !p)}>
+            {preview ? 'Chiudi anteprima' : 'Anteprima'}
+          </button>
+        </div>
+        {preview && (
+          <iframe
+            title="Anteprima email"
+            sandbox=""
+            srcDoc={previewHtml}
+            className="h-96 w-full border border-slate-800 bg-white"
+          />
+        )}
         <button type="button" className={btnPrimary} disabled={busy || !accountId} onClick={send}>
           {busy ? 'Attendi…' : 'Invia'}
         </button>

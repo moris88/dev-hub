@@ -34,6 +34,7 @@ import {
   focusAttachmentAtom,
   focusNoteAtom,
   focusTaskAtom,
+  mailMessagesAtom,
   notesAtom,
   tasksAtom,
   viewAtom,
@@ -71,6 +72,7 @@ export function AttachmentsView() {
   const tasks = useAtomValue(tasksAtom)
   const notes = useAtomValue(notesAtom)
   const estimates = useAtomValue(estimatesAtom)
+  const mails = useAtomValue(mailMessagesAtom)
   const work = useWork()
   const { save: saveNote } = useNotes()
   const toast = useToast()
@@ -104,8 +106,8 @@ export function AttachmentsView() {
   }, [reload, focus])
 
   const files = useMemo(
-    () => classifyFiles(stored ?? [], { tasks, notes, estimates }),
-    [stored, tasks, notes, estimates],
+    () => classifyFiles(stored ?? [], { tasks, notes, estimates, mails }),
+    [stored, tasks, notes, estimates, mails],
   )
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()

@@ -126,6 +126,7 @@ export function newEmail(partial: Partial<EmailDraft> = {}): EmailDraft {
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+    reply: null,
     ...partial,
   }
 }

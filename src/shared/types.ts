@@ -140,6 +140,15 @@ export interface Doc {
 }
 
 /** Bozza di email: contesto, testo, parametri di scrittura e risultato dell'AI (sezione Email). */
+/** Destinatari di una risposta a un'email ricevuta, conservati con la bozza per non perderli. */
+export interface EmailReplyRef {
+  accountId: string | null
+  to: string
+  cc: string
+  subject: string
+  replyToMessageId: string | null
+}
+
 export interface EmailDraft {
   id: string
   title: string
@@ -166,6 +175,8 @@ export interface EmailDraft {
   updatedAt: string
   /** Se valorizzato la bozza è nel cestino. */
   deletedAt: string | null
+  /** Risposta a un'email ricevuta: destinatari e filo della conversazione. */
+  reply: EmailReplyRef | null
 }
 
 export interface Note {
@@ -548,10 +559,31 @@ export interface MailLink {
 }
 
 /** Email completa, corpo compreso, salvata su disco. */
+/** Ricevuta (INBOX) o inviata (cartella Posta inviata della casella). */
+export type MailDirection = 'in' | 'out'
+
+/** Allegato di un'email: il contenuto resta sul server finché non lo scarichi (savedId = copia nell'app). */
+export interface MailAttachment {
+  name: string
+  size: number
+  /** Posizione tra gli allegati del messaggio sul server. */
+  index: number
+  savedId: string | null
+}
+
+/** Cartella e UID dell'email sul server. */
+export interface MailRemote {
+  folder: string
+  uid: number
+}
+
 export interface MailMessage {
   id: string
   accountId: string | null
   source: MailSource
+  direction: MailDirection
+  /** Radice della conversazione (primo Message-ID della catena); null per le email scaricate prima dei thread. */
+  threadRoot: string | null
   /** Header Message-ID (o un identificativo generato se manca). */
   messageId: string
   from: string
@@ -562,7 +594,9 @@ export interface MailMessage {
   date: string | null
   /** Corpo in testo semplice. */
   text: string
-  attachments: { name: string; size: number }[]
+  attachments: MailAttachment[]
+  /** Dove sta l'email sul server, per scaricare gli allegati solo al clic (null per le email vecchie). */
+  remote: MailRemote | null
   links: MailLink[]
   receivedAt: string
   createdAt: string
