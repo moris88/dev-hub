@@ -14,6 +14,8 @@ import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
 import type { ContactImportResult, ContactSaveInput } from './contacts'
+import type { Diagram } from './diagram'
+import type { DiagramAiInput, DiagramDraft } from './diagram-ai'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
@@ -473,6 +475,7 @@ export const IPC = {
     test: 'alarms:test',
   },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
+  diagrams: { list: 'diagrams:list', save: 'diagrams:save', remove: 'diagrams:remove', ai: 'diagrams:ai' },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
   documents: {
     list: 'documents:list',
@@ -1184,6 +1187,12 @@ export interface DesktopApi {
     list(): Promise<CountdownTimer[]>
     save(timer: CountdownTimer): Promise<CountdownTimer>
     remove(id: string): Promise<void>
+  }
+  diagrams: {
+    list(): Promise<Diagram[]>
+    save(diagram: Diagram): Promise<Diagram>
+    remove(id: string): Promise<void>
+    ai(input: DiagramAiInput): Promise<DiagramDraft>
   }
   alarms: {
     list(): Promise<Alarm[]>

@@ -4,12 +4,13 @@ import { emailTitle } from '@shared/email/titles'
 import { messageSubject } from '@shared/mail'
 import { promptTitle } from '@shared/prompts'
 import { snippetTitle } from '@shared/snippets'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, btnDanger, btnSecondary, Confirm, Empty, iconBtn, PageHeader } from '../../components/ui'
 import { mailMessagesAtom } from '../../store/atoms'
 import { usePrompts, useRequests, useSnippets } from '../../store/codeApi'
+import { diagramsAtom, purgeDiagram, setDiagramTrashed } from '../../store/diagrams'
 import { useDocs } from '../../store/documents'
 import { useEmails } from '../../store/emails'
 import { displayTitle, useNotes } from '../../store/notes'
@@ -25,6 +26,7 @@ export function useTrashCount(): number {
   const { trashed: trashedPrompts } = usePrompts()
   const { trashed: trashedRequests } = useRequests()
   const mailTrashed = useAtomValue(mailMessagesAtom).filter((m) => m.deletedAt)
+  const diagramsCount = useAtomValue(diagramsAtom)?.filter((d) => d.deletedAt).length
   return (
     work.tasks.filter((t) => t.deletedAt).length +
     work.projects.filter((p) => p.deletedAt).length +
@@ -36,7 +38,8 @@ export function useTrashCount(): number {
     trashedSnippets.length +
     trashedPrompts.length +
     trashedRequests.length +
-    mailTrashed.length
+    mailTrashed.length +
+    (diagramsCount ?? 0)
   )
 }
 
@@ -49,6 +52,8 @@ export function TrashView() {
   const prompts = usePrompts()
   const requests = useRequests()
   const mailTrashed = useAtomValue(mailMessagesAtom).filter((m) => m.deletedAt)
+  const diagrams = useAtomValue(diagramsAtom) ?? []
+  const setDiagrams = useSetAtom(diagramsAtom)
   const [purge, setPurge] = useState<{ label: string; run: () => void } | null>(null)
   const items = [
     ...work.projects
@@ -139,6 +144,16 @@ export function TrashView() {
       restore: () => void snippets.restore(s),
       purge: () => void snippets.remove(s.id),
     })),
+    ...diagrams
+      .filter((d) => d.deletedAt)
+      .map((d) => ({
+        key: `g${d.id}`,
+        kind: 'Diagramma',
+        name: d.title,
+        at: d.deletedAt ?? '',
+        restore: () => void setDiagramTrashed(d, false, setDiagrams),
+        purge: () => void purgeDiagram(d.id, setDiagrams),
+      })),
     ...requests.trashed.map((r) => ({
       key: `r${r.id}`,
       kind: 'Richiesta',
@@ -153,7 +168,7 @@ export function TrashView() {
     <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Cestino"
-        text="Task, progetti, sprint, stime AI, note, documenti, email, snippet e richieste API eliminati restano qui: puoi ripristinarli o eliminarli definitivamente."
+        text="Task, progetti, sprint, stime AI, note, documenti, email, snippet, richieste API e diagrammi eliminati restano qui: puoi ripristinarli o eliminarli definitivamente."
       >
         {items.length > 0 && (
           <button

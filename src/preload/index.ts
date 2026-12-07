@@ -111,6 +111,12 @@ const api: DesktopApi = {
       }
     },
   },
+  diagrams: {
+    list: () => invoke(IPC.diagrams.list),
+    save: (diagram) => invoke(IPC.diagrams.save, diagram),
+    remove: (id) => invoke(IPC.diagrams.remove, id),
+    ai: (input) => invoke(IPC.diagrams.ai, input),
+  },
   timers: {
     list: () => invoke(IPC.timers.list),
     save: (timer) => invoke(IPC.timers.save, timer),

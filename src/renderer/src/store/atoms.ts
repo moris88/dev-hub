@@ -58,6 +58,7 @@ export const plannerDataAtom = atom<PlannerData>({
 
 export type View =
   | 'attachments'
+  | 'diagrams'
   | 'prompts'
   | 'dashboard'
   | 'board'

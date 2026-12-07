@@ -14,6 +14,7 @@ const MIME_BY_EXT: Record<string, string> = {
   webp: 'image/webp',
   bmp: 'image/bmp',
   avif: 'image/avif',
+  svg: 'image/svg+xml',
   pdf: 'application/pdf',
   txt: 'text/plain',
   md: 'text/markdown',

@@ -20,6 +20,7 @@ export const USAGE_KEEP_DAYS = 400
 
 export const FEATURE_LABEL: Record<string, string> = {
   planning: 'Planning',
+  diagram: 'Diagrammi',
   mail: 'Posta: risposte',
   actions: 'GitHub Actions',
   estimate: 'Stima progetto',
@@ -46,6 +47,7 @@ export const FEATURE_LABEL: Record<string, string> = {
 const TOOL_FEATURE: Record<string, string> = {
   submit_estimate: 'estimate',
   submit_task: 'task',
+  submit_diagram: 'diagram',
   submit_week_plan: 'week-plan',
   submit_summary: 'chat',
   submit_commit_message: 'commit',

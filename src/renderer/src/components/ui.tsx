@@ -1,7 +1,7 @@
 import { useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
 import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { type Toast, toastsAtom } from '../store/atoms'
 
@@ -42,10 +42,55 @@ export const chip = (active: boolean, small = false): string =>
       : 'border-slate-700 text-slate-300 hover:border-emerald-400'
   }`
 
+/** Link e immagini ammessi nel Markdown: SVG incorporati e allegati `devhub-att:<proprietario>/<id>`. */
+export function markdownUrl(url: string): string {
+  if (url.startsWith('data:image/svg+xml;base64,') || url.startsWith('devhub-att:')) return url
+  return /^(https?:|mailto:|tel:|#|\/|[^:]*$)/.test(url) ? url : ''
+}
+
+/** Immagine allegata a un task, nota o altro elemento: legge i byte dal main e li mostra come blob. */
+function AttachedImage({ src, alt }: { src: string; alt?: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const [owner, id] = src.slice('devhub-att:'.length).split('/')
+    if (!owner || !id) return
+    let objectUrl: string | null = null
+    let cancelled = false
+    void window.desktop.attachments
+      .read(owner, id)
+      .then((bytes) => {
+        if (cancelled) return
+        const head = new TextDecoder().decode(bytes.slice(0, 64)).trimStart()
+        objectUrl = URL.createObjectURL(
+          new Blob([bytes as BlobPart], { type: head.startsWith('<') ? 'image/svg+xml' : '' }),
+        )
+        setUrl(objectUrl)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [src])
+  if (!url) return <span className="text-slate-500 text-xs">{alt || 'Immagine'}</span>
+  return <img src={url} alt={alt ?? ''} className="max-w-full" />
+}
+
+export const markdownComponents: Components = {
+  img: ({ src, alt }) =>
+    src?.startsWith('devhub-att:') ? (
+      <AttachedImage src={src} alt={alt} />
+    ) : (
+      <img src={src} alt={alt ?? ''} className="max-w-full" />
+    ),
+}
+
 export function Markdown({ children, className = '' }: { children: string; className?: string }) {
   return (
     <div className={`md ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={markdownUrl} components={markdownComponents}>
+        {children}
+      </ReactMarkdown>
     </div>
   )
 }

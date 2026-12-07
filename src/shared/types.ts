@@ -63,7 +63,8 @@ export interface Recurrence {
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 
 export const isImageAttachment = (a: Pick<Attachment, 'mime' | 'name'>): boolean =>
-  /^image\/(png|jpe?g|gif|webp|bmp|avif)$/.test(a.mime) || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(a.name)
+  /^image\/(png|jpe?g|gif|webp|bmp|avif|svg\+xml)$/.test(a.mime) ||
+  /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(a.name)
 
 export interface Task {
   id: string

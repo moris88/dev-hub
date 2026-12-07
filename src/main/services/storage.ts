@@ -15,6 +15,7 @@ import {
 } from '@shared/chat'
 import { normalizeAttachments } from '@shared/chat-attachments'
 import { normalizeContact } from '@shared/contacts'
+import { type Diagram, normalizeDiagram } from '@shared/diagram'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
@@ -134,6 +135,7 @@ export class DataStorage {
     await fs.mkdir(this.file('mailaccounts'), { recursive: true })
     await fs.mkdir(this.file('mailmessages'), { recursive: true })
     await fs.mkdir(this.file('contacts'), { recursive: true })
+    await fs.mkdir(this.file('diagrams'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -524,6 +526,9 @@ export class DataStorage {
     await fs.rm(target, { force: true })
   }
 
+  listDiagrams = (): Promise<Diagram[]> => this.listDir('diagrams', normalizeDiagram)
+  saveDiagram = (diagram: Diagram): Promise<Diagram> => this.saveInDir('diagrams', diagram, normalizeDiagram)
+  removeDiagram = (id: string): Promise<void> => this.removeFromDir('diagrams', id)
   listAlarms = (): Promise<Alarm[]> => this.listDir('alarms', normalizeAlarm)
   saveAlarm = (alarm: Alarm): Promise<Alarm> => this.saveInDir('alarms', alarm, normalizeAlarm)
   removeAlarm = (id: string): Promise<void> => this.removeFromDir('alarms', id)
