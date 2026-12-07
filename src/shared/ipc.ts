@@ -290,6 +290,7 @@ export const IPC = {
     claudeList: 'git:claude-list',
     claudeRead: 'git:claude-read',
     claudeSave: 'git:claude-save',
+    claudeDelete: 'git:claude-delete',
     claudePreview: 'git:claude-preview',
     claudeGenerate: 'git:claude-generate',
     claudePlan: 'git:claude-plan',
@@ -986,6 +987,8 @@ export interface DesktopApi {
       list(id: string): Promise<ClaudeFileInfo[]>
       read(id: string, kind: ClaudeKind, name: string): Promise<ClaudeFileData>
       save(id: string, input: { kind: ClaudeKind; name: string; content: string }): Promise<ClaudeSaveResult>
+      /** Elimina un file di Claude (non di pianificazione); id «user» = configurazione generale. */
+      delete(id: string, input: { kind: ClaudeKind; name: string }): Promise<{ path: string }>
       /** Cosa partirebbe verso l'AI (senza chiamarla). */
       preview(id: string): Promise<ClaudeContextPreview>
       generate(

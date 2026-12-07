@@ -1,6 +1,6 @@
 import type { GitRepo, GitStatus, HookResult } from '@shared/git'
 import { PULL_STRATEGIES, type PullStrategy, type SyncOutcome } from '@shared/git-branch'
-import { ArrowDown, ArrowUp, CloudDownload } from 'lucide-react'
+import { ArrowDown, ArrowUp, CloudDownload, Info } from 'lucide-react'
 import { useState } from 'react'
 import { askConfirm, btnSecondary, useToast } from '../../components/ui'
 import { HookResults, useHookOutput } from './HookOutput'
@@ -151,6 +151,14 @@ export function SyncBar({
               </option>
             ))}
           </select>
+          <span
+            role="img"
+            aria-label={`Strategie di pull: ${PULL_STRATEGIES.map((s) => `${s.label}: ${s.text}`).join(' ')}`}
+            title={PULL_STRATEGIES.map((s) => `${s.label}: ${s.text}`).join('\n')}
+            className="flex items-center self-center text-slate-500"
+          >
+            <Info size={14} aria-hidden="true" />
+          </span>
         </span>
         <button
           type="button"

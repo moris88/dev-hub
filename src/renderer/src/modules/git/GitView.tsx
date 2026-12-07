@@ -47,7 +47,6 @@ import { ActionsTab } from './ActionsTab'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
-import { ClaudeTab } from './ClaudeTab'
 import { CloneModal } from './CloneModal'
 import { EnvTab } from './EnvTab'
 import { GithubGate } from './GithubGate'
@@ -75,7 +74,6 @@ type Tab =
   | 'rebase'
   | 'release'
   | 'review'
-  | 'claude'
   | 'packages'
   | 'env'
   | 'ignore'
@@ -537,7 +535,6 @@ export function GitView() {
                       { id: 'rebase', label: 'Rebase' },
                       { id: 'release', label: 'Release' },
                       { id: 'review', label: 'Revisione AI' },
-                      { id: 'claude', label: 'Claude' },
                       { id: 'packages', label: 'Pacchetti' },
                       { id: 'env', label: 'Environment' },
                       { id: 'ignore', label: '.gitignore' },
@@ -547,7 +544,7 @@ export function GitView() {
                       { id: 'actions', label: 'Actions' },
                     ]}
                   />
-                  <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+                  <div className="min-h-0 flex-1 overflow-y-auto pb-10">
                     {tab === 'changes' ? (
                       status ? (
                         <ChangesTab
@@ -578,8 +575,6 @@ export function GitView() {
                       <RebaseTab key={active.id} repo={active} branches={branches} onChanged={refresh} />
                     ) : tab === 'review' ? (
                       <ReviewTab key={active.id} repo={active} branches={branches} />
-                    ) : tab === 'claude' ? (
-                      <ClaudeTab key={active.id} repo={active} />
                     ) : tab === 'env' ? (
                       <EnvTab key={active.id} repoId={active.id} onChanged={refresh} />
                     ) : tab === 'ignore' ? (

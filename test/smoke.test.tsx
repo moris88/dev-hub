@@ -3819,6 +3819,7 @@ describe('sezione Git', () => {
           : { kind: 'document', content: '# Piano finito\n', notes: '' },
     }
     await openTab('Claude')
+    await openTab('Impostazioni repo')
     await tick()
     await click(screen.getByRole('button', { name: /CLAUDE\.md/ }))
     await tick()
@@ -3873,6 +3874,7 @@ describe('sezione Git', () => {
       preview: async () => ({ files: [], excluded: [], tree: 0, tokens: 0 }),
     }
     await openTab('Claude')
+    await openTab('Impostazioni repo')
     await tick()
     await click(screen.getByRole('button', { name: /settings\.json/ }))
     await tick()

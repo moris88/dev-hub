@@ -75,6 +75,22 @@ export const CLAUDE_KINDS: Record<ClaudeKind, ClaudeKindInfo> = {
 export const CLAUDE_KIND_LIST = Object.keys(CLAUDE_KINDS) as ClaudeKind[]
 export const PLANNING_KINDS: ClaudeKind[] = ['plan', 'todo', 'bugs', 'review', 'testing']
 
+/** Ambito della configurazione generale di Claude: `~/.claude` (la radice è la cartella home). */
+export const USER_SCOPE = 'user'
+export type ClaudeLayout = 'repo' | 'user'
+
+/** Tipi disponibili: nella repo tutti; nella configurazione generale solo quelli di Claude Code (niente locale). */
+export function kindsFor(layout: ClaudeLayout): ClaudeKind[] {
+  return CLAUDE_KIND_LIST.filter(
+    (k) => layout === 'repo' || (CLAUDE_KINDS[k].group === 'claude' && k !== 'settings-local'),
+  )
+}
+
+/** Percorso fisso del tipo nell'ambito (CLAUDE.md sta in `.claude/` nella configurazione generale). */
+function fixedPath(kind: ClaudeKind, layout: ClaudeLayout): string | undefined {
+  return layout === 'user' && kind === 'claude-md' ? '.claude/CLAUDE.md' : FIXED_PATH[kind]
+}
+
 export const MAX_CLAUDE_FILE_BYTES = 200 * 1024
 
 const FIXED_PATH: Partial<Record<ClaudeKind, string>> = {
@@ -98,8 +114,10 @@ export function validateClaudeName(name: string): string | null {
 }
 
 /** Percorso relativo del file (con `/`); il nome serve per i tipi che ne hanno uno. */
-export function claudePath(kind: ClaudeKind, name = ''): string {
-  const fixed = FIXED_PATH[kind]
+export function claudePath(kind: ClaudeKind, name = '', layout: ClaudeLayout = 'repo'): string {
+  if (!kindsFor(layout).includes(kind))
+    throw new Error('Questo file non esiste nella configurazione generale.')
+  const fixed = fixedPath(kind, layout)
   if (fixed) return fixed
   const problem = validateClaudeName(name)
   if (problem) throw new Error(problem)
@@ -111,10 +129,12 @@ export function claudePath(kind: ClaudeKind, name = ''): string {
 }
 
 /** Dal percorso relativo risale a tipo e nome; null se non è un file che gestiamo. */
-export function classifyPath(rel: string): { kind: ClaudeKind; name: string } | null {
+export function classifyPath(
+  rel: string,
+  layout: ClaudeLayout = 'repo',
+): { kind: ClaudeKind; name: string } | null {
   const p = rel.replace(/\\/g, '/')
-  for (const [kind, fixed] of Object.entries(FIXED_PATH))
-    if (fixed === p) return { kind: kind as ClaudeKind, name: '' }
+  for (const kind of kindsFor(layout)) if (fixedPath(kind, layout) === p) return { kind, name: '' }
   let m = /^\.claude\/skills\/([a-z0-9-]+)\/SKILL\.md$/.exec(p)
   if (m?.[1]) return { kind: 'skill', name: m[1] }
   m = /^\.claude\/rules\/([a-z0-9-]+)\.md$/.exec(p)

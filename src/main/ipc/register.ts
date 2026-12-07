@@ -340,6 +340,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     git.commitAiPreview(String(id ?? ''), excludes),
   )
   const gid = (id: unknown) => String(id ?? '')
+  // «user» è la configurazione generale di Claude (~/.claude), non una repo
+  const claudeScope = (id: unknown) => (String(id) === claude.USER_SCOPE ? claude.USER_SCOPE : gid(id))
   ipcMain.handle(IPC.git.ghState, (_e, id: string) => ghub.githubState(gid(id)))
   ipcMain.handle(IPC.git.ghTokenStatus, () => ghub.githubTokenStatus())
   ipcMain.handle(IPC.git.ghTokenSave, (_e, token: unknown) => ghub.githubTokenSave(token))
@@ -433,11 +435,16 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.auditMigrate, (_e, id: string, input: unknown) =>
     audit.auditMigration(gid(id), input),
   )
-  ipcMain.handle(IPC.git.claudeList, (_e, id: string) => claude.claudeList(gid(id)))
+  ipcMain.handle(IPC.git.claudeList, (_e, id: string) => claude.claudeList(claudeScope(id)))
   ipcMain.handle(IPC.git.claudeRead, (_e, id: string, kind: unknown, name: unknown) =>
-    claude.claudeRead(gid(id), kind, name),
+    claude.claudeRead(claudeScope(id), kind, name),
   )
-  ipcMain.handle(IPC.git.claudeSave, (_e, id: string, input: unknown) => claude.claudeSave(gid(id), input))
+  ipcMain.handle(IPC.git.claudeSave, (_e, id: string, input: unknown) =>
+    claude.claudeSave(claudeScope(id), input),
+  )
+  ipcMain.handle(IPC.git.claudeDelete, (_e, id: string, input: unknown) =>
+    claude.claudeDelete(claudeScope(id), input),
+  )
   ipcMain.handle(IPC.git.claudePreview, (_e, id: string) => claude.claudeContextPreview(gid(id)))
   ipcMain.handle(IPC.git.claudeGenerate, (_e, id: string, input: unknown) =>
     claude.claudeGenerate(gid(id), input),

@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { GitRepo } from '@shared/git'
 import {
@@ -12,6 +13,7 @@ import {
   type ClaudeFileInfo,
   type ClaudeGenerated,
   type ClaudeKind,
+  type ClaudeLayout,
   type ClaudeSaveResult,
   CONTEXT_CANDIDATES,
   CONTEXT_FILE_CHARS,
@@ -20,6 +22,7 @@ import {
   classifyPath,
   claudePath,
   claudeTemplate,
+  kindsFor,
   MAX_CLAUDE_FILE_BYTES,
   MAX_PLAN_ROUNDS,
   PLAN_SYSTEM,
@@ -30,6 +33,7 @@ import {
   parsePlanStep,
   renderContext,
   summarizePackageJson,
+  USER_SCOPE,
   validateClaudeContent,
 } from '@shared/git-claude'
 import { estimateTokens, excludeReason, scanSecrets } from '@shared/git-diff'
@@ -75,6 +79,19 @@ const PLAN_TOOL = {
 
 async function rootOf(id: string): Promise<string> {
   return fs.realpath(await repoPath(id))
+}
+
+export { USER_SCOPE } from '@shared/git-claude'
+
+/** Radice e ambito: la repo (sua cartella) oppure la configurazione generale (`~/.claude`, radice = home). */
+async function scopeOf(id: string): Promise<{ root: string; layout: ClaudeLayout }> {
+  if (id === USER_SCOPE) return { root: await fs.realpath(os.homedir()), layout: 'user' }
+  return { root: await rootOf(id), layout: 'repo' }
+}
+
+/** Le funzioni AI e di pianificazione leggono la repo: nella configurazione generale non partono. */
+function assertRepo(id: string): void {
+  if (id === USER_SCOPE) throw new Error('Disponibile solo per le repo.')
 }
 
 const inside = (root: string, p: string) => p === root || p.startsWith(root + path.sep)
@@ -125,12 +142,12 @@ async function names(dir: string, test: (name: string) => string | null): Promis
   return entries.map((e) => test(e.isDirectory() ? `${e.name}/` : e.name)).filter((x): x is string => !!x)
 }
 
-/** File di Claude e di pianificazione presenti nella repo. */
+/** File di Claude e di pianificazione presenti nella repo (o nella configurazione generale). */
 export async function claudeList(id: string): Promise<ClaudeFileInfo[]> {
-  const root = await rootOf(id)
+  const { root, layout } = await scopeOf(id)
   const found: ClaudeFileInfo[] = []
   const add = async (rel: string) => {
-    const c = classifyPath(rel)
+    const c = classifyPath(rel, layout)
     if (!c) return
     const st = await fs.lstat(path.join(root, ...rel.split('/'))).catch(() => null)
     found.push({
@@ -141,7 +158,7 @@ export async function claudeList(id: string): Promise<ClaudeFileInfo[]> {
       size: st?.isFile() ? st.size : 0,
     })
   }
-  for (const kind of CLAUDE_KIND_LIST) if (!CLAUDE_KINDS[kind].named) await add(claudePath(kind))
+  for (const kind of kindsFor(layout)) if (!CLAUDE_KINDS[kind].named) await add(claudePath(kind, '', layout))
   const named = [
     ['skill', '.claude/skills', (n: string) => (n.endsWith('/') ? `${n.slice(0, -1)}/SKILL.md` : null)],
     ['rule', '.claude/rules', (n: string) => (n.endsWith('.md') ? n : null)],
@@ -156,8 +173,9 @@ export async function claudeList(id: string): Promise<ClaudeFileInfo[]> {
 export async function claudeRead(id: string, rawKind: unknown, rawName: unknown): Promise<ClaudeFileData> {
   const kind = parseKind(rawKind)
   const name = parseName(rawName)
-  const rel = claudePath(kind, name)
-  const content = await readIfExists(await rootOf(id), rel)
+  const { root, layout } = await scopeOf(id)
+  const rel = claudePath(kind, name, layout)
+  const content = await readIfExists(root, rel)
   return {
     kind,
     name,
@@ -173,24 +191,39 @@ export async function claudeSave(id: string, raw: unknown): Promise<ClaudeSaveRe
   const kind = parseKind(o.kind)
   const name = parseName(o.name)
   const content = typeof o.content === 'string' ? o.content : ''
-  const rel = claudePath(kind, name)
+  const { root, layout } = await scopeOf(id)
+  const rel = claudePath(kind, name, layout)
   const problem = validateClaudeContent(kind, name, content)
   if (problem) throw new Error(problem)
-  const root = await rootOf(id)
   const target = await resolveSafe(root, rel, true)
   await fs.mkdir(path.dirname(target), { recursive: true })
-  // la cartella creata ora deve comunque restare dentro la repo
+  // la cartella creata ora deve comunque restare dentro l'ambito
   if (!inside(root, await fs.realpath(path.dirname(target)))) throw new Error('Percorso fuori dalla repo.')
   const tmp = `${target}.devhub-tmp`
   await fs.writeFile(tmp, content.endsWith('\n') ? content : `${content}\n`, 'utf-8')
   await fs.rename(tmp, target)
   let warning = ''
-  if (kind === 'settings-local') {
+  if (kind === 'settings-local' && layout === 'repo') {
     const r = await runGit(root, ['check-ignore', '-q', '--', rel], { literalPathspecs: false })
     if (r.code !== 0)
       warning = 'settings.local.json non è ignorato da git: aggiungilo a .gitignore per non committarlo.'
   }
   return { path: rel, warning }
+}
+
+/** Elimina un file di Claude (non quelli di pianificazione). Per una skill si toglie anche la cartella se resta vuota. */
+export async function claudeDelete(id: string, raw: unknown): Promise<{ path: string }> {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const kind = parseKind(o.kind)
+  const name = parseName(o.name)
+  if (CLAUDE_KINDS[kind].group !== 'claude')
+    throw new Error('I file di pianificazione non si eliminano da qui.')
+  const { root, layout } = await scopeOf(id)
+  const rel = claudePath(kind, name, layout)
+  const target = await resolveSafe(root, rel, false)
+  await fs.unlink(target)
+  if (kind === 'skill') await fs.rmdir(path.dirname(target)).catch(() => undefined)
+  return { path: rel }
 }
 
 // ───────── Contesto per l'AI ─────────
@@ -258,12 +291,14 @@ function assertAi(repo: GitRepo): void {
 
 /** Cosa partirebbe verso l'AI, senza chiamarla. */
 export async function claudeContextPreview(id: string): Promise<ClaudeContextPreview> {
+  assertRepo(id)
   const repo = await findRepo(id)
   assertAi(repo)
   return (await buildContext(repo, await rootOf(id), '')).preview
 }
 
 export async function claudeGenerate(id: string, raw: unknown): Promise<ClaudeGenerated> {
+  assertRepo(id)
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const kind = parseKind(o.kind)
   const name = parseName(o.name)
@@ -294,6 +329,7 @@ export async function claudeGenerate(id: string, raw: unknown): Promise<ClaudeGe
 }
 
 export async function claudePlanStep(id: string, raw: unknown): Promise<PlanStep> {
+  assertRepo(id)
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const kind = parseKind(o.kind)
   if (CLAUDE_KINDS[kind].group !== 'planning') throw new Error('Questo tipo non usa la pianificazione.')

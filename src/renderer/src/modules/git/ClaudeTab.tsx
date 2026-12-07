@@ -5,13 +5,15 @@ import {
   type ClaudeFileData,
   type ClaudeFileInfo,
   type ClaudeKind,
+  type ClaudeLayout,
+  kindsFor,
   MAX_PLAN_ROUNDS,
   PLANNING_KINDS,
   type PlanQA,
   validateClaudeContent,
   validateClaudeName,
 } from '@shared/git-claude'
-import { FilePlus2, Sparkles } from 'lucide-react'
+import { FilePlus2, Sparkles, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { askConfirm, Badge, btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
@@ -27,7 +29,16 @@ const label = (f: { kind: ClaudeKind; name: string }) =>
   CLAUDE_KINDS[f.kind].named ? `${CLAUDE_KINDS[f.kind].label}: ${f.name}` : CLAUDE_KINDS[f.kind].label
 
 /** Scheda «Claude»: file di Claude Code (CLAUDE.md, .claude/) e di pianificazione, con l'aiuto dell'AI. */
-export function ClaudeTab({ repo }: { repo: GitRepo }) {
+export function ClaudeTab({
+  scopeId,
+  layout,
+  repo,
+}: {
+  /** Id della repo, oppure «user» per la configurazione generale. */
+  scopeId: string
+  layout: ClaudeLayout
+  repo: GitRepo | null
+}) {
   const toast = useToast()
   const [files, setFiles] = useState<ClaudeFileInfo[]>([])
   const [error, setError] = useState('')
@@ -46,12 +57,12 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
 
   const loadList = useCallback(async () => {
     try {
-      setFiles(await window.desktop.git.claude.list(repo.id))
+      setFiles(await window.desktop.git.claude.list(scopeId))
       setError('')
     } catch (e) {
       setError(cleanError(e))
     }
-  }, [repo.id])
+  }, [scopeId])
 
   useEffect(() => {
     setSel(null)
@@ -72,12 +83,35 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
     )
       return
     try {
-      const d = await window.desktop.git.claude.read(repo.id, kind, name)
+      const d = await window.desktop.git.claude.read(scopeId, kind, name)
       setSel({ kind, name })
       setData(d)
       replaceText(d.content)
     } catch (e) {
       toast('error', cleanError(e))
+    }
+  }
+
+  const remove = async () => {
+    if (!sel || !data) return
+    const ok = await askConfirm({
+      title: `Eliminare ${data.path}?`,
+      text: 'Il file verrà cancellato dal disco. Se è in una repo, la cancellazione va poi committata.',
+      confirmLabel: 'Elimina',
+      danger: true,
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      await window.desktop.git.claude.delete(scopeId, { kind: sel.kind, name: sel.name })
+      toast('success', `Eliminato ${data.path}.`)
+      setSel(null)
+      setData(null)
+      await loadList()
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -88,14 +122,14 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
     if (!sel) return
     setBusy(true)
     try {
-      const r = await window.desktop.git.claude.save(repo.id, {
+      const r = await window.desktop.git.claude.save(scopeId, {
         kind: sel.kind,
         name: sel.name,
         content: text,
       })
       toast(r.warning ? 'error' : 'success', r.warning || `Salvato ${r.path}.`)
       await loadList()
-      setData(await window.desktop.git.claude.read(repo.id, sel.kind, sel.name))
+      setData(await window.desktop.git.claude.read(scopeId, sel.kind, sel.name))
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -105,7 +139,9 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
 
   const present = (kind: ClaudeKind) => files.find((f) => f.kind === kind && !CLAUDE_KINDS[kind].named)
   const groups = (g: 'claude' | 'planning') =>
-    (Object.keys(CLAUDE_KINDS) as ClaudeKind[]).filter((k) => CLAUDE_KINDS[k].group === g)
+    (Object.keys(CLAUDE_KINDS) as ClaudeKind[]).filter(
+      (k) => CLAUDE_KINDS[k].group === g && kindsFor(layout).includes(k),
+    )
 
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -115,58 +151,60 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
             {error}
           </p>
         )}
-        {(['claude', 'planning'] as const).map((g) => (
-          <section key={g} aria-label={g === 'claude' ? 'Claude Code' : 'Pianificazione'}>
-            <h3 className="mb-1 font-semibold text-slate-400 text-xs uppercase">
-              {g === 'claude' ? 'Claude Code' : 'Pianificazione'}
-            </h3>
-            <ul className="flex flex-col gap-0.5">
-              {groups(g)
-                .filter((k) => !CLAUDE_KINDS[k].named)
-                .map((k) => (
-                  <li key={k}>
-                    <button
-                      type="button"
-                      aria-pressed={sameSel(sel, k, '')}
-                      className={`flex w-full items-center justify-between px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, k, '') ? 'bg-slate-800' : ''}`}
-                      onClick={() => void open(k, '')}
-                    >
-                      <span>{CLAUDE_KINDS[k].label}</span>
-                      {present(k)?.exists ? (
-                        <Badge>presente</Badge>
-                      ) : (
-                        <span className="text-slate-500 text-xs">nuovo</span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              {g === 'claude' &&
-                files
-                  .filter((f) => CLAUDE_KINDS[f.kind].named)
-                  .map((f) => (
-                    <li key={f.path}>
+        {(['claude', 'planning'] as const)
+          .filter((g) => layout === 'repo' || g === 'claude')
+          .map((g) => (
+            <section key={g} aria-label={g === 'claude' ? 'Claude Code' : 'Pianificazione'}>
+              <h3 className="mb-1 font-semibold text-slate-400 text-xs uppercase">
+                {g === 'claude' ? 'Claude Code' : 'Pianificazione'}
+              </h3>
+              <ul className="flex flex-col gap-0.5">
+                {groups(g)
+                  .filter((k) => !CLAUDE_KINDS[k].named)
+                  .map((k) => (
+                    <li key={k}>
                       <button
                         type="button"
-                        aria-pressed={sameSel(sel, f.kind, f.name)}
-                        className={`w-full truncate px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, f.kind, f.name) ? 'bg-slate-800' : ''}`}
-                        onClick={() => void open(f.kind, f.name)}
+                        aria-pressed={sameSel(sel, k, '')}
+                        className={`flex w-full items-center justify-between px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, k, '') ? 'bg-slate-800' : ''}`}
+                        onClick={() => void open(k, '')}
                       >
-                        {label(f)}
+                        <span>{CLAUDE_KINDS[k].label}</span>
+                        {present(k)?.exists ? (
+                          <Badge>presente</Badge>
+                        ) : (
+                          <span className="text-slate-500 text-xs">nuovo</span>
+                        )}
                       </button>
                     </li>
                   ))}
-            </ul>
-            {g === 'claude' && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {NAMED.map((k) => (
-                  <button key={k} type="button" className={btnSecondary} onClick={() => setCreating(k)}>
-                    <FilePlus2 size={14} /> {CLAUDE_KINDS[k].label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        ))}
+                {g === 'claude' &&
+                  files
+                    .filter((f) => CLAUDE_KINDS[f.kind].named)
+                    .map((f) => (
+                      <li key={f.path}>
+                        <button
+                          type="button"
+                          aria-pressed={sameSel(sel, f.kind, f.name)}
+                          className={`w-full truncate px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, f.kind, f.name) ? 'bg-slate-800' : ''}`}
+                          onClick={() => void open(f.kind, f.name)}
+                        >
+                          {label(f)}
+                        </button>
+                      </li>
+                    ))}
+              </ul>
+              {g === 'claude' && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {NAMED.map((k) => (
+                    <button key={k} type="button" className={btnSecondary} onClick={() => setCreating(k)}>
+                      <FilePlus2 size={14} /> {CLAUDE_KINDS[k].label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
       </nav>
 
       <section aria-label="Editor" className="min-w-0">
@@ -231,17 +269,23 @@ export function ClaudeTab({ repo }: { repo: GitRepo }) {
               >
                 {data.exists ? 'Salva' : 'Crea il file'}
               </button>
+              {data.exists && (
+                <button type="button" className={btnSecondary} disabled={busy} onClick={() => void remove()}>
+                  <Trash2 size={14} /> Elimina file
+                </button>
+              )}
               {dirty && !data.template && (
                 <button type="button" className={btnSecondary} onClick={() => replaceText(data.content)}>
                   Annulla le modifiche
                 </button>
               )}
             </div>
-            {PLANNING_KINDS.includes(sel.kind) ? (
-              <PlanPanel key={sel.kind} repo={repo} kind={sel.kind} onUse={replaceText} />
-            ) : (
-              <GeneratePanel key={`${sel.kind}-${sel.name}`} repo={repo} sel={sel} onUse={replaceText} />
-            )}
+            {repo &&
+              (PLANNING_KINDS.includes(sel.kind) ? (
+                <PlanPanel key={sel.kind} repo={repo} kind={sel.kind} onUse={replaceText} />
+              ) : (
+                <GeneratePanel key={`${sel.kind}-${sel.name}`} repo={repo} sel={sel} onUse={replaceText} />
+              ))}
           </div>
         )}
       </section>

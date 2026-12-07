@@ -259,6 +259,7 @@ const api: DesktopApi = {
       list: (id) => invoke(IPC.git.claudeList, id),
       read: (id, kind, name) => invoke(IPC.git.claudeRead, id, kind, name),
       save: (id, input) => invoke(IPC.git.claudeSave, id, input),
+      delete: (id, input) => invoke(IPC.git.claudeDelete, id, input),
       preview: (id) => invoke(IPC.git.claudePreview, id),
       generate: (id, input) => invoke(IPC.git.claudeGenerate, id, input),
       plan: (id, input) => invoke(IPC.git.claudePlan, id, input),
