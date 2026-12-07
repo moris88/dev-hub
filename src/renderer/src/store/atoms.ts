@@ -9,6 +9,7 @@ import type {
   Note,
   PlannerData,
   Project,
+  Prompt,
   PublicSettings,
   Snippet,
   Sprint,
@@ -27,6 +28,7 @@ export const notesAtom = atom<Note[]>([])
 export const docsAtom = atom<Doc[]>([])
 export const emailsAtom = atom<EmailDraft[]>([])
 export const snippetsAtom = atom<Snippet[]>([])
+export const promptsAtom = atom<Prompt[]>([])
 export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
@@ -48,6 +50,7 @@ export const plannerDataAtom = atom<PlannerData>({
 
 export type View =
   | 'attachments'
+  | 'prompts'
   | 'dashboard'
   | 'board'
   | 'chat'
@@ -80,6 +83,9 @@ export const focusDocAtom = atom<string | null>(null)
 export const focusAttachmentAtom = atom<string | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
+/** Prompt da aprire quando si entra nella sezione (da ricerca globale). */
+export const focusPromptAtom = atom<string | null>(null)
+
 /** Snippet e richieste da aprire quando si entra nella rispettiva sezione (da ricerca globale). */
 export const focusSnippetAtom = atom<string | null>(null)
 export const focusRequestAtom = atom<string | null>(null)

@@ -152,6 +152,7 @@ import type {
   TaskOutcome,
 } from './planning/types'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
+import type { PromptContextResult, PromptContextSource, PromptRunResult, PromptStep } from './prompt-ai'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
@@ -173,6 +174,8 @@ import type {
   EstimateResult,
   Note,
   Priority,
+  Prompt,
+  PromptKind,
   PublicSettings,
   SettingsPatch,
   Snippet,
@@ -220,6 +223,16 @@ export const IPC = {
     copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  prompts: {
+    list: 'prompts:list',
+    save: 'prompts:save',
+    remove: 'prompts:remove',
+    generate: 'prompts:generate',
+    answer: 'prompts:answer',
+    run: 'prompts:run',
+    improve: 'prompts:improve',
+    context: 'prompts:context',
+  },
   snippets: {
     list: 'snippets:list',
     save: 'snippets:save',
@@ -560,6 +573,7 @@ export interface QuickCreateInput {
 export interface QuickOpenTarget {
   view:
     | 'attachments'
+    | 'prompts'
     | 'code'
     | 'api'
     | 'email'
@@ -768,6 +782,29 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  prompts: {
+    list(): Promise<Prompt[]>
+    save(prompt: Prompt): Promise<Prompt>
+    remove(id: string): Promise<void>
+    /** Primo passo del generatore: domande di chiarimento oppure il prompt. */
+    generate(input: { kind: PromptKind; goal: string }): Promise<PromptStep>
+    /** Con le risposte alle domande, il prompt finale. */
+    answer(input: {
+      kind: PromptKind
+      goal: string
+      questions: string[]
+      answers: string[]
+    }): Promise<PromptStep>
+    /** Prova sul posto con il modello delle impostazioni: non salva nulla. */
+    run(input: { text: string }): Promise<PromptRunResult>
+    improve(input: { text: string; feedback: string }): Promise<{ text: string; variables: string[] }>
+    /** Testo di un proprio dato (oscurato) o diff di una repo, da inserire in una variabile. */
+    context(input: {
+      source: PromptContextSource
+      text?: string
+      repoId?: string
+    }): Promise<PromptContextResult>
   }
   snippets: {
     list(): Promise<Snippet[]>

@@ -50,6 +50,7 @@ import { GitView } from './modules/git/GitView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
+import { PromptsView } from './modules/prompts/PromptsView'
 import { SettingsView } from './modules/settings/SettingsView'
 import { SqlView } from './modules/sql/SqlView'
 import { ToolsView } from './modules/tools/ToolsView'
@@ -59,6 +60,7 @@ import {
   focusAttachmentAtom,
   focusDocAtom,
   focusEmailAtom,
+  focusPromptAtom,
   focusRequestAtom,
   focusSnippetAtom,
   focusTaskAtom,
@@ -86,6 +88,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
   { id: 'code', label: 'Codice', icon: SquareTerminal },
+  { id: 'prompts', label: 'Prompt', icon: Sparkles },
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
@@ -172,6 +175,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const trashCount = useTrashCount()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
   const setFocusSnippet = useSetAtom(focusSnippetAtom)
+  const setFocusPrompt = useSetAtom(focusPromptAtom)
   const setFocusRequest = useSetAtom(focusRequestAtom)
   const setFocusEmail = useSetAtom(focusEmailAtom)
   const setFocusDoc = useSetAtom(focusDocAtom)
@@ -185,6 +189,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
       window.desktop.onQuickOpen((t) => {
         if (t.id) {
           if (t.view === 'code') setFocusSnippet(t.id)
+          if (t.view === 'prompts') setFocusPrompt(t.id)
           else if (t.view === 'api') setFocusRequest(t.id)
           else if (t.view === 'email') setFocusEmail(t.id)
           else if (t.view === 'docs') setFocusDoc(t.id)
@@ -196,6 +201,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     [
       setView,
       setFocusSnippet,
+      setFocusPrompt,
       setFocusRequest,
       setFocusEmail,
       setFocusDoc,
@@ -304,6 +310,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <EmailView />
           ) : view === 'docs' ? (
             <DocsView />
+          ) : view === 'prompts' ? (
+            <PromptsView />
           ) : view === 'code' ? (
             <CodeView />
           ) : view === 'api' ? (

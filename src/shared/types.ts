@@ -368,6 +368,22 @@ export interface Snippet {
   deletedAt: string | null
 }
 
+export type PromptKind = 'review' | 'estimate' | 'email' | 'document' | 'debug' | 'summary' | 'other'
+
+/** Prompt della sezione Prompt: testo con variabili {{nome}}, salvato come un file per prompt. */
+export interface Prompt {
+  id: string
+  title: string
+  kind: PromptKind
+  tags: string[]
+  text: string
+  /** Variabili dichiarate: devono coincidere con quelle usate nel testo (altrimenti c'è un avviso). */
+  variables: string[]
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
 export type BodyType = 'none' | 'json' | 'text' | 'form'
 export type AuthType = 'none' | 'bearer' | 'basic'
@@ -486,6 +502,7 @@ export interface DataSnapshot {
   documents: Doc[]
   emails: EmailDraft[]
   snippets: Snippet[]
+  prompts: Prompt[]
   requests: ApiRequest[]
   weeks: Record<string, WeekPlannerData>
 }

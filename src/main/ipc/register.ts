@@ -35,6 +35,7 @@ import {
 } from '@shared/ipc'
 import type { NodeVersionAction } from '@shared/node-versions'
 import type { PlanningProgress } from '@shared/planning/types'
+import { normalizePrompt } from '@shared/prompts'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -56,6 +57,7 @@ import type {
   Doc,
   EmailDraft,
   Note,
+  Prompt,
   Snippet,
 } from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
@@ -121,6 +123,7 @@ import * as planningDocs from '../services/planning/documents'
 import * as planningExec from '../services/planning/execute'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
+import { promptAnswer, promptContext, promptGenerate, promptImprove, promptRun } from '../services/prompt-ai'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -173,6 +176,16 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.emails.remove, (_event, id: string) => getStorage().removeEmail(id))
   ipcMain.handle(IPC.emails.ai, (_event, request: EmailAiRequest) => runEmailAi(request))
   // ───── Codice (snippet JavaScript) e API (richieste HTTP) ─────
+  ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
+  ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
+    getStorage().savePrompt(normalizePrompt(prompt)),
+  )
+  ipcMain.handle(IPC.prompts.remove, (_event, id: string) => getStorage().removePrompt(String(id ?? '')))
+  ipcMain.handle(IPC.prompts.generate, (_event, input: unknown) => promptGenerate(input))
+  ipcMain.handle(IPC.prompts.answer, (_event, input: unknown) => promptAnswer(input))
+  ipcMain.handle(IPC.prompts.run, (_event, input: unknown) => promptRun(input))
+  ipcMain.handle(IPC.prompts.improve, (_event, input: unknown) => promptImprove(input))
+  ipcMain.handle(IPC.prompts.context, (_event, input: unknown) => promptContext(input))
   ipcMain.handle(IPC.snippets.list, () => getStorage().listSnippets())
   ipcMain.handle(IPC.snippets.save, (_event, snippet: Snippet) => getStorage().saveSnippet(snippet))
   ipcMain.handle(IPC.snippets.remove, (_event, id: string) => getStorage().removeSnippet(String(id ?? '')))

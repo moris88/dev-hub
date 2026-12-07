@@ -1,11 +1,12 @@
 import { requestTitle } from '@shared/api'
 import { docTitle } from '@shared/documents'
 import { emailTitle } from '@shared/email/titles'
+import { promptTitle } from '@shared/prompts'
 import { snippetTitle } from '@shared/snippets'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, btnDanger, btnSecondary, Confirm, Empty, iconBtn, PageHeader } from '../../components/ui'
-import { useRequests, useSnippets } from '../../store/codeApi'
+import { usePrompts, useRequests, useSnippets } from '../../store/codeApi'
 import { useDocs } from '../../store/documents'
 import { useEmails } from '../../store/emails'
 import { displayTitle, useNotes } from '../../store/notes'
@@ -18,6 +19,7 @@ export function useTrashCount(): number {
   const { trashed: trashedDocs } = useDocs()
   const { trashed: trashedEmails } = useEmails()
   const { trashed: trashedSnippets } = useSnippets()
+  const { trashed: trashedPrompts } = usePrompts()
   const { trashed: trashedRequests } = useRequests()
   return (
     work.tasks.filter((t) => t.deletedAt).length +
@@ -28,6 +30,7 @@ export function useTrashCount(): number {
     trashedDocs.length +
     trashedEmails.length +
     trashedSnippets.length +
+    trashedPrompts.length +
     trashedRequests.length
   )
 }
@@ -38,6 +41,7 @@ export function TrashView() {
   const docs = useDocs()
   const emails = useEmails()
   const snippets = useSnippets()
+  const prompts = usePrompts()
   const requests = useRequests()
   const [purge, setPurge] = useState<{ label: string; run: () => void } | null>(null)
   const items = [
@@ -104,6 +108,14 @@ export function TrashView() {
       at: m.deletedAt ?? '',
       restore: () => void emails.restore(m),
       purge: () => void emails.remove(m.id),
+    })),
+    ...prompts.trashed.map((p) => ({
+      key: `p${p.id}`,
+      kind: 'Prompt',
+      name: promptTitle(p),
+      at: p.deletedAt ?? '',
+      restore: () => void prompts.restore(p),
+      purge: () => void prompts.remove(p.id),
     })),
     ...snippets.trashed.map((s) => ({
       key: `c${s.id}`,

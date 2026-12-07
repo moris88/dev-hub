@@ -18,6 +18,7 @@ import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { DEFAULT_MODEL } from '@shared/models'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import { normalizePrompt } from '@shared/prompts'
 import { normalizeSnippet } from '@shared/snippets'
 import {
   normalizeConnection,
@@ -47,6 +48,7 @@ import {
   type EmailDraft,
   type Note,
   type Project,
+  type Prompt,
   type PublicSettings,
   type SettingsPatch,
   type Snippet,
@@ -108,6 +110,7 @@ export class DataStorage {
     await fs.mkdir(this.file('chats'), { recursive: true })
     await fs.mkdir(this.file('emails'), { recursive: true })
     await fs.mkdir(this.file('snippets'), { recursive: true })
+    await fs.mkdir(this.file('prompts'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -513,6 +516,10 @@ export class DataStorage {
   saveSnippet = (snippet: Snippet): Promise<Snippet> => this.saveInDir('snippets', snippet, normalizeSnippet)
   removeSnippet = (id: string): Promise<void> => this.removeFromDir('snippets', id)
 
+  listPrompts = (): Promise<Prompt[]> => this.listDir('prompts', normalizePrompt)
+  savePrompt = (prompt: Prompt): Promise<Prompt> => this.saveInDir('prompts', prompt, normalizePrompt)
+  removePrompt = (id: string): Promise<void> => this.removeFromDir('prompts', id)
+
   listRequests = (): Promise<ApiRequest[]> => this.listDir('requests', normalizeApiRequest)
   saveRequest = (request: ApiRequest): Promise<ApiRequest> =>
     this.saveInDir('requests', request, normalizeApiRequest)
@@ -653,6 +660,7 @@ export class DataStorage {
       documents,
       emails,
       snippets,
+      prompts,
       requests,
       weeks,
     ] = await Promise.all([
@@ -665,6 +673,7 @@ export class DataStorage {
       this.listDocuments(),
       this.listEmails(),
       this.listSnippets(),
+      this.listPrompts(),
       this.listRequests(),
       this.listWeeks(),
     ])
@@ -678,6 +687,7 @@ export class DataStorage {
       documents,
       emails,
       snippets,
+      prompts,
       requests,
       weeks,
     }

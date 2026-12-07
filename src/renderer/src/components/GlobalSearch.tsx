@@ -1,6 +1,7 @@
 import { requestTitle } from '@shared/api'
 import { docTitle } from '@shared/documents'
 import { emailTitle } from '@shared/email/titles'
+import { promptTitle } from '@shared/prompts'
 import { snippetTitle } from '@shared/snippets'
 import { isImageAttachment } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
@@ -26,11 +27,13 @@ import {
   focusEstimateAtom,
   focusNoteAtom,
   focusProjectAtom,
+  focusPromptAtom,
   focusRequestAtom,
   focusSnippetAtom,
   focusTaskAtom,
   notesAtom,
   projectsAtom,
+  promptsAtom,
   requestsAtom,
   searchOpenAtom,
   snippetsAtom,
@@ -61,6 +64,8 @@ export function GlobalSearch() {
   const setFocusEmail = useSetAtom(focusEmailAtom)
   const setFocusDoc = useSetAtom(focusDocAtom)
   const snippets = useAtomValue(snippetsAtom)
+  const prompts = useAtomValue(promptsAtom)
+  const setFocusPrompt = useSetAtom(focusPromptAtom)
   const requests = useAtomValue(requestsAtom)
   const setFocusSnippet = useSetAtom(focusSnippetAtom)
   const setFocusRequest = useSetAtom(focusRequestAtom)
@@ -189,6 +194,21 @@ export function GlobalSearch() {
         })
       }
     }
+    for (const pr of prompts) {
+      if (!pr.deletedAt && match(promptTitle(pr), pr.text, pr.tags.join(' '))) {
+        out.push({
+          key: `p-${pr.id}`,
+          group: 'Prompt',
+          title: promptTitle(pr),
+          detail: pr.text.slice(0, 80).replace(/\s+/g, ' '),
+          icon: Sparkles,
+          go: () => {
+            setFocusPrompt(pr.id)
+            setView('prompts')
+          },
+        })
+      }
+    }
     for (const s of snippets) {
       if (!s.deletedAt && match(s.title, s.code, s.tags?.join(' ') ?? '')) {
         out.push({
@@ -243,7 +263,9 @@ export function GlobalSearch() {
     docs,
     emails,
     snippets,
+    prompts,
     requests,
+    setFocusPrompt,
     setFocusSnippet,
     setFocusRequest,
     setFocusEmail,

@@ -1,7 +1,7 @@
-import type { ApiRequest, Snippet } from '@shared/types'
+import type { ApiRequest, Prompt, Snippet } from '@shared/types'
 import { type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback } from 'react'
-import { requestsAtom, snippetsAtom } from './atoms'
+import { promptsAtom, requestsAtom, snippetsAtom } from './atoms'
 
 interface Api<T> {
   save(item: T): Promise<T>
@@ -48,7 +48,13 @@ function useStoredItems<T extends { id: string; deletedAt: string | null }>(
 }
 
 const snippetsApi = () => window.desktop.snippets
+const promptsApi = () => window.desktop.prompts
 const requestsApi = () => window.desktop.requests
+
+export function usePrompts() {
+  const { items, ...rest } = useStoredItems<Prompt>(promptsAtom, promptsApi)
+  return { prompts: items, ...rest }
+}
 
 export function useSnippets() {
   const { items, ...rest } = useStoredItems<Snippet>(snippetsAtom, snippetsApi)

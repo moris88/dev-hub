@@ -7,6 +7,7 @@ import type {
   EmailDraft,
   Note,
   Project,
+  Prompt,
   Snippet,
   Sprint,
   Task,
@@ -237,6 +238,22 @@ export function newSqlConnection(partial: Partial<SqlConnection> = {}): SqlConne
     ssl: false,
     createdAt: now,
     updatedAt: now,
+    ...partial,
+  }
+}
+
+export function newPrompt(partial: Partial<Prompt> = {}): Prompt {
+  const now = nowIso()
+  return {
+    id: newId(),
+    title: '',
+    kind: 'other',
+    tags: [],
+    text: '',
+    variables: [],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
     ...partial,
   }
 }

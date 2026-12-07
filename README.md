@@ -209,3 +209,7 @@ L'app installata si aggiorna da sola leggendo l'ultima release di `moris88/dev-h
 | Gli aggiornamenti non funzionano in sviluppo | è normale: valgono solo per l'app installata |
 
 Buon lavoro! 🎉
+
+## Prompt (sezione)
+
+Libreria di prompt con generatore a domande, variabili `{{nome}}`, prova e miglioramento. File coinvolti: `src/shared/prompts.ts` (tipi, variabili, normalizzazione), `src/shared/prompt-ai.ts` (prompt di sistema, tool `submit_prompt`/`submit_prompt_questions`/`submit_prompt_improve`, parser), `src/main/services/prompt-ai.ts` (chiamate AI, prova, contesto con oscuramento e filtri Git, `recordUsage('prompt')`), `src/main/services/storage.ts` (`prompts/<id>.json`), IPC `prompts:*`, UI `src/renderer/src/modules/prompts/PromptsView.tsx`. Test: `test/prompts.test.ts`, `test/prompt-service.test.ts`.

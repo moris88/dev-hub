@@ -9,6 +9,7 @@ import {
   notesAtom,
   plannerDataAtom,
   projectsAtom,
+  promptsAtom,
   requestsAtom,
   settingsAtom,
   snippetsAtom,
@@ -62,6 +63,7 @@ export function DataSync({ children }: { children: React.ReactNode }) {
   const setDocs = useSetAtom(docsAtom)
   const setEmails = useSetAtom(emailsAtom)
   const setSnippets = useSetAtom(snippetsAtom)
+  const setPrompts = useSetAtom(promptsAtom)
   const setRequests = useSetAtom(requestsAtom)
   const setSettings = useSetAtom(settingsAtom)
   const setPlanner = useSetAtom(plannerDataAtom)
@@ -105,6 +107,7 @@ export function DataSync({ children }: { children: React.ReactNode }) {
       setDocs(Array.isArray(data.documents) ? data.documents : [])
       setEmails(Array.isArray(data.emails) ? data.emails : [])
       setSnippets(Array.isArray(data.snippets) ? data.snippets : [])
+      setPrompts(Array.isArray(data.prompts) ? data.prompts : [])
       setRequests(Array.isArray(data.requests) ? data.requests : [])
       setSettings(data.settings)
       setPlanner(plannerData)
@@ -128,6 +131,7 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     setDocs,
     setEmails,
     setSnippets,
+    setPrompts,
     setRequests,
     setSettings,
     setPlanner,

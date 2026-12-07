@@ -325,6 +325,16 @@ const api: DesktopApi = {
     schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
     test: (connection) => invoke(IPC.sql.test, connection),
   },
+  prompts: {
+    list: () => invoke(IPC.prompts.list),
+    save: (prompt) => invoke(IPC.prompts.save, prompt),
+    remove: (id) => invoke(IPC.prompts.remove, id),
+    generate: (input) => invoke(IPC.prompts.generate, input),
+    answer: (input) => invoke(IPC.prompts.answer, input),
+    run: (input) => invoke(IPC.prompts.run, input),
+    improve: (input) => invoke(IPC.prompts.improve, input),
+    context: (input) => invoke(IPC.prompts.context, input),
+  },
   snippets: {
     list: () => invoke(IPC.snippets.list),
     save: (snippet) => invoke(IPC.snippets.save, snippet),
