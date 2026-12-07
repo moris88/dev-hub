@@ -7,6 +7,7 @@ import { collectionError, prepareRequest, variablesError } from '@shared/api-col
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
+import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
 import type {
@@ -96,6 +97,7 @@ import {
 } from '../services/chat'
 import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
+import { contactImport, contactRemove, contactSave } from '../services/contacts'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
 import { exportDocuments, readMarkdownFiles } from '../services/documents'
@@ -228,6 +230,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
   ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
+  ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
+  ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.contacts.import, (_event, fileName: string, text: string) =>
+    contactImport(String(fileName ?? ''), String(text ?? ''), notifyData),
+  )
   ipcMain.handle(IPC.mail.purge, (_event, messageId: string) =>
     mailPurge(String(messageId ?? ''), notifyData),
   )

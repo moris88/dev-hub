@@ -13,6 +13,7 @@ import type {
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
+import type { ContactImportResult, ContactSaveInput } from './contacts'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
 import type { ComposeAction, DockerAction, DockerKind, DockerState } from './docker'
 import type { GenerateInput, ReviewInput, ReviseInput, SubjectInput, TitleInput } from './email/prompts'
@@ -175,6 +176,7 @@ import type {
   Attachment,
   CollectionMap,
   CollectionName,
+  Contact,
   DataSnapshot,
   Doc,
   EmailDraft,
@@ -234,6 +236,11 @@ export const IPC = {
     copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  contacts: {
+    save: 'contacts:save',
+    remove: 'contacts:remove',
+    import: 'contacts:import',
+  },
   mail: {
     test: 'mail:test',
     accountSave: 'mail:account-save',
@@ -807,6 +814,11 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  contacts: {
+    save(input: ContactSaveInput): Promise<Contact>
+    remove(id: string): Promise<void>
+    importFile(fileName: string, text: string): Promise<ContactImportResult>
   }
   mail: {
     /** Prova posta in arrivo e in uscita con i dati del form, senza salvare. */

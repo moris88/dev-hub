@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import { DEFAULT_TRAY } from '@shared/tray'
 import type {
   ApiRequest,
+  Contact,
   Doc,
   EmailDraft,
   Estimate,
@@ -33,6 +34,7 @@ export const snippetsAtom = atom<Snippet[]>([])
 export const promptsAtom = atom<Prompt[]>([])
 export const mailAccountsAtom = atom<MailAccount[]>([])
 export const mailMessagesAtom = atom<MailMessage[]>([])
+export const contactsAtom = atom<Contact[]>([])
 export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
@@ -66,6 +68,7 @@ export type View =
   | 'tools'
   | 'docs'
   | 'email'
+  | 'contacts'
   | 'code'
   | 'api'
   | 'sql'

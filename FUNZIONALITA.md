@@ -59,6 +59,16 @@ Libreria di prompt per Claude, con generatore, variabili e prova.
 - Il consumo dei token compare in Impostazioni → Consumo. Il tetto mensile avvisa soltanto.
 - Limiti: prompt fino a 50.000 caratteri, dati di contesto fino a 20.000 caratteri. I prompt entrano nel backup ZIP e nel cestino; non entrano nel contesto dell'Assistente AI.
 
+## Rubrica
+
+Contatti con nome, email, telefono, azienda, note e tag, e la spunta **da richiamare** per ritrovarli in un colpo solo.
+
+- **Nuovo contatto** o **Modifica**: nome obbligatorio; l'email, se scritta, deve avere una forma valida. I tag si scrivono separati da virgola (massimo 10).
+- **Da richiamare**: un clic segna o toglie il contatto; il filtro «Solo da richiamare» mostra solo quelli segnati, con il conteggio.
+- **Cerca**: nome, email, telefono, azienda e tag.
+- **Importa CSV o vCard**: intestazioni in italiano o inglese (Nome, Email, Telefono, Azienda, Note, Tag; oppure Name, Email, Phone, Company…). Il separatore si riconosce da solo, anche il punto e virgola di Excel. Per i vCard (`.vcf`) legge nome, email, telefono, organizzazione, note e categorie. Le righe senza nome e le email già presenti in rubrica vengono saltate e contate.
+- I contatti si salvano su disco nella cartella dati e vanno nel backup ZIP.
+
 ## Posta
 
 Caselle di posta generiche (IMAP e SMTP), email ricevute e importate, segnalazioni verso task, note e documenti.

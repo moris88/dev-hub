@@ -5,6 +5,7 @@ import {
   AlarmClock,
   Archive,
   BookOpen,
+  BookUser,
   Bot,
   CalendarDays,
   Database,
@@ -45,6 +46,7 @@ import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
 import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
+import { ContactsView } from './modules/contacts/ContactsView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
 import { EmailHub } from './modules/email/EmailHub'
@@ -89,6 +91,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'attachments', label: 'Allegati', icon: Paperclip },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
   { id: 'email', label: 'Email', icon: Mail },
+  { id: 'contacts', label: 'Rubrica', icon: BookUser },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
   { id: 'code', label: 'Codice', icon: SquareTerminal },
   { id: 'prompts', label: 'Prompt', icon: Sparkles },
@@ -365,6 +368,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <ChatView />
           ) : view === 'tools' ? (
             <ToolsView />
+          ) : view === 'contacts' ? (
+            <ContactsView />
           ) : view === 'email' ? (
             <EmailHub />
           ) : view === 'docs' ? (

@@ -14,6 +14,7 @@ import {
   normalizeSources,
 } from '@shared/chat'
 import { normalizeAttachments } from '@shared/chat-attachments'
+import { normalizeContact } from '@shared/contacts'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
@@ -43,6 +44,7 @@ import {
   COLLECTIONS,
   type CollectionMap,
   type CollectionName,
+  type Contact,
   type DataSnapshot,
   DEFAULT_REMINDERS,
   type Doc,
@@ -116,6 +118,7 @@ export class DataStorage {
     await fs.mkdir(this.file('prompts'), { recursive: true })
     await fs.mkdir(this.file('mailaccounts'), { recursive: true })
     await fs.mkdir(this.file('mailmessages'), { recursive: true })
+    await fs.mkdir(this.file('contacts'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -534,6 +537,9 @@ export class DataStorage {
   saveMailMessage = (message: MailMessage): Promise<MailMessage> =>
     this.saveInDir('mailmessages', message, normalizeMailMessage)
   removeMailMessage = (id: string): Promise<void> => this.removeFromDir('mailmessages', id)
+  listContacts = (): Promise<Contact[]> => this.listDir('contacts', normalizeContact)
+  saveContact = (contact: Contact): Promise<Contact> => this.saveInDir('contacts', contact, normalizeContact)
+  removeContact = (id: string): Promise<void> => this.removeFromDir('contacts', id)
 
   listRequests = (): Promise<ApiRequest[]> => this.listDir('requests', normalizeApiRequest)
   saveRequest = (request: ApiRequest): Promise<ApiRequest> =>
@@ -678,6 +684,7 @@ export class DataStorage {
       prompts,
       mailAccounts,
       mailMessages,
+      contacts,
       requests,
       weeks,
     ] = await Promise.all([
@@ -693,6 +700,7 @@ export class DataStorage {
       this.listPrompts(),
       this.listMailAccounts(),
       this.listMailMessages(),
+      this.listContacts(),
       this.listRequests(),
       this.listWeeks(),
     ])
@@ -709,6 +717,7 @@ export class DataStorage {
       prompts,
       mailAccounts,
       mailMessages,
+      contacts,
       requests,
       weeks,
     }

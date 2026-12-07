@@ -325,6 +325,11 @@ const api: DesktopApi = {
     schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
     test: (connection) => invoke(IPC.sql.test, connection),
   },
+  contacts: {
+    save: (input) => invoke(IPC.contacts.save, input),
+    remove: (id) => invoke(IPC.contacts.remove, id),
+    importFile: (fileName, text) => invoke(IPC.contacts.import, fileName, text),
+  },
   mail: {
     test: (input) => invoke(IPC.mail.test, input),
     accountSave: (input) => invoke(IPC.mail.accountSave, input),

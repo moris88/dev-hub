@@ -505,6 +505,7 @@ export interface DataSnapshot {
   prompts: Prompt[]
   mailAccounts: MailAccount[]
   mailMessages: MailMessage[]
+  contacts: Contact[]
   requests: ApiRequest[]
   weeks: Record<string, WeekPlannerData>
 }
@@ -568,4 +569,18 @@ export interface MailMessage {
   updatedAt: string
   /** Se valorizzato l'email è nel cestino. */
   deletedAt: string | null
+}
+
+/** Contatto della rubrica; `callBack` lo segna come da richiamare. */
+export interface Contact {
+  id: string
+  name: string
+  email: string
+  phone: string
+  company: string
+  notes: string
+  tags: string[]
+  callBack: boolean
+  createdAt: string
+  updatedAt: string
 }
