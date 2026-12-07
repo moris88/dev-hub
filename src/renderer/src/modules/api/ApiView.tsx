@@ -14,7 +14,7 @@ import {
   statusTone,
   toCurl,
 } from '@shared/api'
-import { unresolvedPlaceholders, variableMap } from '@shared/api-collections'
+import { resolveRequest, unresolvedPlaceholders, variableMap } from '@shared/api-collections'
 import { newApiRequest } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { ApiCollection, ApiEnvironment, ApiRequest, AuthType, BodyType, HttpMethod } from '@shared/types'
@@ -257,8 +257,17 @@ function RequestEditor({
   }
 
   const copyCurl = async () => {
+    if (missing.length > 0) {
+      toast(
+        'error',
+        `Mancano i valori di ${missing.map((m) => `{{${m}}}`).join(', ')}: scegli un environment.`,
+      )
+      return
+    }
     try {
-      await navigator.clipboard.writeText(toCurl(local))
+      // Il comando usa i valori reali (collezione ed environment), come l'invio: il file non cambia.
+      const resolved = resolveRequest(local, variableMap(collection, environment)).request
+      await navigator.clipboard.writeText(toCurl(resolved))
       toast('success', 'Comando cURL copiato.')
     } catch (e) {
       toast('error', e instanceof Error ? e.message : 'Copia non riuscita.')

@@ -145,3 +145,27 @@ describe('segnaposto non risolti nella richiesta', () => {
     expect(unresolvedPlaceholders(req, { baseUrl: 'https://a.test', term: 'x' })).toEqual(['apiKey'])
   })
 })
+
+describe('cURL con i valori reali', () => {
+  it('il comando generato contiene URL, header e token sostituiti', async () => {
+    const { toCurl } = await import('../src/shared/api')
+    const col = normalizeCollection({
+      id: 'c1',
+      baseUrl: 'https://col.test',
+      variables: [kv('tenant', 'acme')],
+    })
+    const env = normalizeEnvironment({ id: 'e1', variables: [kv('token', 'T-123')] })
+    const req = newApiRequest({
+      collectionId: 'c1',
+      url: '{{baseUrl}}/ordini',
+      headers: [kv('X-Tenant', '{{tenant}}')],
+      auth: { type: 'bearer', token: '{{token}}', username: '', password: '' },
+    })
+    const ready = prepareRequest(req, [col], [env], 'e1')
+    const curl = toCurl(ready)
+    expect(curl).toContain("'https://col.test/ordini'")
+    expect(curl).toContain("'X-Tenant: acme'")
+    expect(curl).toContain("'Authorization: Bearer T-123'")
+    expect(curl).not.toContain('{{')
+  })
+})
