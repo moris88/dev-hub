@@ -9,6 +9,7 @@ import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
 import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
+import type { Diagram } from '@shared/diagram'
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
 import type {
   CloneRequest,
@@ -97,7 +98,8 @@ import {
 } from '../services/chat'
 import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
-import { contactImport, contactRemove, contactSave } from '../services/contacts'
+import { contactBulk, contactImport, contactRemove, contactSave } from '../services/contacts'
+import { generateDiagram } from '../services/diagram-ai'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
 import { exportDocuments, readMarkdownFiles } from '../services/documents'
@@ -217,6 +219,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.contacts.bulk, (_event, input: unknown) => contactBulk(input, notifyData))
   ipcMain.handle(IPC.contacts.import, (_event, fileName: string, text: string) =>
     contactImport(String(fileName ?? ''), String(text ?? ''), notifyData),
   )
@@ -1048,6 +1051,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     await getStorage().removeTimer(String(id ?? ''))
     await refreshTimers()
   })
+  ipcMain.handle(IPC.diagrams.list, () => getStorage().listDiagrams())
+  ipcMain.handle(IPC.diagrams.save, (_event, diagram: Diagram) => getStorage().saveDiagram(diagram))
+  ipcMain.handle(IPC.diagrams.remove, (_event, id: string) => getStorage().removeDiagram(String(id ?? '')))
+  ipcMain.handle(IPC.diagrams.ai, (_event, input: unknown) => generateDiagram(input))
   ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
   ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
     // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.

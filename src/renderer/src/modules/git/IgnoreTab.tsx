@@ -9,7 +9,7 @@ import {
   pathPattern,
   removeIgnoreLine,
 } from '@shared/git-ignore'
-import { Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react'
+import { Plus, RefreshCw, Save, Search } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -18,7 +18,8 @@ import {
   chip,
   Empty,
   field,
-  iconBtnDanger,
+  ListRow,
+  listBox,
   SectionTitle,
   Tabs,
   useToast,
@@ -229,26 +230,15 @@ export function IgnoreTab({ repoId, onChanged }: { repoId: string; onChanged: ()
           {rules.length === 0 ? (
             <Empty>Nessuna regola.</Empty>
           ) : (
-            <ul
-              aria-label="Regole di .gitignore"
-              className="max-h-72 overflow-y-auto border border-slate-800"
-            >
+            <ul aria-label="Regole di .gitignore" className={`max-h-72 overflow-y-auto ${listBox}`}>
               {rules.map((r) => (
-                <li
+                <ListRow
                   key={r.line}
-                  className="flex items-center gap-2 border-slate-800 border-b px-3 py-1 last:border-b-0"
-                >
-                  <code className="min-w-0 flex-1 break-all text-slate-200 text-sm">{r.pattern}</code>
-                  {r.negated && <span className="text-slate-500 text-xs">eccezione</span>}
-                  <button
-                    type="button"
-                    className={iconBtnDanger}
-                    aria-label={`Togli la regola ${r.pattern}`}
-                    onClick={() => void remove(r.line, r.pattern)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </li>
+                  title={<code className="break-all text-slate-200 text-sm">{r.pattern}</code>}
+                  subtitle={r.negated ? 'eccezione' : undefined}
+                  onDelete={() => void remove(r.line, r.pattern)}
+                  deleteLabel="Togli la regola"
+                />
               ))}
             </ul>
           )}
@@ -281,25 +271,22 @@ export function IgnoreTab({ repoId, onChanged }: { repoId: string; onChanged: ()
             {info.untracked.length === 0 ? (
               <p className="text-slate-500 text-sm">Nessun file nuovo da ignorare.</p>
             ) : (
-              <ul
-                aria-label="File non tracciati"
-                className="max-h-60 overflow-y-auto border border-slate-800"
-              >
+              <ul aria-label="File non tracciati" className={`max-h-60 overflow-y-auto ${listBox}`}>
                 {info.untracked.map((p) => (
-                  <li
+                  <ListRow
                     key={p}
-                    className="flex items-center gap-2 border-slate-800 border-b px-3 py-1 last:border-b-0"
-                  >
-                    <code className="min-w-0 flex-1 break-all text-slate-300 text-sm">{p}</code>
-                    <button
-                      type="button"
-                      className={chip(false, true)}
-                      aria-label={`Ignora ${p}`}
-                      onClick={() => void add([pathPattern(p)])}
-                    >
-                      Ignora
-                    </button>
-                  </li>
+                    title={<code className="break-all text-slate-300 text-sm">{p}</code>}
+                    actions={
+                      <button
+                        type="button"
+                        className={chip(false, true)}
+                        aria-label={`Ignora ${p}`}
+                        onClick={() => void add([pathPattern(p)])}
+                      >
+                        Ignora
+                      </button>
+                    }
+                  />
                 ))}
               </ul>
             )}

@@ -1,7 +1,7 @@
 import { useSetAtom } from 'jotai'
-import { X } from 'lucide-react'
+import { Trash2, X } from 'lucide-react'
 import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { type Toast, toastsAtom } from '../store/atoms'
 
@@ -35,6 +35,88 @@ export const listItem = (active: boolean): string =>
   }`
 
 /** Pulsante a scelta (filtri, modalità): evidenziato quando è attivo. */
+/** Contenitore di ogni lista di elementi: stesso bordo in tutte le sezioni. */
+export const listBox = 'border border-slate-800'
+
+/** Riga di una lista: selezione a sinistra, azioni (icone) a destra, stesso hover e stesso cestino ovunque. */
+export function ListRow({
+  active = false,
+  leading,
+  title,
+  subtitle,
+  onSelect,
+  actions,
+  onDelete,
+  deleteDisabled = false,
+  deleteLabel = 'Sposta nel cestino',
+}: {
+  active?: boolean
+  /** Elemento a sinistra della riga (es. una casella di selezione). */
+  leading?: ReactNode
+  title: ReactNode
+  subtitle?: ReactNode
+  /** Se presente il titolo diventa un pulsante che seleziona la riga. */
+  onSelect?: () => void
+  /** Altre icone prima del cestino (es. modifica). */
+  actions?: ReactNode
+  onDelete?: () => void
+  deleteDisabled?: boolean
+  deleteLabel?: string
+}) {
+  const body = (
+    <>
+      <span className="block truncate">{title}</span>
+      {subtitle !== undefined && <span className="block truncate text-slate-500 text-xs">{subtitle}</span>}
+    </>
+  )
+  return (
+    <li
+      className={`flex items-center gap-1 border-slate-800 border-b last:border-b-0 ${
+        active ? 'bg-slate-800' : 'hover:bg-slate-900'
+      }`}
+    >
+      {leading}
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-current={active ? 'true' : undefined}
+          className={`min-w-0 flex-1 px-3 py-2 text-left text-sm ${active ? 'text-slate-100' : 'text-slate-300'}`}
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="min-w-0 flex-1 px-3 py-2 text-sm text-slate-300">{body}</div>
+      )}
+      {actions}
+      {onDelete && (
+        <button
+          type="button"
+          className={iconBtnDanger}
+          title={deleteLabel}
+          aria-label={typeof title === 'string' ? `${deleteLabel}: ${title}` : deleteLabel}
+          disabled={deleteDisabled}
+          onClick={onDelete}
+        >
+          <Trash2 size={15} />
+        </button>
+      )}
+    </li>
+  )
+}
+
+/** Cestino da una riga di lista: chiede conferma con il nome dell'elemento, poi esegue l'azione. */
+export function confirmTrash(kind: string, name: string, action: () => void): void {
+  void askConfirm({
+    title: `Spostare ${kind} «${name}» nel cestino?`,
+    text: 'Potrai ripristinarlo dal Cestino.',
+    confirmLabel: 'Sposta nel cestino',
+    danger: true,
+  }).then((ok) => {
+    if (ok) action()
+  })
+}
+
 export const chip = (active: boolean, small = false): string =>
   `border ${small ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
     active
@@ -42,10 +124,55 @@ export const chip = (active: boolean, small = false): string =>
       : 'border-slate-700 text-slate-300 hover:border-emerald-400'
   }`
 
+/** Link e immagini ammessi nel Markdown: SVG incorporati e allegati `devhub-att:<proprietario>/<id>`. */
+export function markdownUrl(url: string): string {
+  if (url.startsWith('data:image/svg+xml;base64,') || url.startsWith('devhub-att:')) return url
+  return /^(https?:|mailto:|tel:|#|\/|[^:]*$)/.test(url) ? url : ''
+}
+
+/** Immagine allegata a un task, nota o altro elemento: legge i byte dal main e li mostra come blob. */
+function AttachedImage({ src, alt }: { src: string; alt?: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const [owner, id] = src.slice('devhub-att:'.length).split('/')
+    if (!owner || !id) return
+    let objectUrl: string | null = null
+    let cancelled = false
+    void window.desktop.attachments
+      .read(owner, id)
+      .then((bytes) => {
+        if (cancelled) return
+        const head = new TextDecoder().decode(bytes.slice(0, 64)).trimStart()
+        objectUrl = URL.createObjectURL(
+          new Blob([bytes as BlobPart], { type: head.startsWith('<') ? 'image/svg+xml' : '' }),
+        )
+        setUrl(objectUrl)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [src])
+  if (!url) return <span className="text-slate-500 text-xs">{alt || 'Immagine'}</span>
+  return <img src={url} alt={alt ?? ''} className="max-w-full" />
+}
+
+export const markdownComponents: Components = {
+  img: ({ src, alt }) =>
+    src?.startsWith('devhub-att:') ? (
+      <AttachedImage src={src} alt={alt} />
+    ) : (
+      <img src={src} alt={alt ?? ''} className="max-w-full" />
+    ),
+}
+
 export function Markdown({ children, className = '' }: { children: string; className?: string }) {
   return (
     <div className={`md ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={markdownUrl} components={markdownComponents}>
+        {children}
+      </ReactMarkdown>
     </div>
   )
 }

@@ -3,23 +3,28 @@ import {
   type BoardRect,
   boardNotes,
   dueState,
+  eventCounts,
   moveRect,
   normalizeLayout,
   placeNotes,
   resizeRect,
+  taskCounts,
   todaysEvents,
+  todaysMail,
   todaysTasks,
 } from '@shared/board'
 import { dateKey, getMonday, weekKey } from '@shared/planner/scheduler'
 import type { Note } from '@shared/types'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { CalendarDays, ListTodo } from 'lucide-react'
+import { CalendarDays, ListTodo, Mail } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Empty, PageHeader } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../lib/labels'
 import {
+  emailTabAtom,
   focusNoteAtom,
   focusTaskAtom,
+  mailMessagesAtom,
   notesAtom,
   plannerDataAtom,
   tasksAtom,
@@ -59,6 +64,8 @@ const hhmm = (iso: string) =>
 export function BoardView() {
   const tasks = useAtomValue(tasksAtom)
   const notes = useAtomValue(notesAtom)
+  const mailMessages = useAtomValue(mailMessagesAtom)
+  const setEmailTab = useSetAtom(emailTabAtom)
   const planner = useAtomValue(plannerDataAtom)
   const setView = useSetAtom(viewAtom)
   const setFocusTask = useSetAtom(focusTaskAtom)
@@ -71,6 +78,15 @@ export function BoardView() {
     [planner.weeks, today],
   )
   const stickies = useMemo(() => boardNotes(notes), [notes])
+  const eventStats = useMemo(() => eventCounts(events, new Date()), [events])
+  const taskStats = useMemo(() => taskCounts(tasks, today), [tasks, today])
+  const dateLabel = new Date().toLocaleDateString('it-IT', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+  const mailToday = useMemo(() => todaysMail(mailMessages, today), [mailMessages, today])
 
   const areaRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
@@ -114,17 +130,21 @@ export function BoardView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5">
+      <p className="-mb-2 font-semibold text-slate-300 text-sm capitalize">{dateLabel}</p>
       <PageHeader
         title="Bacheca"
         text="I task di oggi, gli appuntamenti e i post-it con scadenza. Trascina i post-it per spostarli, usa l'angolo per ridimensionarli."
       />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section aria-label="Task di oggi" className="border border-slate-800 p-4">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section aria-label="Task di oggi" className="flex h-80 min-h-0 flex-col border border-slate-800 p-4">
           <h3 className="mb-2 flex items-center gap-2 font-semibold text-sm">
             <ListTodo size={16} className="text-slate-500" /> Task di oggi
           </h3>
+          <p className="mb-2 text-slate-400 text-xs">
+            Chiusi {taskStats.closed} · Aperti {taskStats.open} · Da fare {taskStats.todo}
+          </p>
           {dueTasks.length === 0 && <Empty>Nessun task in scadenza oggi.</Empty>}
-          <ul className="flex flex-col gap-1">
+          <ul className="min-h-0 flex-1 overflow-y-auto pr-1 flex flex-col gap-1">
             {dueTasks.map((t) => (
               <li key={t.id}>
                 <button
@@ -144,12 +164,18 @@ export function BoardView() {
             ))}
           </ul>
         </section>
-        <section aria-label="Appuntamenti di oggi" className="border border-slate-800 p-4">
+        <section
+          aria-label="Appuntamenti di oggi"
+          className="flex h-80 min-h-0 flex-col border border-slate-800 p-4"
+        >
           <h3 className="mb-2 flex items-center gap-2 font-semibold text-sm">
             <CalendarDays size={16} className="text-slate-500" /> Calendario di oggi
           </h3>
+          <p className="mb-2 text-slate-400 text-xs">
+            In programma {eventStats.planned} · Effettuati {eventStats.done}
+          </p>
           {events.length === 0 && <Empty>Nessun evento in calendario oggi.</Empty>}
-          <ul className="flex flex-col gap-1">
+          <ul className="min-h-0 flex-1 overflow-y-auto pr-1 flex flex-col gap-1">
             {events.map((e) => (
               <li key={e.id}>
                 <button
@@ -161,6 +187,37 @@ export function BoardView() {
                     {hhmm(e.start)}–{hhmm(e.end)}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{e.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section
+          aria-label="Email ricevute oggi"
+          className="flex h-80 min-h-0 flex-col border border-slate-800 p-4"
+        >
+          <h3 className="mb-2 flex items-center gap-2 font-semibold text-sm">
+            <Mail size={16} className="text-slate-500" /> Email ricevute oggi ({mailToday.length})
+          </h3>
+          {mailToday.length === 0 && <Empty>Nessuna email ricevuta oggi.</Empty>}
+          <ul className="min-h-0 flex-1 overflow-y-auto pr-1 flex flex-col gap-1">
+            {mailToday.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailTab('posta')
+                    setView('email')
+                  }}
+                  className="flex w-full items-center gap-2 border border-slate-800 p-2 text-left text-sm hover:border-slate-600"
+                >
+                  <span className="w-12 shrink-0 font-mono text-slate-400 text-xs">{hhmm(m.receivedAt)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{m.subject.trim() || '(senza oggetto)'}</span>
+                    <span className="block truncate text-slate-500 text-xs">
+                      {m.from || '(mittente sconosciuto)'}
+                    </span>
+                  </span>
                 </button>
               </li>
             ))}

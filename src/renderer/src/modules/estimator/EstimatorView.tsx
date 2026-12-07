@@ -13,7 +13,6 @@ import type {
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   ArrowRight,
-  Calculator,
   Download,
   FileText,
   ListChecks,
@@ -27,6 +26,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  askConfirm,
   Badge,
   btnDanger,
   btnPrimary,
@@ -35,7 +35,8 @@ import {
   Empty,
   field,
   Label,
-  listItem,
+  ListRow,
+  listBox,
   Markdown,
   Modal,
   PageHeader,
@@ -187,30 +188,34 @@ export function EstimatorView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <nav aria-label="Elenco stime" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-            {estimates.length === 0 && <p className="text-slate-500 text-sm">Nessuna stima salvata.</p>}
+          <ul aria-label="Elenco stime" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
+            {estimates.length === 0 && (
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessuna stima salvata.</li>
+            )}
             {estimates.length > 0 && visible.length === 0 && (
-              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
             )}
             {visible.map((e) => (
-              <button
+              <ListRow
                 key={e.id}
-                type="button"
-                aria-current={mode === 'detail' && current?.id === e.id ? 'true' : undefined}
-                onClick={() => setSelectedId(e.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(mode === 'detail' && current?.id === e.id)}`}
-              >
-                <Calculator size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate">{e.name}</span>
-                  <span className="block truncate text-slate-500 text-xs">
-                    {e.result.totalHours} h · {new Date(e.createdAt).toLocaleDateString('it-IT')}
-                    {e.appliedSprintIds.length > 0 && ' · applicata'}
-                  </span>
-                </span>
-              </button>
+                active={mode === 'detail' && current?.id === e.id}
+                title={e.name}
+                subtitle={`${e.result.totalHours} h · ${new Date(e.createdAt).toLocaleDateString('it-IT')}${e.appliedSprintIds.length > 0 ? ' · applicata' : ''}`}
+                onSelect={() => setSelectedId(e.id)}
+                deleteLabel="Elimina"
+                onDelete={() => {
+                  void askConfirm({
+                    title: `Eliminare la stima «${e.name}»?`,
+                    text: 'La stima viene eliminata e non si può annullare.',
+                    confirmLabel: 'Elimina',
+                    danger: true,
+                  }).then((ok) => {
+                    if (ok) work.removeEstimate(e.id)
+                  })
+                }}
+              />
             ))}
-          </nav>
+          </ul>
         </div>
         <article className="min-h-0 min-w-0 overflow-y-auto border border-slate-800 p-5">
           {mode === 'new' ? (

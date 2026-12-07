@@ -1,5 +1,5 @@
 import type { CalendarEvent } from './planner/scheduler'
-import type { Note, Task } from './types'
+import type { MailMessage, Note, Task } from './types'
 
 /** Posizione e misura di un post-it sulla bacheca (pixel). */
 export interface BoardRect {
@@ -94,16 +94,25 @@ export function todaysTasks(tasks: Task[], today: string): Task[] {
     .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || a.title.localeCompare(b.title))
 }
 
+/** Giorno locale ('YYYY-MM-DD') di un istante ISO. */
+export function localDayKey(iso: string): string {
+  const d = new Date(iso)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
 /** Eventi del calendario di oggi (non rifiutati, senza sfondi), in ordine di orario. `day` = 'YYYY-MM-DD' locale. */
 export function todaysEvents(events: CalendarEvent[], day: string): CalendarEvent[] {
-  const localKey = (iso: string) => {
-    const d = new Date(iso)
-    const p = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-  }
   return events
-    .filter((e) => !e.declined && e.display !== 'background' && localKey(e.start) === day)
+    .filter((e) => !e.declined && e.display !== 'background' && localDayKey(e.start) === day)
     .sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** Email ricevute nel giorno `day` ('YYYY-MM-DD' locale), dalla più recente. Solo posta in arrivo, non nel cestino. */
+export function todaysMail(messages: MailMessage[], day: string): MailMessage[] {
+  return messages
+    .filter((m) => !m.deletedAt && m.direction === 'in' && localDayKey(m.receivedAt) === day)
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
 }
 
 /** Post-it sulla bacheca: solo quelli con scadenza e non nel cestino, dal più vicino. */
@@ -122,4 +131,31 @@ export function dueState(due: string, today: string): DueState {
   if (d === today) return 'today'
   const diff = (Date.parse(`${d}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000
   return diff <= 3 ? 'soon' : 'later'
+}
+
+/** Eventi di oggi in programma (non ancora finiti) ed effettuati (già finiti) rispetto a `now`. */
+export function eventCounts(events: CalendarEvent[], now: Date): { planned: number; done: number } {
+  const t = now.getTime()
+  let planned = 0
+  for (const e of events) {
+    if (Date.parse(e.end) >= t) planned++
+  }
+  return { planned, done: events.length - planned }
+}
+
+/** Task con scadenza oggi: chiusi, aperti e, tra gli aperti, quelli da fare (backlog o da fare). */
+export function taskCounts(tasks: Task[], day: string): { closed: number; open: number; todo: number } {
+  let closed = 0
+  let open = 0
+  let todo = 0
+  for (const t of tasks) {
+    if (t.deletedAt || !t.dueDate || keyOf(t.dueDate) !== day) continue
+    if (t.completed || t.status === 'done' || t.status === 'archived') {
+      closed++
+      continue
+    }
+    open++
+    if (t.status === 'todo' || t.status === 'backlog') todo++
+  }
+  return { closed, open, todo }
 }

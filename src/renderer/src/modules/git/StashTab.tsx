@@ -1,7 +1,16 @@
 import type { GitStatus } from '@shared/git'
 import { type StashEntry, validateBranchName } from '@shared/git-branch'
 import { useCallback, useEffect, useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnPrimary,
+  btnSecondary,
+  Empty,
+  field,
+  ListRow,
+  listBox,
+  useToast,
+} from '../../components/ui'
 import { NameDialog } from './NameDialog'
 import { PatchView } from './PatchView'
 
@@ -149,61 +158,46 @@ export function StashTab({
         ) : list.length === 0 ? (
           <Empty>Nessuno stash.</Empty>
         ) : (
-          <ul aria-label="Stash" className="space-y-2">
+          <ul aria-label="Stash" className={listBox}>
             {list.map((s) => (
-              <li
+              <ListRow
                 key={s.ref}
-                className={`space-y-2 border p-3 ${selected === s.index ? 'border-emerald-400/60 bg-slate-800' : 'border-slate-800'}`}
-              >
-                <button
-                  type="button"
-                  aria-current={selected === s.index ? 'true' : undefined}
-                  className="block w-full text-left"
-                  onClick={() => setSelected(s.index)}
-                >
-                  <span className="block truncate font-medium text-sm">{s.message || s.ref}</span>
-                  <span className="block truncate text-slate-500 text-xs">
-                    {s.ref}
-                    {s.branch ? ` · da ${s.branch}` : ''}
-                    {s.date ? ` · ${formatDate(s.date)}` : ''}
-                  </span>
-                </button>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy}
-                    onClick={() => void apply(s, false)}
-                  >
-                    Applica
-                  </button>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy}
-                    onClick={() => void apply(s, true)}
-                  >
-                    Ripristina e rimuovi
-                  </button>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy}
-                    onClick={() => setBranching(s)}
-                  >
-                    Crea ramo…
-                  </button>
-                  <button
-                    type="button"
-                    className="px-2 text-red-300 text-xs hover:underline disabled:opacity-40"
-                    disabled={busy}
-                    aria-label={`Elimina lo stash ${s.ref}`}
-                    onClick={() => void drop(s)}
-                  >
-                    Elimina
-                  </button>
-                </div>
-              </li>
+                active={selected === s.index}
+                title={s.message || s.ref}
+                subtitle={`${s.ref}${s.branch ? ` · da ${s.branch}` : ''}${s.date ? ` · ${formatDate(s.date)}` : ''}`}
+                onSelect={() => setSelected(s.index)}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy}
+                      onClick={() => void apply(s, false)}
+                    >
+                      Applica
+                    </button>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy}
+                      onClick={() => void apply(s, true)}
+                    >
+                      Ripristina e rimuovi
+                    </button>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy}
+                      onClick={() => setBranching(s)}
+                    >
+                      Crea ramo…
+                    </button>
+                  </>
+                }
+                onDelete={() => void drop(s)}
+                deleteDisabled={busy}
+                deleteLabel={`Elimina lo stash ${s.ref}`}
+              />
             ))}
           </ul>
         )}

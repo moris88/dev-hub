@@ -4,7 +4,17 @@ import { layoutGraph } from '@shared/git-graph'
 import { validateTagName } from '@shared/git-release'
 import { Cherry, Copy, GitBranch, Search, Tag, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { askConfirm, btnSecondary, diffTone, Empty, field, iconBtn, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnSecondary,
+  diffTone,
+  Empty,
+  field,
+  iconBtn,
+  ListRow,
+  listBox,
+  useToast,
+} from '../../components/ui'
 import { GraphCell, ROW_HEIGHT } from './CommitGraph'
 import { NameDialog } from './NameDialog'
 import { PatchView } from './PatchView'
@@ -203,27 +213,36 @@ function Detail({
       )}
       <section aria-label="File modificati">
         <h4 className="mb-1 font-semibold text-slate-300 text-xs uppercase">File ({detail.files.length})</h4>
-        <ul className="divide-y divide-slate-800/60 border border-slate-800 text-sm">
+        <ul className={`text-sm ${listBox}`}>
           {detail.files.map((f) => (
-            <li key={f.path} className="flex items-center gap-3 px-3 py-1.5">
-              <span className={`w-4 shrink-0 text-center font-bold font-mono ${STATUS_TONE[f.status] ?? ''}`}>
-                {f.status}
-              </span>
-              <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
-                {f.origPath && <span className="text-slate-500">{f.origPath} → </span>}
-                {f.path}
-              </span>
-              <span className="shrink-0 font-mono text-xs">
-                {f.additions === null ? (
-                  <span className="text-slate-500">binario</span>
-                ) : (
-                  <>
-                    <span className={diffTone.addText}>+{f.additions}</span>{' '}
-                    <span className={diffTone.delText}>−{f.deletions}</span>
-                  </>
-                )}
-              </span>
-            </li>
+            <ListRow
+              key={f.path}
+              leading={
+                <span
+                  className={`ml-3 w-4 shrink-0 text-center font-bold font-mono ${STATUS_TONE[f.status] ?? ''}`}
+                >
+                  {f.status}
+                </span>
+              }
+              title={
+                <span className="font-mono" title={f.path}>
+                  {f.origPath && <span className="text-slate-500">{f.origPath} → </span>}
+                  {f.path}
+                </span>
+              }
+              actions={
+                <span className="shrink-0 px-2 font-mono text-xs">
+                  {f.additions === null ? (
+                    <span className="text-slate-500">binario</span>
+                  ) : (
+                    <>
+                      <span className={diffTone.addText}>+{f.additions}</span>{' '}
+                      <span className={diffTone.delText}>−{f.deletions}</span>
+                    </>
+                  )}
+                </span>
+              }
+            />
           ))}
         </ul>
       </section>

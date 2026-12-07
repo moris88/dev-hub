@@ -1,14 +1,13 @@
-import {
-  type FileChange,
-  type FileDiff,
-  type FileState,
-  type GitRepo,
-  type GitSettings,
-  type GitStatus,
-  HOOK_STAGES,
-  type HookResult,
-  hooksNeedTrust,
+import type {
+  FileChange,
+  FileDiff,
+  FileState,
+  GitRepo,
+  GitSettings,
+  GitStatus,
+  HookResult,
 } from '@shared/git'
+import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
 import { splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
@@ -21,7 +20,7 @@ import {
   Empty,
   field,
   iconBtn,
-  iconBtnDanger,
+  ListRow,
   useToast,
 } from '../../components/ui'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
@@ -85,38 +84,39 @@ interface RowProps {
 }
 
 function Row({ file, state, selected, busy, onSelect, actions }: RowProps) {
+  const danger = actions.find((x) => x.danger)
+  const normal = actions.filter((x) => !x.danger)
   return (
-    <li className={`flex items-center gap-1 pr-2 ${selected ? 'bg-slate-800' : 'hover:bg-slate-800/50'}`}>
-      <button
-        type="button"
-        aria-current={selected ? 'true' : undefined}
-        onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-1.5 text-left text-sm"
-      >
-        {state ? (
+    <ListRow
+      active={selected}
+      leading={
+        state ? (
           <span
             role="img"
             aria-label={LABEL[state]}
             title={LABEL[state]}
-            className={`w-4 shrink-0 text-center font-bold font-mono ${TONE[state]}`}
+            className={`ml-3 w-4 shrink-0 text-center font-bold font-mono ${TONE[state]}`}
           >
             {LETTER[state]}
           </span>
         ) : (
-          <span aria-hidden="true" className="w-4 shrink-0 text-center font-bold font-mono text-red-400">
+          <span aria-hidden="true" className="ml-3 w-4 shrink-0 text-center font-bold font-mono text-red-400">
             !
           </span>
-        )}
-        <span className="min-w-0 truncate font-mono" title={file.path}>
+        )
+      }
+      title={
+        <span className="font-mono" title={file.path}>
           {file.origPath && <span className="text-slate-500">{file.origPath} → </span>}
           {file.path}
         </span>
-      </button>
-      {actions.map(({ label, icon: Icon, danger, run }) => (
+      }
+      onSelect={onSelect}
+      actions={normal.map(({ label, icon: Icon, run }) => (
         <button
           key={label}
           type="button"
-          className={danger ? iconBtnDanger : iconBtn}
+          className={iconBtn}
           title={label}
           aria-label={`${label}: ${file.path}`}
           disabled={busy}
@@ -125,7 +125,10 @@ function Row({ file, state, selected, busy, onSelect, actions }: RowProps) {
           <Icon size={15} />
         </button>
       ))}
-    </li>
+      onDelete={danger ? danger.run : undefined}
+      deleteDisabled={busy}
+      deleteLabel={danger ? `${danger.label}: ${file.path}` : undefined}
+    />
   )
 }
 

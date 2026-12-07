@@ -1,10 +1,27 @@
+import type { Alarm } from './alarms'
 import { attachmentsContext, type ChatAttachment } from './chat-attachments'
+import type { Diagram } from './diagram'
 import { docTitle } from './documents'
 import { createPrivacySession } from './email/redact'
 import { emailTitle } from './email/titles'
+import type { GitRepo } from './git'
 import type { SqlConnection, SqlCsvFile, SqlQuery } from './sql'
 import { trackedMinutes } from './time'
-import type { ApiRequest, Doc, EmailDraft, Estimate, Note, Project, Snippet, Sprint, Task } from './types'
+import type { CountdownTimer } from './timers'
+import type {
+  ApiCollection,
+  ApiRequest,
+  Contact,
+  Doc,
+  EmailDraft,
+  Estimate,
+  Note,
+  Project,
+  Prompt,
+  Snippet,
+  Sprint,
+  Task,
+} from './types'
 
 /** Finestra di contesto assunta per i modelli Claude (token). */
 export const CONTEXT_WINDOW = 200_000
@@ -27,6 +44,11 @@ export const CHAT_SOURCES = [
   { id: 'snippets', label: 'Codice' },
   { id: 'requests', label: 'API' },
   { id: 'sql', label: 'SQL' },
+  { id: 'diagrams', label: 'Diagrammi' },
+  { id: 'prompts', label: 'Prompt' },
+  { id: 'contacts', label: 'Contatti' },
+  { id: 'alarms', label: 'Sveglie e timer' },
+  { id: 'repos', label: 'Repo Git' },
 ] as const
 
 export type ChatSourceId = (typeof CHAT_SOURCES)[number]['id']
@@ -43,6 +65,11 @@ export const ALL_SOURCES: ChatSources = {
   snippets: true,
   requests: true,
   sql: true,
+  diagrams: true,
+  prompts: true,
+  contacts: true,
+  alarms: true,
+  repos: true,
 }
 
 /** Completa con "incluso" i gruppi mancanti (file vecchi o malformati). */
@@ -387,6 +414,8 @@ function sqlSourceName(source: string, connections: SqlConnection[] | undefined)
 }
 
 const SENSITIVE_NAME = /token|secret|passw|pwd|key|auth|sig|credential|session|cookie/i
+/** Abbreviazioni dei giorni, nell'ordine di `Date.getDay()`. */
+const WEEK_SHORT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab']
 
 /** URL senza credenziali: user:password@ tolto, valori sensibili della query string nascosti. */
 export function safeUrl(url: string): string {
@@ -489,6 +518,45 @@ export function pickableItems(data: ChatData): Record<ChatSourceId, PickItem[]> 
         hint: r.method,
         facets: [`metodo: ${r.method}`, ...tagFacets(r.tags)],
       })),
+    diagrams: (data.diagrams ?? [])
+      .filter((d) => !d.deletedAt)
+      .map((d) => ({
+        id: d.id,
+        label: d.title.trim() || '(senza titolo)',
+        hint: ymd(d.updatedAt),
+        facets: [`blocchi: ${d.nodes.length}`],
+      })),
+    prompts: (data.prompts ?? [])
+      .filter((p) => !p.deletedAt)
+      .map((p) => ({
+        id: p.id,
+        label: p.title.trim() || '(senza titolo)',
+        hint: p.kind,
+        facets: tagFacets(p.tags),
+      })),
+    contacts: (data.contacts ?? []).map((c) => ({
+      id: c.id,
+      label: c.name.trim() || '(senza nome)',
+      hint: c.company,
+      facets: tagFacets(c.tags),
+    })),
+    alarms: [
+      ...(data.alarms ?? []).map((a) => ({
+        id: a.id,
+        label: a.label.trim() || `Sveglia ${a.time}`,
+        hint: a.time,
+        facets: ['tipo: sveglie'],
+      })),
+      ...(data.timers ?? []).map((t) => ({
+        id: t.id,
+        label: t.label.trim() || '(senza nome)',
+        hint: t.state,
+        facets: ['tipo: timer'],
+      })),
+    ],
+    repos: (data.gitRepos ?? [])
+      .filter((r) => !r.aiBlocked)
+      .map((r) => ({ id: r.id, label: r.name, hint: '', facets: tagFacets(r.tags) })),
     sql: [
       ...(data.sqlQueries ?? [])
         .filter((q) => !q.deletedAt)
@@ -553,6 +621,17 @@ export interface ChatData {
   sqlQueries?: SqlQuery[]
   sqlConnections?: SqlConnection[]
   sqlCsv?: SqlCsvFile[]
+  /** Diagrammi (sezione Diagrammi): si includono titolo, numero di blocchi e testo dei blocchi. */
+  diagrams?: Diagram[]
+  prompts?: Prompt[]
+  /** Rubrica: email e telefono passano dall'oscuramento come nelle email. */
+  contacts?: Contact[]
+  alarms?: Alarm[]
+  timers?: CountdownTimer[]
+  /** Repo Git: quelle con «Blocca AI» non entrano mai nel contesto. */
+  gitRepos?: GitRepo[]
+  /** Collezioni API: solo nome, descrizione, URL base e nomi delle variabili (mai i valori). */
+  apiCollections?: ApiCollection[]
 }
 
 interface Detail {
@@ -619,6 +698,22 @@ function render(
   )
   const sqlConnections = keep('sql', data.sqlConnections ?? [])
   const sqlCsv = keep('sql', data.sqlCsv ?? [])
+  const diagrams = keep(
+    'diagrams',
+    (data.diagrams ?? []).filter((d) => !d.deletedAt),
+  )
+  const prompts = keep(
+    'prompts',
+    (data.prompts ?? []).filter((p) => !p.deletedAt),
+  )
+  const contacts = keep('contacts', data.contacts ?? [])
+  const alarms = keep('alarms', data.alarms ?? [])
+  const timers = keep('alarms', data.timers ?? [])
+  const repos = keep(
+    'repos',
+    (data.gitRepos ?? []).filter((r) => !r.aiBlocked),
+  )
+  const apiCollections = data.apiCollections ?? []
 
   const open = tasks.filter((t) => !t.completed && t.status !== 'done' && t.status !== 'archived')
   const closed = tasks
@@ -808,6 +903,90 @@ function render(
         }`
       }),
     )
+  if (sources.diagrams)
+    lines.push(
+      '',
+      `## Diagrammi (${diagrams.length})`,
+      ...diagrams.map((d) => {
+        const labels = d.nodes.map((n) => n.label.trim()).filter(Boolean)
+        const meta = `${d.nodes.length} blocchi; ${d.edges.length} collegamenti; aggiornato ${ymd(d.updatedAt)}`
+        const body =
+          detail.code > 0 && labels.length ? ` — blocchi: ${clip(labels.join(' · '), detail.code)}` : ''
+        return `- ${d.title.trim() || '(senza titolo)'} (${meta})${body}`
+      }),
+    )
+  if (sources.prompts)
+    lines.push(
+      '',
+      `## Prompt salvati (${prompts.length})`,
+      ...prompts.map((p) => {
+        const meta = [
+          `tipo ${p.kind}`,
+          (p.tags ?? []).length ? `tag ${p.tags.join(',')}` : '',
+          (p.variables ?? []).length ? `variabili ${p.variables.join(', ')}` : '',
+        ]
+          .filter(Boolean)
+          .join('; ')
+        const text = p.text.trim()
+        const body = detail.code > 0 && text ? fenced('text', privacy.redact(text), detail.code) : ''
+        return `- ${p.title.trim() || '(senza titolo)'} (${meta})${body}`
+      }),
+    )
+  if (sources.contacts)
+    lines.push(
+      '',
+      `## Contatti (${contacts.length})`,
+      ...contacts.map((c) => {
+        const meta = [
+          c.company ? `azienda ${c.company}` : '',
+          c.email ? `email ${privacy.redact(c.email)}` : '',
+          c.phone ? `telefono ${privacy.redact(c.phone)}` : '',
+          c.callBack ? 'da richiamare' : '',
+          (c.tags ?? []).length ? `tag ${c.tags.join(',')}` : '',
+        ]
+          .filter(Boolean)
+          .join('; ')
+        const note =
+          detail.note > 0 && c.notes.trim() ? ` — ${clip(privacy.redact(c.notes), detail.note)}` : ''
+        return `- ${c.name.trim() || '(senza nome)'}${meta ? ` (${meta})` : ''}${note}`
+      }),
+    )
+  if (sources.alarms)
+    lines.push(
+      '',
+      `## Sveglie (${alarms.length}) e timer (${timers.length})`,
+      ...alarms.map((a) => {
+        const when = a.days.length
+          ? `giorni ${a.days.map((d) => WEEK_SHORT[d]).join(',')}`
+          : a.date
+            ? `data ${a.date}`
+            : 'una volta'
+        return `- Sveglia ${a.time}${a.label.trim() ? ` "${a.label.trim()}"` : ''} (${when}; ${a.enabled ? 'attiva' : 'disattivata'})`
+      }),
+      ...timers.map(
+        (t) =>
+          `- Timer "${t.label.trim() || '(senza nome)'}": durata ${Math.round(t.durationSec / 60)} min, stato ${t.state}`,
+      ),
+    )
+  if (sources.repos)
+    lines.push(
+      '',
+      `## Repo Git (${repos.length}; quelle con «Blocca AI» escluse)`,
+      ...repos.map((r) => {
+        const desc = detail.note > 0 && r.description.trim() ? ` — ${clip(r.description, detail.note)}` : ''
+        return `- ${r.name}${(r.tags ?? []).length ? ` (tag ${r.tags.join(',')})` : ''}${desc}`
+      }),
+    )
+  if (sources.requests && apiCollections.length)
+    lines.push(
+      '',
+      `## API: collezioni (${apiCollections.length}; valori delle variabili omessi)`,
+      ...apiCollections.map((c) => {
+        const vars = c.variables.map((v) => v.key).filter(Boolean)
+        const desc = c.description.trim() ? ` — ${clip(c.description, 200)}` : ''
+        return `- ${c.name}: base ${privacy.redact(safeUrl(c.baseUrl))}${vars.length ? `; variabili ${vars.join(', ')}` : ''}${desc}`
+      }),
+    )
   if (sources.estimates && estimates.length) {
     lines.push('', `## Stime AI (${estimates.length})`)
     for (const e of estimates)
@@ -846,7 +1025,7 @@ export function buildDataContext(
 }
 
 export const CHAT_SYSTEM = `Sei l'assistente integrato in Dev Hub, l'app personale di uno sviluppatore per gestire stime, progetti, sprint, task, calendario e note.
-Rispondi in italiano, in modo chiaro e conciso, basandoti SOLO sui dati forniti qui sotto (progetti, sprint, task, note, documenti Markdown, email, stime, snippet di codice, richieste API, query e connessioni SQL, eventuali allegati PDF/Markdown). Se un'informazione non è nei dati, dillo invece di inventarla.
+Rispondi in italiano, in modo chiaro e conciso, basandoti SOLO sui dati forniti qui sotto (progetti, sprint, task, note, documenti Markdown, email, stime, snippet di codice, richieste API e collezioni, query e connessioni SQL, diagrammi, prompt, contatti, sveglie e timer, repo Git, eventuali allegati PDF/Markdown). Se un'informazione non è nei dati, dillo invece di inventarla.
 Sei in sola lettura: non puoi creare, modificare o eliminare nulla; se l'utente lo chiede, spiega cosa farebbe lui nell'app (può anche usare i comandi /task e /note per creare un task o una nota al volo).
 Quando elenchi task o scadenze, cita i titoli e le date esatte. Usa Markdown semplice (elenchi, grassetto) senza esagerare.`
 

@@ -1,8 +1,10 @@
 import {
+  applyContactBulk,
   type ContactImportResult,
   type ContactSaveInput,
   cleanContactInput,
   normalizeContact,
+  parseContactBulk,
   parseContactsFile,
   validateContact,
 } from '@shared/contacts'
@@ -28,6 +30,24 @@ export async function contactSave(input: ContactSaveInput, notify: () => void): 
   )
   notify()
   return saved
+}
+
+/** Operazione massiva sulla selezione: un solo caricamento, un solo avviso di modifica. Restituisce quanti contatti sono cambiati. */
+export async function contactBulk(raw: unknown, notify: () => void): Promise<number> {
+  const input = parseContactBulk(raw)
+  const storage = getStorage()
+  const selected = new Set(input.ids)
+  const now = new Date().toISOString()
+  let changed = 0
+  for (const c of await storage.listContacts()) {
+    if (!selected.has(c.id)) continue
+    const next = applyContactBulk(c, input.op)
+    if (next === null) await storage.removeContact(c.id)
+    else await storage.saveContact(normalizeContact({ ...next, updatedAt: now }))
+    changed++
+  }
+  if (changed > 0) notify()
+  return changed
 }
 
 export async function contactRemove(id: string, notify: () => void): Promise<void> {

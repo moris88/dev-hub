@@ -57,12 +57,18 @@ const message = (role: ChatMessage['role'], content: string, kind?: ChatMessage[
 /** Dati letti da disco a ogni domanda: l'AI vede sempre lo stato attuale dell'app. */
 async function dataContext(sources?: ChatSources, picks?: ChatPicks): Promise<string> {
   const storage = getStorage()
-  const [data, sqlQueries, sqlConnections, sqlCsv] = await Promise.all([
-    storage.loadAll(),
-    storage.listSqlQueries(),
-    storage.listSqlConnections(),
-    storage.listSqlCsv(),
-  ])
+  const [data, sqlQueries, sqlConnections, sqlCsv, diagrams, timers, alarms, gitRepos, apiCollections] =
+    await Promise.all([
+      storage.loadAll(),
+      storage.listSqlQueries(),
+      storage.listSqlConnections(),
+      storage.listSqlCsv(),
+      storage.listDiagrams(),
+      storage.listTimers(),
+      storage.listAlarms(),
+      storage.listGitRepos(),
+      storage.listApiCollections(),
+    ])
   return buildDataContext(
     {
       projects: data.projects,
@@ -77,6 +83,13 @@ async function dataContext(sources?: ChatSources, picks?: ChatPicks): Promise<st
       sqlQueries,
       sqlConnections,
       sqlCsv,
+      diagrams,
+      prompts: data.prompts,
+      contacts: data.contacts,
+      alarms,
+      timers,
+      gitRepos,
+      apiCollections,
     },
     new Date(),
     undefined,

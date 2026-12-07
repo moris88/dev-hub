@@ -4,12 +4,22 @@ import { emailTitle } from '@shared/email/titles'
 import { messageSubject } from '@shared/mail'
 import { promptTitle } from '@shared/prompts'
 import { snippetTitle } from '@shared/snippets'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, btnDanger, btnSecondary, Confirm, Empty, iconBtn, PageHeader } from '../../components/ui'
+import {
+  Badge,
+  btnDanger,
+  btnSecondary,
+  Confirm,
+  Empty,
+  ListRow,
+  listBox,
+  PageHeader,
+} from '../../components/ui'
 import { mailMessagesAtom } from '../../store/atoms'
 import { usePrompts, useRequests, useSnippets } from '../../store/codeApi'
+import { diagramsAtom, purgeDiagram, setDiagramTrashed } from '../../store/diagrams'
 import { useDocs } from '../../store/documents'
 import { useEmails } from '../../store/emails'
 import { displayTitle, useNotes } from '../../store/notes'
@@ -25,6 +35,7 @@ export function useTrashCount(): number {
   const { trashed: trashedPrompts } = usePrompts()
   const { trashed: trashedRequests } = useRequests()
   const mailTrashed = useAtomValue(mailMessagesAtom).filter((m) => m.deletedAt)
+  const diagramsCount = useAtomValue(diagramsAtom)?.filter((d) => d.deletedAt).length
   return (
     work.tasks.filter((t) => t.deletedAt).length +
     work.projects.filter((p) => p.deletedAt).length +
@@ -36,7 +47,8 @@ export function useTrashCount(): number {
     trashedSnippets.length +
     trashedPrompts.length +
     trashedRequests.length +
-    mailTrashed.length
+    mailTrashed.length +
+    (diagramsCount ?? 0)
   )
 }
 
@@ -49,6 +61,8 @@ export function TrashView() {
   const prompts = usePrompts()
   const requests = useRequests()
   const mailTrashed = useAtomValue(mailMessagesAtom).filter((m) => m.deletedAt)
+  const diagrams = useAtomValue(diagramsAtom) ?? []
+  const setDiagrams = useSetAtom(diagramsAtom)
   const [purge, setPurge] = useState<{ label: string; run: () => void } | null>(null)
   const items = [
     ...work.projects
@@ -139,6 +153,16 @@ export function TrashView() {
       restore: () => void snippets.restore(s),
       purge: () => void snippets.remove(s.id),
     })),
+    ...diagrams
+      .filter((d) => d.deletedAt)
+      .map((d) => ({
+        key: `g${d.id}`,
+        kind: 'Diagramma',
+        name: d.title,
+        at: d.deletedAt ?? '',
+        restore: () => void setDiagramTrashed(d, false, setDiagrams),
+        purge: () => void purgeDiagram(d.id, setDiagrams),
+      })),
     ...requests.trashed.map((r) => ({
       key: `r${r.id}`,
       kind: 'Richiesta',
@@ -153,7 +177,7 @@ export function TrashView() {
     <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Cestino"
-        text="Task, progetti, sprint, stime AI, note, documenti, email, snippet e richieste API eliminati restano qui: puoi ripristinarli o eliminarli definitivamente."
+        text="Task, progetti, sprint, stime AI, note, documenti, email, snippet, richieste API e diagrammi eliminati restano qui: puoi ripristinarli o eliminarli definitivamente."
       >
         {items.length > 0 && (
           <button
@@ -175,24 +199,21 @@ export function TrashView() {
       {items.length === 0 ? (
         <Empty>Il cestino è vuoto.</Empty>
       ) : (
-        <ul className="divide-y divide-slate-800 border border-slate-800">
+        <ul className={listBox}>
           {items.map((i) => (
-            <li key={i.key} className="flex items-center gap-3 px-3 py-2.5">
-              <Badge>{i.kind}</Badge>
-              <span className="min-w-0 flex-1 truncate text-sm">{i.name}</span>
-              <span className="text-slate-500 text-xs">{new Date(i.at).toLocaleDateString('it-IT')}</span>
-              <button type="button" className={btnSecondary} onClick={i.restore}>
-                <RotateCcw size={14} /> Ripristina
-              </button>
-              <button
-                type="button"
-                className={iconBtn}
-                aria-label={`Elimina definitivamente ${i.name}`}
-                onClick={() => setPurge({ label: `«${i.name}»`, run: i.purge })}
-              >
-                <Trash2 size={15} />
-              </button>
-            </li>
+            <ListRow
+              key={i.key}
+              leading={<Badge>{i.kind}</Badge>}
+              title={i.name}
+              subtitle={new Date(i.at).toLocaleDateString('it-IT')}
+              actions={
+                <button type="button" className={btnSecondary} onClick={i.restore}>
+                  <RotateCcw size={14} /> Ripristina
+                </button>
+              }
+              onDelete={() => setPurge({ label: `«${i.name}»`, run: i.purge })}
+              deleteLabel="Elimina definitivamente"
+            />
           ))}
         </ul>
       )}

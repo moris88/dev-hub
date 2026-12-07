@@ -1,8 +1,17 @@
 import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } from '@shared/chat'
 import { useAtom, useSetAtom } from 'jotai'
-import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, Trash2, X } from 'lucide-react'
+import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, X } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useState } from 'react'
-import { askConfirm, btnSecondary, field, iconBtn, listItem, Markdown, PageHeader } from '../../components/ui'
+import {
+  askConfirm,
+  btnSecondary,
+  field,
+  iconBtn,
+  ListRow,
+  listBox,
+  Markdown,
+  PageHeader,
+} from '../../components/ui'
 import { pendingAskAtom, viewAtom } from '../../store/atoms'
 import { type SourcesChange, SourcesPicker } from './SourcesPicker'
 
@@ -304,34 +313,19 @@ export function ChatView() {
       )}
 
       <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[15rem_1fr]">
-        <nav aria-label="Conversazioni" className="min-h-0 space-y-1 overflow-y-auto">
+        <ul aria-label="Conversazioni" className={`min-h-0 overflow-y-auto ${listBox}`}>
           {chats.map((c) => (
-            <div key={c.id} className={`group flex items-center ${listItem(c.id === state?.id)}`}>
-              <button
-                type="button"
-                aria-current={c.id === state?.id ? 'true' : undefined}
-                disabled={pending !== null}
-                onClick={() => void openChat(c.id)}
-                className="min-w-0 flex-1 px-3 py-2 text-left text-sm disabled:opacity-60"
-              >
-                <span className="block truncate">{c.title || 'Nuova conversazione'}</span>
-                <span className="block truncate text-slate-500 text-xs">
-                  {fmtShort(c.updatedAt)} · {c.messageCount} messaggi
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Elimina la conversazione ${c.title || 'senza titolo'}`}
-                title="Elimina"
-                disabled={pending !== null}
-                onClick={() => void deleteChat(c)}
-                className={`${iconBtn} mr-1 shrink-0`}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
+            <ListRow
+              key={c.id}
+              active={c.id === state?.id}
+              title={c.title || 'Nuova conversazione'}
+              subtitle={`${fmtShort(c.updatedAt)} · ${c.messageCount} messaggi`}
+              onSelect={pending === null ? () => void openChat(c.id) : undefined}
+              deleteLabel="Elimina"
+              onDelete={pending === null ? () => void deleteChat(c) : undefined}
+            />
           ))}
-        </nav>
+        </ul>
         <div className="flex min-h-0 flex-col gap-3">
           <div
             className="min-h-0 flex-1 space-y-3 overflow-y-auto border border-slate-800 p-4"

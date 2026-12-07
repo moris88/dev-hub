@@ -3,13 +3,16 @@ import {
   clampRect,
   defaultRect,
   dueState,
+  eventCounts,
   MIN_H,
   MIN_W,
   moveRect,
   normalizeLayout,
   placeNotes,
   resizeRect,
+  taskCounts,
   todaysEvents,
+  todaysMail,
   todaysTasks,
 } from '@shared/board'
 import { newNote, newTask } from '@shared/factories'
@@ -91,5 +94,52 @@ describe('bacheca: contenuti di oggi', () => {
     expect(dueState('2026-12-04T10:00', '2026-12-04')).toBe('today')
     expect(dueState('2026-12-07', '2026-12-04')).toBe('soon')
     expect(dueState('2026-12-09', '2026-12-04')).toBe('later')
+  })
+})
+
+describe('email ricevute oggi', () => {
+  const mail = (id: string, receivedAt: string, extra: Record<string, unknown> = {}) =>
+    ({ id, direction: 'in', receivedAt, deletedAt: null, subject: id, from: 'a@b.it', ...extra }) as never
+
+  it('tiene solo la posta in arrivo di oggi, dalla più recente, senza cestino', () => {
+    const today = '2026-12-07'
+    const noon = new Date(2026, 11, 7, 12, 0).toISOString()
+    const early = new Date(2026, 11, 7, 8, 0).toISOString()
+    const yesterday = new Date(2026, 11, 6, 23, 0).toISOString()
+    const list = [
+      mail('vecchia', yesterday),
+      mail('mattina', early),
+      mail('mezzogiorno', noon),
+      mail('inviata', noon, { direction: 'out' }),
+      mail('cestino', noon, { deletedAt: '2026-12-07T13:00:00.000Z' }),
+    ]
+    expect(todaysMail(list, today).map((m) => m.id)).toEqual(['mezzogiorno', 'mattina'])
+  })
+})
+
+describe('conteggi della bacheca', () => {
+  it('divide gli eventi di oggi in programma ed effettuati', () => {
+    const now = new Date('2026-12-07T12:00:00.000Z')
+    const ev = (end: string) => ({ end }) as never
+    const r = eventCounts(
+      [ev('2026-12-07T10:00:00.000Z'), ev('2026-12-07T13:00:00.000Z'), ev('2026-12-07T15:00:00.000Z')],
+      now,
+    )
+    expect(r).toEqual({ planned: 2, done: 1 })
+  })
+
+  it('conta chiusi, aperti e da fare dei task con scadenza oggi', () => {
+    const t = (over: Record<string, unknown>) =>
+      ({ deletedAt: null, dueDate: '2026-12-07', completed: false, status: 'todo', ...over }) as never
+    const list = [
+      t({ status: 'todo' }),
+      t({ status: 'backlog' }),
+      t({ status: 'progress' }),
+      t({ status: 'done', completed: true }),
+      t({ status: 'archived' }),
+      t({ status: 'todo', dueDate: '2026-12-06' }),
+      t({ status: 'todo', deletedAt: '2026-12-07T09:00:00.000Z' }),
+    ]
+    expect(taskCounts(list, '2026-12-07')).toEqual({ closed: 2, open: 3, todo: 2 })
   })
 })

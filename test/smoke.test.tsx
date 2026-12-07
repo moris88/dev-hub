@@ -573,7 +573,7 @@ describe('stime: elenco allineato alle altre sezioni', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^stime/i })[0] as HTMLElement)
     })
     expect(screen.getByRole('heading', { name: 'Stime AI' })).toBeTruthy()
-    const list = screen.getByRole('navigation', { name: 'Elenco stime' })
+    const list = screen.getByRole('list', { name: 'Elenco stime' })
     expect(within(list).getByText('Widget ordini Zoho')).toBeTruthy()
     expect(within(list).getByText(/120 h .* applicata/)).toBeTruthy()
     await act(async () => {
@@ -887,13 +887,13 @@ describe('sezione documenti', () => {
     await openDocs([doc('a', 'Alfa', '# Titolo alfa\n\nTesto alfa'), doc('b', 'Beta', 'Testo beta')])
     expect(screen.getByText('Testo alfa')).toBeTruthy()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Beta/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Beta/ }))
     })
     expect(screen.getByText('Testo beta')).toBeTruthy()
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Cerca nei documenti'), { target: { value: 'alfa' } })
     })
-    expect(screen.queryByRole('button', { name: /Beta/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Beta/ })).toBeNull()
   })
 
   it('filtra i documenti per tag', async () => {
@@ -903,12 +903,12 @@ describe('sezione documenti', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'ops' }))
     })
-    expect(screen.queryByRole('button', { name: /Beta/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /Alfa/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Beta/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Alfa/ })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'ops' }))
     })
-    expect(screen.getByRole('button', { name: /Beta/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Beta/ })).toBeTruthy()
   })
 
   it('riassume in modifica e crea il documento nuovo solo su richiesta, lasciando intatto il corrente', async () => {
@@ -1865,7 +1865,7 @@ describe('assistente AI', () => {
     })
     expect(screen.queryByText('Contenuto di c2')).toBeNull()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Elimina la conversazione Seconda/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina: Seconda' }))
     })
     expect(removed).toEqual([])
     const dialog = screen.getByRole('dialog', { name: 'Elimina conversazione' })
@@ -2431,7 +2431,7 @@ describe('sezione SQL', () => {
   it('elimina la query dopo conferma', async () => {
     await openSql([query({ id: 'q-rm' })])
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^elimina/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^Elimina:/ }))
     })
     await act(async () => {
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^elimina/i }))

@@ -6,28 +6,19 @@ import { snippetTitle } from '@shared/snippets'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { Snippet } from '@shared/types'
 import { useAtom } from 'jotai'
-import {
-  AlignLeft,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Eraser,
-  Play,
-  Plus,
-  Square,
-  SquareTerminal,
-  Trash2,
-} from 'lucide-react'
+import { AlignLeft, ChevronDown, ChevronRight, Copy, Eraser, Play, Plus, Square, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
 import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
+  confirmTrash,
   Empty,
   field,
   iconBtn,
-  listItem,
+  ListRow,
+  listBox,
   PageHeader,
   useToast,
 } from '../../components/ui'
@@ -373,28 +364,21 @@ export function CodeView() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <TagFilter filter={tagFilter} />
-          <nav aria-label="Elenco snippet" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          <ul aria-label="Elenco snippet" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
             {visible.map((s) => (
-              <button
+              <ListRow
                 key={s.id}
-                type="button"
-                onClick={() => setSelected(s.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(s.id === current?.id)}`}
-              >
-                <SquareTerminal size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate">{snippetTitle(s)}</span>
-                  <span className="block truncate text-slate-500 text-xs">
-                    {fmtDate(s.updatedAt)}
-                    {!!s.tags?.length && ` · ${s.tags.join(', ')}`}
-                  </span>
-                </span>
-              </button>
+                active={s.id === current?.id}
+                title={snippetTitle(s)}
+                subtitle={`${fmtDate(s.updatedAt)}${s.tags?.length ? ` · ${s.tags.join(', ')}` : ''}`}
+                onSelect={() => setSelected(s.id)}
+                onDelete={() => confirmTrash('lo snippet', snippetTitle(s), () => void remove(s))}
+              />
             ))}
             {snippets.length > 0 && visible.length === 0 && (
-              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
             )}
-          </nav>
+          </ul>
         </div>
 
         <article

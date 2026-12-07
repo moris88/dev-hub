@@ -6,7 +6,7 @@ import {
   type MergePreview,
   validateBranchName,
 } from '@shared/git-branch'
-import { Copy, GitBranch, GitMerge, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Copy, GitBranch, GitMerge, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -17,7 +17,8 @@ import {
   Empty,
   field,
   iconBtn,
-  iconBtnDanger,
+  ListRow,
+  listBox,
   Modal,
   useToast,
 } from '../../components/ui'
@@ -193,12 +194,18 @@ export function BranchesTab({
       ) : shown.length === 0 ? (
         <Empty>Nessun ramo.</Empty>
       ) : (
-        <ul aria-label="Rami" className="divide-y divide-slate-800 border border-slate-800">
+        <ul aria-label="Rami" className={listBox}>
           {shown.map((b) => (
-            <li key={`${b.remote}:${b.name}`} className="flex items-center gap-2 px-3 py-2">
-              <GitBranch size={14} className={b.current ? 'text-emerald-300' : 'text-slate-500'} />
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm">
+            <ListRow
+              key={`${b.remote}:${b.name}`}
+              leading={
+                <GitBranch
+                  size={14}
+                  className={`ml-3 ${b.current ? 'text-emerald-300' : 'text-slate-500'}`}
+                />
+              }
+              title={
+                <span className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-mono">{b.name}</span>
                   {b.current && <Badge>corrente</Badge>}
                   {b.upstream && !b.gone && (b.ahead > 0 || b.behind > 0) && (
@@ -210,62 +217,64 @@ export function BranchesTab({
                   {!b.remote && !b.current && b.merged && (
                     <span className="text-slate-500 text-xs">già integrato</span>
                   )}
-                </p>
-                <p className="truncate text-slate-500 text-xs" title={b.subject}>
-                  {b.shortHash} · {b.subject}
-                </p>
-              </div>
-              <button
-                type="button"
-                className={iconBtn}
-                title="Copia il nome"
-                aria-label={`Copia il nome di ${b.name}`}
-                onClick={() => void copyName(b)}
-              >
-                <Copy size={14} />
-              </button>
-              {!b.current && current && !isProtectedBranch(current, '') && (
-                <button
-                  type="button"
-                  className={btnSecondary}
-                  title={`Unisci «${b.name}» in «${current}»`}
-                  aria-label={`Unisci ${b.name} in ${current}`}
-                  disabled={busy || status?.operation != null}
-                  onClick={() => setMerging(b)}
-                >
-                  <GitMerge size={14} /> Unisci
-                </button>
-              )}
-              {!b.current && (
-                <button type="button" className={btnSecondary} disabled={busy} onClick={() => startSwitch(b)}>
-                  Passa a
-                </button>
-              )}
-              {!b.remote && (
-                <button
-                  type="button"
-                  className={iconBtn}
-                  title="Rinomina"
-                  aria-label={`Rinomina ${b.name}`}
-                  disabled={busy}
-                  onClick={() => setRenaming(b)}
-                >
-                  <Pencil size={14} />
-                </button>
-              )}
-              {!b.current && !isProtectedBranch(b.name, '') && (
-                <button
-                  type="button"
-                  className={iconBtnDanger}
-                  title={b.remote ? 'Elimina dal remoto' : 'Elimina'}
-                  aria-label={`${b.remote ? 'Elimina dal remoto' : 'Elimina'} ${b.name}`}
-                  disabled={busy}
-                  onClick={() => void (b.remote ? removeRemote(b) : remove(b))}
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </li>
+                </span>
+              }
+              subtitle={`${b.shortHash} · ${b.subject}`}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title="Copia il nome"
+                    aria-label={`Copia il nome di ${b.name}`}
+                    onClick={() => void copyName(b)}
+                  >
+                    <Copy size={14} />
+                  </button>
+                  {!b.current && current && !isProtectedBranch(current, '') && (
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      title={`Unisci «${b.name}» in «${current}»`}
+                      aria-label={`Unisci ${b.name} in ${current}`}
+                      disabled={busy || status?.operation != null}
+                      onClick={() => setMerging(b)}
+                    >
+                      <GitMerge size={14} /> Unisci
+                    </button>
+                  )}
+                  {!b.current && (
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy}
+                      onClick={() => startSwitch(b)}
+                    >
+                      Passa a
+                    </button>
+                  )}
+                  {!b.remote && (
+                    <button
+                      type="button"
+                      className={iconBtn}
+                      title="Rinomina"
+                      aria-label={`Rinomina ${b.name}`}
+                      disabled={busy}
+                      onClick={() => setRenaming(b)}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  )}
+                </>
+              }
+              onDelete={
+                !b.current && !isProtectedBranch(b.name, '')
+                  ? () => void (b.remote ? removeRemote(b) : remove(b))
+                  : undefined
+              }
+              deleteDisabled={busy}
+              deleteLabel={`${b.remote ? 'Elimina dal remoto' : 'Elimina'} ${b.name}`}
+            />
           ))}
         </ul>
       )}

@@ -12,9 +12,19 @@ import {
 import { matchesSearch } from '@shared/tags'
 import type { Prompt, PromptKind } from '@shared/types'
 import { useAtom, useAtomValue } from 'jotai'
+import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { TagInput } from '../../components/tags'
-import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnPrimary,
+  btnSecondary,
+  field,
+  ListRow,
+  listBox,
+  Modal,
+  useToast,
+} from '../../components/ui'
 import { useAutosave } from '../../lib/useAutosave'
 import { docsAtom, focusPromptAtom, notesAtom, tasksAtom } from '../../store/atoms'
 import { usePrompts } from '../../store/codeApi'
@@ -23,7 +33,7 @@ const pickPlaceholder = 'Scegli un prompt o creane uno nuovo.'
 
 /** Sezione Prompt: libreria, editor con variabili, prova con il modello delle impostazioni, miglioramento ed esportazione. */
 export function PromptsView() {
-  const { prompts, save } = usePrompts()
+  const { prompts, save, trash } = usePrompts()
   const [focus, setFocus] = useAtom(focusPromptAtom)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -45,7 +55,7 @@ export function PromptsView() {
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-semibold text-slate-100 text-lg">Prompt</h1>
           <button type="button" className={btnPrimary} onClick={() => setGenerating(true)}>
-            Nuovo
+            <Plus size={15} /> Nuovo
           </button>
         </div>
         <input
@@ -54,20 +64,29 @@ export function PromptsView() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        <ul className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
           {visible.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className={`w-full px-3 py-2 text-left text-sm ${p.id === selectedId ? 'bg-slate-800 text-slate-100' : 'text-slate-300 hover:bg-slate-900'}`}
-                onClick={() => setSelectedId(p.id)}
-              >
-                <span className="block truncate">{promptTitle(p)}</span>
-                <span className="block text-slate-500 text-xs">{PROMPT_KIND_LABEL[p.kind]}</span>
-              </button>
-            </li>
+            <ListRow
+              key={p.id}
+              active={p.id === selectedId}
+              title={promptTitle(p)}
+              subtitle={PROMPT_KIND_LABEL[p.kind]}
+              onSelect={() => setSelectedId(p.id)}
+              onDelete={() => {
+                void askConfirm({
+                  title: 'Eliminare il prompt?',
+                  text: 'Il prompt va nel cestino e puoi ripristinarlo da lì.',
+                  confirmLabel: 'Sposta nel cestino',
+                  danger: true,
+                }).then(async (ok) => {
+                  if (!ok) return
+                  await trash(p)
+                  if (p.id === selectedId) setSelectedId(null)
+                })
+              }}
+            />
           ))}
-          {visible.length === 0 && <li className="px-3 text-slate-500 text-sm">Nessun prompt.</li>}
+          {visible.length === 0 && <li className="px-3 py-2 text-slate-500 text-sm">Nessun prompt.</li>}
         </ul>
       </aside>
 

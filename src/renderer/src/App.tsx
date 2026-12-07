@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Mail,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Paperclip,
@@ -47,6 +48,7 @@ import { ChatView } from './modules/chat/ChatView'
 import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
+import { DiagramsView } from './modules/diagrams/DiagramsView'
 import { DocsView } from './modules/docs/DocsView'
 import { EmailHub } from './modules/email/EmailHub'
 import { EstimatorView } from './modules/estimator/EstimatorView'
@@ -78,6 +80,7 @@ import {
   viewAtom,
 } from './store/atoms'
 import { DataSync } from './store/DataSync'
+import { DiagramsSync } from './store/diagrams'
 import { useWork } from './store/work'
 
 const NAV: { id: View; label: string; icon: typeof Settings }[] = [
@@ -87,6 +90,7 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
   { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
+  { id: 'diagrams', label: 'Diagrammi', icon: Network },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
   { id: 'attachments', label: 'Allegati', icon: Paperclip },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
@@ -168,6 +172,7 @@ export function App() {
   return (
     <DataSync>
       <MailAutoRefresh />
+      <DiagramsSync />
       <Shell dataDir={state.dataDir} version={state.version} buildDate={state.buildDate} />
     </DataSync>
   )
@@ -361,6 +366,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <PlannerView />
           ) : view === 'alarms' ? (
             <AlarmsView />
+          ) : view === 'diagrams' ? (
+            <DiagramsView />
           ) : view === 'notes' ? (
             <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
           ) : view === 'attachments' ? (
