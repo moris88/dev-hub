@@ -33,6 +33,7 @@ import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { QuickMenu } from './components/QuickMenu'
+import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
@@ -340,6 +341,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         </ul>
         <RunningTerminals compact={collapsed} />
         <RunningMocks compact={collapsed} />
+        <RunningAlarms compact={collapsed} />
         <TimerWidget compact={collapsed} />
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">

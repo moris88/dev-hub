@@ -26,15 +26,19 @@ export function MailAutoRefresh() {
       lastRunRef.current = Date.now()
       void (async () => {
         try {
+          // Una casella che fallisce non deve fermare le altre; l'errore va nel log, non è silenzioso.
           for (const account of accountsRef.current) {
-            const result = await window.desktop.mail.fetch(account.id)
-            if (result.added > 0 && notifyNewMail) {
-              const text = `${result.added} ${result.added === 1 ? 'nuova email' : 'nuove email'} in ${account.name}`
-              await window.desktop.mail.notify(text)
+            try {
+              const result = await window.desktop.mail.fetch(account.id)
+              if (result.added > 0 && notifyNewMail) {
+                const text = `${result.added} ${result.added === 1 ? 'nuova email' : 'nuove email'} in ${account.name}`
+                await window.desktop.mail.notify(text)
+              }
+            } catch (error) {
+              // casella non raggiungibile o senza password: si riprova alla scadenza successiva
+              console.warn(`[posta] aggiornamento automatico di «${account.name}» fallito:`, error)
             }
           }
-        } catch {
-          /* casella non raggiungibile: si riprova alla scadenza successiva */
         } finally {
           runningRef.current = false
         }
