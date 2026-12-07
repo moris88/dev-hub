@@ -1,5 +1,16 @@
 import { CSV_SOURCE_ID, type SqlConnection, type SqlQuery } from './sql'
-import type { ApiRequest, Doc, EmailDraft, Note, Project, Snippet, Sprint, Task } from './types'
+import type {
+  ApiCollection,
+  ApiEnvironment,
+  ApiRequest,
+  Doc,
+  EmailDraft,
+  Note,
+  Project,
+  Snippet,
+  Sprint,
+  Task,
+} from './types'
 
 export const PALETTE = [
   '#6366f1',
@@ -153,12 +164,32 @@ export function newSnippet(partial: Partial<Snippet> = {}): Snippet {
   }
 }
 
+export function newApiCollection(partial: Partial<ApiCollection> = {}): ApiCollection {
+  const now = nowIso()
+  return {
+    id: newId(),
+    name: '',
+    description: '',
+    baseUrl: '',
+    variables: [],
+    createdAt: now,
+    updatedAt: now,
+    ...partial,
+  }
+}
+
+export function newApiEnvironment(partial: Partial<ApiEnvironment> = {}): ApiEnvironment {
+  const now = nowIso()
+  return { id: newId(), name: '', variables: [], createdAt: now, updatedAt: now, ...partial }
+}
+
 export function newApiRequest(partial: Partial<ApiRequest> = {}): ApiRequest {
   const now = nowIso()
   return {
     id: newId(),
     title: '',
     tags: [],
+    collectionId: null,
     method: 'GET',
     url: '',
     params: [],

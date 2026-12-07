@@ -1,6 +1,7 @@
 import type { UsageData } from './ai-usage'
 import type { Alarm } from './alarms'
 import type { ApiResponse } from './api'
+import type { MockServerState } from './api-mock'
 import type {
   ArchiveProgress,
   CompressRequest,
@@ -127,6 +128,7 @@ import type {
 } from './github'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
+import type { ApiDocNote, ApiDocsAiOp } from './openapi'
 import type {
   ApprovedScript,
   ApproveResult,
@@ -155,7 +157,11 @@ import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type {
+  ApiCollection,
+  ApiEnvironment,
+  ApiMock,
   ApiRequest,
+  ApiSavedResponse,
   Attachment,
   CollectionMap,
   CollectionName,
@@ -284,6 +290,7 @@ export const IPC = {
     claudeList: 'git:claude-list',
     claudeRead: 'git:claude-read',
     claudeSave: 'git:claude-save',
+    claudeDelete: 'git:claude-delete',
     claudePreview: 'git:claude-preview',
     claudeGenerate: 'git:claude-generate',
     claudePlan: 'git:claude-plan',
@@ -387,6 +394,33 @@ export const IPC = {
     remove: 'requests:remove',
     send: 'requests:send',
     cancel: 'requests:cancel',
+  },
+  apiCollections: {
+    list: 'api-collections:list',
+    save: 'api-collections:save',
+    remove: 'api-collections:remove',
+  },
+  apiDocs: {
+    ai: 'api-docs:ai',
+  },
+  apiResponses: {
+    list: 'api-responses:list',
+  },
+  apiMocks: {
+    list: 'api-mocks:list',
+    save: 'api-mocks:save',
+    remove: 'api-mocks:remove',
+  },
+  apiMockServer: {
+    state: 'api-mock-server:state',
+    start: 'api-mock-server:start',
+    stop: 'api-mock-server:stop',
+    clearLog: 'api-mock-server:clear-log',
+  },
+  apiEnvironments: {
+    list: 'api-environments:list',
+    save: 'api-environments:save',
+    remove: 'api-environments:remove',
   },
   alarms: {
     list: 'alarms:list',
@@ -953,6 +987,8 @@ export interface DesktopApi {
       list(id: string): Promise<ClaudeFileInfo[]>
       read(id: string, kind: ClaudeKind, name: string): Promise<ClaudeFileData>
       save(id: string, input: { kind: ClaudeKind; name: string; content: string }): Promise<ClaudeSaveResult>
+      /** Elimina un file di Claude (non di pianificazione); id «user» = configurazione generale. */
+      delete(id: string, input: { kind: ClaudeKind; name: string }): Promise<{ path: string }>
       /** Cosa partirebbe verso l'AI (senza chiamarla). */
       preview(id: string): Promise<ClaudeContextPreview>
       generate(
@@ -1059,9 +1095,45 @@ export interface DesktopApi {
     save(request: ApiRequest): Promise<ApiRequest>
     /** Eliminazione definitiva (dal cestino). */
     remove(id: string): Promise<void>
-    /** Invia la richiesta dal processo principale (niente CORS) e restituisce la risposta. */
-    send(runId: string, request: ApiRequest): Promise<ApiResponse>
+    /**
+     * Invia la richiesta dal processo principale (niente CORS) e restituisce la risposta.
+     * `environmentId` (facoltativo) sceglie l'environment per sostituire i segnaposto `{{nome}}`.
+     */
+    send(runId: string, request: ApiRequest, environmentId?: string | null): Promise<ApiResponse>
     cancel(runId: string): Promise<void>
+  }
+  apiCollections: {
+    list(): Promise<ApiCollection[]>
+    save(collection: ApiCollection): Promise<ApiCollection>
+    /** Elimina la collezione; le sue richieste diventano «non assegnate». */
+    remove(id: string): Promise<void>
+  }
+  apiMocks: {
+    list(): Promise<ApiMock[]>
+    save(mock: ApiMock): Promise<ApiMock>
+    remove(id: string): Promise<void>
+  }
+  apiMockServer: {
+    /** Stato del server dei mock e le ultime richieste ricevute. */
+    state(): Promise<MockServerState>
+    /** Avvia il server locale (solo 127.0.0.1) sulla porta indicata. */
+    start(port: number): Promise<MockServerState>
+    stop(): Promise<MockServerState>
+    /** Svuota il registro delle richieste ricevute dai mock. */
+    clearLog(): Promise<MockServerState>
+  }
+  apiResponses: {
+    /** Ultime risposte salvate, una per richiesta (scritte dal processo principale quando si invia). */
+    list(): Promise<ApiSavedResponse[]>
+  }
+  apiDocs: {
+    /** Testi per la documentazione OpenAPI (riepilogo, descrizione, gruppo): solo nomi di campi, mai valori. */
+    ai(ops: ApiDocsAiOp[]): Promise<Record<string, ApiDocNote>>
+  }
+  apiEnvironments: {
+    list(): Promise<ApiEnvironment[]>
+    save(environment: ApiEnvironment): Promise<ApiEnvironment>
+    remove(id: string): Promise<void>
   }
   emails: {
     list(): Promise<EmailDraft[]>

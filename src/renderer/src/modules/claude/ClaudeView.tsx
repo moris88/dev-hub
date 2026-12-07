@@ -1,11 +1,24 @@
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
+import type { GitRepo } from '@shared/git'
+import { USER_SCOPE } from '@shared/git-claude'
 import { useAtom } from 'jotai'
 import { FolderOpen, Loader2, RotateCcw, Terminal, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { TerminalPane } from '../../components/TerminalPane'
-import { askConfirm, Badge, btnPrimary, btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  Badge,
+  btnPrimary,
+  btnSecondary,
+  Empty,
+  field,
+  PageHeader,
+  Tabs,
+  useToast,
+} from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
 import { pendingClaudeDirAtom } from '../../store/atoms'
+import { ClaudeTab } from '../git/ClaudeTab'
 
 const terminal = createTerminalController({
   shiftEnterNewline: true,
@@ -29,15 +42,58 @@ const cleanError = (e: unknown): string =>
     '',
   )
 
+/** Impostazioni Claude di una repo: si sceglie la repo e si gestiscono i suoi file (CLAUDE.md, settings, skill…). */
+function RepoSettings() {
+  const [repos, setRepos] = useState<GitRepo[]>([])
+  const [id, setId] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => {
+    window.desktop.git.repos
+      .list()
+      .then((list) => {
+        const all = Array.isArray(list) ? list : []
+        setRepos(all)
+        setId((current) => current || all[0]?.id || '')
+      })
+      .catch(() => undefined)
+      .finally(() => setLoaded(true))
+  }, [])
+  if (!loaded) return <p className="text-slate-500 text-sm">Carico le repo…</p>
+  if (repos.length === 0) return <Empty>Nessuna repo. Aggiungila dalla sezione Git.</Empty>
+  const repo = repos.find((r) => r.id === id) ?? repos[0] ?? null
+  return (
+    <div className="flex min-h-0 flex-col gap-3">
+      <select
+        aria-label="Repo"
+        className={`${field} max-w-md`}
+        value={repo?.id ?? ''}
+        onChange={(e) => setId(e.target.value)}
+      >
+        {repos.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
+        ))}
+      </select>
+      {repo && <ClaudeTab key={repo.id} scopeId={repo.id} layout="repo" repo={repo} />}
+    </div>
+  )
+}
+
 /** Sezione Claude: Claude Code nel terminale dell'app, nella cartella scelta. Senza cartella non parte. */
 export function ClaudeView() {
   const toast = useToast()
   const [folder, setFolder] = useState(readFolder)
   const [state, setState] = useState<ClaudeCodeState | null>(null)
+  const [tab, setTab] = useState<'terminale' | 'configurazione' | 'repo'>('terminale')
   const session = terminal.useState()
   const open = session.status !== 'idle'
   const starting = session.status === 'starting'
   const dir = folder.trim()
+  // senza cartella la scheda repo non è disponibile: se era aperta si torna a Claude Code
+  useEffect(() => {
+    if (!dir && tab === 'repo') setTab('terminale')
+  }, [dir, tab])
 
   const check = useCallback(async () => {
     setState(null)
@@ -77,6 +133,7 @@ export function ClaudeView() {
   useEffect(() => {
     if (pending === null || !state || starting) return
     setPending(null)
+    setTab('terminale')
     const target = pending.trim()
     if (!target) return
     change(target)
@@ -103,69 +160,99 @@ export function ClaudeView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-6 pt-5 pb-10">
       <PageHeader
         title="Claude"
         text="Claude Code dentro Dev Hub, nella cartella che scegli. Resta aperto anche cambiando sezione."
       />
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        {!state ? (
-          <p className="text-slate-500">Cerco Claude Code…</p>
-        ) : state.installed ? (
-          <>
-            <span className="text-slate-300">Claude Code installato</span>
-            {state.version && <Badge>v{state.version}</Badge>}
-          </>
-        ) : (
-          <>
-            <p role="alert" className="text-amber-300">
-              Non trovo il comando «claude». Installa Claude Code, poi riavvia Dev Hub o riprova.
-            </p>
-            <button type="button" className={btnSecondary} onClick={() => void check()}>
-              Riprova
+      <Tabs
+        label="Sezione Claude"
+        tabs={[
+          { id: 'terminale', label: 'Claude Code' },
+          { id: 'configurazione', label: 'Configurazione generale' },
+          {
+            id: 'repo',
+            label: 'Impostazioni repo',
+            disabled: !dir,
+            disabledTitle: 'Scegli prima una cartella nella scheda Claude Code',
+          },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'repo' ? (
+        <RepoSettings />
+      ) : tab === 'configurazione' ? (
+        <div className="min-h-0 flex-1">
+          <p className="mb-3 text-slate-400 text-sm">
+            File di Claude Code validi per tutte le repo, in <span className="font-mono">~/.claude</span>:
+            CLAUDE.md, impostazioni, skill, regole, comandi e agenti. Quelli di una singola repo si gestiscono
+            dal pulsante «Claude della repo» in Git.
+          </p>
+          <ClaudeTab scopeId={USER_SCOPE} layout="user" repo={null} />
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            {!state ? (
+              <p className="text-slate-500">Cerco Claude Code…</p>
+            ) : state.installed ? (
+              <>
+                <span className="text-slate-300">Claude Code installato</span>
+                {state.version && <Badge>v{state.version}</Badge>}
+              </>
+            ) : (
+              <>
+                <p role="alert" className="text-amber-300">
+                  Non trovo il comando «claude». Installa Claude Code, poi riavvia Dev Hub o riprova.
+                </p>
+                <button type="button" className={btnSecondary} onClick={() => void check()}>
+                  Riprova
+                </button>
+              </>
+            )}
+            {open && <span className="min-w-0 truncate text-slate-500">Aperto in {session.cwd}</span>}
+          </div>
+          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => void start(e)}>
+            <input
+              aria-label="Cartella di avvio"
+              className={`${field} min-w-48 flex-1 font-mono`}
+              placeholder="Cartella di avvio, es. E:\\Progetti\\mia-app"
+              spellCheck={false}
+              value={folder}
+              onChange={(e) => change(e.target.value)}
+            />
+            <button type="button" className={btnSecondary} onClick={() => void pick()}>
+              <FolderOpen size={15} /> Scegli cartella…
             </button>
-          </>
-        )}
-        {open && <span className="min-w-0 truncate text-slate-500">Aperto in {session.cwd}</span>}
-      </div>
-      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => void start(e)}>
-        <input
-          aria-label="Cartella di avvio"
-          className={`${field} min-w-48 flex-1 font-mono`}
-          placeholder="Cartella di avvio, es. E:\\Progetti\\mia-app"
-          spellCheck={false}
-          value={folder}
-          onChange={(e) => change(e.target.value)}
-        />
-        <button type="button" className={btnSecondary} onClick={() => void pick()}>
-          <FolderOpen size={15} /> Scegli cartella…
-        </button>
-        <button type="submit" className={btnPrimary} disabled={!dir || !state?.installed || starting}>
-          {starting ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : open ? (
-            <RotateCcw size={15} />
-          ) : (
-            <Terminal size={15} />
-          )}{' '}
-          {open ? 'Riavvia Claude Code' : 'Avvia Claude Code'}
-        </button>
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={!open}
-          onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
-        >
-          <X size={15} /> Chiudi
-        </button>
-      </form>
-      {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
-      {session.error && (
-        <p role="alert" className="text-amber-300 text-sm">
-          {session.error}
-        </p>
+            <button type="submit" className={btnPrimary} disabled={!dir || !state?.installed || starting}>
+              {starting ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : open ? (
+                <RotateCcw size={15} />
+              ) : (
+                <Terminal size={15} />
+              )}{' '}
+              {open ? 'Riavvia Claude Code' : 'Avvia Claude Code'}
+            </button>
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={!open}
+              onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
+            >
+              <X size={15} /> Chiudi
+            </button>
+          </form>
+          {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
+          {session.error && (
+            <p role="alert" className="text-amber-300 text-sm">
+              {session.error}
+            </p>
+          )}
+          <TerminalPane terminal={terminal} empty="Claude Code non è in esecuzione." />
+        </>
       )}
-      <TerminalPane terminal={terminal} empty="Claude Code non è in esecuzione." />
     </div>
   )
 }

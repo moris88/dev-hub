@@ -385,6 +385,8 @@ export interface ApiRequest {
   id: string
   title: string
   tags: string[]
+  /** Collezione di appartenenza (`apicollections/<id>.json`); null = non assegnata. */
+  collectionId: string | null
   method: HttpMethod
   url: string
   params: KeyValue[]
@@ -401,6 +403,76 @@ export interface ApiRequest {
   createdAt: string
   updatedAt: string
   deletedAt: string | null
+}
+
+/** Coppia chiave/valore di una collezione o di un environment (variabili `{{nome}}`). */
+export type ApiVariable = KeyValue
+
+/** Collezione di richieste API (`apicollections/<id>.json`). `baseUrl` è disponibile come variabile `{{baseUrl}}`. */
+export interface ApiCollection {
+  id: string
+  name: string
+  description: string
+  baseUrl: string
+  variables: ApiVariable[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Ultima risposta ricevuta per una richiesta, salvata su disco (`apiresponses/<id>.json`, id = id della richiesta). */
+export interface ApiSavedResponse {
+  id: string
+  status: number
+  statusText: string
+  contentType: string
+  /** Corpo testuale, tagliato a `MAX_SAVED_BODY` caratteri (vuoto per i contenuti binari). */
+  body: string
+  truncated: boolean
+  updatedAt: string
+}
+
+/** Risposta d'errore di una route, scelta con `?mock_error=<stato>` o con l'header `X-Mock-Error`. */
+export interface MockError {
+  id: string
+  status: number
+  contentType: string
+  body: string
+}
+
+/** Endpoint simulato: metodo, percorso (`/users/:id`), risposta, ritardo e errori. */
+export interface MockRoute {
+  id: string
+  enabled: boolean
+  method: HttpMethod
+  path: string
+  status: number
+  contentType: string
+  headers: ApiVariable[]
+  body: string
+  delayMs: number
+  errors: MockError[]
+}
+
+/** Mock di una collezione: raggiungibile su `http://127.0.0.1:<porta>/<slug>` (un indirizzo per collezione). */
+export interface ApiMock {
+  id: string
+  name: string
+  collectionId: string
+  slug: string
+  cors: boolean
+  apiKey: { enabled: boolean; header: string; value: string }
+  routes: MockRoute[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Environment (dev, staging, prod…) con i valori delle variabili `{{nome}}` (`apienvs/<id>.json`). */
+export interface ApiEnvironment {
+  id: string
+  name: string
+  variables: ApiVariable[]
+  createdAt: string
+  updatedAt: string
 }
 
 /** Tutto ciò che il renderer carica all'avvio. */

@@ -2025,6 +2025,8 @@ describe('sezioni Codice e API', () => {
         }
       },
     }
+    d.apiCollections = crud([])
+    d.apiEnvironments = crud([])
     d.requests = {
       ...crud(requestStore),
       send: async (_id: string, r: Record<string, unknown>) => {
@@ -3816,9 +3818,12 @@ describe('sezione Git', () => {
           ? { kind: 'questions', questions: ['Quale database?'] }
           : { kind: 'document', content: '# Piano finito\n', notes: '' },
     }
+    localStorage.setItem('devhub.claude.dir', 'E:\\Progetti\\repo')
     await openTab('Claude')
+    await openTab('Impostazioni repo')
+    await screen.findByRole('combobox', { name: 'Repo' })
     await tick()
-    await click(screen.getByRole('button', { name: /CLAUDE\.md/ }))
+    await click(await screen.findByRole('button', { name: /CLAUDE\.md/ }))
     await tick()
     const editor = screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement
     expect(editor.value).toBe('# Progetto\n')
@@ -3870,9 +3875,12 @@ describe('sezione Git', () => {
       },
       preview: async () => ({ files: [], excluded: [], tree: 0, tokens: 0 }),
     }
+    localStorage.setItem('devhub.claude.dir', 'E:\\Progetti\\repo')
     await openTab('Claude')
+    await openTab('Impostazioni repo')
+    await screen.findByRole('combobox', { name: 'Repo' })
     await tick()
-    await click(screen.getByRole('button', { name: /settings\.json/ }))
+    await click(await screen.findByRole('button', { name: /settings\.json/ }))
     await tick()
     await click(screen.getByLabelText(/Eseguire i test/))
     await click(screen.getByLabelText(/Non leggere \.env Read/))

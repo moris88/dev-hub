@@ -86,7 +86,7 @@ export function Modal({
           </button>
         </div>
         <div
-          className={`min-h-0 flex-1 px-5 py-4 ${xl ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}
+          className={`min-h-0 min-w-0 flex-1 px-5 py-4 ${xl ? 'flex flex-col overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}
         >
           {children}
         </div>
@@ -189,6 +189,10 @@ export interface TabItem<T extends string> {
   badge?: ReactNode
   /** Etichetta accessibile della pillola numerica (es. «3 file modificati»). */
   badgeLabel?: string
+  /** Scheda non selezionabile finché la condizione non è vera. */
+  disabled?: boolean
+  /** Suggerimento mostrato sulla scheda disabilitata. */
+  disabledTitle?: string
 }
 
 /**
@@ -221,13 +225,15 @@ export function Tabs<T extends string>({
       aria-label={label}
       className={`flex gap-1 overflow-x-auto border-slate-800 border-b ${inline ? '' : 'bg-slate-900 px-6'}`}
     >
-      {tabs.map(({ id, label: text, icon: Icon, badge, badgeLabel }) => (
+      {tabs.map(({ id, label: text, icon: Icon, badge, badgeLabel, disabled, disabledTitle }) => (
         <button
           key={id}
           type="button"
+          disabled={disabled}
+          title={disabled ? disabledTitle : undefined}
           aria-current={value === id ? 'page' : undefined}
           onClick={() => onChange(id)}
-          className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
             value === id
               ? 'border-emerald-400 text-white'
               : 'border-transparent text-slate-400 hover:text-slate-200'

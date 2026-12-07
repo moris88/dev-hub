@@ -33,6 +33,7 @@ export const FEATURE_LABEL: Record<string, string> = {
   'pull-request': 'Git: pull request',
   issue: 'Git: issue',
   'release-notes': 'Git: note di rilascio',
+  'api-docs': 'API: documentazione OpenAPI',
   'release-version': 'Git: versione di rilascio',
   rebase: 'Git: piano di rebase',
   claude: 'Git: file di Claude',
@@ -61,6 +62,7 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_survey: 'planning',
   submit_task_changes: 'planning',
   submit_doc_update: 'planning',
+  submit_api_docs: 'api-docs',
 }
 
 /** Funzione (per il riepilogo) a partire dal nome dello strumento forzato della chiamata. */

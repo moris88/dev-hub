@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
-import { METHODS } from '@shared/api'
+import { METHODS, savedResponseFrom } from '@shared/api'
+import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
+import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
@@ -44,11 +46,24 @@ import {
 import type { TerminalData, TerminalExit } from '@shared/terminal'
 import type { CountdownTimer } from '@shared/timers'
 import { TRAY_ITEMS } from '@shared/tray'
-import type { ApiRequest, Attachment, CollectionName, Doc, EmailDraft, Note, Snippet } from '@shared/types'
+import type {
+  ApiCollection,
+  ApiEnvironment,
+  ApiMock,
+  ApiRequest,
+  Attachment,
+  CollectionName,
+  Doc,
+  EmailDraft,
+  Note,
+  Snippet,
+} from '@shared/types'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
+import { describeApi } from '../services/api-docs-ai'
+import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, getStorage, setDataDir } from '../services/app-config'
 import {
   compress as compressArchive,
@@ -325,6 +340,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     git.commitAiPreview(String(id ?? ''), excludes),
   )
   const gid = (id: unknown) => String(id ?? '')
+  // «user» è la configurazione generale di Claude (~/.claude), non una repo
+  const claudeScope = (id: unknown) => (String(id) === claude.USER_SCOPE ? claude.USER_SCOPE : gid(id))
   ipcMain.handle(IPC.git.ghState, (_e, id: string) => ghub.githubState(gid(id)))
   ipcMain.handle(IPC.git.ghTokenStatus, () => ghub.githubTokenStatus())
   ipcMain.handle(IPC.git.ghTokenSave, (_e, token: unknown) => ghub.githubTokenSave(token))
@@ -418,11 +435,16 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.auditMigrate, (_e, id: string, input: unknown) =>
     audit.auditMigration(gid(id), input),
   )
-  ipcMain.handle(IPC.git.claudeList, (_e, id: string) => claude.claudeList(gid(id)))
+  ipcMain.handle(IPC.git.claudeList, (_e, id: string) => claude.claudeList(claudeScope(id)))
   ipcMain.handle(IPC.git.claudeRead, (_e, id: string, kind: unknown, name: unknown) =>
-    claude.claudeRead(gid(id), kind, name),
+    claude.claudeRead(claudeScope(id), kind, name),
   )
-  ipcMain.handle(IPC.git.claudeSave, (_e, id: string, input: unknown) => claude.claudeSave(gid(id), input))
+  ipcMain.handle(IPC.git.claudeSave, (_e, id: string, input: unknown) =>
+    claude.claudeSave(claudeScope(id), input),
+  )
+  ipcMain.handle(IPC.git.claudeDelete, (_e, id: string, input: unknown) =>
+    claude.claudeDelete(claudeScope(id), input),
+  )
   ipcMain.handle(IPC.git.claudePreview, (_e, id: string) => claude.claudeContextPreview(gid(id)))
   ipcMain.handle(IPC.git.claudeGenerate, (_e, id: string, input: unknown) =>
     claude.claudeGenerate(gid(id), input),
@@ -585,9 +607,64 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.sql.test, (_event, c: SqlConnection) => testConnection(normalizeConnection(c)))
   ipcMain.handle(IPC.requests.list, () => getStorage().listRequests())
   ipcMain.handle(IPC.requests.save, (_event, request: ApiRequest) => getStorage().saveRequest(request))
-  ipcMain.handle(IPC.requests.remove, (_event, id: string) => getStorage().removeRequest(String(id ?? '')))
-  ipcMain.handle(IPC.requests.send, (_event, runId: string, request: ApiRequest) =>
-    sendRequest(String(runId ?? ''), request),
+  ipcMain.handle(IPC.requests.remove, async (_event, id: string) => {
+    const storage = getStorage()
+    const key = String(id ?? '')
+    await storage.removeRequest(key)
+    await storage.removeApiResponse(key).catch(() => undefined)
+  })
+  ipcMain.handle(IPC.apiResponses.list, () => getStorage().listApiResponses())
+  ipcMain.handle(IPC.apiMocks.list, () => getStorage().listApiMocks())
+  ipcMain.handle(IPC.apiMocks.save, async (_event, mock: ApiMock) => {
+    const others = await getStorage().listApiMocks()
+    const normalized = normalizeMock(mock)
+    const problem = validateMock(normalized, others)
+    if (problem) throw new Error(problem)
+    return getStorage().saveApiMock(normalized)
+  })
+  ipcMain.handle(IPC.apiMocks.remove, (_event, id: string) => getStorage().removeApiMock(String(id ?? '')))
+  ipcMain.handle(IPC.apiMockServer.state, () => mockServerState())
+  ipcMain.handle(IPC.apiMockServer.start, (_event, port: number) => startMockServer(Number(port)))
+  ipcMain.handle(IPC.apiMockServer.stop, () => stopMockServer())
+  ipcMain.handle(IPC.apiMockServer.clearLog, () => clearMockLog())
+  ipcMain.handle(
+    IPC.requests.send,
+    async (_event, runId: string, request: ApiRequest, environmentId?: unknown) => {
+      const storage = getStorage()
+      const [collections, environments] = await Promise.all([
+        storage.listApiCollections(),
+        storage.listApiEnvironments(),
+      ])
+      const ready = prepareRequest(
+        request,
+        collections,
+        environments,
+        typeof environmentId === 'string' ? environmentId : null,
+      )
+      const response = await sendRequest(String(runId ?? ''), ready)
+      // Ultima risposta su disco, per la documentazione. Se il salvataggio fallisce l'invio resta valido.
+      await storage.saveApiResponse(savedResponseFrom(request.id, response)).catch(() => undefined)
+      return response
+    },
+  )
+  ipcMain.handle(IPC.apiCollections.list, () => getStorage().listApiCollections())
+  ipcMain.handle(IPC.apiCollections.save, (_event, collection: ApiCollection) => {
+    const problem = collectionError(collection)
+    if (problem) throw new Error(problem)
+    return getStorage().saveApiCollection(collection)
+  })
+  ipcMain.handle(IPC.apiCollections.remove, (_event, id: string) =>
+    getStorage().removeApiCollection(String(id ?? '')),
+  )
+  ipcMain.handle(IPC.apiDocs.ai, (_event, ops: unknown) => describeApi(ops))
+  ipcMain.handle(IPC.apiEnvironments.list, () => getStorage().listApiEnvironments())
+  ipcMain.handle(IPC.apiEnvironments.save, (_event, environment: ApiEnvironment) => {
+    const problem = variablesError(environment?.variables ?? [])
+    if (problem) throw new Error(problem)
+    return getStorage().saveApiEnvironment(environment)
+  })
+  ipcMain.handle(IPC.apiEnvironments.remove, (_event, id: string) =>
+    getStorage().removeApiEnvironment(String(id ?? '')),
   )
   ipcMain.handle(IPC.requests.cancel, (_event, runId: string) => cancelRequest(String(runId ?? '')))
   ipcMain.handle(IPC.documents.ai, (_event, request) => runDocAi(request))

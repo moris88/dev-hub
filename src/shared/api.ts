@@ -1,5 +1,5 @@
 import { cleanTags } from './tags'
-import type { ApiRequest, AuthType, BodyType, HttpMethod, KeyValue } from './types'
+import type { ApiRequest, ApiSavedResponse, AuthType, BodyType, HttpMethod, KeyValue } from './types'
 
 export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 export const BODY_TYPES: { id: BodyType; label: string }[] = [
@@ -143,6 +143,36 @@ export function prettyBody(contentType: string, text: string): { text: string; j
   return { text, json: false }
 }
 
+/** Corpo massimo salvato per una risposta (oltre, si salva con il flag `truncated`). */
+export const MAX_SAVED_BODY = 200_000
+
+/** Risposta da salvare: il corpo binario non si salva, quello testuale si taglia al limite. */
+export function savedResponseFrom(id: string, res: ApiResponse): Omit<ApiSavedResponse, 'updatedAt'> {
+  const contentType = res.headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? ''
+  const text = res.isText ? res.body : ''
+  return {
+    id,
+    status: res.status,
+    statusText: res.statusText,
+    contentType,
+    body: text.slice(0, MAX_SAVED_BODY),
+    truncated: res.truncated || text.length > MAX_SAVED_BODY,
+  }
+}
+
+export function normalizeSavedResponse(raw: Partial<ApiSavedResponse>): ApiSavedResponse {
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
+  return {
+    id: text(raw.id),
+    status: typeof raw.status === 'number' && Number.isFinite(raw.status) ? raw.status : 0,
+    statusText: text(raw.statusText),
+    contentType: text(raw.contentType),
+    body: text(raw.body).slice(0, MAX_SAVED_BODY),
+    truncated: raw.truncated === true,
+    updatedAt: text(raw.updatedAt) || new Date(0).toISOString(),
+  }
+}
+
 export interface ApiResponse {
   status: number
   statusText: string
@@ -158,7 +188,8 @@ export interface ApiResponse {
   url: string
 }
 
-const kv = (raw: unknown): KeyValue[] =>
+/** Coppie chiave/valore da file: scarta le voci non valide e limita il numero. */
+export const normalizeKeyValues = (raw: unknown): KeyValue[] =>
   (Array.isArray(raw) ? raw : [])
     .filter((x): x is Partial<KeyValue> => !!x && typeof x === 'object')
     .map((x, i) => ({
@@ -181,12 +212,13 @@ export function normalizeApiRequest(raw: Partial<ApiRequest>): ApiRequest {
     tags: cleanTags(raw.tags),
     method: METHODS.find((m) => m === raw.method) ?? 'GET',
     url: text(raw.url, ''),
-    params: kv(raw.params),
-    pathVars: kv(raw.pathVars),
-    headers: kv(raw.headers),
+    collectionId: typeof raw.collectionId === 'string' && raw.collectionId ? raw.collectionId : null,
+    params: normalizeKeyValues(raw.params),
+    pathVars: normalizeKeyValues(raw.pathVars),
+    headers: normalizeKeyValues(raw.headers),
     bodyType: BODY_TYPES.find((b) => b.id === raw.bodyType)?.id ?? 'none',
     body: text(raw.body, '').slice(0, 2_000_000),
-    form: kv(raw.form),
+    form: normalizeKeyValues(raw.form),
     auth: {
       type: AUTH_TYPES.find((a) => a.id === auth.type)?.id ?? 'none',
       token: text(auth.token, ''),

@@ -259,6 +259,7 @@ const api: DesktopApi = {
       list: (id) => invoke(IPC.git.claudeList, id),
       read: (id, kind, name) => invoke(IPC.git.claudeRead, id, kind, name),
       save: (id, input) => invoke(IPC.git.claudeSave, id, input),
+      delete: (id, input) => invoke(IPC.git.claudeDelete, id, input),
       preview: (id) => invoke(IPC.git.claudePreview, id),
       generate: (id, input) => invoke(IPC.git.claudeGenerate, id, input),
       plan: (id, input) => invoke(IPC.git.claudePlan, id, input),
@@ -350,8 +351,35 @@ const api: DesktopApi = {
     list: () => invoke(IPC.requests.list),
     save: (request) => invoke(IPC.requests.save, request),
     remove: (id) => invoke(IPC.requests.remove, id),
-    send: (runId, request) => invoke(IPC.requests.send, runId, request),
+    send: (runId, request, environmentId) => invoke(IPC.requests.send, runId, request, environmentId ?? null),
     cancel: (runId) => invoke(IPC.requests.cancel, runId),
+  },
+  apiCollections: {
+    list: () => invoke(IPC.apiCollections.list),
+    save: (collection) => invoke(IPC.apiCollections.save, collection),
+    remove: (id) => invoke(IPC.apiCollections.remove, id),
+  },
+  apiDocs: {
+    ai: (ops) => invoke(IPC.apiDocs.ai, ops),
+  },
+  apiResponses: {
+    list: () => invoke(IPC.apiResponses.list),
+  },
+  apiMocks: {
+    list: () => invoke(IPC.apiMocks.list),
+    save: (mock) => invoke(IPC.apiMocks.save, mock),
+    remove: (id) => invoke(IPC.apiMocks.remove, id),
+  },
+  apiMockServer: {
+    state: () => invoke(IPC.apiMockServer.state),
+    start: (port) => invoke(IPC.apiMockServer.start, port),
+    stop: () => invoke(IPC.apiMockServer.stop),
+    clearLog: () => invoke(IPC.apiMockServer.clearLog),
+  },
+  apiEnvironments: {
+    list: () => invoke(IPC.apiEnvironments.list),
+    save: (environment) => invoke(IPC.apiEnvironments.save, environment),
+    remove: (id) => invoke(IPC.apiEnvironments.remove, id),
   },
   documents: {
     ai: (request) => invoke(IPC.documents.ai, request),
