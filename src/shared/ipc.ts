@@ -127,6 +127,7 @@ import type {
 } from './github'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
+import type { ApiDocNote, ApiDocsAiOp } from './openapi'
 import type {
   ApprovedScript,
   ApproveResult,
@@ -158,6 +159,7 @@ import type {
   ApiCollection,
   ApiEnvironment,
   ApiRequest,
+  ApiSavedResponse,
   Attachment,
   CollectionMap,
   CollectionName,
@@ -394,6 +396,12 @@ export const IPC = {
     list: 'api-collections:list',
     save: 'api-collections:save',
     remove: 'api-collections:remove',
+  },
+  apiDocs: {
+    ai: 'api-docs:ai',
+  },
+  apiResponses: {
+    list: 'api-responses:list',
   },
   apiEnvironments: {
     list: 'api-environments:list',
@@ -1083,6 +1091,14 @@ export interface DesktopApi {
     save(collection: ApiCollection): Promise<ApiCollection>
     /** Elimina la collezione; le sue richieste diventano «non assegnate». */
     remove(id: string): Promise<void>
+  }
+  apiResponses: {
+    /** Ultime risposte salvate, una per richiesta (scritte dal processo principale quando si invia). */
+    list(): Promise<ApiSavedResponse[]>
+  }
+  apiDocs: {
+    /** Testi per la documentazione OpenAPI (riepilogo, descrizione, gruppo): solo nomi di campi, mai valori. */
+    ai(ops: ApiDocsAiOp[]): Promise<Record<string, ApiDocNote>>
   }
   apiEnvironments: {
     list(): Promise<ApiEnvironment[]>

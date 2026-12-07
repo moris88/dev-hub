@@ -419,6 +419,18 @@ export interface ApiCollection {
   updatedAt: string
 }
 
+/** Ultima risposta ricevuta per una richiesta, salvata su disco (`apiresponses/<id>.json`, id = id della richiesta). */
+export interface ApiSavedResponse {
+  id: string
+  status: number
+  statusText: string
+  contentType: string
+  /** Corpo testuale, tagliato a `MAX_SAVED_BODY` caratteri (vuoto per i contenuti binari). */
+  body: string
+  truncated: boolean
+  updatedAt: string
+}
+
 /** Environment (dev, staging, prod…) con i valori delle variabili `{{nome}}` (`apienvs/<id>.json`). */
 export interface ApiEnvironment {
   id: string

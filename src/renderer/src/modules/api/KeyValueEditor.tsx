@@ -26,10 +26,10 @@ export function KeyValueEditor({
     <div className="space-y-2" role="group" aria-label={label}>
       {items.length === 0 && <p className="text-slate-500 text-sm">Nessuna riga.</p>}
       {items.map((i, n) => (
-        <div key={i.id} className="flex items-center gap-2">
+        <div key={i.id} className="flex min-w-0 items-center gap-2">
           <input
             type="checkbox"
-            className="accent-emerald-600"
+            className="shrink-0 accent-emerald-600"
             aria-label={`${label}: riga ${n + 1} attiva`}
             checked={i.enabled}
             onChange={(e) => set(i.id, { enabled: e.target.checked })}
@@ -53,7 +53,7 @@ export function KeyValueEditor({
             type="button"
             aria-label={`${label}: elimina riga ${n + 1}`}
             title="Elimina riga"
-            className={iconBtnDanger}
+            className={`${iconBtnDanger} shrink-0`}
             onClick={() => onChange(items.filter((x) => x.id !== i.id))}
           >
             <Trash2 size={14} />

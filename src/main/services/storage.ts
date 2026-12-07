@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { normalizeBudget, normalizeUsage, type UsageData } from '@shared/ai-usage'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
-import { normalizeApiRequest } from '@shared/api'
+import { normalizeApiRequest, normalizeSavedResponse } from '@shared/api'
 import { normalizeCollection, normalizeEnvironment } from '@shared/api-collections'
 import {
   type ChatFile,
@@ -34,6 +34,7 @@ import {
   type ApiCollection,
   type ApiEnvironment,
   type ApiRequest,
+  type ApiSavedResponse,
   type AppSettings,
   COLLECTIONS,
   type CollectionMap,
@@ -108,6 +109,7 @@ export class DataStorage {
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
+    await fs.mkdir(this.file('apiresponses'), { recursive: true })
     await fs.mkdir(this.file('sqlconn'), { recursive: true })
     await fs.mkdir(this.file('sqlcsv'), { recursive: true })
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
@@ -517,6 +519,12 @@ export class DataStorage {
   saveApiCollection = (collection: ApiCollection): Promise<ApiCollection> =>
     this.saveInDir('apicollections', collection, normalizeCollection)
   removeApiCollection = (id: string): Promise<void> => this.removeFromDir('apicollections', id)
+
+  listApiResponses = (): Promise<ApiSavedResponse[]> => this.listDir('apiresponses', normalizeSavedResponse)
+  /** Salva (o sostituisce) l'ultima risposta di una richiesta. */
+  saveApiResponse = (response: Omit<ApiSavedResponse, 'updatedAt'>): Promise<ApiSavedResponse> =>
+    this.saveInDir('apiresponses', { ...response, updatedAt: '' }, normalizeSavedResponse)
+  removeApiResponse = (id: string): Promise<void> => this.removeFromDir('apiresponses', id)
 
   listApiEnvironments = (): Promise<ApiEnvironment[]> => this.listDir('apienvs', normalizeEnvironment)
   saveApiEnvironment = (environment: ApiEnvironment): Promise<ApiEnvironment> =>

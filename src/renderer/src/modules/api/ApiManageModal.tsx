@@ -144,8 +144,8 @@ export function ApiManageModal({
             { id: 'environments', label: `Environment (${environments.length})` },
           ]}
         />
-        <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
-          <div className="space-y-1">
+        <div className="grid min-w-0 gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-1">
             <button type="button" className={`${btnSecondary} w-full`} onClick={startNew}>
               <Plus size={14} /> {tab === 'collections' ? 'Nuova collezione' : 'Nuovo environment'}
             </button>
@@ -168,7 +168,7 @@ export function ApiManageModal({
             {list.length === 0 && <p className="px-1 text-slate-500 text-sm">Ancora nessuna voce.</p>}
           </div>
 
-          <div>
+          <div className="min-w-0">
             {!draft && (
               <Empty>
                 {tab === 'collections'
@@ -177,7 +177,7 @@ export function ApiManageModal({
               </Empty>
             )}
             {draft?.tab === 'collections' && (
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <input
                   aria-label="Nome della collezione"
                   className={field}
@@ -214,7 +214,7 @@ export function ApiManageModal({
               </div>
             )}
             {draft?.tab === 'environments' && (
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <input
                   aria-label="Nome dell'environment"
                   className={field}

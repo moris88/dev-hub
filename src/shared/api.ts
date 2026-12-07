@@ -1,5 +1,5 @@
 import { cleanTags } from './tags'
-import type { ApiRequest, AuthType, BodyType, HttpMethod, KeyValue } from './types'
+import type { ApiRequest, ApiSavedResponse, AuthType, BodyType, HttpMethod, KeyValue } from './types'
 
 export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 export const BODY_TYPES: { id: BodyType; label: string }[] = [
@@ -141,6 +141,36 @@ export function prettyBody(contentType: string, text: string): { text: string; j
     }
   }
   return { text, json: false }
+}
+
+/** Corpo massimo salvato per una risposta (oltre, si salva con il flag `truncated`). */
+export const MAX_SAVED_BODY = 200_000
+
+/** Risposta da salvare: il corpo binario non si salva, quello testuale si taglia al limite. */
+export function savedResponseFrom(id: string, res: ApiResponse): Omit<ApiSavedResponse, 'updatedAt'> {
+  const contentType = res.headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? ''
+  const text = res.isText ? res.body : ''
+  return {
+    id,
+    status: res.status,
+    statusText: res.statusText,
+    contentType,
+    body: text.slice(0, MAX_SAVED_BODY),
+    truncated: res.truncated || text.length > MAX_SAVED_BODY,
+  }
+}
+
+export function normalizeSavedResponse(raw: Partial<ApiSavedResponse>): ApiSavedResponse {
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
+  return {
+    id: text(raw.id),
+    status: typeof raw.status === 'number' && Number.isFinite(raw.status) ? raw.status : 0,
+    statusText: text(raw.statusText),
+    contentType: text(raw.contentType),
+    body: text(raw.body).slice(0, MAX_SAVED_BODY),
+    truncated: raw.truncated === true,
+    updatedAt: text(raw.updatedAt) || new Date(0).toISOString(),
+  }
 }
 
 export interface ApiResponse {

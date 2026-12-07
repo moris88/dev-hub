@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
-import { METHODS } from '@shared/api'
+import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
@@ -60,6 +60,7 @@ import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
+import { describeApi } from '../services/api-docs-ai'
 import { appState, getStorage, setDataDir } from '../services/app-config'
 import {
   compress as compressArchive,
@@ -596,7 +597,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.sql.test, (_event, c: SqlConnection) => testConnection(normalizeConnection(c)))
   ipcMain.handle(IPC.requests.list, () => getStorage().listRequests())
   ipcMain.handle(IPC.requests.save, (_event, request: ApiRequest) => getStorage().saveRequest(request))
-  ipcMain.handle(IPC.requests.remove, (_event, id: string) => getStorage().removeRequest(String(id ?? '')))
+  ipcMain.handle(IPC.requests.remove, async (_event, id: string) => {
+    const storage = getStorage()
+    const key = String(id ?? '')
+    await storage.removeRequest(key)
+    await storage.removeApiResponse(key).catch(() => undefined)
+  })
+  ipcMain.handle(IPC.apiResponses.list, () => getStorage().listApiResponses())
   ipcMain.handle(
     IPC.requests.send,
     async (_event, runId: string, request: ApiRequest, environmentId?: unknown) => {
@@ -611,7 +618,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
         environments,
         typeof environmentId === 'string' ? environmentId : null,
       )
-      return sendRequest(String(runId ?? ''), ready)
+      const response = await sendRequest(String(runId ?? ''), ready)
+      // Ultima risposta su disco, per la documentazione. Se il salvataggio fallisce l'invio resta valido.
+      await storage.saveApiResponse(savedResponseFrom(request.id, response)).catch(() => undefined)
+      return response
     },
   )
   ipcMain.handle(IPC.apiCollections.list, () => getStorage().listApiCollections())
@@ -623,6 +633,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.apiCollections.remove, (_event, id: string) =>
     getStorage().removeApiCollection(String(id ?? '')),
   )
+  ipcMain.handle(IPC.apiDocs.ai, (_event, ops: unknown) => describeApi(ops))
   ipcMain.handle(IPC.apiEnvironments.list, () => getStorage().listApiEnvironments())
   ipcMain.handle(IPC.apiEnvironments.save, (_event, environment: ApiEnvironment) => {
     const problem = variablesError(environment?.variables ?? [])

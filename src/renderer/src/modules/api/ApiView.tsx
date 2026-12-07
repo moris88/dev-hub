@@ -19,7 +19,7 @@ import { newApiRequest } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { ApiCollection, ApiEnvironment, ApiRequest, AuthType, BodyType, HttpMethod } from '@shared/types'
 import { useAtom } from 'jotai'
-import { Copy, Folder, Globe, Loader2, Plus, Send, Settings2, Square, Trash2 } from 'lucide-react'
+import { Copy, FileText, Folder, Globe, Loader2, Plus, Send, Settings2, Square, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
@@ -38,6 +38,7 @@ import {
 import { useAutosave } from '../../lib/useAutosave'
 import { focusRequestAtom } from '../../store/atoms'
 import { useRequests } from '../../store/codeApi'
+import { ApiDocsModal } from './ApiDocsModal'
 import { ApiManageModal } from './ApiManageModal'
 import { KeyValueEditor } from './KeyValueEditor'
 
@@ -610,6 +611,7 @@ export function ApiView() {
   const [environments, setEnvironments] = useState<ApiEnvironment[]>([])
   const [envId, setEnvId] = useState<string | null>(() => localStorage.getItem(ENV_KEY))
   const [managing, setManaging] = useState(false)
+  const [docsOpen, setDocsOpen] = useState(false)
   const environment = environments.find((e) => e.id === envId) ?? null
 
   const reloadLists = useCallback(async () => {
@@ -698,6 +700,9 @@ export function ApiView() {
         title="API"
         text="Prepara richieste HTTP (metodo, URL, parametri, header, body, autenticazione), inviale e guarda la risposta. Le richieste partono dal tuo computer."
       >
+        <button type="button" className={btnSecondary} onClick={() => setDocsOpen(true)}>
+          <FileText size={14} /> Documentazione OpenAPI
+        </button>
         <button type="button" className={btnPrimary} onClick={() => void create()}>
           <Plus size={14} /> Nuova richiesta
         </button>
@@ -796,6 +801,9 @@ export function ApiView() {
           )}
         </article>
       </div>
+      {docsOpen && (
+        <ApiDocsModal requests={requests} collections={collections} onClose={() => setDocsOpen(false)} />
+      )}
       {managing && (
         <ApiManageModal
           collections={collections}

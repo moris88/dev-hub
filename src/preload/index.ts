@@ -358,6 +358,12 @@ const api: DesktopApi = {
     save: (collection) => invoke(IPC.apiCollections.save, collection),
     remove: (id) => invoke(IPC.apiCollections.remove, id),
   },
+  apiDocs: {
+    ai: (ops) => invoke(IPC.apiDocs.ai, ops),
+  },
+  apiResponses: {
+    list: () => invoke(IPC.apiResponses.list),
+  },
   apiEnvironments: {
     list: () => invoke(IPC.apiEnvironments.list),
     save: (environment) => invoke(IPC.apiEnvironments.save, environment),
