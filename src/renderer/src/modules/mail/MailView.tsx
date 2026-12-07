@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
 import { emailTabAtom, focusEmailAtom, mailAccountsAtom, mailMessagesAtom, viewAtom } from '../../store/atoms'
 import { useEmails } from '../../store/emails'
+import { ReplyModal, type ReplyPrefill } from './ReplyModal'
 
 const IMPORTED = 'imported'
 const TRASHED = 'trashed'
@@ -40,7 +41,47 @@ export function MailView() {
   const [editing, setEditing] = useState<MailAccount | 'new' | null>(null)
   const [replyTo, setReplyTo] = useState<MailMessage | null>(null)
   const [pasting, setPasting] = useState(false)
+  const [composing, setComposing] = useState(false)
   const [reporting, setReporting] = useState<ReportKind | null>(null)
+  const { save } = useEmails()
+  const setView = useSetAtom(viewAtom)
+  const setEmailTab = useSetAtom(emailTabAtom)
+  const setFocusEmail = useSetAtom(focusEmailAtom)
+
+  /** Bozza vuota in Bozze AI per un'email nuova. */
+  const copyNewToDrafts = () => {
+    void save(newEmail({ title: 'Nuova email', mode: 'write', context: '', tags: ['email'] }))
+      .then((draft) => {
+        setEmailTab('bozze')
+        setFocusEmail(draft.id)
+        setView('email')
+        setComposing(false)
+        toast('info', 'Bozza creata in Bozze AI.')
+      })
+      .catch((error: unknown) => toast('error', error instanceof Error ? error.message : 'Bozza non creata.'))
+  }
+
+  /** Copia l'email in Bozze AI e apre la scheda, dove si genera la risposta. */
+  const copyToDrafts = (message: MailMessage) => {
+    void save(
+      newEmail({
+        title: `Risposta a: ${messageSubject(message)}`.slice(0, 300),
+        mode: 'write',
+        context: emailForReply(message),
+        tags: ['email'],
+      }),
+    )
+      .then((draft) => {
+        setEmailTab('bozze')
+        setFocusEmail(draft.id)
+        setView('email')
+        setReplyTo(null)
+        toast('info', 'Copia creata in Bozze AI.')
+      })
+      .catch((error: unknown) =>
+        toast('error', error instanceof Error ? error.message : 'Copia non riuscita.'),
+      )
+  }
   const [busy, setBusy] = useState(false)
 
   const visible = messages
@@ -146,6 +187,15 @@ export function MailView() {
           </button>
           <button type="button" className={btnSecondary} onClick={() => setPasting(true)}>
             Incolla email
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            onClick={() =>
+              accounts.length > 0 ? setComposing(true) : toast('error', 'Aggiungi prima una casella.')
+            }
+          >
+            Scrivi email
           </button>
           {activeAccount && (
             <button type="button" className={btnSecondary} onClick={() => setEditing(activeAccount)}>
@@ -302,15 +352,27 @@ export function MailView() {
           }}
         />
       )}
+      {composing && (
+        <ReplyModal
+          accounts={accounts}
+          initialAccountId={activeAccount?.id ?? accounts[0]?.id ?? null}
+          prefill={{ to: '', cc: '', subject: '', text: '', replyToMessageId: null }}
+          onClose={() => setComposing(false)}
+          onSent={() => setComposing(false)}
+          onGenerateDraft={() => copyNewToDrafts()}
+        />
+      )}
       {reporting && selected && (
         <ReportModal message={selected} kind={reporting} onClose={() => setReporting(null)} />
       )}
       {replyTo && (
         <ReplyModal
-          message={replyTo}
           accounts={accounts}
+          initialAccountId={accounts.find((a) => a.id === replyTo.accountId)?.id ?? accounts[0]?.id ?? null}
+          prefill={replyPrefill(replyTo)}
           onClose={() => setReplyTo(null)}
           onSent={() => setReplyTo(null)}
+          onGenerateDraft={() => copyToDrafts(replyTo)}
         />
       )}
     </div>
@@ -590,138 +652,6 @@ function SecuritySelect({ value, onChange }: { value: MailSecurity; onChange: (v
   )
 }
 
-/**
- * Risposta: invio con conferma (casella, destinatario, Cc e oggetto in chiaro).
- * «Genera bozza» copia l'email in Bozze AI, dove restano le funzioni AI.
- */
-function ReplyModal({
-  message,
-  accounts,
-  onClose,
-  onSent,
-}: {
-  message: MailMessage
-  accounts: MailAccount[]
-  onClose: () => void
-  onSent: () => void
-}) {
-  const toast = useToast()
-  const { save } = useEmails()
-  const setView = useSetAtom(viewAtom)
-  const setEmailTab = useSetAtom(emailTabAtom)
-  const setFocusEmail = useSetAtom(focusEmailAtom)
-  const initialAccount = accounts.find((a) => a.id === message.accountId)?.id ?? accounts[0]?.id ?? ''
-  const [accountId, setAccountId] = useState(initialAccount)
-  const [to, setTo] = useState(addressOf(message.from))
-  const [cc, setCc] = useState('')
-  const [subject, setSubject] = useState(
-    messageSubject(message).toLowerCase().startsWith('re:')
-      ? messageSubject(message)
-      : `Re: ${messageSubject(message)}`,
-  )
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const account = accounts.find((a) => a.id === accountId)
-
-  const copyToDrafts = () => {
-    void save(
-      newEmail({
-        title: `Risposta a: ${messageSubject(message)}`.slice(0, 300),
-        mode: 'write',
-        context: emailForReply(message),
-        tags: ['email'],
-      }),
-    )
-      .then((draft) => {
-        setEmailTab('bozze')
-        setFocusEmail(draft.id)
-        setView('email')
-        onClose()
-        toast('info', 'Copia creata in Bozze AI.')
-      })
-      .catch((error: unknown) =>
-        toast('error', error instanceof Error ? error.message : 'Copia non riuscita.'),
-      )
-  }
-
-  const send = () => {
-    if (!account) return toast('error', 'Configura prima una casella per inviare.')
-    if (!to.trim() || !text.trim()) return toast('error', 'Destinatario e messaggio sono obbligatori.')
-    void askConfirm({
-      title: 'Inviare il messaggio?',
-      text: `Da: ${account.user}\nA: ${to}${cc ? `\nCc: ${cc}` : ''}\nOggetto: ${subject}`,
-      confirmLabel: 'Invia',
-    }).then(async (ok) => {
-      if (!ok) return
-      setBusy(true)
-      try {
-        await window.desktop.mail.send({
-          accountId: account.id,
-          to,
-          cc,
-          subject,
-          text,
-          replyToMessageId: message.messageId.startsWith('<') ? message.messageId : null,
-        })
-        toast('info', 'Messaggio inviato.')
-        onSent()
-      } catch (error) {
-        toast('error', error instanceof Error ? error.message : 'Invio non riuscito.')
-      } finally {
-        setBusy(false)
-      }
-    })
-  }
-
-  return (
-    <Modal title="Rispondi" onClose={onClose} wide>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={btnSecondary} onClick={copyToDrafts}>
-            Genera bozza
-          </button>
-          <span className="text-slate-500 text-xs">
-            Copia l’email in Bozze AI, dove puoi generare la risposta con l’AI.
-          </span>
-        </div>
-        <Field label="Casella mittente">
-          <select
-            className={`${field} w-full`}
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-          >
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({a.user})
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="A">
-          <input className={`${field} w-full`} value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
-        <Field label="Cc">
-          <input className={`${field} w-full`} value={cc} onChange={(e) => setCc(e.target.value)} />
-        </Field>
-        <Field label="Oggetto">
-          <input className={`${field} w-full`} value={subject} onChange={(e) => setSubject(e.target.value)} />
-        </Field>
-        <Field label="Messaggio">
-          <textarea
-            className={`${field} w-full`}
-            rows={8}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </Field>
-        <button type="button" className={btnPrimary} disabled={busy || !accountId} onClick={send}>
-          {busy ? 'Attendi…' : 'Invia'}
-        </button>
-      </div>
-    </Modal>
-  )
-}
-
 /** Nuovo task, nota o documento dall'email: testo precompilato e modificabile, conferma prima di creare. */
 function ReportModal({
   message,
@@ -791,4 +721,16 @@ function ReportModal({
       </div>
     </Modal>
   )
+}
+
+/** Destinatario, oggetto e riferimento per rispondere a un'email ricevuta. */
+function replyPrefill(message: MailMessage): ReplyPrefill {
+  const subject = messageSubject(message)
+  return {
+    to: addressOf(message.from),
+    cc: '',
+    subject: subject.toLowerCase().startsWith('re:') ? subject : `Re: ${subject}`,
+    text: '',
+    replyToMessageId: message.messageId.startsWith('<') ? message.messageId : null,
+  }
 }
