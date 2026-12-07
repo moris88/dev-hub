@@ -8,7 +8,7 @@ import { btnSecondary } from './ui'
 const POLL_MS = 2000
 
 /** Nella barra laterale: il mock server quando è in funzione, per tornarci o fermarlo. */
-export function RunningMocks() {
+export function RunningMocks({ compact = false }: { compact?: boolean }) {
   const setView = useSetAtom(viewAtom)
   const [state, setState] = useState<MockServerState | null>(null)
   const [busy, setBusy] = useState(false)
@@ -29,6 +29,28 @@ export function RunningMocks() {
   }, [])
 
   if (!state?.running) return null
+
+  if (compact)
+    return (
+      <section
+        aria-label="Mock server in funzione"
+        className="flex shrink-0 flex-col items-center border-slate-800 border-t py-2"
+      >
+        <button
+          type="button"
+          aria-label={`Vai al mock server sulla porta ${state.port}`}
+          title={`Mock server 127.0.0.1:${state.port} — ${state.log.length} richieste`}
+          className="relative p-2 text-slate-300 hover:bg-slate-800 hover:text-slate-100"
+          onClick={() => setView('api')}
+        >
+          <Power size={24} />
+          <span
+            aria-hidden="true"
+            className="absolute top-0.5 right-0.5 size-2 animate-pulse rounded-full bg-amber-400"
+          />
+        </button>
+      </section>
+    )
 
   const stop = async () => {
     setBusy(true)

@@ -5,7 +5,7 @@ import { pendingScriptsAtom, pendingToolAtom, viewAtom } from '../store/atoms'
 import { askConfirm, iconBtnDanger } from './ui'
 
 /** Nella barra laterale: i terminali ancora in esecuzione, per andarci o chiuderli. */
-export function RunningTerminals() {
+export function RunningTerminals({ compact = false }: { compact?: boolean }) {
   const terminals = useRunningTerminals()
   const setView = useSetAtom(viewAtom)
   const setTool = useSetAtom(pendingToolAtom)
@@ -28,6 +28,31 @@ export function RunningTerminals() {
     })
     if (ok) t.close()
   }
+
+  if (compact)
+    return (
+      <section
+        aria-label="Terminali in esecuzione"
+        className="flex shrink-0 flex-col items-center gap-1 border-slate-800 border-t py-2"
+      >
+        {terminals.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            aria-label={`Vai a ${t.title} (${t.detail})`}
+            title={`${t.title} — ${t.detail}`}
+            className="relative p-2 text-slate-300 hover:bg-slate-800 hover:text-slate-100"
+            onClick={() => go(t)}
+          >
+            <SquareTerminal size={24} />
+            <span
+              aria-hidden="true"
+              className="absolute top-0.5 right-0.5 size-2 animate-pulse rounded-full bg-amber-400"
+            />
+          </button>
+        ))}
+      </section>
+    )
 
   return (
     <section aria-label="Terminali in esecuzione" className="shrink-0 border-slate-800 border-t px-2 py-2">

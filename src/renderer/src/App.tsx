@@ -14,6 +14,8 @@ import {
   LayoutDashboard,
   ListChecks,
   Mail,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pin,
   Search,
@@ -23,6 +25,7 @@ import {
   SquareTerminal,
   StickyNote,
   Terminal,
+  Timer,
   Trash2,
   Wrench,
 } from 'lucide-react'
@@ -170,6 +173,21 @@ export function App() {
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('devhub.sidebar.collapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem('devhub.sidebar.collapsed', collapsed ? '1' : '0')
+    } catch {
+      // senza localStorage la barra resta com'è in questa sessione
+    }
+  }, [collapsed])
+  const toggleCollapsed = useCallback(() => setCollapsed((c) => !c), [])
   const [toasts, setToasts] = useAtom(toastsAtom)
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
@@ -224,37 +242,75 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     <div className="flex h-full">
       <nav
         aria-label="Sezioni"
-        className="flex w-52 shrink-0 flex-col border-slate-800 border-r bg-slate-950"
+        className={`flex shrink-0 flex-col border-slate-800 border-r bg-slate-950 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-52'}`}
       >
         <div className="drag-region h-10 shrink-0" />
-        <div className="flex items-center gap-2.5 px-4 pb-2 font-semibold text-slate-100">
-          <img src={appIcon} alt="" width={28} height={28} className="shrink-0" />
-          Dev Hub
+        <div
+          className={`flex items-center gap-2 pb-2 font-semibold text-slate-100 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src={appIcon} alt="" width={28} height={28} className="shrink-0" />
+            {!collapsed && <span className="truncate">Dev Hub</span>}
+          </div>
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              title="Comprimi la barra laterale"
+              aria-label="Comprimi la barra laterale"
+              className="shrink-0 p-1 text-slate-500 hover:text-slate-200"
+            >
+              <PanelLeftClose size={16} />
+            </button>
+          )}
         </div>
+        {collapsed && (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title="Espandi la barra laterale"
+            aria-label="Espandi la barra laterale"
+            className="mx-auto mb-2 p-1 text-slate-500 hover:text-slate-200"
+          >
+            <PanelLeftOpen size={20} />
+          </button>
+        )}
         <div className="relative mx-2 mb-3 flex gap-1.5">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap border border-slate-800 px-2.5 py-1.5 text-left text-slate-500 text-sm hover:border-slate-600 hover:text-slate-300"
+            title="Cerca (Ctrl K)"
+            aria-label="Cerca"
+            className={`flex min-w-0 items-center gap-2 whitespace-nowrap border border-slate-800 text-left text-slate-500 text-sm hover:border-slate-600 hover:text-slate-300 ${collapsed ? 'w-full justify-center px-0 py-1.5' : 'flex-1 px-2.5 py-1.5'}`}
           >
             <Search size={14} className="shrink-0" />
-            <span className="truncate">Cerca…</span>
-            <kbd className="ml-auto text-[10px] text-slate-600">Ctrl K</kbd>
+            {!collapsed && (
+              <>
+                <span className="truncate">Cerca…</span>
+                <kbd className="ml-auto text-[10px] text-slate-600">Ctrl K</kbd>
+              </>
+            )}
           </button>
-          <QuickMenu />
+          {!collapsed && <QuickMenu />}
         </div>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
           {NAV.map((n) => (
             <li key={n.id}>
               <button
                 type="button"
+                title={n.label}
+                aria-label={collapsed ? n.label : undefined}
                 aria-current={view === n.id ? 'page' : undefined}
                 onClick={() => setView(n.id)}
-                className={navItem(view === n.id)}
+                className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
               >
-                <n.icon size={16} /> {n.label}
-                {n.id === 'trash' && trashCount > 0 && (
+                <n.icon size={collapsed ? 24 : 16} />
+                {!collapsed && <span className="truncate">{n.label}</span>}
+                {!collapsed && n.id === 'trash' && trashCount > 0 && (
                   <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
+                )}
+                {collapsed && n.id === 'trash' && trashCount > 0 && (
+                  <span className="sr-only">{trashCount}</span>
                 )}
               </button>
             </li>
@@ -268,18 +324,21 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <li key={n.id}>
               <button
                 type="button"
+                title={n.label}
+                aria-label={collapsed ? n.label : undefined}
                 aria-current={view === n.id ? 'page' : undefined}
                 onClick={() => setView(n.id)}
-                className={navItem(view === n.id)}
+                className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
               >
-                <n.icon size={16} /> {n.label}
+                <n.icon size={collapsed ? 24 : 16} />
+                {!collapsed && <span className="truncate">{n.label}</span>}
               </button>
             </li>
           ))}
         </ul>
-        <RunningTerminals />
-        <RunningMocks />
-        <TimerWidget />
+        <RunningTerminals compact={collapsed} />
+        <RunningMocks compact={collapsed} />
+        <TimerWidget compact={collapsed} />
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="drag-region h-10 shrink-0" />
@@ -341,7 +400,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
 }
 
 /** Cronometro in corso: titolo del task, tempo trascorso e stop. */
-function TimerWidget() {
+function TimerWidget({ compact = false }: { compact?: boolean }) {
   const tasks = useAtomValue(tasksAtom)
   const work = useWork()
   const setView = useSetAtom(viewAtom)
@@ -349,6 +408,23 @@ function TimerWidget() {
   const running = tasks.find((t) => !t.deletedAt && isRunning(t))
   const now = useNow(1000, Boolean(running))
   if (!running) return null
+  if (compact)
+    return (
+      <div className="flex shrink-0 flex-col items-center border-slate-800 border-t py-2">
+        <button
+          type="button"
+          aria-label={`Cronometro su ${running.title}`}
+          title={`${running.title} — ${formatClock(now.getTime() - Math.min(...running.timeEntries.filter((e) => !e.end).map((e) => new Date(e.start).getTime())))}`}
+          className="relative p-2 text-emerald-300 hover:bg-slate-800 hover:text-white"
+          onClick={() => {
+            setFocus(running.id)
+            setView('work')
+          }}
+        >
+          <Timer size={24} />
+        </button>
+      </div>
+    )
   const start = Math.min(...running.timeEntries.filter((e) => !e.end).map((e) => new Date(e.start).getTime()))
   return (
     <div role="status" className="m-2 border border-emerald-500/40 bg-emerald-950/30 p-3 text-sm">
