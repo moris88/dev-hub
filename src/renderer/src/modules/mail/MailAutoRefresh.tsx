@@ -48,7 +48,7 @@ export function MailAutoRefresh() {
       })()
     }, TICK_MS)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [setLastSync])
 
   return null
 }

@@ -1,9 +1,9 @@
 import { DEFAULT_SIGNATURE_HTML, escapeHtml } from '@shared/email/signature'
 import { useAtomValue } from 'jotai'
 import { useState } from 'react'
-import { useNow } from '../../lib/useNow'
 import { btnSecondary, field, Label, SectionTitle, useToast } from '../../components/ui'
 import { AUTO_REFRESH_OPTIONS, type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
+import { useNow } from '../../lib/useNow'
 import { mailAccountsAtom, mailLastSyncAtom } from '../../store/atoms'
 import { MailAccountsPanel } from '../mail/MailAccountsPanel'
 
