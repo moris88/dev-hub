@@ -13,8 +13,8 @@ import {
   btnSecondary,
   Confirm,
   Empty,
-  listBox,
   ListRow,
+  listBox,
   PageHeader,
 } from '../../components/ui'
 import { mailMessagesAtom } from '../../store/atoms'

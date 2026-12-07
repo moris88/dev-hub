@@ -11,8 +11,8 @@ import {
   Empty,
   field,
   iconBtn,
-  listBox,
   ListRow,
+  listBox,
   useToast,
 } from '../../components/ui'
 import { GraphCell, ROW_HEIGHT } from './CommitGraph'
@@ -218,7 +218,9 @@ function Detail({
             <ListRow
               key={f.path}
               leading={
-                <span className={`ml-3 w-4 shrink-0 text-center font-bold font-mono ${STATUS_TONE[f.status] ?? ''}`}>
+                <span
+                  className={`ml-3 w-4 shrink-0 text-center font-bold font-mono ${STATUS_TONE[f.status] ?? ''}`}
+                >
                   {f.status}
                 </span>
               }

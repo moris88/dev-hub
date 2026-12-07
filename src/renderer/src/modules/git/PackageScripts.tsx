@@ -2,13 +2,7 @@ import type { PackageScript } from '@shared/git-packages'
 import { isScriptName } from '@shared/git-packages'
 import { Play, X } from 'lucide-react'
 import { TerminalPane } from '../../components/TerminalPane'
-import {
-  askConfirm,
-  btnSecondary,
-  Empty,
-  listBox,
-  ListRow,
-} from '../../components/ui'
+import { askConfirm, btnSecondary, Empty, ListRow, listBox } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
 
 /** Un terminale per repo: lo script resta in esecuzione anche cambiando scheda o sezione. */
