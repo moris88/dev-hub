@@ -1,5 +1,4 @@
 import {
-  linkedLabel,
   MAIL_PRESETS,
   MAIL_REPLY_INSTRUCTIONS_MAX,
   MAIL_SECURITY_LABEL,
@@ -7,6 +6,8 @@ import {
   type MailPreset,
   messageSubject,
   type ReportKind,
+  reportBody,
+  reportTitle,
   validateMailAccountInput,
 } from '@shared/mail'
 import type { MailAccount, MailMessage, MailSecurity } from '@shared/types'
@@ -42,6 +43,7 @@ export function MailView() {
   const [editing, setEditing] = useState<MailAccount | 'new' | null>(null)
   const [replyTo, setReplyTo] = useState<MailMessage | null>(null)
   const [pasting, setPasting] = useState(false)
+  const [reporting, setReporting] = useState<ReportKind | null>(null)
   const [busy, setBusy] = useState(false)
 
   const visible = messages
@@ -77,16 +79,6 @@ export function MailView() {
     run('Importazione', async () => {
       const r = await window.desktop.mail.importFiles()
       return r.cancelled ? undefined : `Importate ${r.imported} email.`
-    })
-
-  const report = (m: MailMessage, kind: ReportKind) =>
-    run('Segnalazione', async () => {
-      await window.desktop.mail.report(m.id, kind)
-      return kind === 'task'
-        ? 'Task creato dall’email.'
-        : kind === 'note'
-          ? 'Nota creata dall’email.'
-          : 'Documento creato dall’email.'
     })
 
   const trash = (m: MailMessage) => {
@@ -184,7 +176,6 @@ export function MailView() {
                 <span className="block truncate text-slate-500 text-xs">
                   {addressOf(m.from) || 'mittente sconosciuto'}
                 </span>
-                {m.links.length > 0 && <span className="block text-amber-300 text-xs">{linkedLabel(m)}</span>}
               </button>
             </li>
           ))}
@@ -245,7 +236,7 @@ export function MailView() {
                   type="button"
                   className={btnPrimary}
                   disabled={busy}
-                  onClick={() => void report(selected, 'task')}
+                  onClick={() => setReporting('task')}
                 >
                   Segnala come task
                 </button>
@@ -253,7 +244,7 @@ export function MailView() {
                   type="button"
                   className={btnSecondary}
                   disabled={busy}
-                  onClick={() => void report(selected, 'note')}
+                  onClick={() => setReporting('note')}
                 >
                   Nota
                 </button>
@@ -261,7 +252,7 @@ export function MailView() {
                   type="button"
                   className={btnSecondary}
                   disabled={busy}
-                  onClick={() => void report(selected, 'doc')}
+                  onClick={() => setReporting('doc')}
                 >
                   Documento
                 </button>
@@ -313,6 +304,9 @@ export function MailView() {
             setPasting(false)
           }}
         />
+      )}
+      {reporting && selected && (
+        <ReportModal message={selected} kind={reporting} onClose={() => setReporting(null)} />
       )}
       {replyTo && (
         <ReplyModal
@@ -810,6 +804,77 @@ function ReplyModal({
         <button type="button" className={btnPrimary} disabled={busy || !accountId} onClick={send}>
           {busy ? 'Attendi…' : 'Invia'}
         </button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Nuovo task, nota o documento dall'email: testo precompilato e modificabile, conferma prima di creare. */
+function ReportModal({
+  message,
+  kind,
+  onClose,
+}: {
+  message: MailMessage
+  kind: ReportKind
+  onClose: () => void
+}) {
+  const toast = useToast()
+  const [title, setTitle] = useState(() =>
+    reportTitle(message)
+      .replace(/^Segnalazione: /, '')
+      .slice(0, 300),
+  )
+  const [content, setContent] = useState(() => reportBody(message))
+  const [busy, setBusy] = useState(false)
+  const name = kind === 'task' ? 'task' : kind === 'note' ? 'nota' : 'documento'
+
+  const create = () => {
+    if (!title.trim()) return toast('error', 'Il titolo è obbligatorio.')
+    void askConfirm({
+      title: `Creare ${kind === 'task' ? 'il task' : kind === 'note' ? 'la nota' : 'il documento'}?`,
+      text: `Titolo: ${title.trim()}\nIl contenuto è copiato dall’email. L’email ricorderà che è stata segnalata.`,
+      confirmLabel: 'Crea',
+    }).then(async (ok) => {
+      if (!ok) return
+      setBusy(true)
+      try {
+        await window.desktop.mail.report(message.id, kind, { title: title.trim(), content })
+        toast('info', 'Creato.')
+        onClose()
+      } catch (error) {
+        toast('error', error instanceof Error ? error.message : 'Creazione non riuscita.')
+      } finally {
+        setBusy(false)
+      }
+    })
+  }
+
+  return (
+    <Modal title={`Nuovo ${name} dall’email`} onClose={onClose} wide>
+      <div className="space-y-3">
+        <p className="text-slate-500 text-xs">
+          Da: {message.from || '—'} · {formatDate(message.date)}
+        </p>
+        <Field label="Titolo">
+          <input className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Contenuto">
+          <textarea
+            className={`${field} w-full`}
+            rows={14}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+          />
+        </Field>
+        <div className="flex gap-2">
+          <button type="button" className={btnPrimary} disabled={busy} onClick={create}>
+            Crea {name}
+          </button>
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Annulla
+          </button>
+        </div>
       </div>
     </Modal>
   )

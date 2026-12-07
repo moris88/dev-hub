@@ -217,8 +217,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (result.canceled) return { imported: 0, cancelled: true }
     return { ...(await mailImportFiles(result.filePaths, notifyData)), cancelled: false }
   })
-  ipcMain.handle(IPC.mail.report, (_event, messageId: string, kind: ReportKind) =>
-    mailReport(String(messageId ?? ''), kind, notifyData),
+  ipcMain.handle(
+    IPC.mail.report,
+    (_event, messageId: string, kind: ReportKind, edited?: { title: string; content: string }) =>
+      mailReport(String(messageId ?? ''), kind, notifyData, edited),
   )
   ipcMain.handle(IPC.mail.trash, (_event, messageId: string, trashed: boolean) =>
     mailSetTrashed(String(messageId ?? ''), Boolean(trashed), notifyData),

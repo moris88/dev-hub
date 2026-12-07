@@ -820,7 +820,11 @@ export interface DesktopApi {
     /** Apre la finestra di scelta e importa i file .eml selezionati. */
     importFiles(): Promise<{ imported: number; cancelled: boolean }>
     /** Crea un task, una nota o un documento dall'email e la collega. */
-    report(messageId: string, kind: ReportKind): Promise<{ kind: ReportKind; id: string }>
+    report(
+      messageId: string,
+      kind: ReportKind,
+      edited?: { title: string; content: string },
+    ): Promise<{ kind: ReportKind; id: string }>
     trash(messageId: string, trashed: boolean): Promise<void>
     /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
     send(input: MailSendInput): Promise<{ messageId: string }>

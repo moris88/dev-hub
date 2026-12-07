@@ -272,13 +272,16 @@ export async function mailReport(
   messageId: string,
   kind: ReportKind,
   notify: () => void,
+  edited?: { title: string; content: string },
 ): Promise<{ kind: ReportKind; id: string }> {
   if (!isReportKind(kind)) throw new Error('Tipo di segnalazione non valido.')
   const storage = getStorage()
   const message = (await storage.listMailMessages()).find((m) => m.id === messageId && !m.deletedAt)
   if (!message) throw new Error('Email non trovata.')
-  const title = reportTitle(message)
-  const content = reportBody(message)
+  const override =
+    edited && typeof edited.title === 'string' && typeof edited.content === 'string' ? edited : null
+  const title = override?.title.trim() ? override.title.trim().slice(0, 300) : reportTitle(message)
+  const content = override ? override.content : reportBody(message)
   let id: string
   if (kind === 'task') {
     const task = newTask({ title, description: content })
