@@ -59,6 +59,7 @@ export function ContactsView() {
     try {
       const text = await file.text()
       const r = await window.desktop.contacts.importFile(file.name, text)
+      if (r.imported === 0 && r.skipped === 0) return toast('info', 'Nel file non ci sono contatti.')
       toast('info', `Importati ${r.imported} contatti (saltati ${r.skipped}: senza nome o già presenti).`)
     } catch (error) {
       toast('error', message(error))

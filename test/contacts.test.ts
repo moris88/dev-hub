@@ -94,3 +94,26 @@ describe('import vCard', () => {
     expect(parseContactsFile('rubrica.txt', 'Nome\nAnna').contacts[0]?.name).toBe('Anna')
   })
 })
+
+describe('import da Google Contacts', () => {
+  const header =
+    'First Name,Middle Name,Last Name,Name Prefix,Organization Name,Notes,Labels,E-mail 1 - Value,E-mail 2 - Value,Phone 1 - Value'
+  it('compone il nome da più colonne e prende la prima email e il primo telefono', () => {
+    const csv = `${header}\nAnna,,Bianchi,,Acme,Chiamare dopo le 17,* myContacts ::: Clienti,,anna@x.it,+39 02 1,`
+    const r = parseContactsCsv(csv)
+    expect(r.contacts).toEqual([
+      {
+        name: 'Anna Bianchi',
+        email: 'anna@x.it',
+        phone: '+39 02 1',
+        company: 'Acme',
+        notes: 'Chiamare dopo le 17',
+        tags: ['Clienti'],
+        callBack: false,
+      },
+    ])
+  })
+  it('un file con sola intestazione non dà contatti né errori', () => {
+    expect(parseContactsCsv(`${header}\n`)).toEqual({ contacts: [], skipped: 0 })
+  })
+})

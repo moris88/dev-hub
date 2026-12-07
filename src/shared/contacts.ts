@@ -87,6 +87,44 @@ const HEADER_MAP: [keyof ContactInput, string[]][] = [
 
 const norm = (s: string): string => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
+/**
+ * Export di Google Contacts: nome su più colonne, e-mail e telefoni numerati («E-mail 1 - Value»),
+ * etichette separate da «:::» (le voci di sistema «* …» si scartano).
+ */
+function parseGoogleRows(header: string[], rows: string[][]): { contacts: ContactInput[]; skipped: number } {
+  const at = (name: string): number => header.indexOf(name)
+  const many = (re: RegExp): number[] => header.flatMap((h, i) => (re.test(h) ? [i] : []))
+  const first = at('first name')
+  const middle = at('middle name')
+  const last = at('last name')
+  const org = at('organization name')
+  const notes = at('notes')
+  const labels = at('labels')
+  const emails = many(/^e-mail \d+ - value$/)
+  const phones = many(/^phone \d+ - value$/)
+  const contacts: ContactInput[] = []
+  let skipped = 0
+  for (const row of rows) {
+    const val = (i: number): string => (i >= 0 ? (row[i] ?? '').trim() : '')
+    const name = [val(first), val(middle), val(last)].filter(Boolean).join(' ')
+    const tags = val(labels)
+      .split(':::')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('* '))
+    const contact = cleanContactInput({
+      name,
+      email: emails.map((i) => val(i)).find(Boolean) ?? '',
+      phone: phones.map((i) => val(i)).find(Boolean) ?? '',
+      company: val(org),
+      notes: val(notes),
+      tags: parseTagList(tags),
+    })
+    if (contact.name) contacts.push(contact)
+    else if (row.some((cell) => cell.trim())) skipped++
+  }
+  return { contacts, skipped }
+}
+
 /** CSV con intestazioni in italiano o inglese; il separatore si riconosce da solo (anche il punto e virgola di Excel). */
 export function parseContactsCsv(input: string): { contacts: ContactInput[]; skipped: number } {
   const rows = parseCsv(input, detectDelimiter(input)).filter((r) => r.some((c) => c.trim()))
@@ -97,7 +135,11 @@ export function parseContactsCsv(input: string): { contacts: ContactInput[]; ski
     const idx = header.findIndex((h) => names.map(norm).includes(h))
     if (idx >= 0) col.set(key, idx)
   }
-  if (!col.has('name')) throw new Error('Intestazioni non riconosciute: serve una colonna Nome o Name.')
+  if (!col.has('name')) {
+    if (header.includes('first name') || header.includes('last name'))
+      return parseGoogleRows(header, rows.slice(1))
+    throw new Error('Intestazioni non riconosciute: serve una colonna Nome o Name.')
+  }
   const contacts: ContactInput[] = []
   let skipped = 0
   for (const row of rows.slice(1)) {
