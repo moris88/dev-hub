@@ -11,19 +11,10 @@ import {
   sqlQueryTitle,
   statementKind,
 } from '@shared/sql'
-import {
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Database,
-  Play,
-  Plus,
-  Settings2,
-  Table2,
-  Trash2,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Play, Plus, Settings2, Table2, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  askConfirm,
   btnPrimary,
   btnSecondary,
   Confirm,
@@ -31,7 +22,8 @@ import {
   field,
   fieldFixed,
   iconBtn,
-  listItem,
+  ListRow,
+  listBox,
   PageHeader,
   useToast,
 } from '../../components/ui'
@@ -518,25 +510,31 @@ export function SqlView() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <nav aria-label="Elenco query" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          <ul aria-label="Elenco query" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
             {visible.map((q) => (
-              <button
+              <ListRow
                 key={q.id}
-                type="button"
-                onClick={() => setSelected(q.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(q.id === current?.id)}`}
-              >
-                <Database size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate">{sqlQueryTitle(q)}</span>
-                  <span className="block truncate text-slate-500 text-xs">{fmtDate(q.updatedAt)}</span>
-                </span>
-              </button>
+                active={q.id === current?.id}
+                title={sqlQueryTitle(q)}
+                subtitle={fmtDate(q.updatedAt)}
+                onSelect={() => setSelected(q.id)}
+                deleteLabel="Elimina"
+                onDelete={() => {
+                  void askConfirm({
+                    title: 'Eliminare la query?',
+                    text: 'La query viene eliminata e non si può annullare.',
+                    confirmLabel: 'Elimina',
+                    danger: true,
+                  }).then((ok) => {
+                    if (ok) void remove(q)
+                  })
+                }}
+              />
             ))}
             {queries.length > 0 && visible.length === 0 && (
-              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
             )}
-          </nav>
+          </ul>
         </div>
 
         <article className="flex min-h-0 min-w-0 flex-col border border-slate-800">

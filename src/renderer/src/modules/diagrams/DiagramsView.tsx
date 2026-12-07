@@ -77,6 +77,8 @@ import {
   iconBtn,
   iconBtnDanger,
   Label,
+  ListRow,
+  listBox,
   Modal,
   showAlert,
 } from '../../components/ui'
@@ -1058,32 +1060,19 @@ export function DiagramsView() {
               <Sparkles size={16} /> AI
             </button>
           </div>
-          <ul className="min-h-0 space-y-1 overflow-y-auto">
+          <ul className={`min-h-0 overflow-y-auto ${listBox}`}>
             {(live ?? []).map((d) => (
-              <li key={d.id} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-current={doc?.id === d.id ? 'true' : undefined}
-                  onClick={() => open(d)}
-                  className={`min-w-0 flex-1 px-3 py-2 text-left text-sm ${doc?.id === d.id ? 'bg-slate-800 text-slate-100' : 'text-slate-300 hover:bg-slate-900'}`}
-                >
-                  <span className="block truncate">{d.title}</span>
-                  <span className="block text-slate-500 text-xs">
-                    {new Date(d.updatedAt).toLocaleString('it-IT')}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={iconBtnDanger}
-                  aria-label={`Sposta nel Cestino: ${d.title}`}
-                  onClick={() => void trashDiagram(d)}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </li>
+              <ListRow
+                key={d.id}
+                active={doc?.id === d.id}
+                title={d.title}
+                subtitle={new Date(d.updatedAt).toLocaleString('it-IT')}
+                onSelect={() => open(d)}
+                onDelete={() => void trashDiagram(d)}
+              />
             ))}
             {live !== null && live.length === 0 && (
-              <li className="px-3 text-slate-500 text-sm">Nessun diagramma.</li>
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessun diagramma.</li>
             )}
           </ul>
 

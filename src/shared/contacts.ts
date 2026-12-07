@@ -233,3 +233,43 @@ export function parseContactsFile(
   const vcard = /\.(vcf|vcard)$/i.test(fileName) || /BEGIN:VCARD/i.test(input.slice(0, 200))
   return vcard ? parseVcard(input) : parseContactsCsv(input)
 }
+
+/** Operazioni massive sulla rubrica: si applicano alla selezione in un solo passaggio. */
+export type ContactBulkOp =
+  | { kind: 'addTags'; tags: string[] }
+  | { kind: 'removeTags'; tags: string[] }
+  | { kind: 'remove' }
+
+export interface ContactBulkInput {
+  ids: string[]
+  op: ContactBulkOp
+}
+
+/** Tetto di contatti per volta: oltre si lavora a blocchi. */
+export const CONTACT_BULK_MAX = 5000
+
+/** Valida la richiesta che arriva dal renderer. Lancia un errore in italiano se non è valida. */
+export function parseContactBulk(raw: unknown): ContactBulkInput {
+  const r = (raw ?? {}) as { ids?: unknown; op?: { kind?: unknown; tags?: unknown; value?: unknown } }
+  const ids = Array.isArray(r.ids)
+    ? [...new Set(r.ids.filter((x): x is string => typeof x === 'string'))]
+    : []
+  if (ids.length === 0) throw new Error('Nessun contatto selezionato.')
+  if (ids.length > CONTACT_BULK_MAX) throw new Error(`Al massimo ${CONTACT_BULK_MAX} contatti per volta.`)
+  const kind = r.op?.kind
+  if (kind === 'addTags' || kind === 'removeTags') {
+    const tags = parseTagList(r.op?.tags)
+    if (tags.length === 0) throw new Error('Scrivi almeno un tag.')
+    return { ids, op: { kind, tags } }
+  }
+  if (kind === 'remove') return { ids, op: { kind } }
+  throw new Error('Operazione non riconosciuta.')
+}
+
+/** Applica un'operazione a un contatto. Restituisce null se il contatto va eliminato. */
+export function applyContactBulk(contact: Contact, op: ContactBulkOp): Contact | null {
+  if (op.kind === 'remove') return null
+  if (op.kind === 'addTags') return { ...contact, tags: parseTagList([...contact.tags, ...op.tags]) }
+  const drop = new Set(op.tags.map((t) => t.toLowerCase()))
+  return { ...contact, tags: contact.tags.filter((t) => !drop.has(t.toLowerCase())) }
+}

@@ -1,5 +1,5 @@
 import { useSetAtom } from 'jotai'
-import { X } from 'lucide-react'
+import { Trash2, X } from 'lucide-react'
 import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -35,6 +35,88 @@ export const listItem = (active: boolean): string =>
   }`
 
 /** Pulsante a scelta (filtri, modalità): evidenziato quando è attivo. */
+/** Contenitore di ogni lista di elementi: stesso bordo in tutte le sezioni. */
+export const listBox = 'border border-slate-800'
+
+/** Riga di una lista: selezione a sinistra, azioni (icone) a destra, stesso hover e stesso cestino ovunque. */
+export function ListRow({
+  active = false,
+  leading,
+  title,
+  subtitle,
+  onSelect,
+  actions,
+  onDelete,
+  deleteDisabled = false,
+  deleteLabel = 'Sposta nel cestino',
+}: {
+  active?: boolean
+  /** Elemento a sinistra della riga (es. una casella di selezione). */
+  leading?: ReactNode
+  title: ReactNode
+  subtitle?: ReactNode
+  /** Se presente il titolo diventa un pulsante che seleziona la riga. */
+  onSelect?: () => void
+  /** Altre icone prima del cestino (es. modifica). */
+  actions?: ReactNode
+  onDelete?: () => void
+  deleteDisabled?: boolean
+  deleteLabel?: string
+}) {
+  const body = (
+    <>
+      <span className="block truncate">{title}</span>
+      {subtitle !== undefined && <span className="block truncate text-slate-500 text-xs">{subtitle}</span>}
+    </>
+  )
+  return (
+    <li
+      className={`flex items-center gap-1 border-slate-800 border-b last:border-b-0 ${
+        active ? 'bg-slate-800' : 'hover:bg-slate-900'
+      }`}
+    >
+      {leading}
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-current={active ? 'true' : undefined}
+          className={`min-w-0 flex-1 px-3 py-2 text-left text-sm ${active ? 'text-slate-100' : 'text-slate-300'}`}
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="min-w-0 flex-1 px-3 py-2 text-sm text-slate-300">{body}</div>
+      )}
+      {actions}
+      {onDelete && (
+        <button
+          type="button"
+          className={iconBtnDanger}
+          title={deleteLabel}
+          aria-label={`${deleteLabel}: ${typeof title === 'string' ? title : ''}`}
+          disabled={deleteDisabled}
+          onClick={onDelete}
+        >
+          <Trash2 size={15} />
+        </button>
+      )}
+    </li>
+  )
+}
+
+/** Cestino da una riga di lista: chiede conferma con il nome dell'elemento, poi esegue l'azione. */
+export function confirmTrash(kind: string, name: string, action: () => void): void {
+  void askConfirm({
+    title: `Spostare ${kind} «${name}» nel cestino?`,
+    text: 'Potrai ripristinarlo dal Cestino.',
+    confirmLabel: 'Sposta nel cestino',
+    danger: true,
+  }).then((ok) => {
+    if (ok) action()
+  })
+}
+
 export const chip = (active: boolean, small = false): string =>
   `border ${small ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm'} ${
     active

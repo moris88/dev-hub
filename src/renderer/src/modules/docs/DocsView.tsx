@@ -5,28 +5,18 @@ import { newDoc } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
-import {
-  Copy,
-  FilePlus2,
-  FileText,
-  FileUp,
-  ListChecks,
-  Loader2,
-  Pencil,
-  Save,
-  Trash2,
-  Wand2,
-  X,
-} from 'lucide-react'
+import { Copy, FilePlus2, FileUp, ListChecks, Loader2, Pencil, Save, Trash2, Wand2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TagFilter, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
+  confirmTrash,
   Empty,
   field,
   fieldFixed,
-  listItem,
+  ListRow,
+  listBox,
   Markdown,
   PageHeader,
   Tag,
@@ -355,29 +345,23 @@ export function DocsView() {
           />
           <TagFilter filter={tagFilter} />
           {editing && <p className="text-slate-500 text-xs">Salva o annulla per cambiare documento.</p>}
-          <nav aria-label="Elenco documenti" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          <ul aria-label="Elenco documenti" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
             {visible.map((d) => (
-              <button
+              <ListRow
                 key={d.id}
-                type="button"
-                disabled={editing}
-                onClick={() => setSelected(d.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm disabled:opacity-50 ${listItem(d.id === current?.id && !editing)}`}
-              >
-                <FileText size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate">{docTitle(d)}</span>
-                  <span className="block truncate text-slate-500 text-xs">
-                    {fmtDate(d.updatedAt)}
-                    {!!d.tags?.length && ` · ${d.tags.join(', ')}`}
-                  </span>
-                </span>
-              </button>
+                active={d.id === current?.id && !editing}
+                title={docTitle(d)}
+                subtitle={`${fmtDate(d.updatedAt)}${d.tags?.length ? ` · ${d.tags.join(', ')}` : ''}`}
+                onSelect={editing ? undefined : () => setSelected(d.id)}
+                onDelete={
+                  editing ? undefined : () => confirmTrash('il documento', docTitle(d), () => void remove(d))
+                }
+              />
             ))}
             {docs.length > 0 && visible.length === 0 && (
-              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
             )}
-          </nav>
+          </ul>
         </div>
 
         <article className="flex min-h-0 min-w-0 flex-col border border-slate-800">

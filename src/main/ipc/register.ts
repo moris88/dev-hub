@@ -98,7 +98,7 @@ import {
 } from '../services/chat'
 import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
-import { contactImport, contactRemove, contactSave } from '../services/contacts'
+import { contactBulk, contactImport, contactRemove, contactSave } from '../services/contacts'
 import { generateDiagram } from '../services/diagram-ai'
 import { runDocAi } from '../services/doc-ai'
 import { dockerCompose, dockerComposeFile, dockerLogs, dockerRun, dockerState } from '../services/docker'
@@ -219,6 +219,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.contacts.bulk, (_event, input: unknown) => contactBulk(input, notifyData))
   ipcMain.handle(IPC.contacts.import, (_event, fileName: string, text: string) =>
     contactImport(String(fileName ?? ''), String(text ?? ''), notifyData),
   )

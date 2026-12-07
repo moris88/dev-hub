@@ -1,3 +1,4 @@
+import type { Alarm } from '@shared/alarms'
 import {
   ALL_SOURCES,
   CHAT_SOURCES,
@@ -11,22 +12,27 @@ import {
   type PickItem,
   pickableItems,
 } from '@shared/chat'
+import type { GitRepo } from '@shared/git'
 import type { SqlConnection, SqlCsvFile, SqlQuery } from '@shared/sql'
+import type { CountdownTimer } from '@shared/timers'
 import { useAtomValue } from 'jotai'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { chip, fieldFixed } from '../../components/ui'
 import {
+  contactsAtom,
   docsAtom,
   emailsAtom,
   estimatesAtom,
   notesAtom,
   projectsAtom,
+  promptsAtom,
   requestsAtom,
   snippetsAtom,
   sprintsAtom,
   tasksAtom,
 } from '../../store/atoms'
+import { diagramsAtom } from '../../store/diagrams'
 
 const MAX_LISTED = 200
 
@@ -158,11 +164,34 @@ export function SourcesPicker({
   const estimates = useAtomValue(estimatesAtom)
   const snippets = useAtomValue(snippetsAtom)
   const requests = useAtomValue(requestsAtom)
+  const prompts = useAtomValue(promptsAtom)
+  const contacts = useAtomValue(contactsAtom)
+  const diagrams = useAtomValue(diagramsAtom) ?? []
+  const [extra, setExtra] = useState<{ alarms: Alarm[]; timers: CountdownTimer[]; repos: GitRepo[] }>({
+    alarms: [],
+    timers: [],
+    repos: [],
+  })
   const [sqlData, setSqlData] = useState<{
     queries: SqlQuery[]
     connections: SqlConnection[]
     csv: SqlCsvFile[]
   }>({ queries: [], connections: [], csv: [] })
+  // Sveglie, timer e repo non sono nello store globale: li leggo una volta all'apertura del selettore.
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [alarms, timers, repos] = await Promise.all([
+          window.desktop.alarms.list(),
+          window.desktop.timers.list(),
+          window.desktop.git.repos.list(),
+        ])
+        setExtra({ alarms, timers, repos })
+      } catch {
+        // Senza questi dati i gruppi restano vuoti.
+      }
+    })()
+  }, [])
   // I dati SQL non sono nello store globale: li leggo una volta all'apertura del selettore.
   useEffect(() => {
     const sql = window.desktop?.sql
@@ -196,9 +225,30 @@ export function SourcesPicker({
       sqlQueries: sqlData.queries,
       sqlConnections: sqlData.connections,
       sqlCsv: sqlData.csv,
+      diagrams,
+      prompts,
+      contacts,
+      alarms: extra.alarms,
+      timers: extra.timers,
+      gitRepos: extra.repos,
     }
     return pickableItems(data)
-  }, [projects, sprints, tasks, notes, documents, emails, estimates, snippets, requests, sqlData])
+  }, [
+    projects,
+    sprints,
+    tasks,
+    notes,
+    documents,
+    emails,
+    estimates,
+    snippets,
+    requests,
+    sqlData,
+    diagrams,
+    prompts,
+    contacts,
+    extra,
+  ])
 
   const sources = normalizeSources(state.sources)
   const picks = normalizePicks(state.picks)

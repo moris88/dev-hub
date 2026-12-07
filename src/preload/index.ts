@@ -335,6 +335,7 @@ const api: DesktopApi = {
     save: (input) => invoke(IPC.contacts.save, input),
     remove: (id) => invoke(IPC.contacts.remove, id),
     importFile: (fileName, text) => invoke(IPC.contacts.import, fileName, text),
+    bulk: (input) => invoke(IPC.contacts.bulk, input),
   },
   mail: {
     test: (input) => invoke(IPC.mail.test, input),

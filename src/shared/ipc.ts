@@ -13,7 +13,7 @@ import type {
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
-import type { ContactImportResult, ContactSaveInput } from './contacts'
+import type { ContactBulkInput, ContactImportResult, ContactSaveInput } from './contacts'
 import type { Diagram } from './diagram'
 import type { DiagramAiInput, DiagramDraft } from './diagram-ai'
 import type { DocAiRequest, DocAiResult } from './doc-ai'
@@ -241,6 +241,7 @@ export const IPC = {
     save: 'contacts:save',
     remove: 'contacts:remove',
     import: 'contacts:import',
+    bulk: 'contacts:bulk',
   },
   mail: {
     test: 'mail:test',
@@ -821,6 +822,8 @@ export interface DesktopApi {
     save(input: ContactSaveInput): Promise<Contact>
     remove(id: string): Promise<void>
     importFile(fileName: string, text: string): Promise<ContactImportResult>
+    /** Applica un'operazione alla selezione; restituisce quanti contatti sono cambiati. */
+    bulk(input: ContactBulkInput): Promise<number>
   }
   mail: {
     /** Prova posta in arrivo e in uscita con i dati del form, senza salvare. */

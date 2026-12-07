@@ -7,8 +7,19 @@ import {
 } from '@shared/mail'
 import type { MailAccount, MailSecurity } from '@shared/types'
 import { useAtomValue } from 'jotai'
+import { Pencil } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnPrimary,
+  btnSecondary,
+  field,
+  iconBtn,
+  ListRow,
+  listBox,
+  Modal,
+  useToast,
+} from '../../components/ui'
 import { mailAccountsAtom } from '../../store/atoms'
 
 /** Caselle di posta: elenco, nuova casella e modifica. Vive in Impostazioni → Email. */
@@ -23,19 +34,24 @@ export function MailAccountsPanel() {
           Nuova casella
         </button>
       </div>
-      <ul className="divide-y divide-slate-800 border border-slate-800">
+      <ul className={listBox}>
         {accounts.map((a) => (
-          <li key={a.id} className="flex items-center gap-3 px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-slate-100 text-sm">{a.name}</p>
-              <p className="truncate text-slate-500 text-xs">
-                {a.user} · {a.imapHost}
-              </p>
-            </div>
-            <button type="button" className={btnSecondary} onClick={() => setEditing(a)}>
-              Modifica
-            </button>
-          </li>
+          <ListRow
+            key={a.id}
+            title={a.name}
+            subtitle={`${a.user} · ${a.imapHost}`}
+            actions={
+              <button
+                type="button"
+                className={iconBtn}
+                title="Modifica"
+                aria-label={`Modifica ${a.name}`}
+                onClick={() => setEditing(a)}
+              >
+                <Pencil size={15} />
+              </button>
+            }
+          />
         ))}
         {accounts.length === 0 && (
           <li className="px-3 py-3 text-slate-500 text-sm">

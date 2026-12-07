@@ -7,7 +7,16 @@ import { snippetTitle } from '@shared/snippets'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, btnDanger, btnSecondary, Confirm, Empty, iconBtn, PageHeader } from '../../components/ui'
+import {
+  Badge,
+  btnDanger,
+  btnSecondary,
+  Confirm,
+  Empty,
+  listBox,
+  ListRow,
+  PageHeader,
+} from '../../components/ui'
 import { mailMessagesAtom } from '../../store/atoms'
 import { usePrompts, useRequests, useSnippets } from '../../store/codeApi'
 import { diagramsAtom, purgeDiagram, setDiagramTrashed } from '../../store/diagrams'
@@ -190,24 +199,21 @@ export function TrashView() {
       {items.length === 0 ? (
         <Empty>Il cestino è vuoto.</Empty>
       ) : (
-        <ul className="divide-y divide-slate-800 border border-slate-800">
+        <ul className={listBox}>
           {items.map((i) => (
-            <li key={i.key} className="flex items-center gap-3 px-3 py-2.5">
-              <Badge>{i.kind}</Badge>
-              <span className="min-w-0 flex-1 truncate text-sm">{i.name}</span>
-              <span className="text-slate-500 text-xs">{new Date(i.at).toLocaleDateString('it-IT')}</span>
-              <button type="button" className={btnSecondary} onClick={i.restore}>
-                <RotateCcw size={14} /> Ripristina
-              </button>
-              <button
-                type="button"
-                className={iconBtn}
-                aria-label={`Elimina definitivamente ${i.name}`}
-                onClick={() => setPurge({ label: `«${i.name}»`, run: i.purge })}
-              >
-                <Trash2 size={15} />
-              </button>
-            </li>
+            <ListRow
+              key={i.key}
+              leading={<Badge>{i.kind}</Badge>}
+              title={i.name}
+              subtitle={new Date(i.at).toLocaleDateString('it-IT')}
+              actions={
+                <button type="button" className={btnSecondary} onClick={i.restore}>
+                  <RotateCcw size={14} /> Ripristina
+                </button>
+              }
+              onDelete={() => setPurge({ label: `«${i.name}»`, run: i.purge })}
+              deleteLabel="Elimina definitivamente"
+            />
           ))}
         </ul>
       )}

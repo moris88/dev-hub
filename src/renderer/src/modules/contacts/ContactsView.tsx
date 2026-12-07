@@ -1,8 +1,20 @@
-import { cleanContactInput, parseTagList, validateContact } from '@shared/contacts'
+import { type ContactBulkOp, cleanContactInput, parseTagList, validateContact } from '@shared/contacts'
 import type { Contact } from '@shared/types'
 import { useAtomValue } from 'jotai'
+import { Pencil } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  field,
+  iconBtn,
+  ListRow,
+  listBox,
+  Modal,
+  useToast,
+} from '../../components/ui'
 import { contactsAtom } from '../../store/atoms'
 
 const message = (error: unknown): string =>
@@ -16,6 +28,8 @@ export function ContactsView() {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Contact | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkTags, setBulkTags] = useState('')
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -27,6 +41,61 @@ export function ContactsView() {
       )
       .sort((a, b) => a.name.localeCompare(b.name, 'it'))
   }, [contacts, query])
+
+  const knownIds = useMemo(() => new Set(contacts.map((c) => c.id)), [contacts])
+  const selectedCount = useMemo(
+    () => [...selected].filter((id) => knownIds.has(id)).length,
+    [selected, knownIds],
+  )
+  const allVisibleOn = visible.length > 0 && visible.every((c) => selected.has(c.id))
+
+  const toggleOne = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      for (const c of visible) {
+        if (allVisibleOn) next.delete(c.id)
+        else next.add(c.id)
+      }
+      return next
+    })
+
+  /** Applica un'operazione a tutta la selezione in una sola chiamata. */
+  const runBulk = async (op: ContactBulkOp) => {
+    const ids = [...selected].filter((id) => knownIds.has(id))
+    if (ids.length === 0) return
+    setBusy(true)
+    try {
+      const changed = await window.desktop.contacts.bulk({ ids, op })
+      if (op.kind === 'remove') setSelected(new Set())
+      if (op.kind === 'addTags' || op.kind === 'removeTags') setBulkTags('')
+      toast(
+        'info',
+        op.kind === 'remove' ? `Eliminati ${changed} contatti.` : `Aggiornati ${changed} contatti.`,
+      )
+    } catch (error) {
+      toast('error', message(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeSelected = () => {
+    void askConfirm({
+      title: `Eliminare ${selectedCount} contatti?`,
+      text: 'I contatti selezionati vengono tolti dalla rubrica.',
+      confirmLabel: 'Elimina',
+      danger: true,
+    }).then((ok) => {
+      if (ok) void runBulk({ kind: 'remove' })
+    })
+  }
 
   const remove = (c: Contact) => {
     void askConfirm({
@@ -60,7 +129,7 @@ export function ContactsView() {
   }
 
   return (
-    <div className="space-y-4 px-6 py-5">
+    <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto font-semibold text-lg text-slate-100">Rubrica</h1>
         <button
@@ -95,25 +164,86 @@ export function ContactsView() {
         />
       </div>
 
-      <ul className="divide-y divide-slate-800 border border-slate-800">
+      {selectedCount > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border border-slate-700 bg-panel p-3">
+          <span className="mr-auto text-slate-200 text-sm">{selectedCount} selezionati</span>
+          <input
+            className={`${field} w-56`}
+            placeholder="Tag da aggiungere o togliere"
+            aria-label="Tag per la selezione"
+            value={bulkTags}
+            onChange={(e) => setBulkTags(e.target.value)}
+          />
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy || parseTagList(bulkTags).length === 0}
+            onClick={() => void runBulk({ kind: 'addTags', tags: parseTagList(bulkTags) })}
+          >
+            Aggiungi tag
+          </button>
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy || parseTagList(bulkTags).length === 0}
+            onClick={() => void runBulk({ kind: 'removeTags', tags: parseTagList(bulkTags) })}
+          >
+            Togli tag
+          </button>
+          <button type="button" className={btnDanger} disabled={busy} onClick={removeSelected}>
+            Elimina
+          </button>
+          <button type="button" className={btnSecondary} onClick={() => setSelected(new Set())}>
+            Deseleziona
+          </button>
+        </div>
+      )}
+
+      {visible.length > 0 && (
+        <label className="flex items-center gap-2 px-3 text-slate-400 text-xs">
+          <input
+            type="checkbox"
+            checked={allVisibleOn}
+            onChange={toggleAll}
+            aria-label="Seleziona tutti i contatti visibili"
+          />
+          Seleziona tutti ({visible.length})
+        </label>
+      )}
+
+      <ul className={listBox}>
         {visible.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-slate-100 text-sm">{c.name}</p>
-              <p className="truncate text-slate-500 text-xs">
-                {[c.email, c.phone, c.company].filter(Boolean).join(' · ') || '—'}
-              </p>
-              {c.tags.length > 0 && (
-                <p className="text-slate-500 text-xs">{c.tags.map((t) => `#${t}`).join(' ')}</p>
-              )}
-            </div>
-            <button type="button" className={btnSecondary} onClick={() => setEditing(c)}>
-              Modifica
-            </button>
-            <button type="button" className={btnSecondary} onClick={() => remove(c)}>
-              Elimina
-            </button>
-          </li>
+          <ListRow
+            key={c.id}
+            leading={
+              <input
+                type="checkbox"
+                className="ml-3"
+                checked={selected.has(c.id)}
+                onChange={() => toggleOne(c.id)}
+                aria-label={`Seleziona ${c.name || 'contatto'}`}
+              />
+            }
+            title={c.name}
+            subtitle={
+              [c.email, c.phone, c.company, c.tags.map((t) => `#${t}`).join(' ')]
+                .filter(Boolean)
+                .join(' · ') || '—'
+            }
+            actions={
+              <button
+                type="button"
+                className={iconBtn}
+                title="Modifica"
+                aria-label={`Modifica ${c.name}`}
+                onClick={() => setEditing(c)}
+              >
+                <Pencil size={15} />
+              </button>
+            }
+            onDelete={() => remove(c)}
+            deleteLabel="Elimina"
+          />
         ))}
         {visible.length === 0 && (
           <li className="px-3 py-4 text-slate-500 text-sm">

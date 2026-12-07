@@ -24,7 +24,6 @@ import {
   Copy,
   FileText,
   Folder,
-  Globe,
   Loader2,
   Plus,
   Send,
@@ -38,12 +37,14 @@ import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
   btnSecondary,
+  confirmTrash,
   Empty,
   field,
   fieldFixed,
   iconBtn,
   Label,
-  listItem,
+  ListRow,
+  listBox,
   PageHeader,
   Tabs,
   useToast,
@@ -781,28 +782,31 @@ export function ApiView() {
                     <Folder size={12} /> {g.name}
                   </p>
                 )}
-                {g.items.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setSelected(r.id)}
-                    className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(r.id === current?.id)}`}
-                  >
-                    <Globe size={14} className="shrink-0" />
-                    <span className="min-w-0">
-                      <span className="block truncate">
-                        <span className={`mr-1.5 font-semibold text-xs ${METHOD_COLOR[r.method]}`}>
-                          {r.method}
-                        </span>
-                        {requestTitle({ ...r, title: r.title || r.url })}
-                      </span>
-                      <span className="block truncate text-slate-500 text-xs">
-                        {fmtDate(r.updatedAt)}
-                        {!!r.tags?.length && ` · ${r.tags.join(', ')}`}
-                      </span>
-                    </span>
-                  </button>
-                ))}
+                <ul className={listBox}>
+                  {g.items.map((r) => (
+                    <ListRow
+                      key={r.id}
+                      active={r.id === current?.id}
+                      title={
+                        <>
+                          <span className={`mr-1.5 font-semibold text-xs ${METHOD_COLOR[r.method]}`}>
+                            {r.method}
+                          </span>
+                          {requestTitle({ ...r, title: r.title || r.url })}
+                        </>
+                      }
+                      subtitle={`${fmtDate(r.updatedAt)}${r.tags?.length ? ` · ${r.tags.join(', ')}` : ''}`}
+                      onSelect={() => setSelected(r.id)}
+                      onDelete={() =>
+                        confirmTrash(
+                          'la richiesta',
+                          requestTitle({ ...r, title: r.title || r.url }),
+                          () => void remove(r),
+                        )
+                      }
+                    />
+                  ))}
+                </ul>
               </div>
             ))}
             {requests.length > 0 && visible.length === 0 && (

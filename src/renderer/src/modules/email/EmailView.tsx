@@ -2,10 +2,19 @@ import { emailTitle } from '@shared/email/titles'
 import { newEmail } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
 import { useAtom } from 'jotai'
-import { Mail, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { TagFilter, useTagFilter } from '../../components/tags'
-import { btnPrimary, Empty, field, listItem, PageHeader, useToast } from '../../components/ui'
+import {
+  btnPrimary,
+  confirmTrash,
+  Empty,
+  field,
+  ListRow,
+  listBox,
+  PageHeader,
+  useToast,
+} from '../../components/ui'
 import { focusEmailAtom } from '../../store/atoms'
 import { useEmails } from '../../store/emails'
 import { EmailEditor } from './EmailEditor'
@@ -94,29 +103,21 @@ export function EmailView() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <TagFilter filter={tagFilter} />
-          <nav aria-label="Elenco email" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          <ul aria-label="Elenco email" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
             {visible.map((e) => (
-              <button
+              <ListRow
                 key={e.id}
-                type="button"
-                onClick={() => setSelected(e.id)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${listItem(e.id === current?.id)}`}
-              >
-                <Mail size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate">{emailTitle(e)}</span>
-                  <span className="block truncate text-slate-500 text-xs">
-                    {fmtDate(e.updatedAt)}
-                    {e.result ? ' · pronta' : ''}
-                    {!!e.tags?.length && ` · ${e.tags.join(', ')}`}
-                  </span>
-                </span>
-              </button>
+                active={e.id === current?.id}
+                title={emailTitle(e)}
+                subtitle={`${fmtDate(e.updatedAt)}${e.result ? ' · pronta' : ''}${e.tags?.length ? ` · ${e.tags.join(', ')}` : ''}`}
+                onSelect={() => setSelected(e.id)}
+                onDelete={() => confirmTrash('la bozza', emailTitle(e), () => void remove(e))}
+              />
             ))}
             {emails.length > 0 && visible.length === 0 && (
-              <p className="text-slate-500 text-sm">Nessun risultato.</p>
+              <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
             )}
-          </nav>
+          </ul>
         </div>
         {current ? (
           // Lavorando nell'editor la bozza resta selezionata, anche se esce dal filtro (es. cambiando i tag).

@@ -19,7 +19,6 @@ import {
   ShieldOff,
   SquareTerminal,
   Terminal,
-  Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -31,7 +30,8 @@ import {
   Empty,
   field,
   iconBtn,
-  iconBtnDanger,
+  ListRow,
+  listBox,
   PageHeader,
   Tabs,
   useToast,
@@ -349,59 +349,57 @@ export function GitView() {
           {(repos?.length ?? 0) > 0 && shown.length === 0 && (
             <Empty>Nessuna repo corrisponde ai filtri.</Empty>
           )}
-          {shown.map((repo) => (
-            <div
-              key={repo.id}
-              className={`group flex items-center gap-1 border ${repo.id === activeId ? 'border-emerald-400/60 bg-slate-800' : 'border-slate-800 hover:bg-slate-800/50'}`}
-            >
-              <button
-                type="button"
-                aria-current={repo.id === activeId ? 'true' : undefined}
-                onClick={() => choose(repo)}
-                className="min-w-0 flex-1 px-3 py-2 text-left"
-              >
-                <span className="flex items-center gap-2 text-sm">
-                  <span className="truncate font-medium">{repo.name}</span>
-                  {repo.aiBlocked && (
-                    <span title="Non inviata all'AI" role="img" aria-label="Non inviata all'AI">
-                      <ShieldOff size={13} className="text-amber-300" />
-                    </span>
-                  )}
-                </span>
-                <span className="block truncate text-slate-500 text-xs" title={repo.path}>
-                  {repo.path}
-                </span>
-                {repo.description && (
-                  <span className="mt-0.5 line-clamp-2 text-slate-400 text-xs">{repo.description}</span>
-                )}
-                {repo.tags.length > 0 && (
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    {repo.tags.map((t) => (
-                      <Badge key={t}>{t}</Badge>
-                    ))}
+          <ul aria-label="Repository" className={listBox}>
+            {shown.map((repo) => (
+              <ListRow
+                key={repo.id}
+                active={repo.id === activeId}
+                title={
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium">{repo.name}</span>
+                    {repo.aiBlocked && (
+                      <span title="Non inviata all'AI" role="img" aria-label="Non inviata all'AI">
+                        <ShieldOff size={13} className="text-amber-300" />
+                      </span>
+                    )}
                   </span>
-                )}
-              </button>
-              <button
-                type="button"
-                className={iconBtn}
-                title="Descrizione e tag"
-                aria-label={`Descrizione e tag di ${repo.name}`}
-                onClick={() => setDetailsFor(repo)}
-              >
-                <Pencil size={14} />
-              </button>
-              <button
-                type="button"
-                className={iconBtnDanger}
-                title="Rimuovi dall'elenco"
-                aria-label={`Rimuovi ${repo.name} dall'elenco`}
-                onClick={() => remove(repo)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
+                }
+                subtitle={
+                  <>
+                    <span className="block truncate" title={repo.path}>
+                      {repo.path}
+                    </span>
+                    {repo.description && (
+                      <span className="mt-0.5 line-clamp-2 block whitespace-normal text-slate-400">
+                        {repo.description}
+                      </span>
+                    )}
+                    {repo.tags.length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {repo.tags.map((t) => (
+                          <Badge key={t}>{t}</Badge>
+                        ))}
+                      </span>
+                    )}
+                  </>
+                }
+                onSelect={() => choose(repo)}
+                actions={
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title="Descrizione e tag"
+                    aria-label={`Descrizione e tag di ${repo.name}`}
+                    onClick={() => setDetailsFor(repo)}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                }
+                onDelete={() => remove(repo)}
+                deleteLabel="Rimuovi dall'elenco"
+              />
+            ))}
+          </ul>
         </nav>
         <section aria-label="Repo attiva" className="flex min-h-0 min-w-0 flex-col gap-4">
           {!active ? (

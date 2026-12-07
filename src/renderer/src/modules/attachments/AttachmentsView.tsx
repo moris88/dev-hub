@@ -26,6 +26,7 @@ import {
   fieldFixed,
   iconBtn,
   iconBtnDanger,
+  listBox,
   PageHeader,
   useToast,
 } from '../../components/ui'
@@ -266,11 +267,11 @@ export function AttachmentsView() {
             : 'Nessun file con questi filtri.'}
         </Empty>
       ) : (
-        <ul aria-label="Elenco allegati" className="divide-y divide-slate-800 border border-slate-800">
+        <ul aria-label="Elenco allegati" className={listBox}>
           {rows.slice(0, shown).map((f) => (
             <li
               key={key(f)}
-              className={`flex items-center gap-3 px-3 py-2 ${f.id === focus ? 'bg-emerald-400/10' : 'hover:bg-slate-900/60'}`}
+              className={`flex items-center gap-3 border-slate-800 border-b px-3 py-2 last:border-b-0 ${f.id === focus ? 'bg-emerald-400/10' : 'hover:bg-slate-900'}`}
             >
               <input
                 type="checkbox"
