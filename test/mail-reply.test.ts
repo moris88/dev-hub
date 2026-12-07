@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { GitRepo } from '../src/shared/git'
 import { buildReplyPrompt, MAIL_REPLY_TOOL, parseMailReply } from '../src/shared/mail'
-import type { GitRepo } from '../src/shared/types'
 
 const store = vi.hoisted(() => ({
   messages: [] as unknown[],

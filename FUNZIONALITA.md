@@ -63,6 +63,8 @@ Libreria di prompt per Claude, con generatore, variabili e prova.
 
 Caselle di posta generiche (IMAP e SMTP), email ricevute e importate, segnalazioni verso task, note e documenti.
 
+La posta è nella sezione **Email**, scheda «Posta»; le bozze scritte con l'AI stanno nella scheda «Bozze AI» della stessa sezione.
+
 - **Caselle**: si configurano con un form generico. Ci sono preset per Zoho (.com e .eu), Gmail e Outlook; ogni campo resta modificabile. Il preset Zoho per account organizzativi usa `imappro` e `smtppro`. Con la verifica in due passaggi serve una password specifica per l'app; IMAP va attivato nelle impostazioni del provider.
 - **Prova connessione**: verifica posta in arrivo e in uscita senza salvare nulla. Gli errori non mostrano la password.
 - **Password**: cifrata con la protezione del sistema operativo e salvata fuori dalla cartella dati. Non entra nel backup: dopo un ripristino va inserita di nuovo. Senza cifratura di sistema non viene salvata.

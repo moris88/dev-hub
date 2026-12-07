@@ -11,7 +11,6 @@ import {
   FolderKanban,
   GitBranch,
   Globe,
-  Inbox,
   LayoutDashboard,
   ListChecks,
   Mail,
@@ -48,10 +47,9 @@ import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DocsView } from './modules/docs/DocsView'
-import { EmailView } from './modules/email/EmailView'
+import { EmailHub } from './modules/email/EmailHub'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
-import { MailView } from './modules/mail/MailView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
@@ -94,7 +92,6 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'docs', label: 'Documenti', icon: BookOpen },
   { id: 'code', label: 'Codice', icon: SquareTerminal },
   { id: 'prompts', label: 'Prompt', icon: Sparkles },
-  { id: 'mail', label: 'Posta', icon: Inbox },
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },
   { id: 'git', label: 'Git', icon: GitBranch },
@@ -369,11 +366,9 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           ) : view === 'tools' ? (
             <ToolsView />
           ) : view === 'email' ? (
-            <EmailView />
+            <EmailHub />
           ) : view === 'docs' ? (
             <DocsView />
-          ) : view === 'mail' ? (
-            <MailView />
           ) : view === 'prompts' ? (
             <PromptsView />
           ) : view === 'code' ? (

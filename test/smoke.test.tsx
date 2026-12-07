@@ -1102,6 +1102,9 @@ describe('sezione email', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
     })
+    await act(async () => {
+      fireEvent.click(screen.getByText('Bozze AI'))
+    })
   }
 
   async function pick(title: string) {
