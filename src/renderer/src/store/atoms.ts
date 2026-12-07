@@ -87,6 +87,7 @@ export const focusDocAtom = atom<string | null>(null)
 export const focusAttachmentAtom = atom<string | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
+export const emailTabAtom = atom<'posta' | 'bozze'>('posta')
 /** Prompt da aprire quando si entra nella sezione (da ricerca globale). */
 export const focusPromptAtom = atom<string | null>(null)
 

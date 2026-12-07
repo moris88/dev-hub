@@ -1,13 +1,12 @@
-import { useState } from 'react'
+import { useAtom } from 'jotai'
 import { Tabs } from '../../components/ui'
+import { emailTabAtom } from '../../store/atoms'
 import { MailView } from '../mail/MailView'
 import { EmailView } from './EmailView'
 
-type EmailTab = 'posta' | 'bozze'
-
 /** Sezione Email unica: la posta delle caselle e le bozze scritte con l'AI. */
 export function EmailHub() {
-  const [tab, setTab] = useState<EmailTab>('posta')
+  const [tab, setTab] = useAtom(emailTabAtom)
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="px-6 pt-5">

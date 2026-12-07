@@ -1,6 +1,7 @@
+import { newEmail } from '@shared/factories'
 import {
+  emailForReply,
   MAIL_PRESETS,
-  MAIL_REPLY_INSTRUCTIONS_MAX,
   MAIL_SECURITY_LABEL,
   type MailAccountInput,
   type MailPreset,
@@ -11,10 +12,11 @@ import {
   validateMailAccountInput,
 } from '@shared/mail'
 import type { MailAccount, MailMessage, MailSecurity } from '@shared/types'
-import { useAtomValue } from 'jotai'
-import { useEffect, useState } from 'react'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { useState } from 'react'
 import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
-import { mailAccountsAtom, mailMessagesAtom } from '../../store/atoms'
+import { emailTabAtom, focusEmailAtom, mailAccountsAtom, mailMessagesAtom, viewAtom } from '../../store/atoms'
+import { useEmails } from '../../store/emails'
 
 const IMPORTED = 'imported'
 const TRASHED = 'trashed'
@@ -27,11 +29,6 @@ const addressOf = (raw: string): string => {
 
 const formatDate = (iso: string | null): string =>
   iso ? new Date(iso).toLocaleString('it-IT') : 'data non indicata'
-
-const redactionsText = (r: Record<string, number>): string => {
-  const parts = Object.entries(r).map(([type, n]) => `${n} ${type.toLowerCase()}`)
-  return parts.length ? parts.join(', ') : 'nessun dato personale rilevato'
-}
 
 /** Posta: caselle configurate, email ricevute (in sola lettura), importate, cestino, segnalazioni, risposte e invio. */
 export function MailView() {
@@ -594,8 +591,8 @@ function SecuritySelect({ value, onChange }: { value: MailSecurity; onChange: (v
 }
 
 /**
- * Risposta: bozza con l'AI (con repo come contesto, oscuramento scelto dall'utente e anteprima), poi invio
- * solo dopo la conferma con casella, destinatario e oggetto in chiaro.
+ * Risposta: invio con conferma (casella, destinatario, Cc e oggetto in chiaro).
+ * «Genera bozza» copia l'email in Bozze AI, dove restano le funzioni AI.
  */
 function ReplyModal({
   message,
@@ -609,6 +606,10 @@ function ReplyModal({
   onSent: () => void
 }) {
   const toast = useToast()
+  const { save } = useEmails()
+  const setView = useSetAtom(viewAtom)
+  const setEmailTab = useSetAtom(emailTabAtom)
+  const setFocusEmail = useSetAtom(focusEmailAtom)
   const initialAccount = accounts.find((a) => a.id === message.accountId)?.id ?? accounts[0]?.id ?? ''
   const [accountId, setAccountId] = useState(initialAccount)
   const [to, setTo] = useState(addressOf(message.from))
@@ -620,65 +621,27 @@ function ReplyModal({
   )
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [repos, setRepos] = useState<{ id: string; name: string }[]>([])
-  const [repoId, setRepoId] = useState('')
-  const [redact, setRedact] = useState(true)
-  const [instructions, setInstructions] = useState('')
-  const [preview, setPreview] = useState<{
-    text: string
-    redactions: Record<string, number>
-    redacted: boolean
-  } | null>(null)
   const account = accounts.find((a) => a.id === accountId)
 
-  useEffect(() => {
-    void window.desktop.git.repos.list().then((list) => {
-      if (Array.isArray(list)) setRepos(list.map((r) => ({ id: r.id, name: r.name })))
-    })
-  }, [])
-
-  const aiInput = () => ({
-    messageId: message.id,
-    repoId: repoId || null,
-    redact,
-    instructions: instructions.slice(0, MAIL_REPLY_INSTRUCTIONS_MAX),
-  })
-  const repoName = repos.find((r) => r.id === repoId)?.name
-
-  const showPreview = async () => {
-    try {
-      const p = await window.desktop.mail.replyContext(aiInput())
-      setPreview({ text: p.text, redactions: p.redactions, redacted: p.redacted })
-    } catch (error) {
-      toast('error', error instanceof Error ? error.message : 'Anteprima non disponibile.')
-    }
-  }
-
-  const draftWithAi = () => {
-    const warning = redact
-      ? 'I dati personali (indirizzi, telefoni e simili) saranno oscurati prima dell’invio.'
-      : 'ATTENZIONE: i dati personali NON saranno oscurati e partiranno così come sono.'
-    void askConfirm({
-      title: 'Inviare il contenuto all’AI?',
-      text: `Partono all’AI: l’email${repoName ? ` e il README della repo «${repoName}»` : ''}. ${warning}`,
-      confirmLabel: 'Genera bozza',
-    }).then(async (ok) => {
-      if (!ok) return
-      setBusy(true)
-      try {
-        const draft = await window.desktop.mail.replyDraft(aiInput())
-        setSubject(draft.subject)
-        setText(draft.text)
-        toast(
-          'info',
-          `Bozza pronta. Dati oscurati: ${redactionsText(draft.redactions)}. Controllala prima di inviare.`,
-        )
-      } catch (error) {
-        toast('error', error instanceof Error ? error.message : 'Bozza non riuscita.')
-      } finally {
-        setBusy(false)
-      }
-    })
+  const copyToDrafts = () => {
+    void save(
+      newEmail({
+        title: `Risposta a: ${messageSubject(message)}`.slice(0, 300),
+        mode: 'write',
+        context: emailForReply(message),
+        tags: ['email'],
+      }),
+    )
+      .then((draft) => {
+        setEmailTab('bozze')
+        setFocusEmail(draft.id)
+        setView('email')
+        onClose()
+        toast('info', 'Copia creata in Bozze AI.')
+      })
+      .catch((error: unknown) =>
+        toast('error', error instanceof Error ? error.message : 'Copia non riuscita.'),
+      )
   }
 
   const send = () => {
@@ -713,64 +676,14 @@ function ReplyModal({
   return (
     <Modal title="Rispondi" onClose={onClose} wide>
       <div className="space-y-3">
-        <div className="space-y-3 border-slate-800 border-b pb-3">
-          <p className="font-medium text-slate-200 text-sm">Bozza con l’AI</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Repo di contesto (facoltativo)">
-              <select
-                className={`${field} w-full`}
-                value={repoId}
-                onChange={(e) => setRepoId(e.target.value)}
-              >
-                <option value="">Nessuna</option>
-                {repos.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <label className="flex items-end gap-2 pb-1 text-slate-300 text-sm">
-              <input type="checkbox" checked={redact} onChange={(e) => setRedact(e.target.checked)} />
-              Oscura i dati personali prima dell’AI
-            </label>
-          </div>
-          {!redact && (
-            <p className="text-amber-300 text-xs">
-              I dati personali di questa email (e del README scelto) partiranno all’AI così come sono.
-            </p>
-          )}
-          <Field label="Istruzioni (facoltative)">
-            <input
-              className={`${field} w-full`}
-              maxLength={MAIL_REPLY_INSTRUCTIONS_MAX}
-              placeholder="Es.: conferma la presa in carico e chiedi lo screenshot dell’errore"
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-            />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={btnSecondary} onClick={() => void showPreview()}>
-              Vedi cosa parte
-            </button>
-            <button type="button" className={btnSecondary} disabled={busy} onClick={draftWithAi}>
-              Genera bozza
-            </button>
-          </div>
-          {preview && (
-            <div className="space-y-1">
-              <p className="text-slate-500 text-xs">
-                {preview.redacted
-                  ? `Oscurato: ${redactionsText(preview.redactions)}.`
-                  : 'Dati NON oscurati: il testo è inviato così com’è.'}
-              </p>
-              <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-slate-800 border p-2 text-slate-300 text-xs">
-                {preview.text}
-              </pre>
-            </div>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btnSecondary} onClick={copyToDrafts}>
+            Genera bozza
+          </button>
+          <span className="text-slate-500 text-xs">
+            Copia l’email in Bozze AI, dove puoi generare la risposta con l’AI.
+          </span>
         </div>
-
         <Field label="Casella mittente">
           <select
             className={`${field} w-full`}
