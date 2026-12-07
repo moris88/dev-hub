@@ -396,7 +396,7 @@ export function GitView() {
                   </button>
                 }
                 onDelete={() => remove(repo)}
-                deleteLabel="Rimuovi dall'elenco"
+                deleteLabel={`Rimuovi ${repo.name} dall'elenco`}
               />
             ))}
           </ul>

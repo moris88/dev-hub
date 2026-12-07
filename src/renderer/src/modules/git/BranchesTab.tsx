@@ -273,7 +273,7 @@ export function BranchesTab({
                   : undefined
               }
               deleteDisabled={busy}
-              deleteLabel={b.remote ? 'Elimina dal remoto' : 'Elimina'}
+              deleteLabel={`${b.remote ? 'Elimina dal remoto' : 'Elimina'} ${b.name}`}
             />
           ))}
         </ul>

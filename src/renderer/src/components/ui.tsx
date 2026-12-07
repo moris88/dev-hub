@@ -94,7 +94,7 @@ export function ListRow({
           type="button"
           className={iconBtnDanger}
           title={deleteLabel}
-          aria-label={`${deleteLabel}: ${typeof title === 'string' ? title : ''}`}
+          aria-label={typeof title === 'string' ? `${deleteLabel}: ${title}` : deleteLabel}
           disabled={deleteDisabled}
           onClick={onDelete}
         >
