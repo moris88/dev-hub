@@ -15,6 +15,7 @@ const NESTED = [
   { dir: 'apicollections', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'apienvs', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'apiresponses', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'apimocks', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'sqlconn', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'sqlcsv', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'sqlqueries', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },

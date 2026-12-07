@@ -431,6 +431,41 @@ export interface ApiSavedResponse {
   updatedAt: string
 }
 
+/** Risposta d'errore di una route, scelta con `?mock_error=<stato>` o con l'header `X-Mock-Error`. */
+export interface MockError {
+  id: string
+  status: number
+  contentType: string
+  body: string
+}
+
+/** Endpoint simulato: metodo, percorso (`/users/:id`), risposta, ritardo e errori. */
+export interface MockRoute {
+  id: string
+  enabled: boolean
+  method: HttpMethod
+  path: string
+  status: number
+  contentType: string
+  headers: ApiVariable[]
+  body: string
+  delayMs: number
+  errors: MockError[]
+}
+
+/** Mock di una collezione: raggiungibile su `http://127.0.0.1:<porta>/<slug>` (un indirizzo per collezione). */
+export interface ApiMock {
+  id: string
+  name: string
+  collectionId: string
+  slug: string
+  cors: boolean
+  apiKey: { enabled: boolean; header: string; value: string }
+  routes: MockRoute[]
+  createdAt: string
+  updatedAt: string
+}
+
 /** Environment (dev, staging, prod…) con i valori delle variabili `{{nome}}` (`apienvs/<id>.json`). */
 export interface ApiEnvironment {
   id: string

@@ -4,6 +4,7 @@ import { normalizeBudget, normalizeUsage, type UsageData } from '@shared/ai-usag
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { normalizeApiRequest, normalizeSavedResponse } from '@shared/api'
 import { normalizeCollection, normalizeEnvironment } from '@shared/api-collections'
+import { normalizeMock } from '@shared/api-mock'
 import {
   type ChatFile,
   type ChatMessage,
@@ -33,6 +34,7 @@ import { normalizeTray } from '@shared/tray'
 import {
   type ApiCollection,
   type ApiEnvironment,
+  type ApiMock,
   type ApiRequest,
   type ApiSavedResponse,
   type AppSettings,
@@ -110,6 +112,7 @@ export class DataStorage {
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
     await fs.mkdir(this.file('apiresponses'), { recursive: true })
+    await fs.mkdir(this.file('apimocks'), { recursive: true })
     await fs.mkdir(this.file('sqlconn'), { recursive: true })
     await fs.mkdir(this.file('sqlcsv'), { recursive: true })
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
@@ -525,6 +528,10 @@ export class DataStorage {
   saveApiResponse = (response: Omit<ApiSavedResponse, 'updatedAt'>): Promise<ApiSavedResponse> =>
     this.saveInDir('apiresponses', { ...response, updatedAt: '' }, normalizeSavedResponse)
   removeApiResponse = (id: string): Promise<void> => this.removeFromDir('apiresponses', id)
+
+  listApiMocks = (): Promise<ApiMock[]> => this.listDir('apimocks', normalizeMock)
+  saveApiMock = (mock: ApiMock): Promise<ApiMock> => this.saveInDir('apimocks', mock, normalizeMock)
+  removeApiMock = (id: string): Promise<void> => this.removeFromDir('apimocks', id)
 
   listApiEnvironments = (): Promise<ApiEnvironment[]> => this.listDir('apienvs', normalizeEnvironment)
   saveApiEnvironment = (environment: ApiEnvironment): Promise<ApiEnvironment> =>

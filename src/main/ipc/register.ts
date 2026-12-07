@@ -4,6 +4,7 @@ import path from 'node:path'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
+import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { parseCaptureMode } from '@shared/capture'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
@@ -48,6 +49,7 @@ import { TRAY_ITEMS } from '@shared/tray'
 import type {
   ApiCollection,
   ApiEnvironment,
+  ApiMock,
   ApiRequest,
   Attachment,
   CollectionName,
@@ -61,6 +63,7 @@ import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
 import { describeApi } from '../services/api-docs-ai'
+import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, getStorage, setDataDir } from '../services/app-config'
 import {
   compress as compressArchive,
@@ -604,6 +607,19 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     await storage.removeApiResponse(key).catch(() => undefined)
   })
   ipcMain.handle(IPC.apiResponses.list, () => getStorage().listApiResponses())
+  ipcMain.handle(IPC.apiMocks.list, () => getStorage().listApiMocks())
+  ipcMain.handle(IPC.apiMocks.save, async (_event, mock: ApiMock) => {
+    const others = await getStorage().listApiMocks()
+    const normalized = normalizeMock(mock)
+    const problem = validateMock(normalized, others)
+    if (problem) throw new Error(problem)
+    return getStorage().saveApiMock(normalized)
+  })
+  ipcMain.handle(IPC.apiMocks.remove, (_event, id: string) => getStorage().removeApiMock(String(id ?? '')))
+  ipcMain.handle(IPC.apiMockServer.state, () => mockServerState())
+  ipcMain.handle(IPC.apiMockServer.start, (_event, port: number) => startMockServer(Number(port)))
+  ipcMain.handle(IPC.apiMockServer.stop, () => stopMockServer())
+  ipcMain.handle(IPC.apiMockServer.clearLog, () => clearMockLog())
   ipcMain.handle(
     IPC.requests.send,
     async (_event, runId: string, request: ApiRequest, environmentId?: unknown) => {

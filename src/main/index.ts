@@ -1,6 +1,7 @@
 import { app, type BrowserWindow, powerMonitor } from 'electron'
 import { registerIpcHandlers } from './ipc/register'
 import { startAlarms, stopAlarms } from './services/alarms'
+import { stopMockServer } from './services/api-mock'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
 import { stopAllPackageRuns } from './services/git-packages'
@@ -83,6 +84,7 @@ if (!gotLock) {
     scheduleUpdateChecks(false)
     stopReminders()
     stopAlarms()
+    void stopMockServer()
     stopTimers()
     disposeQuickCapture()
     stopAllSnippets()

@@ -19,7 +19,20 @@ import { newApiRequest } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { ApiCollection, ApiEnvironment, ApiRequest, AuthType, BodyType, HttpMethod } from '@shared/types'
 import { useAtom } from 'jotai'
-import { Copy, FileText, Folder, Globe, Loader2, Plus, Send, Settings2, Square, Trash2 } from 'lucide-react'
+import {
+  Code,
+  Copy,
+  FileText,
+  Folder,
+  Globe,
+  Loader2,
+  Plus,
+  Send,
+  Server,
+  Settings2,
+  Square,
+  Trash2,
+} from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
@@ -40,6 +53,8 @@ import { focusRequestAtom } from '../../store/atoms'
 import { useRequests } from '../../store/codeApi'
 import { ApiDocsModal } from './ApiDocsModal'
 import { ApiManageModal } from './ApiManageModal'
+import { ApiMockModal } from './ApiMockModal'
+import { CodeSnippetModal } from './CodeSnippetModal'
 import { KeyValueEditor } from './KeyValueEditor'
 
 const ENV_KEY = 'devhub.api.env'
@@ -226,6 +241,7 @@ function RequestEditor({
   const [section, setSection] = useState<Section>('params')
   const [outcome, setOutcome] = useState<Outcome | null>(lastOutcomes.get(request.id) ?? null)
   const [loading, setLoading] = useState(false)
+  const [codeOpen, setCodeOpen] = useState(false)
   const runId = useRef('')
 
   // Uscendo dalla richiesta quella in corso viene annullata.
@@ -338,6 +354,9 @@ function RequestEditor({
           />
           <button type="button" className={btnSecondary} onClick={() => void copyCurl()}>
             <Copy size={14} /> Copia cURL
+          </button>
+          <button type="button" className={btnSecondary} onClick={() => setCodeOpen(true)}>
+            <Code size={14} /> Codice
           </button>
           <button type="button" className={btnSecondary} onClick={onDelete}>
             <Trash2 size={14} /> Elimina
@@ -599,6 +618,14 @@ function RequestEditor({
       <section aria-label="Risposta" className="flex min-h-0 flex-1 flex-col">
         <ResponsePanel outcome={outcome} loading={loading} />
       </section>
+      {codeOpen && (
+        <CodeSnippetModal
+          request={local}
+          collection={collection}
+          environment={environment}
+          onClose={() => setCodeOpen(false)}
+        />
+      )}
     </>
   )
 }
@@ -612,6 +639,7 @@ export function ApiView() {
   const [envId, setEnvId] = useState<string | null>(() => localStorage.getItem(ENV_KEY))
   const [managing, setManaging] = useState(false)
   const [docsOpen, setDocsOpen] = useState(false)
+  const [mocksOpen, setMocksOpen] = useState(false)
   const environment = environments.find((e) => e.id === envId) ?? null
 
   const reloadLists = useCallback(async () => {
@@ -702,6 +730,9 @@ export function ApiView() {
       >
         <button type="button" className={btnSecondary} onClick={() => setDocsOpen(true)}>
           <FileText size={14} /> Documentazione OpenAPI
+        </button>
+        <button type="button" className={btnSecondary} onClick={() => setMocksOpen(true)}>
+          <Server size={14} /> Mock server
         </button>
         <button type="button" className={btnPrimary} onClick={() => void create()}>
           <Plus size={14} /> Nuova richiesta
@@ -801,6 +832,9 @@ export function ApiView() {
           )}
         </article>
       </div>
+      {mocksOpen && (
+        <ApiMockModal collections={collections} requests={requests} onClose={() => setMocksOpen(false)} />
+      )}
       {docsOpen && (
         <ApiDocsModal requests={requests} collections={collections} onClose={() => setDocsOpen(false)} />
       )}

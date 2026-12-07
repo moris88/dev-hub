@@ -30,6 +30,7 @@ import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { QuickMenu } from './components/QuickMenu'
+import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useNow } from './lib/useNow'
@@ -271,6 +272,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           ))}
         </ul>
         <RunningTerminals />
+        <RunningMocks />
         <TimerWidget />
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">

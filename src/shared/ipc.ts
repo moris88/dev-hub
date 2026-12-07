@@ -1,6 +1,7 @@
 import type { UsageData } from './ai-usage'
 import type { Alarm } from './alarms'
 import type { ApiResponse } from './api'
+import type { MockServerState } from './api-mock'
 import type {
   ArchiveProgress,
   CompressRequest,
@@ -158,6 +159,7 @@ import type { CountdownTimer } from './timers'
 import type {
   ApiCollection,
   ApiEnvironment,
+  ApiMock,
   ApiRequest,
   ApiSavedResponse,
   Attachment,
@@ -402,6 +404,17 @@ export const IPC = {
   },
   apiResponses: {
     list: 'api-responses:list',
+  },
+  apiMocks: {
+    list: 'api-mocks:list',
+    save: 'api-mocks:save',
+    remove: 'api-mocks:remove',
+  },
+  apiMockServer: {
+    state: 'api-mock-server:state',
+    start: 'api-mock-server:start',
+    stop: 'api-mock-server:stop',
+    clearLog: 'api-mock-server:clear-log',
   },
   apiEnvironments: {
     list: 'api-environments:list',
@@ -1091,6 +1104,20 @@ export interface DesktopApi {
     save(collection: ApiCollection): Promise<ApiCollection>
     /** Elimina la collezione; le sue richieste diventano «non assegnate». */
     remove(id: string): Promise<void>
+  }
+  apiMocks: {
+    list(): Promise<ApiMock[]>
+    save(mock: ApiMock): Promise<ApiMock>
+    remove(id: string): Promise<void>
+  }
+  apiMockServer: {
+    /** Stato del server dei mock e le ultime richieste ricevute. */
+    state(): Promise<MockServerState>
+    /** Avvia il server locale (solo 127.0.0.1) sulla porta indicata. */
+    start(port: number): Promise<MockServerState>
+    stop(): Promise<MockServerState>
+    /** Svuota il registro delle richieste ricevute dai mock. */
+    clearLog(): Promise<MockServerState>
   }
   apiResponses: {
     /** Ultime risposte salvate, una per richiesta (scritte dal processo principale quando si invia). */

@@ -364,6 +364,17 @@ const api: DesktopApi = {
   apiResponses: {
     list: () => invoke(IPC.apiResponses.list),
   },
+  apiMocks: {
+    list: () => invoke(IPC.apiMocks.list),
+    save: (mock) => invoke(IPC.apiMocks.save, mock),
+    remove: (id) => invoke(IPC.apiMocks.remove, id),
+  },
+  apiMockServer: {
+    state: () => invoke(IPC.apiMockServer.state),
+    start: (port) => invoke(IPC.apiMockServer.start, port),
+    stop: () => invoke(IPC.apiMockServer.stop),
+    clearLog: () => invoke(IPC.apiMockServer.clearLog),
+  },
   apiEnvironments: {
     list: () => invoke(IPC.apiEnvironments.list),
     save: (environment) => invoke(IPC.apiEnvironments.save, environment),
