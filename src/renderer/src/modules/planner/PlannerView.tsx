@@ -1220,18 +1220,21 @@ export function PlannerView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-canvas text-slate-100">
-      <Tabs
-        label="Sezioni"
-        tabs={tabs.map((t) => ({
-          ...t,
-          badge:
-            t.id === 'calendar' && conflicts.length > 0 ? (
-              <span className="bg-red-500/30 px-1.5 text-red-200 text-xs">{conflicts.length}</span>
-            ) : undefined,
-        }))}
-        value={activeView}
-        onChange={setActiveView}
-      />
+      {/* shrink-0: in una colonna flex che scorre, la <nav> con overflow-x-auto verrebbe schiacciata a 0 px. */}
+      <div className="shrink-0">
+        <Tabs
+          label="Sezioni"
+          tabs={tabs.map((t) => ({
+            ...t,
+            badge:
+              t.id === 'calendar' && conflicts.length > 0 ? (
+                <span className="bg-red-500/30 px-1.5 text-red-200 text-xs">{conflicts.length}</span>
+              ) : undefined,
+          }))}
+          value={activeView}
+          onChange={setActiveView}
+        />
+      </div>
       <section aria-label="Riepilogo carico settimanale" className="border-slate-800 border-b bg-panel">
         <div className="mx-auto grid max-w-[1600px] grid-cols-2 divide-x divide-slate-800 sm:grid-cols-5 2xl:grid-cols-10">
           <Metric label="Totale" value={hours(weeklyMinutes)} tone="text-white" />

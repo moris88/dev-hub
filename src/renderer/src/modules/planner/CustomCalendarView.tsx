@@ -335,7 +335,8 @@ export function CustomCalendarView({
                       style={{
                         top,
                         height,
-                        zIndex: event.type === 'VACATION' ? 2 : 3,
+                        // Google sotto le celle: resta visibile ma il clic arriva alla cella («+» per un nuovo slot).
+                        zIndex: google ? 1 : event.type === 'VACATION' ? 2 : 3,
                         left: `calc(${lane.lane * width}% + 3px)`,
                         width: `calc(${width}% - 6px)`,
                         right: 'auto',

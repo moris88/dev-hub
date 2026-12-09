@@ -483,6 +483,8 @@ body {
   border-left: 3px dashed var(--c-soft);
   background: repeating-linear-gradient(135deg, var(--c-panel) 0 6px, var(--c-grid) 6px 12px);
   color: var(--c-text);
+  /* Solo da vedere: i clic passano alla cella sottostante per aggiungere eventi del Planner. */
+  pointer-events: none;
 }
 
 .schedule-event--conflict {
