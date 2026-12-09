@@ -22,7 +22,7 @@ import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MODEL } from '@shared/models'
-import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import { DEFAULT_SETTINGS, normalizeTaskIds, normalizeWeekItems } from '@shared/planner/scheduler'
 import { normalizePrompt } from '@shared/prompts'
 import { normalizeSnippet } from '@shared/snippets'
 import {
@@ -771,7 +771,13 @@ export class DataStorage {
 
 function normalizeWeek(value: Partial<WeekPlannerData>): WeekPlannerData {
   return {
-    projects: Array.isArray(value.projects) ? value.projects : [],
+    projects: Array.isArray(value.projects)
+      ? value.projects.map((project) => ({
+          ...project,
+          ...(project.taskIds === undefined ? {} : { taskIds: normalizeTaskIds(project.taskIds) }),
+          ...(project.items === undefined ? {} : { items: normalizeWeekItems(project.items) }),
+        }))
+      : [],
     events: Array.isArray(value.events) ? value.events : [],
     declinedFixed: Array.isArray(value.declinedFixed) ? value.declinedFixed : [],
     planAlerts: Array.isArray(value.planAlerts) ? value.planAlerts : [],

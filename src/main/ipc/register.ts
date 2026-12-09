@@ -197,6 +197,7 @@ import { refreshTimers } from '../services/timers'
 import { runToolsAi } from '../services/tools-ai'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
+import { editWeek } from '../services/week-edit-ai'
 import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -1256,6 +1257,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.noteToTask, (_event, input) => ai.noteToTask(input))
   ipcMain.handle(IPC.ai.retrospective, (_event, input) => ai.retrospective(input))
   ipcMain.handle(IPC.ai.planWeek, (_event, input) => ai.planWeek(input))
+  ipcMain.handle(IPC.ai.editWeek, (_event, input) => editWeek(input))
 
   // ───── Allegati dei task ─────
   ipcMain.handle(IPC.attachments.pick, async (event, taskId: string) => {

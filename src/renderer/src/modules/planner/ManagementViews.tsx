@@ -4,17 +4,17 @@ import {
   DURATION_OPTIONS,
   dayIndex,
   type FixedBlock,
+  isEmergencyCard,
   maxProjectsOf,
   type PlannerProject,
   type ProjectPriority,
   type Settings,
   TYPE_LABELS,
-  WEEKLY_MAX,
 } from '@shared/planner/scheduler'
-import type { Project as AppProject, Task } from '@shared/types'
 import { Check, Copy, FileDown, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
+import { MeetingTitleField } from './MeetingTitleField'
 import type { Retrospective } from './plannerData'
 
 export const fieldClass = field
@@ -163,14 +163,8 @@ function SlotFields({
 
 /* ------------------------------------------------------------------ Progetti */
 
-const PRIORITY_STYLE: Record<ProjectPriority, { title: string; border: string }> = {
-  P1: { title: 'text-rose-300', border: 'border-rose-400' },
-  P2: { title: 'text-amber-300', border: 'border-amber-400' },
-  P3: { title: 'text-emerald-300', border: 'border-emerald-400' },
-}
-
 /** Ore settimanali di un progetto P1/P2 già inserito: si salva uscendo dal campo. */
-function BudgetField({
+export function BudgetField({
   project,
   max,
   disabled,
@@ -213,261 +207,6 @@ function BudgetField({
   )
 }
 
-export function ProjectsView({
-  linkable,
-  looseTasks,
-  remainingByProject,
-  projects,
-  events,
-  settings,
-  readOnly,
-  onSaveProject,
-  onRemoveProject,
-}: {
-  /** Progetti attivi dell'app che si possono assegnare a una priorità. */
-  linkable: AppProject[]
-  /** Task aperti senza progetto, inseribili in P3 come voce singola. */
-  looseTasks: Task[]
-  /** Minuti ancora da fare sui task aperti, per progetto dell'app. */
-  remainingByProject: Record<string, number>
-  projects: PlannerProject[]
-  events: CalendarEvent[]
-  settings: Settings
-  readOnly: boolean
-  onSaveProject: (project: PlannerProject) => void
-  onRemoveProject: (project: PlannerProject) => void
-}) {
-  const lists: Record<ProjectPriority, PlannerProject[]> = {
-    P1: projects.filter((project) => project.priority === 'P1'),
-    P2: projects.filter((project) => project.priority === 'P2'),
-    P3: projects.filter((project) => project.priority === 'P3'),
-  }
-  const [picked, setPicked] = useState<Record<ProjectPriority, string>>({ P1: '', P2: '', P3: '' })
-  const [hours, setHours] = useState<Record<ProjectPriority, string>>({ P1: '', P2: '', P3: '' })
-  const [p3Duration, setP3Duration] = useState(60)
-  const [pickedTask, setPickedTask] = useState('')
-
-  const add = (priority: ProjectPriority) => {
-    const app = linkable.find((item) => item.id === picked[priority])
-    if (!app) return
-    const entry: PlannerProject = {
-      id: newId(),
-      linkedProjectId: app.id,
-      name: app.name,
-      description: app.description,
-      priority,
-    }
-    if (priority === 'P3') entry.durationMinutes = p3Duration
-    else {
-      const max = WEEKLY_MAX[priority]
-      const typed = Number(hours[priority])
-      const fallback = Math.ceil((remainingByProject[app.id] ?? 0) / 15) * 15
-      const minutes = typed > 0 ? Math.round(typed * 60) : fallback || settings.minBudgets[priority]
-      entry.budgetMinutes = Math.min(max, Math.max(15, minutes))
-    }
-    onSaveProject(entry)
-    setPicked({ ...picked, [priority]: '' })
-    setHours({ ...hours, [priority]: '' })
-  }
-
-  const addTask = () => {
-    const task = looseTasks.find((item) => item.id === pickedTask)
-    if (!task) return
-    const estimate = task.estimateMinutes ? Math.ceil(task.estimateMinutes / 15) * 15 : p3Duration
-    onSaveProject({
-      id: newId(),
-      linkedTaskId: task.id,
-      name: task.title,
-      description: '',
-      priority: 'P3',
-      durationMinutes: Math.min(120, Math.max(15, estimate)),
-    })
-    setPickedTask('')
-  }
-
-  const section = (priority: ProjectPriority) => {
-    const list = lists[priority]
-    const limit = maxProjectsOf(settings, priority)
-    const full = list.length >= limit
-    const blocked =
-      (priority === 'P2' && lists.P1.length === 0) || (priority === 'P3' && lists.P2.length === 0)
-    const reason = blocked
-      ? priority === 'P2'
-        ? 'Inserisci prima almeno un progetto P1.'
-        : 'Inserisci prima i progetti P1 e P2.'
-      : undefined
-    const max = priority === 'P3' ? 0 : WEEKLY_MAX[priority]
-    const used = list.reduce((sum, item) => sum + (item.budgetMinutes ?? 0), 0)
-    const taken = new Set(projects.map((project) => project.linkedProjectId))
-    const takenTasks = new Set(projects.map((project) => project.linkedTaskId))
-    const taskOptions = looseTasks.filter((task) => !takenTasks.has(task.id))
-    const options = linkable.filter((item) => !taken.has(item.id))
-    const disabled = readOnly || blocked || full
-    return (
-      <section
-        key={priority}
-        className={`space-y-3 border-l-2 bg-panel p-4 ${PRIORITY_STYLE[priority].border}`}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h4 className={`font-semibold ${PRIORITY_STYLE[priority].title}`}>
-            Priorità {priority} · {list.length}/{limit}
-          </h4>
-          {priority !== 'P3' && (
-            <span className="text-slate-500 text-xs">
-              Budget {priority} condiviso: {settings.minBudgets[priority] / 60}-{max / 60} h/settimana in
-              totale · assegnato {(used / 60).toFixed(1)} h
-            </span>
-          )}
-        </div>
-        {reason && <p className="text-amber-300 text-xs">{reason}</p>}
-        {list.length > limit && (
-          <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-xs">
-            Ci sono {list.length} progetti {priority} ma il limite è {limit}: rimuovine {list.length - limit}{' '}
-            oppure aumenta il limite in Impostazioni → Calendario.
-          </p>
-        )}
-        <div className="divide-y divide-slate-800 border-slate-800 border-y">
-          {list.length === 0 && <p className="py-4 text-slate-500 text-sm">Nessun progetto {priority}.</p>}
-          {list.map((project) => {
-            const slots =
-              priority === 'P3'
-                ? events.filter((event) => event.projectId === project.id && event.type === 'PROJECT_P3')
-                : []
-            const remaining = project.linkedProjectId
-              ? remainingByProject[project.linkedProjectId]
-              : undefined
-            return (
-              <div key={project.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-sm">{project.name}</p>
-                  <p className="mt-0.5 text-slate-500 text-xs">
-                    {priority === 'P3'
-                      ? `${project.durationMinutes ?? 60} min · ${slots.length ? slots.map(slotLabel).join(' · ') : 'Non ancora a calendario'}`
-                      : remaining !== undefined
-                        ? `Task aperti: ${(remaining / 60).toFixed(1)} h residue`
-                        : project.linkedTaskId
-                          ? 'Task senza progetto'
-                          : 'Voce libera'}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {priority !== 'P3' && (
-                    <BudgetField project={project} max={max} disabled={readOnly} onSave={onSaveProject} />
-                  )}
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      aria-label={`Elimina ${project.name}`}
-                      onClick={() => onRemoveProject(project)}
-                      className={iconBtnDanger}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-        {full ? (
-          <p className="border-amber-400 border-l-2 bg-amber-950/20 px-3 py-2 text-amber-200 text-xs">
-            Limite raggiunto: al massimo {limit} progetti {priority} a settimana. Puoi cambiarlo in
-            Impostazioni → Calendario.
-          </p>
-        ) : (
-          <div className="grid items-end gap-2 sm:grid-cols-[1fr_130px_auto]">
-            <select
-              className={fieldClass}
-              value={picked[priority]}
-              disabled={disabled}
-              onChange={(event) => setPicked({ ...picked, [priority]: event.target.value })}
-              aria-label={`Progetto ${priority}`}
-            >
-              <option value="">
-                {options.length
-                  ? `Scegli un progetto ${priority}…`
-                  : `Nessun progetto ${priority} disponibile`}
-              </option>
-              {options.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-            {priority === 'P3' ? (
-              <DurationSelect value={p3Duration} onChange={setP3Duration} disabled={disabled} />
-            ) : (
-              <input
-                className={fieldClass}
-                type="number"
-                min={0.25}
-                max={max / 60}
-                step="0.25"
-                value={hours[priority]}
-                disabled={disabled}
-                placeholder="Ore/sett."
-                aria-label={`Ore settimanali ${priority}`}
-                onChange={(event) => setHours({ ...hours, [priority]: event.target.value })}
-              />
-            )}
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              disabled={disabled || !picked[priority]}
-              onClick={() => add(priority)}
-            >
-              <Plus size={16} /> Aggiungi {priority}
-            </button>
-            {priority === 'P3' && (
-              <>
-                <select
-                  className={fieldClass}
-                  value={pickedTask}
-                  disabled={disabled}
-                  onChange={(event) => setPickedTask(event.target.value)}
-                  aria-label="Task senza progetto"
-                >
-                  <option value="">
-                    {taskOptions.length
-                      ? 'Oppure scegli un task senza progetto…'
-                      : 'Nessun task senza progetto'}
-                  </option>
-                  {taskOptions.map((task) => (
-                    <option key={task.id} value={task.id}>
-                      {task.title}
-                    </option>
-                  ))}
-                </select>
-                <span className="self-center text-slate-500 text-xs">durata da stima o scelta</span>
-                <button
-                  type="button"
-                  className={secondaryButtonClass}
-                  disabled={disabled || !pickedTask}
-                  onClick={addTask}
-                >
-                  <Plus size={16} /> Aggiungi task
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </section>
-    )
-  }
-
-  return (
-    <div className="max-w-4xl space-y-6">
-      <ViewHeader
-        title="Priorità progetti"
-        text="Scegli quali progetti dell'app vanno in P1, P2 e P3 questa settimana (un progetto ha una sola priorità a settimana; ogni settimana si riparte da zero e le priorità vanno riassegnate) e, per P1 e P2, il budget di ore settimanali, condiviso tra i progetti della stessa priorità. Gli slot P1/P2 vengono distribuiti con «Rigenera piano»; i meeting si gestiscono dalla scheda Meeting."
-      />
-      {section('P1')}
-      {section('P2')}
-      {section('P3')}
-    </div>
-  )
-}
-
 export function DurationSelect({
   value,
   onChange,
@@ -494,7 +233,7 @@ export function DurationSelect({
   )
 }
 
-/* ---------------------------------------------------------------- Emergenze */
+/* ------------------------------------------------- Eventi delle settimane future */
 
 export interface UpcomingEvent {
   weekKey: string
@@ -558,83 +297,6 @@ function UpcomingList({
           </div>
         </div>
       ))}
-    </div>
-  )
-}
-
-export function EmergenciesView({
-  upcoming,
-  onSchedule,
-  onDelete,
-  onOpenWeek,
-}: {
-  /** Emergenze da questa settimana in poi, di tutte le settimane. */
-  upcoming: UpcomingEvent[]
-  /** Inserisce l'emergenza nella data scelta (anche in una settimana futura). */
-  onSchedule: (title: string, duration: number, date: string) => boolean
-  onDelete: (weekKey: string, id: string) => void
-  onOpenWeek: (isoDate: string) => void
-}) {
-  const today = new Date().toISOString().slice(0, 10)
-  const [title, setTitle] = useState('')
-  const [duration, setDuration] = useState(60)
-  const [date, setDate] = useState(today)
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!title.trim() || !date) return
-    if (onSchedule(title.trim(), duration, date)) setTitle('')
-  }
-  return (
-    <div className="max-w-4xl space-y-6">
-      <ViewHeader
-        title="Emergenze"
-        text="Una sola emergenza al giorno (max 2 h). Puoi programmarla anche per una settimana futura: viene inserita nel primo slot libero di quel giorno, spostando gli slot di priorità inferiore."
-      />
-      <form
-        onSubmit={submit}
-        className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_150px_150px_auto]"
-      >
-        <label className="block font-medium text-slate-400 text-xs">
-          Descrizione
-          <input
-            className={`${fieldClass} mt-1.5`}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Descrizione breve"
-            aria-label="Descrizione emergenza"
-          />
-        </label>
-        <label className="block font-medium text-slate-400 text-xs">
-          Giorno
-          <input
-            className={`${fieldClass} mt-1.5`}
-            type="date"
-            min={today}
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            aria-label="Giorno emergenza"
-          />
-        </label>
-        <div>
-          <span className="block font-medium text-slate-400 text-xs">Durata</span>
-          <div className="mt-1.5">
-            <DurationSelect value={duration} onChange={setDuration} />
-          </div>
-        </div>
-        <button className={primaryButtonClass} type="submit" disabled={!title.trim() || !date}>
-          <Plus size={16} /> Registra
-        </button>
-      </form>
-      <div>
-        <h4 className="mb-2 font-semibold text-sm">Programmate</h4>
-        <UpcomingList
-          items={upcoming}
-          empty="Nessuna emergenza registrata."
-          describe={(event) => `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`}
-          onDelete={onDelete}
-          onOpenWeek={onOpenWeek}
-        />
-      </div>
     </div>
   )
 }
@@ -820,24 +482,26 @@ export function MeetingsView({
   fixedEvents,
   upcoming,
   projectsForDate,
+  appProjects,
   onSchedule,
   onDelete,
   onOpenWeek,
 }: {
+  /** Tutti i progetti dell'app: un meeting si collega anche a quelli non in priorità. */
+  appProjects: { id: string; name: string }[]
   /** Eventi obbligatori/bloccati della settimana mostrata (sola lettura). */
   fixedEvents: CalendarEvent[]
   /** Meeting da questa settimana in poi, di tutte le settimane. */
   upcoming: UpcomingEvent[]
   /** Progetti della settimana che contiene la data indicata (AAAA-MM-GG). */
   projectsForDate: (isoDate: string) => PlannerProject[]
-  /** Inserisce il meeting nella data scelta; `repeatWeeks` = settimane successive in cui ripeterlo. */
+  /** Inserisce il meeting nella data scelta. */
   onSchedule: (
     title: string,
     projectId: string | undefined,
     date: string,
     start: string,
     end: string,
-    repeatWeeks: number,
   ) => boolean
   onDelete: (weekKey: string, id: string) => void
   onOpenWeek: (isoDate: string) => void
@@ -848,37 +512,38 @@ export function MeetingsView({
   const [date, setDate] = useState(today)
   const [start, setStart] = useState('11:00')
   const [end, setEnd] = useState('12:00')
-  const [repeat, setRepeat] = useState(0)
   const projects = date ? projectsForDate(date) : []
-  const effectiveProject = projects.some((project) => project.id === projectId) ? projectId : ''
+  const others = appProjects.filter((app) => !projects.some((item) => item.linkedProjectId === app.id))
+  const effectiveProject = [...projects, ...others].some((project) => project.id === projectId)
+    ? projectId
+    : ''
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const project = projects.find((item) => item.id === effectiveProject)
+    const project = [...projects, ...others].find((item) => item.id === effectiveProject)
     const name = title.trim() || (project ? `Meeting ${project.name}` : '')
     if (!name || !date || end <= start) return
-    if (onSchedule(name, project?.id, date, start, end, repeat)) setTitle('')
+    if (onSchedule(name, project?.id, date, start, end)) setTitle('')
   }
   return (
     <div className="max-w-4xl space-y-6">
       <ViewHeader
         title="Meeting"
-        text="Programmali anche con largo anticipo, scegliendo la data (e, se serve, la ripetizione settimanale). Hanno priorità su emergenze e progetti e non vengono mai spostati automaticamente."
+        text="Programmali anche con largo anticipo, scegliendo la data. Hanno priorità su emergenze e progetti e non vengono mai spostati automaticamente."
       />
       <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="block font-medium text-slate-400 text-xs sm:col-span-2">
+        <div className="block font-medium text-slate-400 text-xs sm:col-span-2">
           Titolo
-          <input
-            className={`${fieldClass} mt-1.5`}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Titolo meeting"
-            aria-label="Titolo meeting"
-          />
-        </label>
+          <MeetingTitleField className="mt-1.5" value={title} onChange={setTitle} />
+        </div>
         <label className="block font-medium text-slate-400 text-xs sm:col-span-2">
           Progetto
           <div className="mt-1.5">
-            <ProjectSelect projects={projects} value={effectiveProject} onChange={setProjectId} />
+            <ProjectSelect
+              projects={projects}
+              others={others}
+              value={effectiveProject}
+              onChange={setProjectId}
+            />
           </div>
         </label>
         <label className="block font-medium text-slate-400 text-xs">
@@ -911,22 +576,6 @@ export function MeetingsView({
             value={end}
             onChange={(event) => setEnd(event.target.value)}
           />
-        </label>
-        <label className="block font-medium text-slate-400 text-xs">
-          Ripeti ogni settimana per
-          <select
-            className={`${fieldClass} mt-1.5`}
-            value={repeat}
-            onChange={(event) => setRepeat(Number(event.target.value))}
-            aria-label="Ripetizioni settimanali"
-          >
-            <option value={0}>Nessuna ripetizione</option>
-            {[1, 2, 3, 4, 8, 12, 26, 52].map((weeks) => (
-              <option key={weeks} value={weeks}>
-                {weeks} {weeks === 1 ? 'settimana' : 'settimane'} in più
-              </option>
-            ))}
-          </select>
         </label>
         <button
           className={`${primaryButtonClass} sm:col-span-2 lg:col-span-4`}
@@ -965,11 +614,14 @@ export function MeetingsView({
 
 export function ProjectSelect({
   projects,
+  others = [],
   value,
   onChange,
   disabled,
 }: {
   projects: PlannerProject[]
+  /** Progetti dell'app non in priorità questa settimana (valore = id del progetto dell'app). */
+  others?: { id: string; name: string }[]
   value: string
   onChange: (value: string) => void
   disabled?: boolean
@@ -985,12 +637,21 @@ export function ProjectSelect({
       <option value="">Generico (nessun progetto)</option>
       {(['P1', 'P2', 'P3'] as ProjectPriority[]).flatMap((priority) =>
         projects
-          .filter((project) => project.priority === priority)
+          .filter((project) => project.priority === priority && !isEmergencyCard(project))
           .map((project) => (
             <option key={project.id} value={project.id}>
               {priority} · {project.name}
             </option>
           )),
+      )}
+      {others.length > 0 && (
+        <optgroup label="Altri progetti">
+          {others.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </optgroup>
       )}
     </select>
   )

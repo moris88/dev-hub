@@ -21,6 +21,9 @@ import {
   StickyNote,
 } from 'lucide-react'
 import { useState } from 'react'
+import { type GoogleCopyType, GoogleEventBlock } from './GoogleEventBlock'
+
+const copyKey = (event: CalendarEvent) => `${event.title}|${event.start}|${event.end}`
 
 interface CalendarViewProps {
   weekStart: Date
@@ -35,6 +38,8 @@ interface CalendarViewProps {
   onWeekChange: (date: Date) => void
   onSelect: (start: Date) => void
   onEventClick: (event: CalendarEvent) => void
+  /** Copia un evento di Google Calendar nel Planner (solo Meeting o Emergenza). */
+  onCopyGoogle?: (event: CalendarEvent, type: GoogleCopyType) => void
   onEventMove: (event: CalendarEvent) => void
   /** Titolo del task su cui si lavora in ogni slot (id slot → titolo). */
   taskTitles?: Record<string, string>
@@ -118,6 +123,7 @@ export function CustomCalendarView({
   onWeekChange,
   onSelect,
   onEventClick,
+  onCopyGoogle,
   onEventMove,
   taskTitles = {},
   dueNotes = {},
@@ -129,6 +135,8 @@ export function CustomCalendarView({
   const totalSlots = Math.max(1, Math.ceil((endMinutes - startMinutes) / SLOT_MINUTES))
   const days = weekDays(settings, weekStart)
 
+  // Un evento Google risulta già copiato se nel Planner c'è lo stesso titolo con lo stesso orario.
+  const copiedKeys = new Set(events.filter((e) => e.origin !== 'google').map(copyKey))
   const isEditable = (event: CalendarEvent) =>
     !readOnly && !event.display && event.type !== 'FIXED' && event.origin !== 'google'
 
@@ -327,6 +335,25 @@ export function CustomCalendarView({
                         : inProgress
                           ? 'IN PROGRESS'
                           : 'TODO'
+                  if (google)
+                    return (
+                      <GoogleEventBlock
+                        key={event.id}
+                        event={event}
+                        readOnly={readOnly}
+                        copied={copiedKeys.has(copyKey(event))}
+                        onCopy={(item, type) => onCopyGoogle?.(item, type)}
+                        style={{
+                          top,
+                          height,
+                          // Sopra le celle ma trasparente ai clic, tranne il pulsante «Copia».
+                          zIndex: 4,
+                          left: `calc(${lane.lane * width}% + 3px)`,
+                          width: `calc(${width}% - 6px)`,
+                          right: 'auto',
+                        }}
+                      />
+                    )
                   return (
                     <button
                       type="button"
@@ -335,8 +362,7 @@ export function CustomCalendarView({
                       style={{
                         top,
                         height,
-                        // Google sotto le celle: resta visibile ma il clic arriva alla cella («+» per un nuovo slot).
-                        zIndex: google ? 1 : event.type === 'VACATION' ? 2 : 3,
+                        zIndex: event.type === 'VACATION' ? 2 : 3,
                         left: `calc(${lane.lane * width}% + 3px)`,
                         width: `calc(${width}% - 6px)`,
                         right: 'auto',
