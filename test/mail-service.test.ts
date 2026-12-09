@@ -189,6 +189,41 @@ describe('caselle e password', () => {
 })
 
 describe('lettura in sola lettura', () => {
+  it('converte l’HTML in Markdown e salva le immagini incorporate tra gli allegati dell’app', async () => {
+    const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
+    const png = Buffer.from([137, 80, 78, 71, 1, 2, 3]).toString('base64')
+    const raw = [
+      'From: Cliente <cliente@x.it>',
+      'To: io@azienda.it',
+      'Subject: Con logo',
+      'Message-ID: <html1@x.it>',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/related; boundary="B"',
+      '',
+      '--B',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>Ciao <b>Mario</b></p><img src="cid:logo@x" alt="Logo"><img src="https://t.it/p.gif">',
+      '--B',
+      'Content-Type: image/png; name="logo.png"',
+      'Content-Transfer-Encoding: base64',
+      'Content-ID: <logo@x>',
+      'Content-Disposition: inline; filename="logo.png"',
+      '',
+      png,
+      '--B--',
+      '',
+    ].join('\r\n')
+    h.remote = [{ uid: 1, raw }]
+    await mailFetch(acc.id, notify)
+    const m = h.messages[0] as { id: string; markdown: string; attachments: { savedId: string | null }[] }
+    expect(m.markdown).toContain('**Mario**')
+    const savedId = m.attachments[0]?.savedId ?? ''
+    expect(m.markdown).toContain(`![Logo](devhub-att:${m.id}/${savedId})`)
+    expect(m.markdown).toContain('[immagine esterna](https://t.it/p.gif)')
+    expect([...(await readAttachment(m.id, savedId))]).toEqual([137, 80, 78, 71, 1, 2, 3])
+  })
+
   it('scarica le email una volta sola, senza duplicati, con la casella aperta in sola lettura', async () => {
     const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
     h.remote = [

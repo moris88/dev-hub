@@ -16,6 +16,7 @@ import {
 } from '../../store/atoms'
 import { useEmails } from '../../store/emails'
 import { MailAttachments } from './MailAttachments'
+import { MailBody } from './MailBody'
 import { ReplyModal, type ReplyPrefill } from './ReplyModal'
 
 /** Address di una riga «Nome <indirizzo>», o la riga intera se non ha parentesi. */
@@ -294,11 +295,7 @@ export function MailView() {
               </button>
             </div>
 
-            {conversation.length <= 1 && (
-              <pre className="whitespace-pre-wrap break-words font-sans text-slate-200 text-sm leading-relaxed">
-                {selected.text || '(corpo vuoto)'}
-              </pre>
-            )}
+            {conversation.length <= 1 && <MailBody message={selected} />}
             {conversation.length > 1 && (
               <div className="space-y-2">
                 <p className="text-slate-400 text-xs">Conversazione ({conversation.length} messaggi)</p>
@@ -338,9 +335,7 @@ export function MailView() {
                             )}
                           </dl>
                           <MailAttachments message={m} />
-                          <pre className="whitespace-pre-wrap break-words font-sans text-slate-200 text-sm leading-relaxed">
-                            {m.text || '(corpo vuoto)'}
-                          </pre>
+                          <MailBody message={m} />
                         </div>
                       )}
                     </div>

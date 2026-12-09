@@ -191,6 +191,7 @@ export function normalizeMailMessage(raw: Partial<MailMessage>): MailMessage {
     subject: str(raw.subject, 998),
     date: typeof raw.date === 'string' && !Number.isNaN(Date.parse(raw.date)) ? raw.date : null,
     text: str(raw.text, MAIL_TEXT_MAX),
+    markdown: str(raw.markdown, MAIL_TEXT_MAX),
     attachments,
     links,
     receivedAt: typeof raw.receivedAt === 'string' ? raw.receivedAt : createdAt,

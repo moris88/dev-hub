@@ -144,7 +144,9 @@ function AttachedImage({ src, alt }: { src: string; alt?: string }) {
         if (cancelled) return
         const head = new TextDecoder().decode(bytes.slice(0, 64)).trimStart()
         objectUrl = URL.createObjectURL(
-          new Blob([bytes as BlobPart], { type: head.startsWith('<') ? 'image/svg+xml' : '' }),
+          new Blob([bytes as BlobPart], {
+            type: head.startsWith('<') ? 'image/svg+xml' : '',
+          }),
         )
         setUrl(objectUrl)
       })
@@ -159,6 +161,15 @@ function AttachedImage({ src, alt }: { src: string; alt?: string }) {
 }
 
 export const markdownComponents: Components = {
+  // I link esterni si aprono nel browser di sistema: la finestra dell'app non naviga mai via.
+  a: ({ href, children }) =>
+    href && /^https?:/.test(href) ? (
+      <a href={href} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    ) : (
+      <a href={href}>{children}</a>
+    ),
   img: ({ src, alt }) =>
     src?.startsWith('devhub-att:') ? (
       <AttachedImage src={src} alt={alt} />
@@ -480,7 +491,14 @@ export function askConfirm(options: {
 /** Mostra un avviso con lo stesso popup dell'app (al posto di window.alert). */
 export function showAlert(title: string, text: ReactNode): Promise<void> {
   return new Promise((resolve) => {
-    if (openDialog) openDialog({ title, text, notice: true, confirmLabel: 'OK', resolve: () => resolve() })
+    if (openDialog)
+      openDialog({
+        title,
+        text,
+        notice: true,
+        confirmLabel: 'OK',
+        resolve: () => resolve(),
+      })
     else {
       window.alert(typeof text === 'string' ? text : title)
       resolve()

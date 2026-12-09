@@ -28,6 +28,8 @@ export function useDocs() {
   const remove = useCallback(
     async (id: string) => {
       await window.desktop.documents.remove(id)
+      // Le immagini del documento stanno in attachments/<id>/: vanno via con lui.
+      void window.desktop.attachments.removeTask(id).catch(() => undefined)
       setDocs((all) => all.filter((d) => d.id !== id))
     },
     [setDocs],

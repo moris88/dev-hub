@@ -31,8 +31,10 @@ import {
   useToast,
 } from '../../components/ui'
 import {
+  docsAtom,
   estimatesAtom,
   focusAttachmentAtom,
+  focusDocAtom,
   focusNoteAtom,
   focusTaskAtom,
   mailMessagesAtom,
@@ -40,6 +42,7 @@ import {
   tasksAtom,
   viewAtom,
 } from '../../store/atoms'
+import { useDocs } from '../../store/documents'
 import { useNotes } from '../../store/notes'
 import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
@@ -74,6 +77,9 @@ export function AttachmentsView() {
   const notes = useAtomValue(notesAtom)
   const estimates = useAtomValue(estimatesAtom)
   const mails = useAtomValue(mailMessagesAtom)
+  const allDocs = useAtomValue(docsAtom)
+  const { save: saveDoc } = useDocs()
+  const setFocusDoc = useSetAtom(focusDocAtom)
   const work = useWork()
   const { save: saveNote } = useNotes()
   const toast = useToast()
@@ -107,8 +113,8 @@ export function AttachmentsView() {
   }, [reload, focus])
 
   const files = useMemo(
-    () => classifyFiles(stored ?? [], { tasks, notes, estimates, mails }),
-    [stored, tasks, notes, estimates, mails],
+    () => classifyFiles(stored ?? [], { tasks, notes, estimates, mails, docs: allDocs }),
+    [stored, tasks, notes, estimates, mails, allDocs],
   )
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -154,6 +160,9 @@ export function AttachmentsView() {
         } else if (kind === 'note') {
           const note = notes.find((n) => n.id === ownerId)
           if (note) await saveNote({ ...note, attachments: note.attachments.filter((a) => !gone.has(a.id)) })
+        } else if (kind === 'doc') {
+          const doc = allDocs.find((d) => d.id === ownerId)
+          if (doc) await saveDoc({ ...doc, attachments: doc.attachments.filter((a) => !gone.has(a.id)) })
         } else if (kind === 'estimate') {
           const estimate = estimates.find((e) => (e.input.sourceId ?? e.id) === ownerId)
           if (estimate)
@@ -179,6 +188,9 @@ export function AttachmentsView() {
     if (f.source === 'task') {
       setFocusTask(f.ownerId)
       setView('work')
+    } else if (f.source === 'doc') {
+      setFocusDoc(f.ownerId)
+      setView('docs')
     } else {
       setFocusNote(f.ownerId)
       setView('notes')
@@ -292,7 +304,7 @@ export function AttachmentsView() {
                 </p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-slate-500 text-xs">
                   <Badge>{SOURCE_LABEL[f.source]}</Badge>
-                  {f.source === 'task' || f.source === 'note' ? (
+                  {f.source === 'task' || f.source === 'note' || f.source === 'doc' ? (
                     f.trashed ? (
                       <span className="truncate">{f.owner} (nel cestino)</span>
                     ) : (

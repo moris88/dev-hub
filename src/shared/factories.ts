@@ -96,6 +96,7 @@ export function newDoc(partial: Partial<Doc> = {}): Doc {
     title: '',
     content: '',
     tags: [],
+    attachments: [],
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

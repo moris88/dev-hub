@@ -37,6 +37,7 @@ import { callTool } from './ai'
 import { getStorage } from './app-config'
 import { addAttachment, copyAttachments, readAttachment } from './attachments'
 import { readReadme } from './git-readme'
+import { htmlToMarkdown } from './mail-markdown'
 import { mailPasswordSaved, readMailPassword, removeMailPassword, saveMailPassword } from './mail-secrets'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -216,6 +217,7 @@ function toMessage(
     subject: parsed.subject ?? '',
     date,
     text,
+    markdown: '',
     attachments: (parsed.attachments ?? []).map((a, index) => ({
       name: a.filename ?? 'allegato',
       size: a.size ?? 0,
@@ -229,6 +231,39 @@ function toMessage(
     updatedAt: now,
     deletedAt: null,
   })
+}
+
+/**
+ * Salva le immagini incorporate (cid:) tra gli allegati dell'app, collegate all'email, e converte
+ * l'HTML in Markdown che le richiama. Un'immagine che non si salva resta come testo alternativo.
+ */
+async function withMarkdown(message: MailMessage, parsed: ParsedMail): Promise<MailMessage> {
+  if (typeof parsed.html !== 'string' || !parsed.html.trim()) return message
+  const images = new Map<string, string>()
+  const saved = new Map<number, string>()
+  for (const [index, part] of (parsed.attachments ?? []).entries()) {
+    const cid = part.cid ?? part.contentId?.replace(/^<|>$/g, '')
+    if (!cid || !part.contentType.startsWith('image/') || !parsed.html.includes(`cid:${cid}`)) continue
+    const att = message.attachments.find((a) => a.index === index)
+    const file = att?.savedId
+      ? { id: att.savedId }
+      : await addAttachment(
+          message.id,
+          part.filename ?? `immagine-${index + 1}`,
+          new Uint8Array(part.content),
+        ).catch(() => null)
+    if (!file) continue
+    saved.set(index, file.id)
+    images.set(cid, `devhub-att:${message.id}/${file.id}`)
+  }
+  return {
+    ...message,
+    markdown: htmlToMarkdown(parsed.html, images),
+    attachments: message.attachments.map((a) => {
+      const id = saved.get(a.index)
+      return id ? { ...a, savedId: id } : a
+    }),
+  }
 }
 
 /** Nomi comuni della cartella delle email inviate, se il server non dichiara la sua. */
@@ -310,7 +345,7 @@ export async function mailFetch(
           for await (const msg of client.fetch(`${start}:${total}`, { source: true, uid: true })) {
             checked++
             if (!msg.source) continue
-            const parsed = await simpleParser(msg.source)
+            const parsed = await simpleParser(msg.source, { keepCidLinks: true })
             const fallbackId = `uid-${folder.direction}-${msg.uid}@${account.id}`
             const message = toMessage(parsed, {
               source: 'imap',
@@ -322,17 +357,21 @@ export async function mailFetch(
             const prev = known.get(message.messageId)
             if (prev) {
               // Email scaricate prima dei thread: si completa solo la radice della conversazione.
-              if (prev.threadRoot === null) {
+              // ...e le email scaricate prima del Markdown ricevono corpo formattato e immagini incorporate.
+              const needsMarkdown = !prev.markdown && typeof parsed.html === 'string' && parsed.html.trim()
+              if (prev.threadRoot === null || needsMarkdown) {
+                const next = needsMarkdown ? await withMarkdown(prev, parsed) : prev
                 await storage.saveMailMessage({
-                  ...prev,
-                  threadRoot: message.threadRoot,
+                  ...next,
+                  threadRoot: prev.threadRoot ?? message.threadRoot,
                   updatedAt: new Date().toISOString(),
                 })
               }
               continue
             }
-            known.set(message.messageId, message)
-            await storage.saveMailMessage(message)
+            const full = await withMarkdown(message, parsed)
+            known.set(full.messageId, full)
+            await storage.saveMailMessage(full)
             added++
           }
         }

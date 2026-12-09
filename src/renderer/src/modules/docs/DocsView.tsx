@@ -1,11 +1,23 @@
 import { DOC_AI_LABELS, type DocAiKind } from '@shared/doc-ai'
 import { docTitle, parseTags, titleFromMarkdown } from '@shared/documents'
 import { REDACTION_LABELS } from '@shared/email/redact'
-import { newDoc } from '@shared/factories'
+import { newDoc, newId } from '@shared/factories'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
-import { Copy, FilePlus2, FileUp, ListChecks, Loader2, Pencil, Save, Trash2, Wand2, X } from 'lucide-react'
+import {
+  Copy,
+  FilePlus2,
+  FileUp,
+  ImagePlus,
+  ListChecks,
+  Loader2,
+  Pencil,
+  Save,
+  Trash2,
+  Wand2,
+  X,
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TagFilter, useTagFilter } from '../../components/tags'
 import {
@@ -24,8 +36,9 @@ import {
 } from '../../components/ui'
 import { focusDocAtom } from '../../store/atoms'
 import { useDocs } from '../../store/documents'
+import { type DocImagesDraft, useDocImages } from './useDocImages'
 
-interface Draft {
+interface Draft extends DocImagesDraft {
   /** Documento esistente in modifica; null = nuovo documento non ancora salvato. */
   id: string | null
   title: string
@@ -103,6 +116,8 @@ export function DocsView() {
   const [outcome, setOutcome] = useState<AiOutcome | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const aiRun = useRef(0)
+  const pickImages = useRef<HTMLInputElement>(null)
+  const images = useDocImages(draft, setDraft, area)
 
   useEffect(() => {
     void window.desktop.ai.status().then((s) => setHasKey(s.hasKey))
@@ -214,10 +229,17 @@ export function DocsView() {
   }
 
   const startNew = () => {
-    setDraft({ id: null, title: '', tags: '', content: '' })
+    setDraft({ id: null, fileId: newId(), title: '', tags: '', content: '', added: [] })
   }
   const startEdit = (d: Doc) =>
-    setDraft({ id: d.id, title: d.title, tags: d.tags.join(', '), content: d.content })
+    setDraft({
+      id: d.id,
+      fileId: d.id,
+      title: d.title,
+      tags: d.tags.join(', '),
+      content: d.content,
+      added: [],
+    })
 
   const commit = async () => {
     if (!draft || busy) return
@@ -229,9 +251,10 @@ export function DocsView() {
     try {
       const base = draft.id ? docs.find((d) => d.id === draft.id) : undefined
       const saved = await save({
-        ...(base ?? newDoc()),
+        ...(base ?? newDoc({ id: draft.fileId })),
         title: draft.title.trim(),
         content: draft.content,
+        attachments: [...(base?.attachments ?? []), ...draft.added],
         tags: parseTags(draft.tags),
       })
       setSelected(saved.id)
@@ -382,7 +405,34 @@ export function DocsView() {
                   value={draft.tags}
                   onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
                 />
-                <button type="button" className={btnSecondary} onClick={() => setDraft(null)}>
+                <input
+                  ref={pickImages}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  aria-label="Scegli immagini"
+                  onChange={(e) => {
+                    void images.addImages(images.imagesOf(e.target.files))
+                    e.target.value = ''
+                  }}
+                />
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  title="Aggiungi immagini (anche incollandole o trascinandole nel testo)"
+                  onClick={() => pickImages.current?.click()}
+                >
+                  <ImagePlus size={14} /> Immagine
+                </button>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  onClick={() => {
+                    images.discard(draft)
+                    setDraft(null)
+                  }}
+                >
                   <X size={14} /> Annulla
                 </button>
                 <button type="button" className={btnPrimary} disabled={busy} onClick={() => void commit()}>
@@ -399,6 +449,8 @@ export function DocsView() {
                   placeholder="Scrivi in Markdown…"
                   value={draft.content}
                   onChange={(e) => setDraft({ ...draft, content: e.target.value })}
+                  onPaste={images.onPaste}
+                  onDrop={images.onDrop}
                   onKeyDown={(e) => {
                     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
                       e.preventDefault()
