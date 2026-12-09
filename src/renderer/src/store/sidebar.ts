@@ -1,15 +1,18 @@
-import { normalizeSidebar, type SidebarPrefs } from '@shared/sidebar'
+import { parseSidebarPrefs, type SidebarPrefs } from '@shared/sidebar'
 import { atom } from 'jotai'
-import { NAV_IDS } from '../lib/nav'
 
-/** Ordine e sezioni nascoste della sidebar: preferenza di questo computer, come il tema. */
+/**
+ * Ordine e sezioni nascoste della sidebar: preferenza di questo computer, come il tema.
+ * Si conservano anche gli id dei siti del browser (sezioni dinamiche): la pulizia la fa chi legge
+ * con `normalizeSidebar`/`sidebarOrder` e l'elenco completo (`useNavIds`).
+ */
 const KEY = 'devhub.sidebar'
 
 const read = (): SidebarPrefs => {
   try {
-    return normalizeSidebar(JSON.parse(localStorage.getItem(KEY) ?? 'null'), NAV_IDS)
+    return parseSidebarPrefs(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
   } catch {
-    return normalizeSidebar(null, NAV_IDS)
+    return parseSidebarPrefs(null)
   }
 }
 

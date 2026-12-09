@@ -34,6 +34,19 @@ export function normalizeSidebar(raw: unknown, all: string[]): SidebarPrefs {
   }
 }
 
+/**
+ * Legge le preferenze salvate senza scartare id sconosciuti: le sezioni dinamiche (siti del browser)
+ * arrivano dopo la lettura e vanno conservate. La pulizia la fa `normalizeSidebar` con l'elenco completo.
+ */
+export function parseSidebarPrefs(raw: unknown): SidebarPrefs {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const list = (v: unknown) =>
+    Array.isArray(v)
+      ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length <= 100))]
+      : []
+  return { order: list(obj.order), hidden: list(obj.hidden) }
+}
+
 /** Sezioni da mostrare, in ordine: fisse in cima, spostabili visibili, fisse in fondo. */
 export function sidebarOrder(prefs: SidebarPrefs, all: string[]): string[] {
   const p = normalizeSidebar(prefs, all)

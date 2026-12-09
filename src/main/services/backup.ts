@@ -3,12 +3,16 @@ import path from 'node:path'
 import { strFromU8, unzipSync, zipSync } from 'fflate'
 
 /** Solo questi file fanno parte dei dati dell'app: tutto il resto dello ZIP viene ignorato. */
-const ROOT_FILES = ['settings', 'projects', 'sprints', 'tasks', 'estimates', 'chat'].map((n) => `${n}.json`)
+const ROOT_FILES = ['settings', 'projects', 'sprints', 'tasks', 'estimates', 'chat', 'browser-history'].map(
+  (n) => `${n}.json`,
+)
 const NESTED = [
   { dir: 'notes', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'documents', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'emails', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'alarms', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'browsersites', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'browserbookmarks', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'gitrepos', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'snippets', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'prompts', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },

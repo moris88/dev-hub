@@ -8,14 +8,15 @@ import {
 import { useAtom } from 'jotai'
 import { ArrowDown, ArrowUp, Eye, EyeOff, Lock } from 'lucide-react'
 import { btnSecondary, iconBtn, SectionTitle } from '../../components/ui'
-import { NAV_BY_ID, NAV_IDS } from '../../lib/nav'
+import { useNavItems } from '../../lib/nav'
 import { sidebarPrefsAtom } from '../../store/sidebar'
-
-const label = (id: string) => NAV_BY_ID[id]?.label ?? id
 
 /** Impostazioni → Generale → Sidebar: ordine delle sezioni e quali nascondere. */
 export function SidebarSettings() {
-  const [prefs, setPrefs] = useAtom(sidebarPrefsAtom)
+  const [saved, setPrefs] = useAtom(sidebarPrefsAtom)
+  const nav = useNavItems()
+  const prefs = normalizeSidebar(saved, nav.ids)
+  const label = (id: string) => nav.byId[id]?.label ?? id
   const fixed = (ids: string[]) =>
     ids.map((id) => (
       <li key={id} className="flex items-center gap-2 border border-slate-800 p-2 text-slate-500 text-sm">
@@ -29,7 +30,8 @@ export function SidebarSettings() {
       <SectionTitle>Sezioni della sidebar</SectionTitle>
       <p className="text-slate-400 text-sm">
         Scegli l'ordine delle sezioni e nascondi quelle che non usi. Dashboard e Bacheca restano in cima,
-        Strumenti e Impostazioni in fondo. Vale per questo computer.
+        Strumenti e Impostazioni in fondo. I siti fissati del browser compaiono qui come le altre sezioni.
+        Vale per questo computer.
       </p>
       <ul aria-label="Ordine delle sezioni" className="flex max-w-2xl flex-col gap-1">
         {fixed(SIDEBAR_FIXED_TOP)}
@@ -76,7 +78,7 @@ export function SidebarSettings() {
       <button
         type="button"
         className={btnSecondary}
-        onClick={() => setPrefs(normalizeSidebar(null, NAV_IDS))}
+        onClick={() => setPrefs(normalizeSidebar(null, nav.ids))}
       >
         Ripristina l'ordine predefinito
       </button>

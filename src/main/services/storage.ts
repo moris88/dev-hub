@@ -5,6 +5,8 @@ import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { normalizeApiRequest, normalizeSavedResponse } from '@shared/api'
 import { normalizeCollection, normalizeEnvironment } from '@shared/api-collections'
 import { normalizeMock } from '@shared/api-mock'
+import { type BrowserSite, normalizeBrowserSite } from '@shared/browser'
+import { type HistoryEntry, normalizeHistory } from '@shared/browser-history'
 import {
   type ChatFile,
   type ChatMessage,
@@ -145,6 +147,8 @@ export class DataStorage {
     await fs.mkdir(this.file('sqlcsv'), { recursive: true })
     await fs.mkdir(this.file('sqlqueries'), { recursive: true })
     await fs.mkdir(this.file('alarms'), { recursive: true })
+    await fs.mkdir(this.file('browsersites'), { recursive: true })
+    await fs.mkdir(this.file('browserbookmarks'), { recursive: true })
     await fs.mkdir(this.file('timers'), { recursive: true })
     await fs.mkdir(this.file('gitrepos'), { recursive: true })
     await fs.mkdir(this.file('calendar'), { recursive: true })
@@ -249,6 +253,16 @@ export class DataStorage {
   }
 
   // ───────── Consumo di token ─────────
+
+  /** Cronologia del browser interno: un solo file, già sfoltito da `normalizeHistory`. */
+  async readBrowserHistory(): Promise<HistoryEntry[]> {
+    return normalizeHistory(await this.readJson<unknown>(this.file('browser-history.json')))
+  }
+
+  /** Cambia a ogni pagina visitata: niente copia giornaliera in backups/. */
+  async writeBrowserHistory(items: HistoryEntry[]): Promise<void> {
+    await this.writeAtomic(this.file('browser-history.json'), `${JSON.stringify(items)}\n`)
+  }
 
   async readUsage(): Promise<UsageData> {
     return normalizeUsage(await this.readJson<unknown>(this.file('ai-usage.json')))
@@ -533,6 +547,15 @@ export class DataStorage {
   listAlarms = (): Promise<Alarm[]> => this.listDir('alarms', normalizeAlarm)
   saveAlarm = (alarm: Alarm): Promise<Alarm> => this.saveInDir('alarms', alarm, normalizeAlarm)
   removeAlarm = (id: string): Promise<void> => this.removeFromDir('alarms', id)
+
+  listBrowserSites = (): Promise<BrowserSite[]> => this.listDir('browsersites', normalizeBrowserSite)
+  saveBrowserSite = (s: BrowserSite): Promise<BrowserSite> =>
+    this.saveInDir('browsersites', s, normalizeBrowserSite)
+  removeBrowserSite = (id: string): Promise<void> => this.removeFromDir('browsersites', id)
+  listBookmarks = (): Promise<BrowserSite[]> => this.listDir('browserbookmarks', normalizeBrowserSite)
+  saveBookmark = (b: BrowserSite): Promise<BrowserSite> =>
+    this.saveInDir('browserbookmarks', b, normalizeBrowserSite)
+  removeBookmark = (id: string): Promise<void> => this.removeFromDir('browserbookmarks', id)
 
   listTimers = (): Promise<CountdownTimer[]> => this.listDir('timers', normalizeTimer)
   saveTimer = (t: CountdownTimer): Promise<CountdownTimer> => this.saveInDir('timers', t, normalizeTimer)

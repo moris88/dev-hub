@@ -77,6 +77,7 @@ export type View =
   | 'git'
   | 'claude'
   | 'ide'
+  | 'browser'
   | 'planning'
   | 'backup'
   | 'settings'

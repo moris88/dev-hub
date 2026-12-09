@@ -10,6 +10,8 @@ import type {
   ExtractResult,
   FolderEntry,
 } from './archive'
+import type { BrowserBounds, BrowserSite, BrowserTabState, TabAction } from './browser'
+import type { HistoryEntry } from './browser-history'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
@@ -476,6 +478,24 @@ export const IPC = {
     save: 'api-environments:save',
     remove: 'api-environments:remove',
   },
+  browser: {
+    sites: 'browser:sites',
+    saveSite: 'browser:save-site',
+    removeSite: 'browser:remove-site',
+    tabs: 'browser:tabs',
+    open: 'browser:open',
+    show: 'browser:show',
+    navigate: 'browser:navigate',
+    control: 'browser:control',
+    close: 'browser:close',
+    clearData: 'browser:clear-data',
+    bookmarks: 'browser:bookmarks',
+    saveBookmark: 'browser:save-bookmark',
+    removeBookmark: 'browser:remove-bookmark',
+    history: 'browser:history',
+    removeHistory: 'browser:remove-history',
+    clearHistory: 'browser:clear-history',
+  },
   alarms: {
     list: 'alarms:list',
     save: 'alarms:save',
@@ -617,6 +637,8 @@ export const IPC = {
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
     remoteChanged: 'events:remote-changed',
+    browserTab: 'events:browser-tab',
+    browserOpened: 'events:browser-opened',
   },
 } as const
 
@@ -1242,6 +1264,34 @@ export interface DesktopApi {
     addFiles(): Promise<RemoteFile[]>
     removeFile(name: string): Promise<RemoteFile[]>
     openFolder(): Promise<void>
+  }
+  /** Browser interno: siti fissati (cartella dati) e schede (WebContentsView nel main). */
+  browser: {
+    sites(): Promise<BrowserSite[]>
+    saveSite(site: BrowserSite): Promise<BrowserSite>
+    removeSite(id: string): Promise<void>
+    /** Schede aperte in questa finestra. */
+    tabs(): Promise<BrowserTabState[]>
+    /** Apre una scheda (nascosta) e ne ritorna l'id; null se l'indirizzo non è http/https. */
+    open(url: string, siteId: string | null): Promise<string | null>
+    /** Mostra la scheda nel rettangolo dato; id null nasconde tutte le schede. */
+    show(id: string | null, bounds: BrowserBounds | null): Promise<void>
+    navigate(id: string, url: string): Promise<boolean>
+    control(id: string, action: TabAction): Promise<void>
+    close(id: string): Promise<void>
+    /** Cancella cookie, cache e dati dei siti del browser interno. */
+    clearData(): Promise<void>
+    /** Preferiti: elenco a parte, non vanno nella sidebar (`browserbookmarks/`). */
+    bookmarks(): Promise<BrowserSite[]>
+    saveBookmark(bookmark: BrowserSite): Promise<BrowserSite>
+    removeBookmark(id: string): Promise<void>
+    /** Cronologia (`browser-history.json`), dalla visita più recente. */
+    history(): Promise<HistoryEntry[]>
+    removeHistory(id: string): Promise<HistoryEntry[]>
+    clearHistory(): Promise<HistoryEntry[]>
+    onTab(listener: (tab: BrowserTabState) => void): () => void
+    /** Scheda aperta dal sito (link target=_blank). */
+    onOpened(listener: (id: string) => void): () => void
   }
   alarms: {
     list(): Promise<Alarm[]>
