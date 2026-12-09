@@ -8,6 +8,8 @@ import {
   dayIndex,
   durationOf,
   type EventType,
+  hasWeekTasks,
+  isEmergencyCard,
   isWorkingDay,
   localDateTime,
   maxProjectsOf,
@@ -152,7 +154,7 @@ export function frameEvents(weekStart: Date, settings: Settings, declinedFixed: 
 /** Un evento occupa il calendario se non è di sfondo e non è stato rifiutato. */
 export const occupies = (event: CalendarEvent) => !isBackground(event) && !event.declined
 
-function workWindow(settings: Settings, date: Date): Interval[] {
+export function workWindow(settings: Settings, date: Date): Interval[] {
   if (!isWorkingDay(settings, date)) return []
   const index = dayIndex(date)
   let free: Interval[] = [
@@ -192,7 +194,8 @@ export function freeIntervals(
     const earliest = roundUpToQuarter(from)
     free = subtract(free, { start: atTime(date, 0), end: earliest })
   }
-  return free.filter((interval) => minutesOf(interval) > 0)
+  // Unità minima di uno slot: 15 minuti; gli avanzi più corti non si usano.
+  return free.filter((interval) => minutesOf(interval) >= QUARTER)
 }
 
 /** Controlla che lo slot rispetti orari lavorativi, pausa e preparazione. */
@@ -321,130 +324,11 @@ function relocate(
   return undefined
 }
 
-/** Come `relocate`, ma uno slot progetto può essere diviso su più giorni rispettando i limiti giornalieri. */
-function relocateSplit(
-  event: CalendarEvent,
-  events: CalendarEvent[],
-  settings: Settings,
-  weekStart: Date,
-  now: Date,
-): { pieces: CalendarEvent[]; unplaced: number } {
-  const whole = relocate(event, events, settings, weekStart, now)
-  if (whole || !event.type.startsWith('PROJECT'))
-    return {
-      pieces: whole ? [whole] : [],
-      unplaced: whole ? 0 : durationOf(event),
-    }
-  const blockers = events.filter((item) => item.id !== event.id)
-  const cap = DAILY_CAPS[event.type] ?? 120
-  const pieces: CalendarEvent[] = []
-  let left = durationOf(event)
-  for (const day of remainingDays(settings, weekStart, now)) {
-    if (left <= 0) break
-    const room = cap - dailyMinutes([...blockers, ...pieces], event.type, day.date)
-    if (room <= 0) continue
-    const free = freeIntervals(settings, day.date, [...blockers, ...pieces], now)
-    takeFromStart(free, Math.min(room, left)).forEach((interval, part) => {
-      pieces.push({
-        ...event,
-        id: `${event.id}-${day.key}-${part}`,
-        start: localDateTime(interval.start),
-        end: localDateTime(interval.end),
-      })
-      left -= minutesOf(interval)
-    })
-  }
-  return { pieces, unplaced: left }
-}
-
 export interface PlacementResult {
   events: CalendarEvent[]
   messages: string[]
   nextWeekAlert?: string
   placed?: CalendarEvent
-}
-
-/**
- * Inserisce un'emergenza nel primo slot non occupato da permessi, ferie, meeting
- * o blocchi obbligatori, spostando automaticamente gli slot di priorità inferiore.
- */
-export function placeEmergency(
-  title: string,
-  duration: number,
-  events: CalendarEvent[],
-  settings: Settings,
-  weekStart: Date,
-  now: Date,
-  onDate?: string,
-): PlacementResult {
-  const messages: string[] = []
-  const strong = events.filter((event) => PRIORITY[event.type] <= PRIORITY.EMERGENCY)
-  const days = remainingDays(settings, weekStart, now).filter((day) => !onDate || day.key === onDate)
-  const todayKey = dateKey(now)
-  for (const day of days) {
-    const hasEmergency = events.some(
-      (event) => event.type === 'EMERGENCY' && dateKey(new Date(event.start)) === day.key,
-    )
-    if (hasEmergency) {
-      messages.push(
-        `${day.name} ha già uno slot di emergenza: l'emergenza viene impostata al giorno successivo.`,
-      )
-      continue
-    }
-    const fit = firstFit(freeIntervals(settings, day.date, strong, now), duration)
-    if (!fit) continue
-    const placed = makeEvent(`emergency-${crypto.randomUUID()}`, title, fit, 'EMERGENCY')
-    let next = [...events, placed]
-    const displaced = next.filter(
-      (event) =>
-        event.id !== placed.id &&
-        occupies(event) &&
-        PRIORITY[event.type] > PRIORITY.EMERGENCY &&
-        overlaps(event, placed),
-    )
-    for (const item of displaced) {
-      next = next.filter((event) => event.id !== item.id)
-      const itemInterval = {
-        start: new Date(item.start),
-        end: new Date(item.end),
-      }
-      // Gli slot progetto restano dove non toccano l'emergenza: si sposta solo la parte sovrapposta.
-      const kept = item.type.startsWith('PROJECT')
-        ? subtract([itemInterval], fit).map((interval, part) => ({
-            ...item,
-            id: `${item.id}-k${part}`,
-            start: localDateTime(interval.start),
-            end: localDateTime(interval.end),
-          }))
-        : []
-      next.push(...kept)
-      const overlap = kept.length
-        ? {
-            ...item,
-            start: localDateTime(new Date(Math.max(itemInterval.start.getTime(), fit.start.getTime()))),
-            end: localDateTime(new Date(Math.min(itemInterval.end.getTime(), fit.end.getTime()))),
-          }
-        : item
-      const { pieces, unplaced } = relocateSplit(overlap, next, settings, weekStart, now)
-      next.push(...pieces)
-      if (pieces.length)
-        messages.push(
-          `"${item.title}" (${TYPE_LABELS[item.type]}): ${durationOf(overlap) - unplaced} min spostati a ${pieces.map((piece) => `${piece.start.slice(5, 10)} ${piece.start.slice(11, 16)}`).join(', ')}.`,
-        )
-      if (unplaced > 0)
-        messages.push(
-          `"${item.title}" (${TYPE_LABELS[item.type]}): ${unplaced} min rimossi, nessuno spazio libero in settimana.`,
-        )
-    }
-    if (day.key !== todayKey && days[0]?.key === todayKey && messages.length === 0)
-      messages.push(`Oggi non c'è spazio libero: emergenza impostata a ${day.name}.`)
-    return { events: next, messages, placed }
-  }
-  const alert = onDate
-    ? `Emergenza "${title}" (${duration} min) non inseribile il ${onDate.split('-').reverse().join('/')}: giorno pieno, già con un'emergenza o non lavorativo.`
-    : `Emergenza "${title}" (${duration} min) non inseribile questa settimana: da pianificare la settimana prossima.`
-  messages.push(alert)
-  return { events, messages, nextWeekAlert: alert }
 }
 
 /** Inserisce automaticamente uno slot P3 nel primo spazio libero (max 2 h al giorno). */
@@ -454,36 +338,44 @@ export function placeP3(
   settings: Settings,
   weekStart: Date,
   now: Date,
-): CalendarEvent | undefined {
+): CalendarEvent[] {
   const duration = project.durationMinutes ?? 60
   const days = remainingDays(settings, weekStart, now)
-  const sorted = [...days].sort(
-    (a, b) =>
-      dailyMinutes(events, 'PROJECT_P3', a.date) - dailyMinutes(events, 'PROJECT_P3', b.date) ||
-      a.index - b.index,
-  )
+  const used = (date: Date) => dailyMinutes(events, 'PROJECT_P3', date)
+  const sorted = [...days].sort((a, b) => used(a.date) - used(b.date) || a.index - b.index)
+  const make = (interval: Interval) =>
+    makeEvent(`p3-${crypto.randomUUID()}`, project.name, interval, 'PROJECT_P3', { projectId: project.id })
+  // Prima un blocco unico; se non c'è, lo slot si spezza in pezzi da almeno 15 minuti (unità minima).
   for (const day of sorted) {
-    if (dailyMinutes(events, 'PROJECT_P3', day.date) + duration > 120) continue
+    if (used(day.date) + duration > 120) continue
     const fit = firstFit(freeIntervals(settings, day.date, events, now), duration)
-    if (fit)
-      return makeEvent(`p3-${crypto.randomUUID()}`, project.name, fit, 'PROJECT_P3', {
-        projectId: project.id,
-      })
+    if (fit) return [make(fit)]
   }
-  return undefined
+  const pieces: Interval[] = []
+  let left = duration
+  for (const day of [...days].sort((a, b) => a.index - b.index)) {
+    if (left <= 0) break
+    const room = Math.min(left, 120 - used(day.date))
+    const free = freeIntervals(settings, day.date, events, now)
+    const taken = takeFromStart(free, Math.floor(room / QUARTER) * QUARTER)
+    pieces.push(...taken)
+    left -= taken.reduce((sum, item) => sum + minutesOf(item), 0)
+  }
+  return left > 0 ? [] : pieces.map(make)
 }
 
 /**
  * Ripartisce il budget settimanale di una priorità (P1 o P2) tra i suoi progetti.
- * Il totale è il maggiore tra il minimo e la somma dei budget indicati, mai oltre il massimo;
- * ogni progetto ne riceve una quota proporzionale al proprio budget (senza budget: la media), a blocchi da 15 min.
+ * Il totale è la somma dei budget indicati a mano (mai oltre il massimo); il minimo vale solo
+ * se nessun progetto ha un budget, altrimenti è solo un avviso di `regeneratePlan`.
+ * Ogni progetto ne riceve una quota proporzionale al proprio budget (senza budget: la media), a blocchi da 15 min.
  */
 export function shareTargets(projects: PlannerProject[], min: number, max: number): Map<string, number> {
   const result = new Map<string, number>()
   if (!projects.length) return result
   const explicit = projects.map((p) => p.budgetMinutes ?? 0).filter((v) => v > 0)
   const sum = explicit.reduce((a, b) => a + b, 0)
-  const total = Math.min(max, Math.max(min, sum))
+  const total = Math.min(max, sum > 0 ? sum : min)
   const fallback = explicit.length ? sum / explicit.length : 1
   const weights = projects.map((p) => ((p.budgetMinutes ?? 0) > 0 ? (p.budgetMinutes as number) : fallback))
   const weightSum = weights.reduce((a, b) => a + b, 0)
@@ -547,9 +439,15 @@ export function regeneratePlan(
   const isFutureAuto = (event: CalendarEvent) =>
     event.source === 'auto' &&
     new Date(event.start) >= now &&
-    ['PROJECT_P1', 'PROJECT_P2', 'PROJECT_P3'].includes(event.type)
+    ['PROJECT_P1', 'PROJECT_P2', 'PROJECT_P3', 'EMERGENCY'].includes(event.type)
   let events = week.events.filter((event) => !isFutureAuto(event))
   const days = remainingDays(settings, weekStart, now)
+  // Senza task assegnati un progetto non va a calendario.
+  const plannable = week.projects.filter(hasWeekTasks)
+  for (const project of week.projects.filter((item) => !hasWeekTasks(item)))
+    alerts.push(
+      `${project.priority} "${project.name}": nessun task assegnato, nessuno slot. Sceglilo in «Priorità progetti».`,
+    )
 
   const allocateProject = (project: PlannerProject, total: number, dailyCap: number) => {
     const type = projectType(project.priority)
@@ -578,11 +476,42 @@ export function regeneratePlan(
     return placed
   }
 
+  // Card Emergenze: slot di tipo Emergenza dal primo spazio libero, nel turno della sua colonna e prima dei progetti.
+  const placeEmergencies = (priority: 'P1' | 'P2' | 'P3') => {
+    for (const card of plannable.filter((item) => isEmergencyCard(item) && item.priority === priority)) {
+      for (const item of card.items ?? []) {
+        let left = item.minutes
+        days.forEach((day) => {
+          if (left <= 0) return
+          const free = freeIntervals(settings, day.date, [...frame, ...events], now)
+          takeFromStart(free, left).forEach((interval, part) => {
+            events.push(
+              makeEvent(`auto-${card.id}-${item.id}-${day.key}-${part}`, item.title, interval, 'EMERGENCY', {
+                projectId: card.id,
+              }),
+            )
+            left -= minutesOf(interval)
+          })
+        })
+        if (left > 0)
+          alerts.push(
+            `Emergenza "${item.title}": ${(left / 60).toFixed(2)} h non pianificate (calendario pieno).`,
+          )
+      }
+    }
+  }
+
   for (const priority of ['P1', 'P2'] as const) {
+    placeEmergencies(priority)
     const type = projectType(priority)
     const dailyCap = DAILY_CAPS[type] ?? 120
-    const group = week.projects.filter((item) => item.priority === priority)
+    const group = plannable.filter((item) => item.priority === priority && !isEmergencyCard(item))
     const targets = shareTargets(group, settings.minBudgets[priority], WEEKLY_MAX[priority])
+    const budgetSum = group.reduce((sum, item) => sum + (item.budgetMinutes ?? 0), 0)
+    if (budgetSum > 0 && budgetSum < settings.minBudgets[priority])
+      alerts.push(
+        `${priority}: budget ${(budgetSum / 60).toFixed(1)} h sotto il minimo consigliato di ${(settings.minBudgets[priority] / 60).toFixed(1)} h.`,
+      )
     for (const project of group) {
       const target = targets.get(project.id) ?? 0
       const already = events
@@ -598,7 +527,7 @@ export function regeneratePlan(
   }
 
   for (const priority of ['P1', 'P2', 'P3'] as const) {
-    const count = week.projects.filter((item) => item.priority === priority).length
+    const count = week.projects.filter((item) => item.priority === priority && !isEmergencyCard(item)).length
     const limit = maxProjectsOf(settings, priority)
     if (count > limit)
       alerts.push(
@@ -606,11 +535,16 @@ export function regeneratePlan(
       )
   }
 
-  for (const project of week.projects.filter((item) => item.priority === 'P3')) {
-    const exists = events.some((event) => event.projectId === project.id)
+  placeEmergencies('P3')
+  for (const project of plannable.filter((item) => item.priority === 'P3' && !isEmergencyCard(item))) {
+    // Solo uno slot P3 già presente conta: un meeting collegato allo stesso progetto non lo sostituisce.
+    const exists = events.some((event) => event.projectId === project.id && event.type === 'PROJECT_P3')
     if (exists) continue
-    const slot = placeP3(project, [...frame, ...events], settings, weekStart, now)
-    if (slot) events.push(slot)
+    const placed = placeP3(project, [...frame, ...events], settings, weekStart, now)
+    if (placed.length)
+      events.push(
+        ...placed.map((slot) => (project.linkedTaskId ? { ...slot, taskId: project.linkedTaskId } : slot)),
+      )
     else
       alerts.push(
         `P3 "${project.name}": slot da ${project.durationMinutes ?? 60} min rimasto fuori dal calendario.`,
@@ -686,10 +620,39 @@ export function vacationInterval(settings: Settings, date: Date): Interval {
   }
 }
 
-export function minutesByType(events: CalendarEvent[]): Record<string, number> {
+/** Minuti dell'evento senza la pausa pranzo (ferie e permessi la attraversano; la preparazione invece conta). */
+function workMinutes(event: Pick<CalendarEvent, 'start' | 'end'>, settings?: Settings): number {
+  const total = durationOf(event)
+  if (!settings) return total
+  const day = new Date(event.start)
+  const lunchStart = atTime(day, settings.lunchStart).getTime()
+  const lunchEnd = atTime(day, settings.lunchEnd).getTime()
+  const overlap = Math.min(new Date(event.end).getTime(), lunchEnd) - Math.max(day.getTime(), lunchStart)
+  return total - Math.max(0, overlap) / 60_000
+}
+
+/**
+ * Ore occupate della settimana: unione di tutti gli slot (preparazione e festivi compresi,
+ * senza doppioni dove si sovrappongono, ad esempio ferie sopra la preparazione) meno la pausa pranzo.
+ */
+export function occupiedMinutes(events: CalendarEvent[], settings: Settings): number {
+  const busy = events
+    .filter((event) => event.type !== 'BREAK' && !event.declined && (occupies(event) || isBackground(event)))
+    .map((event) => ({ start: event.start, end: event.end }))
+    .sort((a, b) => a.start.localeCompare(b.start))
+  const merged: { start: string; end: string }[] = []
+  for (const item of busy) {
+    const last = merged.at(-1)
+    if (!last || item.start > last.end) merged.push({ ...item })
+    else if (item.end > last.end) last.end = item.end
+  }
+  return merged.reduce((sum, item) => sum + workMinutes(item, settings), 0)
+}
+
+export function minutesByType(events: CalendarEvent[], settings?: Settings): Record<string, number> {
   const totals: Record<string, number> = {}
   for (const event of events.filter(occupies))
-    totals[event.type] = (totals[event.type] ?? 0) + durationOf(event)
+    totals[event.type] = (totals[event.type] ?? 0) + workMinutes(event, settings)
   return totals
 }
 

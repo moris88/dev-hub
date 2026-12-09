@@ -61,6 +61,7 @@ const api: DesktopApi = {
     noteToTask: (input) => invoke(IPC.ai.noteToTask, input),
     retrospective: (input) => invoke(IPC.ai.retrospective, input),
     planWeek: (input) => invoke(IPC.ai.planWeek, input),
+    editWeek: (input) => invoke(IPC.ai.editWeek, input),
   },
   backup: {
     exportZip: () => invoke(IPC.backup.exportZip),

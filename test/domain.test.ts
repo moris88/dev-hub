@@ -100,17 +100,17 @@ describe('task negli slot', () => {
       parts.map((p) => `${p.task.id}:${p.minutes}`),
     ])
 
-  it('riempie gli slot in ordine di priorità, senza pezzi sotto i 45 minuti', () => {
+  it('riempie gli slot in ordine di priorità, a pezzi da almeno 15 minuti', () => {
     const events = [
       mk('e1', '2026-12-07T09:00:00', '2026-12-07T10:00:00'),
       mk('e2', '2026-12-07T10:00:00', '2026-12-07T11:00:00'),
       mk('e3', '2026-12-07T11:00:00', '2026-12-07T12:00:00'),
     ]
-    // a=90: e1 60 + e2 30 (completa); b=60 non entra nei 30 minuti restanti di e2 e passa a e3.
+    // a=90: e1 60 + e2 30 (completa); b=60 usa i 30 minuti restanti di e2 e finisce in e3.
     expect(ids(events)).toEqual([
       ['e1', ['a:60']],
-      ['e2', ['a:30']],
-      ['e3', ['b:60']],
+      ['e2', ['a:30', 'b:30']],
+      ['e3', ['b:30']],
     ])
   })
 
@@ -247,6 +247,23 @@ describe('markdownEdit', () => {
   })
 })
 
+describe('totali del planner', () => {
+  it('le ferie non contano la pausa pranzo, la preparazione sì', async () => {
+    const { minutesByType } = await import('../src/shared/planner/scheduleEngine')
+    const { DEFAULT_SETTINGS } = await import('../src/shared/planner/scheduler')
+    const ferie = {
+      id: 'v',
+      title: 'Ferie',
+      start: '2026-12-07T09:00:00',
+      end: '2026-12-07T18:00:00',
+      type: 'VACATION' as const,
+      source: 'manual' as const,
+    }
+    expect(minutesByType([ferie], DEFAULT_SETTINGS).VACATION).toBe(480)
+    expect(minutesByType([ferie]).VACATION).toBe(540)
+  })
+})
+
 describe('più progetti P1/P2', () => {
   it('ripartisce il budget condiviso in proporzione e rispetta il massimo', async () => {
     const { shareTargets } = await import('../src/shared/planner/scheduleEngine')
@@ -257,17 +274,18 @@ describe('più progetti P1/P2', () => {
       priority: 'P1' as const,
       budgetMinutes,
     })
-    // un solo progetto: come prima (minimo 10 h, massimo 20 h)
-    expect(shareTargets([mk('a', 300)], 600, 1200).get('a')).toBe(600)
+    // il budget scritto a mano vale anche sotto il minimo; senza budget si usa il minimo
+    expect(shareTargets([mk('a', 300)], 600, 1200).get('a')).toBe(300)
+    expect(shareTargets([mk('a')], 600, 1200).get('a')).toBe(600)
     expect(shareTargets([mk('a', 1500)], 600, 1200).get('a')).toBe(1200)
     // due progetti 6 h + 6 h: il totale (12 h) supera il minimo e resta com'è
     const two = shareTargets([mk('a', 360), mk('b', 360)], 600, 1200)
     expect(two.get('a')).toBe(360)
     expect(two.get('b')).toBe(360)
-    // 3 h + 3 h: il totale sale al minimo (10 h) e si divide a metà
+    // 3 h + 3 h: restano 3 h ciascuno (il minimo è solo un avviso)
     const low = shareTargets([mk('a', 180), mk('b', 180)], 600, 1200)
-    expect(low.get('a')).toBe(300)
-    expect(low.get('b')).toBe(300)
+    expect(low.get('a')).toBe(180)
+    expect(low.get('b')).toBe(180)
     // budget oltre il massimo: il totale resta 20 h, in proporzione 3:1
     const over = shareTargets([mk('a', 1800), mk('b', 600)], 600, 1200)
     expect((over.get('a') ?? 0) + (over.get('b') ?? 0)).toBeLessThanOrEqual(1200)
@@ -283,8 +301,8 @@ describe('Rigenera piano con più progetti P1', () => {
     const monday = getMonday(new Date('2026-12-14T08:00:00'))
     const frame = frameEvents(monday, settings, [])
     const projects = [
-      { id: 'a', name: 'A', description: '', priority: 'P1' as const, budgetMinutes: 360 },
-      { id: 'b', name: 'B', description: '', priority: 'P1' as const, budgetMinutes: 360 },
+      { id: 'a', name: 'A', description: '', priority: 'P1' as const, budgetMinutes: 360, taskIds: ['t1'] },
+      { id: 'b', name: 'B', description: '', priority: 'P1' as const, budgetMinutes: 360, taskIds: ['t2'] },
     ]
     const result = regeneratePlan(
       { projects, events: [], declinedFixed: [] },
@@ -299,5 +317,25 @@ describe('Rigenera piano con più progetti P1', () => {
     expect(minutes('b')).toBeGreaterThan(0)
     expect(minutes('a') + minutes('b')).toBeLessThanOrEqual(1200)
     expect(result.alerts.some((a) => a.includes('il limite è 1'))).toBe(true)
+  })
+
+  it('non mette a calendario i progetti senza task assegnati', async () => {
+    const { regeneratePlan, frameEvents } = await import('../src/shared/planner/scheduleEngine')
+    const { DEFAULT_SETTINGS, getMonday } = await import('../src/shared/planner/scheduler')
+    const settings = structuredClone(DEFAULT_SETTINGS)
+    const monday = getMonday(new Date('2026-12-14T08:00:00'))
+    const projects = [
+      { id: 'a', name: 'A', description: '', priority: 'P1' as const, budgetMinutes: 360 },
+      { id: 'c', name: 'C', description: '', priority: 'P3' as const, durationMinutes: 60 },
+    ]
+    const result = regeneratePlan(
+      { projects, events: [], declinedFixed: [] },
+      frameEvents(monday, settings, []),
+      settings,
+      monday,
+      new Date('2026-12-14T08:00:00'),
+    )
+    expect(result.events.filter((e) => e.projectId)).toEqual([])
+    expect(result.alerts.filter((a) => a.includes('nessun task assegnato'))).toHaveLength(2)
   })
 })

@@ -50,6 +50,52 @@ export interface PlannerProject {
   budgetMinutes?: number
   /** Durata dello slot P3 in minuti (15-120) */
   durationMinutes?: number
+  /** Task dell'app scelti per questa settimana, in ordine: solo loro riempiono gli slot del progetto. */
+  taskIds?: string[]
+  /** «emergency» = card Emergenze: non è un progetto dell'app, ha solo voci settimanali (`items`). */
+  kind?: 'emergency'
+  /** Task delle emergenze: nascono e muoiono nella settimana, non sono task dell'app. */
+  items?: WeekItem[]
+}
+
+/** Task di emergenza della settimana (nome + durata). */
+export interface WeekItem {
+  id: string
+  title: string
+  minutes: number
+}
+
+export const isEmergencyCard = (project: PlannerProject): boolean => project.kind === 'emergency'
+
+/** Minuti totali dei task di emergenza. */
+export const emergencyMinutes = (project: PlannerProject): number =>
+  (project.items ?? []).reduce((sum, item) => sum + item.minutes, 0)
+
+/** Legge i task di emergenza salvati (dati vecchi o modificati a mano). */
+export function normalizeWeekItems(raw: unknown): WeekItem[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((item): WeekItem[] => {
+    if (!item || typeof item !== 'object') return []
+    const v = item as Record<string, unknown>
+    if (typeof v.id !== 'string' || typeof v.title !== 'string' || !v.title.trim()) return []
+    const minutes = typeof v.minutes === 'number' && Number.isFinite(v.minutes) ? Math.round(v.minutes) : 0
+    if (minutes < 15) return []
+    return [{ id: v.id, title: v.title.trim().slice(0, 200), minutes: Math.min(minutes, 2400) }]
+  })
+}
+
+/** Un progetto entra nel calendario solo con almeno un task scelto (o se è esso stesso un task senza progetto);
+ * la card Emergenze solo con almeno un task di emergenza. */
+export const hasWeekTasks = (project: PlannerProject): boolean =>
+  isEmergencyCard(project)
+    ? (project.items?.length ?? 0) > 0
+    : Boolean(project.linkedTaskId) || (project.taskIds?.length ?? 0) > 0
+
+/** Legge gli id dei task scelti (dati vecchi o modificati a mano): solo stringhe, senza doppioni. */
+export function normalizeTaskIds(raw: unknown): string[] {
+  return Array.isArray(raw)
+    ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && id !== ''))]
+    : []
 }
 
 export interface FixedBlock {

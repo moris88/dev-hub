@@ -3,7 +3,8 @@ import type { Priority, Sprint, Task } from './types'
 
 export const DEFAULT_TASK_MINUTES = 120
 /** Un task non viene spezzato in pezzi più piccoli di così (a meno che il pezzo lo completi). */
-export const MIN_CHUNK_MINUTES = 45
+/** Pezzo minimo di un task in uno slot: 15 minuti, come l'unità minima del calendario. */
+export const MIN_CHUNK_MINUTES = 15
 /** Un task con scadenza entro questi giorni (o già scaduta) sale di una priorità. */
 export const DUE_PROMOTION_DAYS = 3
 
@@ -105,7 +106,7 @@ export function planTasks(
   events: CalendarEvent[],
   tasks: Task[],
   sprints: Sprint[],
-  options: { now?: Date; projectIds?: string[] } = {},
+  options: { now?: Date; projectIds?: string[]; weekTasks?: Record<string, string[]> } = {},
 ): TaskPlan {
   const now = options.now ?? new Date()
   const bySlot = new Map<string, SlotPart[]>()
@@ -120,7 +121,11 @@ export function planTasks(
     ...(options.projectIds ?? []),
   ])
   for (const projectId of projectIds) {
-    const queue: QueueItem[] = openTasksOf(projectId, tasks, sprints, now).map((task) => ({
+    // Con task scelti per la settimana valgono solo quelli, nell'ordine scelto; altrimenti tutti gli aperti.
+    const open = openTasksOf(projectId, tasks, sprints, now)
+    const picked = options.weekTasks?.[projectId]
+    const chosen = picked?.length ? picked.flatMap((id) => open.filter((task) => task.id === id)) : open
+    const queue: QueueItem[] = chosen.map((task) => ({
       task,
       left: task.estimateMinutes ?? DEFAULT_TASK_MINUTES,
     }))

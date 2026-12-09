@@ -56,6 +56,13 @@ function desktop() {
         deleteWeek: async () => undefined,
       },
       notes: { list: async () => [] },
+      // Gli altri metodi dell'AI restano finti (undefined) come per le aree non simulate.
+      ai: new Proxy(
+        { editWeek: async () => ({ ops: [], summary: 'Niente da cambiare.' }) } as Record<string, unknown>,
+        {
+          get: (t, k: string) => (k in t ? t[k] : async () => undefined),
+        },
+      ),
       browser: {
         sites: async () => [],
         bookmarks: async () => [],
@@ -306,36 +313,70 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     return iso
   }
 
-  it('programma un meeting tra quattro settimane con ripetizione', async () => {
+  it('programma un meeting tra quattro settimane con un titolo libero', async () => {
     const iso = await setup(/^meeting/i)
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Giorno meeting'), { target: { value: iso } })
-      fireEvent.change(screen.getByLabelText('Titolo meeting'), { target: { value: 'Meeting futuro' } })
-      fireEvent.change(screen.getByLabelText('Ripetizioni settimanali'), { target: { value: '1' } })
+      fireEvent.change(screen.getByLabelText('Titolo meeting'), { target: { value: '__altro__' } })
     })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Titolo libero del meeting'), {
+        target: { value: 'Meeting futuro' },
+      })
+    })
+    expect(screen.queryByLabelText('Ripetizioni settimanali')).toBeNull()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^aggiungi/i }))
     })
-    expect(screen.getAllByText('Meeting futuro').length).toBe(2)
+    expect(screen.getAllByText('Meeting futuro').length).toBe(1)
   })
 
-  it('programma un’emergenza tra quattro settimane', async () => {
-    const iso = await setup(/^emergenze/i)
+  it('«Modifica con AI» chiede la richiesta e mostra l’anteprima prima di applicare', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
+    await setup(/^priorità progetti/i)
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Giorno emergenza'), { target: { value: iso } })
-      fireEvent.change(screen.getByLabelText('Descrizione emergenza'), {
-        target: { value: 'Emergenza futura' },
+      fireEvent.click(screen.getAllByRole('button', { name: /^calendario$/i }).at(-1) as HTMLElement)
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /modifica con ai/i }))
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Richiesta di modifica della settimana'), {
+        target: { value: 'libera giovedì' },
       })
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /registra/i }))
+      fireEvent.click(screen.getByRole('button', { name: /chiedi all’ai/i }))
     })
-    expect(screen.getAllByText('Emergenza futura').length).toBe(1)
+    expect(screen.getByText('Niente da cambiare.')).toBeTruthy()
+    expect(screen.getByText('Nessuna modifica proposta.')).toBeTruthy()
+    vi.useRealTimers()
+  })
+
+  it('le emergenze sono una card della kanban con i loro task', async () => {
+    // Un mercoledì mattina: la settimana corrente è modificabile.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
+    await setup(/^priorità progetti/i)
+    expect(screen.queryByRole('button', { name: /^emergenze$/i })).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sposta Emergenze in P1' }))
+    })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Titolo del task di emergenza'), {
+        target: { value: 'Server giù' },
+      })
+      fireEvent.change(screen.getByLabelText('Ore del task di emergenza'), { target: { value: '1' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiungi il task di emergenza' }))
+    })
+    expect(screen.getByLabelText('Ore di Server giù')).toBeTruthy()
+    vi.useRealTimers()
   })
 })
 
 describe('priorità progetti', () => {
-  it('mostra solo la scelta del progetto e delle ore, senza titolo e descrizione', async () => {
+  it('mostra la kanban Da pianificare / P1 / P2 / P3, senza titolo e descrizione', async () => {
     snap = snapshot
     ;(window as unknown as { desktop: unknown }).desktop = desktop()
     window.matchMedia ??= (() => ({
@@ -356,8 +397,9 @@ describe('priorità progetti', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /priorità progetti/i }))
     })
-    expect(screen.getByLabelText('Progetto P1')).toBeTruthy()
-    expect(screen.getByLabelText('Ore settimanali P1')).toBeTruthy()
+    expect(screen.getByRole('region', { name: /da pianificare/i })).toBeTruthy()
+    for (const priority of ['P1', 'P2', 'P3'])
+      expect(screen.getByRole('region', { name: new RegExp(`^${priority} ·`) })).toBeTruthy()
     expect(screen.queryByText(/nome progetto/i)).toBeNull()
     expect(screen.queryByText(/descrizione \/ note/i)).toBeNull()
   })
@@ -391,17 +433,27 @@ describe('priorità progetti: scelta dei progetti', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /priorità progetti/i }))
     })
-    const select = screen.getByLabelText('Progetto P1') as HTMLSelectElement
-    const option = Array.from(select.options).find((item) => item.textContent?.includes('Sito'))
-    expect(option).toBeTruthy()
     await act(async () => {
-      fireEvent.change(select, { target: { value: option?.value } })
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /aggiungi p1/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Sposta Sito in P1' }))
     })
     expect(screen.getAllByText('Sito').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('Ore settimanali Sito')).toBeTruthy()
+    // Nuovo task del progetto, scelto subito per la settimana.
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Titolo del nuovo task'), { target: { value: 'Analisi' } })
+      fireEvent.change(screen.getByLabelText('Stima in ore del nuovo task'), { target: { value: '2' } })
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Crea il task' }))
+    })
+    expect(screen.getByLabelText('Stima in ore di Analisi')).toBeTruthy()
+    // Budget di 1 h con 2 h di stime: avviso.
+    await act(async () => {
+      const budget = screen.getByLabelText('Ore settimanali Sito')
+      fireEvent.change(budget, { target: { value: '1' } })
+      fireEvent.blur(budget)
+    })
+    expect(screen.getByRole('alert').textContent).toContain('superano il budget di 1 h')
   })
 })
 

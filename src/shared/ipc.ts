@@ -146,6 +146,7 @@ import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
 import type { CalendarEvent } from './planner/scheduler'
+import type { WeekEditOp } from './planner/week-edit'
 import type {
   ApprovedScript,
   ApproveResult,
@@ -226,6 +227,7 @@ export const IPC = {
     refineEstimate: 'ai:refine-estimate',
     noteToTask: 'ai:note-to-task',
     planWeek: 'ai:plan-week',
+    editWeek: 'ai:edit-week',
     retrospective: 'ai:retrospective',
     testKey: 'ai:test-key',
     usage: 'ai:usage',
@@ -765,6 +767,34 @@ export interface PlanWeekInput {
   }[]
 }
 
+export interface EditWeekInput {
+  /** Richiesta dell'utente. */
+  request: string
+  /** Adesso, ora locale AAAA-MM-GGTHH:MM. */
+  now: string
+  /** Fasce di lavoro di ogni giorno (pausa pranzo e preparazione già escluse). */
+  days: { date: string; windows: string[] }[]
+  /** Slot di progetto modificabili. */
+  slots: {
+    id: string
+    project: string
+    projectId: string
+    priority: string
+    start: string
+    end: string
+    task?: string
+  }[]
+  /** Altri eventi che occupano tempo (meeting, ferie, obbligatori…): non si toccano. */
+  busy: { title: string; type: string; start: string; end: string }[]
+  /** Progetti in priorità questa settimana, per i nuovi slot. */
+  projects: { id: string; name: string; priority: string }[]
+}
+
+export interface EditWeekResult {
+  ops: WeekEditOp[]
+  summary: string
+}
+
 export interface PlanWeekResult {
   assignments: { slotId: string; taskId: string; reason: string }[]
   summary: string
@@ -850,6 +880,8 @@ export interface DesktopApi {
     retrospective(input: RetrospectiveInput): Promise<string>
     /** Propone quale task fissare su quali slot della settimana. */
     planWeek(input: PlanWeekInput): Promise<PlanWeekResult>
+    /** Propone modifiche agli slot di progetto della settimana a partire da una richiesta scritta. */
+    editWeek(input: EditWeekInput): Promise<EditWeekResult>
   }
   backup: {
     /** Chiede dove salvare e crea uno ZIP con tutti i JSON dell'app. */
