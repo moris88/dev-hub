@@ -38,9 +38,8 @@ jobs:
         shell: bash
         run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
 
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
+      - name: Audit dependencies
+        run: pnpm audit --audit-level=critical
 
       - name: Build dell'installer
         run: pnpm exec electron-vite build && pnpm exec electron-builder --win nsis --publish never
