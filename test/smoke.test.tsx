@@ -773,7 +773,7 @@ describe('strumenti: schedulazione AWS', () => {
       })
     })
     expect(screen.getByText(/^Nei giorni della settimana.*alle 07:30 UTC/)).toBeTruthy()
-    expect(document.querySelectorAll('tbody tr').length).toBe(10)
+    expect(document.querySelectorAll('table[aria-label="Prossime esecuzioni"] tbody tr').length).toBe(10)
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Espressione AWS'), { target: { value: 'cron(0 8 * * * *)' } })
     })

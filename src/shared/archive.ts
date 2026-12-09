@@ -12,6 +12,8 @@ export interface CompressRequest {
   outputPath: string
   /** Id delle categorie di DEV_FILTERS da escludere. */
   excludedFilters: string[]
+  /** File, cartelle o glob relativi alla cartella di origine da includere sempre (Opzioni per sviluppatori). */
+  customInclude?: string[]
 }
 
 export interface CompressResult {
@@ -179,3 +181,30 @@ export function isSafeZipPath(entry: string): boolean {
     !n.includes('\0')
   )
 }
+
+export const CUSTOM_INCLUDE_MAX = 50
+
+/** Voce personalizzata del backup salvata dall'utente (attiva o no). */
+export interface CustomInclude {
+  pattern: string
+  enabled: boolean
+}
+
+/**
+ * Pattern personalizzato: percorso o glob relativo alla cartella da comprimere, con `/`.
+ * `null` se esce dalla cartella (assoluto, `..`) o è vuoto.
+ */
+export function normalizeCustomPattern(raw: string): string | null {
+  const p = raw
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^(\.\/)+/, '')
+    .replace(/\/+$/, '')
+  if (!p || p.length > 300 || p.startsWith('/') || /^[a-zA-Z]:/.test(p) || p.includes('\0')) return null
+  if (p.split('/').some((s) => s === '..' || s === '.')) return null
+  return p
+}
+
+/** Glob da cercare per un pattern: se è un percorso semplice copre anche il contenuto della cartella. */
+export const customGlobs = (pattern: string): string[] =>
+  /[*?[\]{}]/.test(pattern) ? [pattern] : [pattern, `${pattern}/**/*`]

@@ -1,5 +1,5 @@
 import { formatBytes } from '@shared/api'
-import { DEFAULT_EXCLUDED, DEV_FILTERS, type FolderEntry } from '@shared/archive'
+import { type CustomInclude, DEFAULT_EXCLUDED, DEV_FILTERS, type FolderEntry } from '@shared/archive'
 import {
   Archive,
   ChevronDown,
@@ -13,6 +13,7 @@ import {
 import { type ReactNode, useState } from 'react'
 import { btnPrimary, btnSecondary, field, Modal, PageHeader, Tabs, useToast } from '../../components/ui'
 import { useArchive } from '../../store/archive'
+import { CustomIncludes, loadCustomIncludes, saveCustomIncludes } from './CustomIncludes'
 
 type Mode = 'compress' | 'extract'
 
@@ -208,7 +209,15 @@ function PasswordModal({
   )
 }
 
-function DevFilters({ excluded, onToggle }: { excluded: Set<string>; onToggle: (id: string) => void }) {
+function DevFilters({
+  excluded,
+  onToggle,
+  children,
+}: {
+  excluded: Set<string>
+  onToggle: (id: string) => void
+  children?: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const included = DEV_FILTERS.length - excluded.size
   return (
@@ -246,6 +255,7 @@ function DevFilters({ excluded, onToggle }: { excluded: Set<string>; onToggle: (
           ))}
         </ul>
       )}
+      {open && children}
     </section>
   )
 }
@@ -264,6 +274,11 @@ function CompressPanel() {
   const [entries, setEntries] = useState<FolderEntry[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [excluded, setExcluded] = useState<Set<string>>(() => new Set(DEFAULT_EXCLUDED))
+  const [custom, setCustom] = useState<CustomInclude[]>(loadCustomIncludes)
+  const changeCustom = (next: CustomInclude[]) => {
+    setCustom(next)
+    saveCustomIncludes(next)
+  }
 
   const flip = (set: Set<string>, id: string): Set<string> => {
     const next = new Set(set)
@@ -291,7 +306,13 @@ function CompressPanel() {
     const today = new Date().toISOString().slice(0, 10)
     const outputPath = await window.desktop.archive.pickSaveZip(`backup_${today}.zip`, sourceDir)
     if (!outputPath) return
-    void compress({ sourceDir, items: [...selected], outputPath, excludedFilters: [...excluded] })
+    void compress({
+      sourceDir,
+      items: [...selected],
+      outputPath,
+      excludedFilters: [...excluded],
+      customInclude: custom.filter((c) => c.enabled).map((c) => c.pattern),
+    })
   }
 
   return (
@@ -343,7 +364,9 @@ function CompressPanel() {
             </ul>
           </section>
         )}
-        <DevFilters excluded={excluded} onToggle={(id) => setExcluded((s) => flip(s, id))} />
+        <DevFilters excluded={excluded} onToggle={(id) => setExcluded((s) => flip(s, id))}>
+          <CustomIncludes sourceDir={sourceDir} value={custom} onChange={changeCustom} />
+        </DevFilters>
         <button
           type="button"
           className={btnPrimary}

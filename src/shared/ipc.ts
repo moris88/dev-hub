@@ -170,6 +170,7 @@ import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } f
 import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
+import type { ToolsAiKind, ToolsAiResult } from './tools-ai'
 import type {
   ApiCollection,
   ApiEnvironment,
@@ -224,6 +225,7 @@ export const IPC = {
     testKey: 'ai:test-key',
     usage: 'ai:usage',
     usageReset: 'ai:usage-reset',
+    tools: 'ai:tools',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -279,6 +281,7 @@ export const IPC = {
     pickFolder: 'archive:pick-folder',
     pickZip: 'archive:pick-zip',
     pickSaveZip: 'archive:pick-save-zip',
+    pickRelative: 'archive:pick-relative',
     listFolder: 'archive:list-folder',
     compress: 'archive:compress',
     extract: 'archive:extract',
@@ -433,6 +436,7 @@ export const IPC = {
     csvRemove: 'sql:csv-remove',
     pickDbFile: 'sql:pick-db-file',
     run: 'sql:run',
+    runJson: 'sql:run-json',
     schema: 'sql:schema',
     test: 'sql:test',
   },
@@ -792,6 +796,8 @@ export interface DesktopApi {
   }
   ai: {
     status(): Promise<{ hasKey: boolean; model: string }>
+    /** Strumenti → AWS/Regex: genera l'espressione da una descrizione. */
+    tools(kind: ToolsAiKind, prompt: string): Promise<ToolsAiResult>
     testKey(): Promise<{ ok: boolean; message: string }>
     /** Token consumati dalle chiamate AI, per giorno, modello e funzione. */
     usage(): Promise<UsageData>
@@ -904,6 +910,8 @@ export interface DesktopApi {
     pickZip(): Promise<string | null>
     pickSaveZip(defaultName: string, folder?: string): Promise<string | null>
     listFolder(dir: string): Promise<FolderEntry[]>
+    /** Sceglie file o cartelle dentro `sourceDir` e ne restituisce il percorso relativo (con /). */
+    pickRelative(sourceDir: string, kind: 'file' | 'folder'): Promise<string[]>
     /** Crea lo ZIP cifrato; la password generata è restituita una sola volta. */
     compress(request: CompressRequest): Promise<CompressResult>
     extract(request: ExtractRequest): Promise<ExtractResult>
@@ -1195,6 +1203,8 @@ export interface DesktopApi {
     pickDbFile(): Promise<string | null>
     /** Esegue una sola istruzione su `csv` o su una connessione. Le scritture richiedono `allowWrite`. */
     run(sourceId: string, sql: string, allowWrite: boolean): Promise<SqlResult>
+    /** Strumenti → JSON: sola lettura sulla tabella `json` ricavata dal testo (e dal percorso). */
+    runJson(json: string, path: string, sql: string): Promise<SqlResult>
     schema(sourceId: string): Promise<SqlSchemaTable[]>
     test(connection: SqlConnection): Promise<void>
   }

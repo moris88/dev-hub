@@ -62,6 +62,32 @@ export function NodeTool() {
         <Empty>
           Non trovo nvm (nvm-windows su Windows) né fnm. Installane uno e riapri Dev Hub: qui potrai
           installare, rimuovere e cambiare versione di Node.
+          <span className="mt-3 flex flex-wrap justify-center gap-4">
+            <a
+              className="text-emerald-400 underline"
+              href="https://github.com/coreybutler/nvm-windows/releases"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Scarica nvm-windows
+            </a>
+            <a
+              className="text-emerald-400 underline"
+              href="https://github.com/Schniz/fnm#installation"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Installa fnm
+            </a>
+            <a
+              className="text-emerald-400 underline"
+              href="https://github.com/nvm-sh/nvm#installing-and-updating"
+              target="_blank"
+              rel="noreferrer"
+            >
+              nvm per macOS/Linux
+            </a>
+          </span>
         </Empty>
       )}
       {state.managers.map((m) => (

@@ -171,6 +171,7 @@ import {
   writeTerminal,
 } from '../services/terminal'
 import { refreshTimers } from '../services/timers'
+import { runToolsAi } from '../services/tools-ai'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
 import { refreshTrayMenu } from '../tray'
@@ -282,6 +283,21 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       properties: ['openDirectory'],
     })
     return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC.archive.pickRelative, async (event, sourceDir: unknown, kind: unknown) => {
+    const root = path.resolve(String(sourceDir ?? ''))
+    const result = await showOpen(event, {
+      title: kind === 'folder' ? 'Cartelle da includere' : 'File da includere',
+      defaultPath: root,
+      properties: [kind === 'folder' ? 'openDirectory' : 'openFile', 'multiSelections'],
+    })
+    if (result.canceled) return []
+    return result.filePaths.map((p) => {
+      const rel = path.relative(root, p)
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel))
+        throw new Error('Scegli file o cartelle dentro la cartella da archiviare.')
+      return rel.split(path.sep).join('/')
+    })
   })
   ipcMain.handle(IPC.archive.pickZip, async (event) => {
     const result = await showOpen(event, {
@@ -677,6 +693,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (!conn) throw new Error('Connessione non trovata.')
     return { kind: 'conn', conn }
   }
+  ipcMain.handle(IPC.sql.runJson, (_event, json: unknown, path: unknown, sql: unknown) =>
+    runSql({ kind: 'json', text: String(json ?? ''), path: String(path ?? '') }, String(sql ?? ''), false),
+  )
   ipcMain.handle(IPC.sql.run, async (_event, sourceId: string, sql: string, allowWrite: boolean) =>
     runSql(await sqlTarget(String(sourceId ?? '')), String(sql ?? ''), allowWrite === true),
   )
@@ -1129,6 +1148,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
 
   // ───── AI ─────
+  ipcMain.handle(IPC.ai.tools, (_event, kind: unknown, prompt: unknown) => runToolsAi(kind, prompt))
   ipcMain.handle(IPC.ai.status, async () => {
     const s = await getStorage().readSettings()
     return { hasKey: s.ai.apiKey.length > 0, model: s.ai.model }

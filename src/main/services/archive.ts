@@ -5,6 +5,7 @@ import {
   type ArchiveProgress,
   type CompressRequest,
   type CompressResult,
+  customGlobs,
   type ExtractRequest,
   type ExtractResult,
   type FolderEntry,
@@ -12,6 +13,7 @@ import {
   ignorePatternsFor,
   isSafeEntryName,
   isSafeZipPath,
+  normalizeCustomPattern,
 } from '@shared/archive'
 import AdmZip from 'adm-zip'
 import archiver from 'archiver'
@@ -79,6 +81,19 @@ export async function compress(
       posix: true,
     })
     files.push(...found)
+  }
+  // Voci personalizzate: incluse anche se un filtro le escluderebbe (le ha chieste l'utente).
+  for (const raw of req.customInclude ?? []) {
+    const pattern = normalizeCustomPattern(String(raw))
+    if (!pattern) throw new Error(`Voce personalizzata non valida: ${String(raw)}`)
+    const found = await glob(customGlobs(pattern), {
+      cwd: req.sourceDir,
+      nodir: true,
+      dot: true,
+      ignore: ALWAYS_IGNORE,
+      posix: true,
+    })
+    files.push(...found.filter((f) => isSafeZipPath(f)))
   }
   const unique = [...new Set(files)]
   if (!unique.length) throw new Error('Nessun file da archiviare con le opzioni scelte.')

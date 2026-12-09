@@ -51,6 +51,7 @@ const api: DesktopApi = {
   },
   ai: {
     status: () => invoke(IPC.ai.status),
+    tools: (kind, prompt) => invoke(IPC.ai.tools, kind, prompt),
     testKey: () => invoke(IPC.ai.testKey),
     usage: () => invoke(IPC.ai.usage),
     resetUsage: () => invoke(IPC.ai.usageReset),
@@ -97,6 +98,7 @@ const api: DesktopApi = {
     pickZip: () => invoke(IPC.archive.pickZip),
     pickSaveZip: (defaultName, folder) => invoke(IPC.archive.pickSaveZip, defaultName, folder),
     listFolder: (dir) => invoke(IPC.archive.listFolder, dir),
+    pickRelative: (sourceDir, kind) => invoke(IPC.archive.pickRelative, sourceDir, kind),
     compress: (request) => invoke(IPC.archive.compress, request),
     extract: (request) => invoke(IPC.archive.extract, request),
     onProgress: (listener) => {
@@ -338,6 +340,7 @@ const api: DesktopApi = {
     },
     pickDbFile: () => invoke(IPC.sql.pickDbFile),
     run: (sourceId, sql, allowWrite) => invoke(IPC.sql.run, sourceId, sql, allowWrite),
+    runJson: (json, path, sql) => invoke(IPC.sql.runJson, json, path, sql),
     schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
     test: (connection) => invoke(IPC.sql.test, connection),
   },
