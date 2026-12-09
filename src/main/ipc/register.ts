@@ -122,6 +122,7 @@ import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
 import { cancelRequest, sendRequest } from '../services/http'
+import { ideList, ideRead, ideSave } from '../services/ide'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -1060,6 +1061,12 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.planning.approve, (_e, folder: unknown, id: unknown, name: unknown, over: unknown) =>
     planningDocs.approveDoc(folder, id, name, over),
+  )
+  ipcMain.handle(IPC.ide.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella da aprire nell’IDE'))
+  ipcMain.handle(IPC.ide.list, (_e, root: unknown, rel: unknown) => ideList(root, rel))
+  ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
+  ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>
+    ideSave(root, rel, content, expected),
   )
   ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
   ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>

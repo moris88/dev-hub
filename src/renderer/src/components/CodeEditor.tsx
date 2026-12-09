@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type Ref, useMemo, useRef } from 'react'
-import { highlightJs, highlightYaml } from '../lib/highlight'
+import { highlightJs, highlightYaml, type Tok } from '../lib/highlight'
 
 const TEXT = 'font-mono text-sm leading-5 whitespace-pre'
 
@@ -22,12 +22,17 @@ export function CodeEditor({
   textareaRef?: Ref<HTMLTextAreaElement>
   placeholder?: string
   ariaLabel?: string
-  language?: 'javascript' | 'yaml'
+  language?: 'javascript' | 'yaml' | 'plain'
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const gutter = useRef<HTMLDivElement>(null)
   const tokens = useMemo(
-    () => (language === 'yaml' ? highlightYaml(value) : highlightJs(value)),
+    (): Tok[] =>
+      language === 'plain'
+        ? [{ text: value, type: null }]
+        : language === 'yaml'
+          ? highlightYaml(value)
+          : highlightJs(value),
     [value, language],
   )
   const lines = useMemo(() => value.split('\n').length, [value])

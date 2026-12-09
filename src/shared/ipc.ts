@@ -129,6 +129,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { IdeEntry } from './ide'
 import type {
   MailAccountInput,
   MailReplyContext,
@@ -587,6 +588,12 @@ export const IPC = {
     problem: 'planning:problem',
     docSkip: 'planning:doc-skip',
     finish: 'planning:finish',
+  },
+  ide: {
+    pickFolder: 'ide:pick-folder',
+    list: 'ide:list',
+    read: 'ide:read',
+    save: 'ide:save',
   },
   claudeCode: {
     state: 'claude-code:state',
@@ -1449,6 +1456,14 @@ export interface DesktopApi {
       /** Archivia la sessione; con `removeDocs` toglie anche PLAN.md e TODO.md. */
       finish(folder: string, id: string, removeDocs: boolean): Promise<void>
     }
+  }
+  ide: {
+    pickFolder(): Promise<string | null>
+    /** Un livello della cartella `root` (percorso relativo `rel`, `''` = radice). */
+    list(root: string, rel: string): Promise<IdeEntry[]>
+    read(root: string, rel: string): Promise<string>
+    /** Rifiuta se il file su disco non è più `expected`. */
+    save(root: string, rel: string, content: string, expected: string): Promise<void>
   }
   claudeCode: {
     state(): Promise<ClaudeCodeState>

@@ -7,6 +7,7 @@ import {
   Code2,
   Download,
   ExternalLink,
+  FileCode2,
   FolderOpen,
   FolderPlus,
   GitBranch,
@@ -38,6 +39,7 @@ import {
 } from '../../components/ui'
 import {
   pendingClaudeDirAtom,
+  pendingIdeDirAtom,
   pendingPlanningDirAtom,
   pendingScriptsAtom,
   settingsAtom,
@@ -101,6 +103,7 @@ export function GitView() {
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
   const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
+  const setIdeDir = useSetAtom(pendingIdeDirAtom)
   const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
@@ -446,6 +449,17 @@ export function GitView() {
                     }}
                   >
                     <Bot size={14} /> Apri in Claude
+                  </button>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    title="Apri i file di questa repo nell'IDE interno"
+                    onClick={() => {
+                      setIdeDir(active.path)
+                      setView('ide')
+                    }}
+                  >
+                    <FileCode2 size={14} /> Apri nell'IDE
                   </button>
                   <button
                     type="button"
