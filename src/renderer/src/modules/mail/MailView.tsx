@@ -126,22 +126,30 @@ export function MailView() {
     setFetching(true)
     void run('Aggiornamento', async () => {
       const r = await window.desktop.mail.fetch(account.id)
-      return r.added > 0 ? `${r.added} nuove email (su ${r.checked} controllate).` : 'Nessuna nuova email.'
+      const news =
+        r.added > 0 ? `${r.added} nuove email (su ${r.checked} controllate).` : 'Nessuna nuova email.'
+      return r.removed > 0 ? `${news} ${r.removed} eliminate dalla casella, spostate nel cestino.` : news
     }).finally(() => setFetching(false))
   }
 
+  /** Elimina l'intera conversazione (ricevute e inviate), come la mostra la lista. */
   const trash = (m: MailMessage) => {
+    const thread = messages.filter(
+      (x) => !x.deletedAt && x.accountId === m.accountId && threadOf(x) === threadOf(m),
+    )
     void askConfirm({
-      title: 'Spostare l’email nel cestino?',
-      text: `«${messageSubject(m)}» non viene cancellata dalla casella: resta solo nell’app.`,
+      title: thread.length > 1 ? 'Spostare la conversazione nel cestino?' : 'Spostare l’email nel cestino?',
+      text: `«${messageSubject(m)}»${
+        thread.length > 1 ? ` (${thread.length} email)` : ''
+      } non viene cancellata dalla casella: resta solo nell’app.`,
       confirmLabel: 'Sposta nel cestino',
       danger: true,
     }).then((ok) => {
       if (!ok) return
       void run('Operazione', async () => {
-        await window.desktop.mail.trash(m.id, true)
+        for (const x of thread) await window.desktop.mail.trash(x.id, true)
         setSelectedId(null)
-        return 'Email nel cestino.'
+        return thread.length > 1 ? 'Conversazione nel cestino.' : 'Email nel cestino.'
       })
     })
   }

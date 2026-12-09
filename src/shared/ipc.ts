@@ -844,7 +844,7 @@ export interface DesktopApi {
     accountSave(input: MailAccountInput & { password: string | null }): Promise<MailAccount>
     accountRemove(id: string): Promise<void>
     /** Scarica le ultime email della posta in arrivo, in sola lettura. */
-    fetch(accountId: string): Promise<{ added: number; checked: number }>
+    fetch(accountId: string): Promise<{ added: number; checked: number; removed: number }>
     /** Apre la finestra di scelta e importa i file .eml selezionati. */
     /** Crea un task, una nota o un documento dall'email e la collega. */
     report(

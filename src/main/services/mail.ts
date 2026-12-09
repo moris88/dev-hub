@@ -19,6 +19,8 @@ import {
   type MailReplyInput,
   type MailSendInput,
   type MailTestResult,
+  mailIdKey,
+  missingOnServer,
   normalizeMailAccount,
   normalizeMailMessage,
   parseMailReply,
@@ -251,10 +253,32 @@ async function sentFolderPath(client: ImapFlowClient): Promise<string | null> {
 }
 
 /** Scarica le ultime email ricevute e inviate della casella, in sola lettura. Le già presenti non si duplicano. */
+/**
+ * Allinea le eliminazioni: legge solo gli header (Message-ID) di tutta la cartella, in sola
+ * lettura, e manda nel cestino dell'app le email scaricate che sul server non ci sono più.
+ * Non cancella nulla definitivamente: dal Cestino si possono ripristinare.
+ */
+async function trashMissing(
+  client: ImapFlowClient,
+  storage: ReturnType<typeof getStorage>,
+  accountId: string,
+  folder: { path: string; direction: MailDirection },
+  total: number,
+): Promise<number> {
+  const serverIds = new Set<string>()
+  if (total > 0)
+    for await (const msg of client.fetch('1:*', { envelope: true, uid: true }))
+      serverIds.add(mailIdKey(msg.envelope?.messageId ?? `uid-${folder.direction}-${msg.uid}@${accountId}`))
+  const gone = missingOnServer(await storage.listMailMessages(), accountId, folder.path, serverIds)
+  const now = new Date().toISOString()
+  for (const m of gone) await storage.saveMailMessage({ ...m, deletedAt: now, updatedAt: now })
+  return gone.length
+}
+
 export async function mailFetch(
   accountId: string,
   notify: () => void,
-): Promise<{ added: number; checked: number }> {
+): Promise<{ added: number; checked: number; removed: number }> {
   const { account, password } = await credentialsFor(accountId)
   const storage = getStorage()
   const known = new Map(
@@ -271,6 +295,7 @@ export async function mailFetch(
   })
   let added = 0
   let checked = 0
+  let removed = 0
   await client.connect()
   try {
     const folders: { path: string; direction: MailDirection }[] = [{ path: 'INBOX', direction: 'in' }]
@@ -311,6 +336,7 @@ export async function mailFetch(
             added++
           }
         }
+        removed += await trashMissing(client, storage, account.id, folder, total)
       } finally {
         lock.release()
       }
@@ -320,7 +346,7 @@ export async function mailFetch(
   }
   await storage.saveMailAccount({ ...account, lastFetchAt: new Date().toISOString() })
   notify()
-  return { added, checked }
+  return { added, checked, removed }
 }
 
 /** Importa un'email da un file .eml (o testo grezzo). Un'email già importata non si duplica. */

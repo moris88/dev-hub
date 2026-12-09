@@ -346,3 +346,29 @@ export interface MailReplyDraft {
   text: string
   redactions: Record<string, number>
 }
+
+/** Confronto dei Message-ID tollerante a maiuscole e spazi. */
+export const mailIdKey = (id: string): string => id.trim().toLowerCase()
+
+/**
+ * Email scaricate da `folder` che non sono più sul server (eliminate dalla casella).
+ * `serverIds` = Message-ID (o id di riserva) presenti ora nella cartella. Per prudenza non
+ * toglie nulla se nessuna email locale corrisponde al server: un formato diverso degli id
+ * o una lettura incompleta svuoterebbe la lista.
+ */
+export function missingOnServer(
+  local: MailMessage[],
+  accountId: string,
+  folder: string,
+  serverIds: Set<string>,
+): MailMessage[] {
+  const inFolder = local.filter(
+    (m) =>
+      m.accountId === accountId &&
+      m.source === 'imap' &&
+      !m.deletedAt &&
+      (m.remote?.folder ?? (m.direction === 'in' ? 'INBOX' : null)) === folder,
+  )
+  if (!inFolder.some((m) => serverIds.has(mailIdKey(m.messageId)))) return []
+  return inFolder.filter((m) => !serverIds.has(mailIdKey(m.messageId)))
+}

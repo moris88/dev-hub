@@ -70,7 +70,12 @@ vi.mock('imapflow', () => ({
       return { release() {} }
     }
     async *fetch() {
-      for (const m of h.remote) yield { uid: m.uid, source: Buffer.from(m.raw) }
+      for (const m of h.remote)
+        yield {
+          uid: m.uid,
+          source: Buffer.from(m.raw),
+          envelope: { messageId: /^Message-ID: (.+)$/im.exec(m.raw)?.[1]?.trim() },
+        }
     }
   },
 }))
@@ -187,12 +192,27 @@ describe('lettura in sola lettura', () => {
       { uid: 2, raw: EML('a2', 'Secondo') },
     ]
     const first = await mailFetch(acc.id, notify)
-    expect(first).toEqual({ added: 2, checked: 2 })
+    expect(first).toEqual({ added: 2, checked: 2, removed: 0 })
     expect(h.lockCalls[0]).toMatchObject({ path: 'INBOX', opts: { readOnly: true } })
     const second = await mailFetch(acc.id, notify)
     expect(second.added).toBe(0)
     expect(h.messages).toHaveLength(2)
     expect(h.messages.every((m) => m.source === 'imap' && m.accountId === acc.id)).toBe(true)
+  })
+
+  it('manda nel cestino dell’app le email eliminate dalla casella', async () => {
+    const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
+    h.remote = [
+      { uid: 1, raw: EML('b1', 'Resta') },
+      { uid: 2, raw: EML('b2', 'Eliminata su Zoho') },
+    ]
+    await mailFetch(acc.id, notify)
+    h.remote = h.remote.slice(0, 1)
+    const again = await mailFetch(acc.id, notify)
+    expect(again.removed).toBe(1)
+    const bySubject = (s: string) => h.messages.find((m) => m.subject === s)
+    expect(bySubject('Eliminata su Zoho')?.deletedAt).toBeTruthy()
+    expect(bySubject('Resta')?.deletedAt).toBeNull()
   })
 
   it('con la casella senza password dice cosa fare', async () => {

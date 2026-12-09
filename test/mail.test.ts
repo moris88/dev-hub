@@ -3,6 +3,7 @@ import {
   MAIL_PRESETS,
   type MailAccountInput,
   messageSubject,
+  missingOnServer,
   normalizeMailAccount,
   normalizeMailMessage,
   reportBody,
@@ -131,5 +132,41 @@ describe('testi delle segnalazioni', () => {
         }),
       ),
     ).toBe('Segnalata: Task, Documento')
+  })
+})
+
+describe('email eliminate dal server', () => {
+  const imap = (id: string, over: Partial<MailMessage> = {}) =>
+    message({
+      id,
+      messageId: `<${id}@x>`,
+      source: 'imap',
+      accountId: 'acc',
+      direction: 'in',
+      remote: { folder: 'INBOX', uid: 1 },
+      ...over,
+    })
+  const local = [
+    imap('a'),
+    imap('b'),
+    imap('c', { remote: { folder: 'Sent', uid: 2 }, direction: 'out' }),
+    imap('d', { accountId: 'altra' }),
+    imap('e', { source: 'import' }),
+    imap('f', { deletedAt: '2026-12-01T00:00:00.000Z' }),
+    imap('g', { remote: null }),
+  ]
+
+  it('trova solo le email della cartella e della casella non più presenti', () => {
+    const ids = missingOnServer(local, 'acc', 'INBOX', new Set(['<a@x>'])).map((m) => m.id)
+    expect(ids).toEqual(['b', 'g'])
+  })
+
+  it('non toglie nulla se sono tutte ancora sul server', () => {
+    expect(missingOnServer(local, 'acc', 'INBOX', new Set(['<a@x>', '<b@x>', '<g@x>']))).toEqual([])
+  })
+
+  it('non toglie nulla se nessuna email corrisponde al server', () => {
+    expect(missingOnServer(local, 'acc', 'INBOX', new Set(['<zzz@x>']))).toEqual([])
+    expect(missingOnServer(local, 'acc', 'INBOX', new Set())).toEqual([])
   })
 })
