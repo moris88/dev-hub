@@ -47,8 +47,10 @@ import {
   Palette,
   Pilcrow,
   Pipette,
+  QrCode,
   Regex,
   ShieldCheck,
+  Smartphone,
   SquareTerminal,
   Type,
 } from 'lucide-react'
@@ -58,6 +60,8 @@ import { btnSecondary, chip, diffTone, field, navItem, PageHeader, useToast } fr
 import { pendingToolAtom } from '../../store/atoms'
 import { DockerTool } from './DockerTool'
 import { NodeTool } from './NodeTool'
+import { QrTool } from './QrTool'
+import { RemoteTool } from './RemoteTool'
 import { TerminalTool } from './TerminalTool'
 
 const mono = `${field} font-mono`
@@ -1109,6 +1113,21 @@ const TOOLS: ToolItem[] = [
     icon: Pilcrow,
     text: 'Testo segnaposto: scegli quante parole, frasi o paragrafi.',
     render: () => <LoremTool />,
+  },
+  {
+    id: 'qr',
+    label: 'QR code',
+    icon: QrCode,
+    text: 'Genera un QR code da un testo, da copiare o scaricare.',
+    render: () => <QrTool />,
+  },
+  {
+    id: 'remote',
+    label: 'Accesso remoto',
+    icon: Smartphone,
+    text: 'Server sulla rete locale per usare Dev Hub e scambiare file dal telefono o da un altro dispositivo.',
+    fill: true,
+    render: () => <RemoteTool />,
   },
   {
     id: 'node',

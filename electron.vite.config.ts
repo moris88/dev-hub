@@ -30,6 +30,12 @@ export default defineConfig({
   renderer: {
     root: 'src/renderer',
     plugins: [react(), tailwindcss(), devWithoutCsp],
+    // Secondo entry: la SPA servita ai dispositivi dell'Accesso remoto (services/remote-server.ts).
+    build: {
+      rollupOptions: {
+        input: { index: resolve('src/renderer/index.html'), remote: resolve('src/renderer/remote.html') },
+      },
+    },
     resolve: {
       alias: {
         '@shared': shared,

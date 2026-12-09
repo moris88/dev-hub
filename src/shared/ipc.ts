@@ -165,6 +165,7 @@ import type {
 } from './planning/types'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
 import type { PromptContextResult, PromptContextSource, PromptRunResult, PromptStep } from './prompt-ai'
+import type { RemoteFile, RemoteStartInput, RemoteState } from './remote'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
@@ -475,6 +476,16 @@ export const IPC = {
     remove: 'alarms:remove',
     test: 'alarms:test',
   },
+  remote: {
+    state: 'remote:state',
+    start: 'remote:start',
+    stop: 'remote:stop',
+    revoke: 'remote:revoke',
+    files: 'remote:files',
+    addFiles: 'remote:add-files',
+    removeFile: 'remote:remove-file',
+    openFolder: 'remote:open-folder',
+  },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
   diagrams: { list: 'diagrams:list', save: 'diagrams:save', remove: 'diagrams:remove', ai: 'diagrams:ai' },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
@@ -593,6 +604,7 @@ export const IPC = {
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
+    remoteChanged: 'events:remote-changed',
   },
 } as const
 
@@ -1197,6 +1209,20 @@ export interface DesktopApi {
     remove(id: string): Promise<void>
     ai(input: DiagramAiInput): Promise<DiagramDraft>
   }
+  /** Accesso remoto dalla rete locale (Strumenti → Accesso remoto). */
+  remote: {
+    state(): Promise<RemoteState>
+    start(input: RemoteStartInput): Promise<RemoteState>
+    stop(): Promise<RemoteState>
+    /** Scollega un dispositivo e genera un nuovo token (nuovo QR code per tutti). */
+    revoke(ip: string): Promise<RemoteState>
+    /** File nella cartella di scambio (ricevuti dal dispositivo o messi a disposizione dal PC). */
+    files(): Promise<RemoteFile[]>
+    /** Sceglie file dal PC e li copia nella cartella di scambio. */
+    addFiles(): Promise<RemoteFile[]>
+    removeFile(name: string): Promise<RemoteFile[]>
+    openFolder(): Promise<void>
+  }
   alarms: {
     list(): Promise<Alarm[]>
     save(alarm: Alarm): Promise<Alarm>
@@ -1425,6 +1451,7 @@ export interface DesktopApi {
   onDataDirChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
+  onRemoteChanged(listener: () => void): () => void
   /** Output in diretta dei comandi degli hook. */
   onGitOutput(listener: (event: GitOutputEvent) => void): () => void
   onQuickOpen(listener: (target: QuickOpenTarget) => void): () => void
