@@ -148,7 +148,7 @@ export function GoogleCalendarSettings() {
             </ul>
           )}
           {form ? (
-            <form onSubmit={(e) => void save(e)} className="max-w-xl space-y-3">
+            <form onSubmit={(e) => void save(e)} className="space-y-3">
               <Label text="Nome">
                 <input
                   className={field}

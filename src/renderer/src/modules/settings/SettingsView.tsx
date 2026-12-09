@@ -1,4 +1,3 @@
-import { CLAUDE_MODELS } from '@shared/models'
 import { MAX_SYSTEM_PROMPT } from '@shared/system-prompt'
 import { useAtom } from 'jotai'
 import {
@@ -39,8 +38,13 @@ import { GoogleCalendarSettings } from './GoogleCalendarSettings'
 import { SidebarSettings } from './SidebarSettings'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
+import { useClaudeModels } from './useClaudeModels'
 
-const CATEGORIES: { id: SettingsCategory; label: string; icon: typeof Palette }[] = [
+const CATEGORIES: {
+  id: SettingsCategory
+  label: string
+  icon: typeof Palette
+}[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
@@ -58,7 +62,11 @@ export function formatBuildDate(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime())
     ? ''
-    : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+    : d.toLocaleDateString('it-IT', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
 }
 
 export function SettingsView({
@@ -73,6 +81,7 @@ export function SettingsView({
   const toast = useToast()
   const [settings, setSettings] = useAtom(settingsAtom)
   const [plannerData, setPlannerData] = useAtom(plannerDataAtom)
+  const claudeModels = useClaudeModels(settings.ai.hasKey, settings.ai.model)
   const [key, setKey] = useState('')
   const [sysDraft, setSysDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
@@ -106,7 +115,9 @@ export function SettingsView({
   const sysValue = sysDraft ?? settings.ai.systemPrompt
   const saveSystemPrompt = (value: string) =>
     run('system', async () => {
-      const next = await window.desktop.data.saveSettings({ aiSystemPrompt: value })
+      const next = await window.desktop.data.saveSettings({
+        aiSystemPrompt: value,
+      })
       setSettings(next)
       setSysDraft(null)
       toast('success', next.ai.systemPrompt ? 'Istruzioni salvate.' : 'Istruzioni rimosse.')
@@ -176,7 +187,7 @@ export function SettingsView({
             {category === 'trash' ? <TrashView /> : <AttachmentsView />}
           </div>
         ) : (
-          <div className="min-h-0 max-w-3xl divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
+          <div className="min-h-0 divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
             {category === 'appearance' && <AppearanceSettings />}
             {category === 'email' && <EmailSettings />}
             {category === 'git' && <GitSettingsPanel />}
@@ -234,7 +245,9 @@ export function SettingsView({
                         onChange={(e) =>
                           void run('autoUpdate', async () =>
                             setSettings(
-                              await window.desktop.data.saveSettings({ autoUpdate: e.target.checked }),
+                              await window.desktop.data.saveSettings({
+                                autoUpdate: e.target.checked,
+                              }),
                             ),
                           )
                         }
@@ -258,15 +271,54 @@ export function SettingsView({
                   </div>
                 </section>
                 <footer className="border-slate-800 border-t pt-4 text-slate-400 text-sm">
-                  Sviluppato da Maurizio ·{' '}
+                  Sviluppato da{' '}
                   <a
                     href="https://mauriziotolomeo.it"
                     target="_blank"
                     rel="noreferrer"
                     className="text-emerald-400 hover:underline"
                   >
-                    mauriziotolomeo.it
+                    Maurizio Tolomeo
+                  </a>{' '}
+                  ·{' '}
+                  <a
+                    href="https://github.com/moris88/dev-hub"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-400 hover:underline"
+                  >
+                    Repo GitHub
+                  </a>{' '}
+                  ·{' '}
+                  <a
+                    href="https://github.com/moris88/dev-hub/issues"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-400 hover:underline"
+                  >
+                    Segnala un bug o una miglioria
                   </a>
+                  <p className="mt-2">
+                    Open source con licenza{' '}
+                    <a
+                      href="https://github.com/moris88/dev-hub/blob/main/LICENSE"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-400 hover:underline"
+                    >
+                      MIT
+                    </a>
+                    : puoi usarlo, modificarlo e farne un fork liberamente. Se ti è utile,{' '}
+                    <a
+                      href="https://www.paypal.com/paypalme/MaurizioTolomeo"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-400 hover:underline"
+                    >
+                      sostieni lo sviluppo con una donazione su PayPal
+                    </a>
+                    .
+                  </p>
                 </footer>
               </>
             )}
@@ -275,8 +327,8 @@ export function SettingsView({
                 <section className="space-y-3" aria-label="Anthropic">
                   <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
                   <p className="text-slate-400 text-sm">
-                    La chiave è salvata in chiaro in <code>settings.json</code> nella cartella dati e usata
-                    solo dal processo principale. Stato:{' '}
+                    La chiave è salvata cifrata con la protezione di sistema su questo computer (mai nella
+                    cartella dati né nel backup) e usata solo dal processo principale. Stato:{' '}
                     {settings.ai.hasKey ? (
                       <span className="text-emerald-400">chiave presente</span>
                     ) : (
@@ -338,17 +390,41 @@ export function SettingsView({
                       value={settings.ai.model}
                       onChange={(e) =>
                         void run('model', async () =>
-                          setSettings(await window.desktop.data.saveSettings({ aiModel: e.target.value })),
+                          setSettings(
+                            await window.desktop.data.saveSettings({
+                              aiModel: e.target.value,
+                            }),
+                          ),
                         )
                       }
                     >
-                      {CLAUDE_MODELS.map((m) => (
+                      {claudeModels.models.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.label}
                         </option>
                       ))}
                     </select>
                   </Label>
+                  <div className="flex flex-wrap items-center gap-2 text-slate-500 text-xs">
+                    <span>
+                      {claudeModels.fromApi
+                        ? 'Elenco aggiornato dai modelli disponibili per la tua chiave.'
+                        : claudeModels.error
+                          ? `Elenco interno: ${claudeModels.error}`
+                          : 'Elenco interno: salva una chiave per vedere i modelli disponibili.'}
+                    </span>
+                    {settings.ai.hasKey && (
+                      <button
+                        type="button"
+                        className={btnSecondary}
+                        disabled={claudeModels.loading}
+                        onClick={() => void claudeModels.reload()}
+                      >
+                        {claudeModels.loading && <Loader2 size={15} className="animate-spin" />} Aggiorna
+                        elenco
+                      </button>
+                    )}
+                  </div>
                 </section>
                 <section className="space-y-3" aria-label="Istruzioni di sistema">
                   <SectionTitle>Istruzioni di sistema</SectionTitle>
@@ -450,7 +526,7 @@ export function SettingsView({
                   esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
                   finestra per annotare al volo.
                 </p>
-                <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
                     <input
                       type="checkbox"
@@ -481,7 +557,9 @@ export function SettingsView({
                       className={field}
                       defaultValue={settings.reminders.dueHour}
                       onBlur={(e) =>
-                        saveReminders({ dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })
+                        saveReminders({
+                          dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)),
+                        })
                       }
                     />
                   </Label>
@@ -509,12 +587,13 @@ export function SettingsView({
             {category === 'calendar' && (
               <section aria-label="Calendario">
                 <CalendarSettings
-                  key={JSON.stringify(plannerData.settings)}
                   settings={plannerData.settings}
-                  onChange={(next) => {
-                    setPlannerData((current) => ({ ...current, settings: next }))
-                    toast('success', 'Impostazioni del calendario salvate.')
-                  }}
+                  onChange={(next) =>
+                    setPlannerData((current) => ({
+                      ...current,
+                      settings: next,
+                    }))
+                  }
                 />
                 <GoogleCalendarSettings />
               </section>

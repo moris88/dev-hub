@@ -41,19 +41,11 @@ import {
   viewAtom,
 } from '../store/atoms'
 import { displayTitleOf } from '../store/notes'
+import { type Hit, norm } from './searchTypes'
+import { useCommandHits } from './useCommandHits'
+import { useExtraHits } from './useExtraHits'
 
-interface Hit {
-  key: string
-  group: string
-  title: string
-  detail?: string
-  icon: typeof ListTodo
-  go: () => void
-}
-
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-
-/** Palette Ctrl+K: cerca in task, progetti, note, stime e nomi degli allegati. */
+/** Palette Ctrl+K: cerca in tutti i dati dell'app; con «/» esegue i comandi. */
 export function GlobalSearch() {
   const [open, setOpen] = useAtom(searchOpenAtom)
   const tasks = useAtomValue(tasksAtom)
@@ -98,9 +90,11 @@ export function GlobalSearch() {
     }
   }, [open])
 
-  const hits = useMemo<Hit[]>(() => {
+  const commandHits = useCommandHits(query)
+  const extraHits = useExtraHits(query, open)
+  const dataHits = useMemo<Hit[]>(() => {
     const q = norm(query.trim())
-    if (!q) return []
+    if (!q || q.startsWith('/')) return []
     const projectName = new Map(projects.map((p) => [p.id, p.name]))
     const match = (...parts: string[]) => norm(parts.join(' ')).includes(q)
     const out: Hit[] = []
@@ -278,9 +272,18 @@ export function GlobalSearch() {
     setView,
   ])
 
+  const isCommand = query.trimStart().startsWith('/')
+  const hits = isCommand ? commandHits : [...dataHits, ...extraHits]
+
   if (!open) return null
   const choose = (hit: Hit | undefined) => {
     if (!hit) return
+    if (hit.fill !== undefined) {
+      setQuery(hit.fill)
+      setIndex(0)
+      input.current?.focus()
+      return
+    }
     setOpen(false)
     hit.go()
   }
@@ -323,7 +326,7 @@ export function GlobalSearch() {
                 setIndex((i) => Math.max(0, i - 1))
               } else if (e.key === 'Enter') choose(hits[index])
             }}
-            placeholder="Cerca task, progetti, note, stime, allegati…"
+            placeholder="Cerca in tutta l’app, oppure / per i comandi…"
             aria-label="Cerca"
             className="flex-1 bg-transparent text-slate-100 outline-none placeholder:text-slate-600"
           />
@@ -335,7 +338,8 @@ export function GlobalSearch() {
           )}
           {!query.trim() && (
             <p className="px-4 py-8 text-center text-slate-500 text-sm">
-              Scrivi per cercare. Usa ↑ ↓ per scorrere e Invio per aprire.
+              Scrivi per cercare in tutta l’app, oppure «/» per i comandi (es. /task, /apri git, /timer 25).
+              Usa ↑ ↓ per scorrere e Invio per aprire.
             </p>
           )}
           <ul aria-label="Risultati">

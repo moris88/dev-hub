@@ -235,7 +235,7 @@ export function GitSettingsPanel() {
           <input
             aria-label="Cartella predefinita per i cloni"
             readOnly
-            className="w-full max-w-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-slate-100 text-sm"
+            className="w-full border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-slate-100 text-sm"
             placeholder="Nessuna: la scelgo ogni volta"
             value={settings.git.cloneDir}
           />

@@ -2,6 +2,7 @@
   "name": "dev-hub",
   "version": "0.4.3",
   "description": "Dev Hub: stime AI, progetti/sprint/task, pianificazione settimanale e note adesive in un'unica app desktop",
+  "license": "MIT",
   "author": {
     "name": "Maurizio Tolomeo",
     "email": "maurizio.tolomeo@outlook.it",
@@ -43,7 +44,7 @@
     "mysql2": "^3.26.0",
     "node-pty": "^1.1.0",
     "node-sql-parser": "^5.4.0",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
     "prismjs": "^1.30.0",

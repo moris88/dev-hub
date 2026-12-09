@@ -14,6 +14,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { browserSitesAtom, browserTabsAtom } from '../../store/browser'
+import { MediaPermissions } from './MediaPermissions'
 
 /** Impostazioni → Generale → Browser: siti fissati e pulizia di cookie e cache. */
 export function BrowserSettings() {
@@ -93,7 +94,7 @@ export function BrowserSettings() {
         dati dell’app, così non devi rifare l’accesso a ogni avvio.
       </p>
       {sites.length > 0 && (
-        <ul className={`${listBox} max-w-2xl`} aria-label="Siti fissati">
+        <ul className={listBox} aria-label="Siti fissati">
           {sites.map((s) =>
             editing === s.id ? (
               <li key={s.id} className="flex items-center gap-2 p-2">
@@ -149,7 +150,7 @@ export function BrowserSettings() {
         </ul>
       )}
       {editing === null && (
-        <div className="flex max-w-2xl gap-2">
+        <div className="flex gap-2">
           <input
             className={field}
             aria-label="Nome del sito"
@@ -169,6 +170,7 @@ export function BrowserSettings() {
           </button>
         </div>
       )}
+      <MediaPermissions />
       <button type="button" className={btnDanger} onClick={() => void clearData()}>
         Svuota cookie e cache del browser
       </button>

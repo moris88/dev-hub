@@ -225,3 +225,9 @@ Caselle IMAP/SMTP generiche, lettura in sola lettura, segnalazioni, cestino (rip
 ## Browser (sezione)
 
 Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache persistenti. Niente iframe (la maggior parte dei siti li blocca con X-Frame-Options/CSP): ogni scheda è una `WebContentsView` del main nella partizione `persist:browser`, senza preload dell'app, con `sandbox`, `contextIsolation` e senza Node. Il renderer manda solo i bordi dell'area (`useBrowserSurface`) e i comandi. File coinvolti: `src/shared/browser.ts` (puro: `normalizeUrl`, `isWebUrl`, `normalizeBrowserSite`, `siteError`, `siteNavId`, `parseBounds`, `nextActiveTab`), `src/main/services/browser.ts` (schede, permessi, popup, download, pagine di errore con `loadErrorMessage`/`httpError`), storage `browsersites/`, IPC `browser:*`, UI `src/renderer/src/modules/browser/`. Cronologia e preferiti: `src/shared/browser-history.ts` (puro: `addVisit` una voce per URL, `pruneHistory` 90 giorni/5000 voci, `searchHistory`, `groupByDay`), `src/main/services/browser-history.ts` (scritture in coda su `browser-history.json`, registrate da `did-navigate` e dai titoli), preferiti in `browserbookmarks/`; UI `HistoryPage.tsx`, `BookmarksPage.tsx`, `BrowserToolbar.tsx` (barra completa nella sezione Browser, `SiteBar` senza indirizzo per i siti fissati). Test: `test/browser.test.ts`.
+
+## Licenza
+
+Dev Hub è open source con licenza [MIT](LICENSE): puoi usarlo, modificarlo, farne un fork e ridistribuirlo liberamente, anche per scopi commerciali, purché mantenga l'avviso di copyright e il testo della licenza. Il software è fornito «così com'è», senza garanzie.
+
+Codice e segnalazioni: [github.com/moris88/dev-hub](https://github.com/moris88/dev-hub) · [Issue](https://github.com/moris88/dev-hub/issues). Se ti è utile puoi sostenere lo sviluppo con una [donazione su PayPal](https://www.paypal.com/paypalme/MaurizioTolomeo).

@@ -30,6 +30,7 @@ export const FEATURE_LABEL: Record<string, string> = {
   'week-plan': 'Piano settimanale',
   chat: 'Assistente AI',
   documents: 'Documenti',
+  browser: 'Browser: domande e riassunti',
   email: 'Email',
   commit: 'Git: messaggio di commit',
   review: 'Git: revisione AI',

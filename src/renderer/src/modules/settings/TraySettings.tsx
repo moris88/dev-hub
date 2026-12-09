@@ -40,7 +40,7 @@ export function TraySettings() {
         Scegli le voci del menu che si apre con il tasto destro sull'icona di Dev Hub e il loro ordine. «Esci»
         c'è sempre.
       </p>
-      <ul aria-label="Voci del menu" className="flex max-w-2xl flex-col gap-1">
+      <ul aria-label="Voci del menu" className="flex flex-col gap-1">
         {items.length === 0 && (
           <li className="text-slate-500 text-sm">Nessuna voce: il menu ha solo «Esci».</li>
         )}
@@ -78,7 +78,7 @@ export function TraySettings() {
         ))}
       </ul>
       {available.length > 0 && (
-        <div className="max-w-2xl">
+        <div>
           <div className="mb-1 text-slate-400 text-xs">Aggiungi al menu</div>
           <div className="flex flex-wrap gap-1">
             {available.map((i) => (

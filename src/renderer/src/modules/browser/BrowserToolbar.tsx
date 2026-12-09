@@ -9,11 +9,13 @@ import {
   Loader2,
   Pin,
   RotateCw,
+  Sparkles,
   Star,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { field, iconBtn } from '../../components/ui'
+import { iconBtn } from '../../components/ui'
 import type { BrowserPage } from '../../store/browser'
+import { AddressInput } from './AddressInput'
 
 const control = (tab: BrowserTabState | undefined, action: TabAction) =>
   tab && void window.desktop.browser.control(tab.id, action)
@@ -92,6 +94,8 @@ export function BrowserToolbar({
   onPin,
   onStar,
   onPage,
+  aiOpen,
+  onAi,
 }: {
   tab: BrowserTabState | undefined
   page: BrowserPage
@@ -100,6 +104,8 @@ export function BrowserToolbar({
   onPin: () => void
   onStar: () => void
   onPage: (page: BrowserPage) => void
+  aiOpen: boolean
+  onAi: () => void
 }) {
   const [text, setText] = useState(tab?.url ?? '')
   const input = useRef<HTMLInputElement>(null)
@@ -118,14 +124,14 @@ export function BrowserToolbar({
   return (
     <form onSubmit={submit} className="flex items-center gap-1 border-slate-800 border-b px-2 py-1.5">
       <NavButtons tab={current} />
-      <input
-        ref={input}
-        className={`${field} py-1`}
-        aria-label="Indirizzo"
-        placeholder="Indirizzo del sito, es. github.com"
+      <AddressInput
+        inputRef={input}
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={(e) => e.target.select()}
+        onChange={setText}
+        onPick={(url) => {
+          onGo(url)
+          input.current?.blur()
+        }}
       />
       <button
         type="button"
@@ -147,6 +153,17 @@ export function BrowserToolbar({
         onClick={onPin}
       >
         <Pin size={16} />
+      </button>
+      <button
+        type="button"
+        className={`${iconBtn} ${aiOpen ? 'text-emerald-300' : ''}`}
+        aria-pressed={aiOpen}
+        aria-label="AI sulla pagina"
+        title="AI sulla pagina: domande e riassunto"
+        disabled={!current}
+        onClick={onAi}
+      >
+        <Sparkles size={16} />
       </button>
       <button
         type="button"

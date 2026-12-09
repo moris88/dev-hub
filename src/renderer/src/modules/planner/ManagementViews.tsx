@@ -1,3 +1,4 @@
+import { withItalianHolidays } from '@shared/planner/italian-holidays'
 import {
   type CalendarEvent,
   DAY_NAMES,
@@ -11,8 +12,8 @@ import {
   type Settings,
   TYPE_LABELS,
 } from '@shared/planner/scheduler'
-import { Check, Copy, FileDown, Pencil, Plus, Trash2 } from 'lucide-react'
-import { type FormEvent, type ReactNode, useRef, useState } from 'react'
+import { CalendarPlus, Copy, FileDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
 import { MeetingTitleField } from './MeetingTitleField'
 import type { Retrospective } from './plannerData'
@@ -675,6 +676,17 @@ export function CalendarSettings({
     title: '',
   })
   const update = (patch: Partial<Settings>) => setDraft((current) => ({ ...current, ...patch }))
+  // Salvataggio automatico: ogni modifica va subito nello store (DataSync la scrive su disco).
+  const save = useRef(onChange)
+  save.current = onChange
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    save.current(draft)
+  }, [draft])
   const toggleDay = (day: number) =>
     update({
       workDays: draft.workDays.includes(day)
@@ -688,12 +700,11 @@ export function CalendarSettings({
   }, 0)
   const label = 'block font-medium text-slate-400 text-xs'
   return (
-    <div className="max-w-4xl space-y-6">
-      <ViewHeader title="Calendario" text="Orari lavorativi, festivi, eventi obbligatori e budget minimi.">
-        <button type="button" className={primaryButtonClass} onClick={() => onChange(draft)}>
-          <Check size={16} /> Salva impostazioni
-        </button>
-      </ViewHeader>
+    <div className="space-y-6">
+      <ViewHeader
+        title="Calendario"
+        text="Orari lavorativi, festivi, eventi obbligatori e budget minimi. Le modifiche si salvano in automatico."
+      />
       <section className="grid gap-4 sm:grid-cols-3">
         <label className={label}>
           Inizio giornata
@@ -853,6 +864,10 @@ export function CalendarSettings({
       </section>
       <section>
         <h4 className="mb-2 font-semibold text-sm">Festivi dell'anno</h4>
+        <p className="mb-2 text-slate-500 text-xs">
+          Un clic su un festivo lo toglie. «Aggiungi festività nazionali» inserisce quelle di quest'anno e del
+          prossimo; il patrono del tuo comune va aggiunto a mano.
+        </p>
         <div className="flex gap-2">
           <input
             className={`${fieldClass} max-w-52`}
@@ -865,13 +880,22 @@ export function CalendarSettings({
             className={secondaryButtonClass}
             disabled={!holiday}
             onClick={() => {
-              update({
-                holidays: [...new Set([...draft.holidays, holiday])].sort(),
-              })
+              update({ holidays: [...new Set([...draft.holidays, holiday])].sort() })
               setHoliday('')
             }}
           >
             <Plus size={14} /> Aggiungi
+          </button>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            title="Aggiunge le feste nazionali italiane (Pasquetta compresa) di quest'anno e del prossimo"
+            onClick={() => {
+              const year = new Date().getFullYear()
+              update({ holidays: withItalianHolidays(draft.holidays, [year, year + 1]) })
+            }}
+          >
+            <CalendarPlus size={14} /> Aggiungi festività nazionali
           </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -880,11 +904,7 @@ export function CalendarSettings({
               key={item}
               type="button"
               title="Rimuovi"
-              onClick={() =>
-                update({
-                  holidays: draft.holidays.filter((value) => value !== item),
-                })
-              }
+              onClick={() => update({ holidays: draft.holidays.filter((value) => value !== item) })}
               className="border border-slate-700 px-2 py-1 text-xs hover:border-red-400"
             >
               {new Date(`${item}T00:00`).toLocaleDateString('it-IT')} ✕

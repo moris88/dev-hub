@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   usage: { input_tokens: 10, output_tokens: 5 } as unknown,
 }))
 vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir() } }))
-vi.mock('../src/main/services/app-config', () => ({ getStorage: () => h.storage }))
+vi.mock('../src/main/services/app-config', () => ({ getStorage: () => h.storage, hasStorage: () => true }))
 vi.mock('@anthropic-ai/sdk', () => {
   class Anthropic {
     messages = {

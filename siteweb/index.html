@@ -526,7 +526,7 @@
           <dl class="facts">
             <div><dt>Quando usi l’AI</dt><dd>Il testo necessario alla richiesta viene inviato ad Anthropic con la tua chiave.</dd></div>
             <div><dt>Repository riservate</dt><dd>Puoi segnare una repo come “Non inviare all’AI” e nulla del suo contenuto parte.</dd></div>
-            <div><dt>Da sapere sulle credenziali</dt><dd>Chiave Anthropic, credenziali API e password dei database sono salvate in chiaro nella cartella dei dati: non metterla in posti condivisi. Il token GitHub invece è cifrato dal sistema.</dd></div>
+            <div><dt>Da sapere sulle credenziali</dt><dd>Credenziali delle richieste API e password dei database sono salvate in chiaro nella cartella dei dati: non metterla in posti condivisi. La chiave Anthropic, il token GitHub, le password della posta e gli indirizzi di Google Calendar invece sono cifrati dal sistema su questo computer e non finiscono nel backup.</dd></div>
           </dl>
         </div>
       </section>
@@ -566,7 +566,21 @@
         <p class="lead section-intro">Cosa è cambiato in ogni versione, dalla più recente. L’app installata ti avvisa quando ne esce una nuova.</p>
         <ol class="releases">
           <li class="current">
-            <div class="release-head"><h3>Versione 0.4.6</h3><span class="badge">Corrente</span></div>
+            <div class="release-head"><h3>Versione 0.4.7</h3><span class="badge">Corrente</span></div>
+            <ul class="changes">
+              <li>Browser: pagina iniziale con i link per sviluppatori divisi per categoria e suggerimenti dalla cronologia e dai preferiti nella barra degli indirizzi.</li>
+              <li>Browser: pannello AI per fare domande sulla pagina, riassumerla e salvarla come documento.</li>
+              <li>Browser: microfono e webcam con conferma per sito; la scelta viene ricordata e si revoca dalle impostazioni.</li>
+              <li>Ricerca (Ctrl+K): comandi con «/» per aprire sezioni, creare elementi, usare gli strumenti e le azioni Git; la ricerca copre ora tutte le sezioni.</li>
+              <li>Impostazioni: tutte le categorie a piena larghezza; in fondo i link al repository, alle segnalazioni, alla licenza MIT e alla donazione.</li>
+              <li>Calendario: le impostazioni si salvano da sole e con «Aggiungi festività nazionali» inserisci le feste italiane; puoi sempre aggiungere festività locali.</li>
+              <li>Intelligenza artificiale: l’elenco dei modelli si aggiorna con quelli disponibili per la tua chiave, e la chiave Anthropic ora è salvata cifrata su questo computer, fuori dalla cartella dati e dal backup.</li>
+              <li>Barre di scorrimento visibili solo al passaggio del mouse, nel colore primario; icone della barra laterale centrate quando è chiusa.</li>
+              <li>Sicurezza: dipendenze aggiornate per correggere molte vulnerabilità segnalate.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.4.6</h3><span class="mist">10 dicembre 2026</span></div>
             <ul class="changes">
               <li>Calendario: «Priorità progetti» diventa una kanban. Trascini i progetti in P1, P2 e P3 e per ognuno scegli i task da fare in settimana con la loro stima; gli slot li crea il tasto «Genera piano» del calendario.</li>
               <li>Task: tolto il campo «Ripeti» dal modulo del task.</li>

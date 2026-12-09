@@ -11,6 +11,7 @@ import {
 import { IPC } from '@shared/ipc'
 import { type BrowserWindow, type Session, session, type WebContents, WebContentsView } from 'electron'
 import { recordTitle, recordVisit } from './browser-history'
+import { mediaAllowed, requestMedia } from './browser-permissions'
 
 /**
  * Browser interno: ogni scheda è una WebContentsView nella finestra principale, in una partizione
@@ -27,7 +28,7 @@ const WEB_PREFERENCES = {
   webviewTag: false,
 } as const
 
-/** Permessi concessi ai siti: tutto il resto (camera, microfono, posizione…) è negato. */
+/** Permessi concessi ai siti; microfono e webcam (`media`) si chiedono all'utente, tutto il resto è negato. */
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen'])
 
 interface Tab {
@@ -46,10 +47,15 @@ function browserSession(): Session {
   const ses = session.fromPartition(BROWSER_PARTITION)
   if (sessionReady) return ses
   sessionReady = true
-  ses.setPermissionRequestHandler((_wc, permission, callback) =>
-    callback(ALLOWED_PERMISSIONS.has(permission)),
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    if (permission !== 'media') return callback(ALLOWED_PERMISSIONS.has(permission))
+    const types = 'mediaTypes' in details ? (details.mediaTypes ?? []) : []
+    const win = [...tabs.values()].find((t) => t.view.webContents === wc)?.win
+    void requestMedia(win, details.requestingUrl || wc.getURL(), types).then(callback)
+  })
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) =>
+    permission === 'media' ? mediaAllowed(requestingOrigin) : ALLOWED_PERMISSIONS.has(permission),
   )
-  ses.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
   // Download: chiede sempre dove salvare; annullare la finestra annulla il download.
   ses.on('will-download', (_event, item) => {
     if (!isWebUrl(item.getURL())) return item.cancel()
@@ -229,4 +235,22 @@ export async function clearBrowserData(): Promise<void> {
   const ses = browserSession()
   await ses.clearStorageData()
   await ses.clearCache()
+}
+
+/**
+ * Testo visibile della pagina di una scheda di questa finestra, per l'AI. Lo script gira in un
+ * mondo isolato: la pagina non può alterare `innerText` né le funzioni usate.
+ */
+export async function tabPageText(
+  win: BrowserWindow | undefined,
+  id: string,
+): Promise<{ title: string; url: string; text: string }> {
+  const tab = own(win, id)
+  if (!tab || tab.view.webContents.isDestroyed()) throw new Error('Scheda non trovata.')
+  const wc = tab.view.webContents
+  if (tab.error) throw new Error('La pagina non si è caricata: niente da leggere.')
+  const value: unknown = await wc.executeJavaScriptInIsolatedWorld(1001, [
+    { code: 'document.body ? document.body.innerText : ""' },
+  ])
+  return { title: wc.getTitle(), url: wc.getURL(), text: typeof value === 'string' ? value : '' }
 }

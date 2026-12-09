@@ -267,7 +267,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           </button>
           {!collapsed && <QuickMenu />}
         </div>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 [scrollbar-gutter:stable_both-edges]">
           {sidebarOrder(sidebarPrefs, nav.ids)
             .map((id) => nav.byId[id])
             .filter((n) => n !== undefined)
@@ -282,7 +282,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                     if (n.view === 'browser') setBrowserSite(n.siteId)
                     setView(n.view)
                   }}
-                  className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center px-0' : ''}`}
+                  className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
                 >
                   <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
                   {!collapsed && <span className="truncate">{n.label}</span>}
@@ -308,7 +308,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                 aria-label={collapsed ? n.label : undefined}
                 aria-current={view === n.id ? 'page' : undefined}
                 onClick={() => setView(n.id)}
-                className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
+                className={`${navItem(view === n.id)} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
               >
                 <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
                 {!collapsed && <span className="truncate">{n.label}</span>}
