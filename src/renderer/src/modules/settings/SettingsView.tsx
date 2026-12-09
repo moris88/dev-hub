@@ -40,7 +40,11 @@ import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
 import { useClaudeModels } from './useClaudeModels'
 
-const CATEGORIES: { id: SettingsCategory; label: string; icon: typeof Palette }[] = [
+const CATEGORIES: {
+  id: SettingsCategory
+  label: string
+  icon: typeof Palette
+}[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
@@ -58,7 +62,11 @@ export function formatBuildDate(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime())
     ? ''
-    : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+    : d.toLocaleDateString('it-IT', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
 }
 
 export function SettingsView({
@@ -107,7 +115,9 @@ export function SettingsView({
   const sysValue = sysDraft ?? settings.ai.systemPrompt
   const saveSystemPrompt = (value: string) =>
     run('system', async () => {
-      const next = await window.desktop.data.saveSettings({ aiSystemPrompt: value })
+      const next = await window.desktop.data.saveSettings({
+        aiSystemPrompt: value,
+      })
       setSettings(next)
       setSysDraft(null)
       toast('success', next.ai.systemPrompt ? 'Istruzioni salvate.' : 'Istruzioni rimosse.')
@@ -235,7 +245,9 @@ export function SettingsView({
                         onChange={(e) =>
                           void run('autoUpdate', async () =>
                             setSettings(
-                              await window.desktop.data.saveSettings({ autoUpdate: e.target.checked }),
+                              await window.desktop.data.saveSettings({
+                                autoUpdate: e.target.checked,
+                              }),
                             ),
                           )
                         }
@@ -315,8 +327,8 @@ export function SettingsView({
                 <section className="space-y-3" aria-label="Anthropic">
                   <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
                   <p className="text-slate-400 text-sm">
-                    La chiave è salvata in chiaro in <code>settings.json</code> nella cartella dati e usata
-                    solo dal processo principale. Stato:{' '}
+                    La chiave è salvata cifrata con la protezione di sistema su questo computer (mai nella
+                    cartella dati né nel backup) e usata solo dal processo principale. Stato:{' '}
                     {settings.ai.hasKey ? (
                       <span className="text-emerald-400">chiave presente</span>
                     ) : (
@@ -378,7 +390,11 @@ export function SettingsView({
                       value={settings.ai.model}
                       onChange={(e) =>
                         void run('model', async () =>
-                          setSettings(await window.desktop.data.saveSettings({ aiModel: e.target.value })),
+                          setSettings(
+                            await window.desktop.data.saveSettings({
+                              aiModel: e.target.value,
+                            }),
+                          ),
                         )
                       }
                     >
@@ -541,7 +557,9 @@ export function SettingsView({
                       className={field}
                       defaultValue={settings.reminders.dueHour}
                       onBlur={(e) =>
-                        saveReminders({ dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })
+                        saveReminders({
+                          dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)),
+                        })
                       }
                     />
                   </Label>
@@ -570,7 +588,12 @@ export function SettingsView({
               <section aria-label="Calendario">
                 <CalendarSettings
                   settings={plannerData.settings}
-                  onChange={(next) => setPlannerData((current) => ({ ...current, settings: next }))}
+                  onChange={(next) =>
+                    setPlannerData((current) => ({
+                      ...current,
+                      settings: next,
+                    }))
+                  }
                 />
                 <GoogleCalendarSettings />
               </section>
