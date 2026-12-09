@@ -1,4 +1,3 @@
-import { CLAUDE_MODELS } from '@shared/models'
 import { MAX_SYSTEM_PROMPT } from '@shared/system-prompt'
 import { useAtom } from 'jotai'
 import {
@@ -39,6 +38,7 @@ import { GoogleCalendarSettings } from './GoogleCalendarSettings'
 import { SidebarSettings } from './SidebarSettings'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
+import { useClaudeModels } from './useClaudeModels'
 
 const CATEGORIES: { id: SettingsCategory; label: string; icon: typeof Palette }[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
@@ -73,6 +73,7 @@ export function SettingsView({
   const toast = useToast()
   const [settings, setSettings] = useAtom(settingsAtom)
   const [plannerData, setPlannerData] = useAtom(plannerDataAtom)
+  const claudeModels = useClaudeModels(settings.ai.hasKey, settings.ai.model)
   const [key, setKey] = useState('')
   const [sysDraft, setSysDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
@@ -176,7 +177,7 @@ export function SettingsView({
             {category === 'trash' ? <TrashView /> : <AttachmentsView />}
           </div>
         ) : (
-          <div className="min-h-0 max-w-3xl divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
+          <div className="min-h-0 divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
             {category === 'appearance' && <AppearanceSettings />}
             {category === 'email' && <EmailSettings />}
             {category === 'git' && <GitSettingsPanel />}
@@ -258,15 +259,54 @@ export function SettingsView({
                   </div>
                 </section>
                 <footer className="border-slate-800 border-t pt-4 text-slate-400 text-sm">
-                  Sviluppato da Maurizio ·{' '}
+                  Sviluppato da{' '}
                   <a
                     href="https://mauriziotolomeo.it"
                     target="_blank"
                     rel="noreferrer"
                     className="text-emerald-400 hover:underline"
                   >
-                    mauriziotolomeo.it
+                    Maurizio Tolomeo
+                  </a>{' '}
+                  ·{' '}
+                  <a
+                    href="https://github.com/moris88/dev-hub"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-400 hover:underline"
+                  >
+                    Repo GitHub
+                  </a>{' '}
+                  ·{' '}
+                  <a
+                    href="https://github.com/moris88/dev-hub/issues"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-400 hover:underline"
+                  >
+                    Segnala un bug o una miglioria
                   </a>
+                  <p className="mt-2">
+                    Open source con licenza{' '}
+                    <a
+                      href="https://github.com/moris88/dev-hub/blob/main/LICENSE"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-400 hover:underline"
+                    >
+                      MIT
+                    </a>
+                    : puoi usarlo, modificarlo e farne un fork liberamente. Se ti è utile,{' '}
+                    <a
+                      href="https://www.paypal.com/paypalme/MaurizioTolomeo"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-400 hover:underline"
+                    >
+                      sostieni lo sviluppo con una donazione su PayPal
+                    </a>
+                    .
+                  </p>
                 </footer>
               </>
             )}
@@ -342,13 +382,33 @@ export function SettingsView({
                         )
                       }
                     >
-                      {CLAUDE_MODELS.map((m) => (
+                      {claudeModels.models.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.label}
                         </option>
                       ))}
                     </select>
                   </Label>
+                  <div className="flex flex-wrap items-center gap-2 text-slate-500 text-xs">
+                    <span>
+                      {claudeModels.fromApi
+                        ? 'Elenco aggiornato dai modelli disponibili per la tua chiave.'
+                        : claudeModels.error
+                          ? `Elenco interno: ${claudeModels.error}`
+                          : 'Elenco interno: salva una chiave per vedere i modelli disponibili.'}
+                    </span>
+                    {settings.ai.hasKey && (
+                      <button
+                        type="button"
+                        className={btnSecondary}
+                        disabled={claudeModels.loading}
+                        onClick={() => void claudeModels.reload()}
+                      >
+                        {claudeModels.loading && <Loader2 size={15} className="animate-spin" />} Aggiorna
+                        elenco
+                      </button>
+                    )}
+                  </div>
                 </section>
                 <section className="space-y-3" aria-label="Istruzioni di sistema">
                   <SectionTitle>Istruzioni di sistema</SectionTitle>
@@ -450,7 +510,7 @@ export function SettingsView({
                   esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
                   finestra per annotare al volo.
                 </p>
-                <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
                     <input
                       type="checkbox"
@@ -509,12 +569,8 @@ export function SettingsView({
             {category === 'calendar' && (
               <section aria-label="Calendario">
                 <CalendarSettings
-                  key={JSON.stringify(plannerData.settings)}
                   settings={plannerData.settings}
-                  onChange={(next) => {
-                    setPlannerData((current) => ({ ...current, settings: next }))
-                    toast('success', 'Impostazioni del calendario salvate.')
-                  }}
+                  onChange={(next) => setPlannerData((current) => ({ ...current, settings: next }))}
                 />
                 <GoogleCalendarSettings />
               </section>

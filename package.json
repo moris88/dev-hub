@@ -2,6 +2,7 @@
   "name": "dev-hub",
   "version": "0.4.3",
   "description": "Dev Hub: stime AI, progetti/sprint/task, pianificazione settimanale e note adesive in un'unica app desktop",
+  "license": "MIT",
   "author": {
     "name": "Maurizio Tolomeo",
     "email": "maurizio.tolomeo@outlook.it",

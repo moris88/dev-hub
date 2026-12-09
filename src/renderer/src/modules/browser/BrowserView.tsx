@@ -13,9 +13,11 @@ import {
   browserTabsAtom,
 } from '../../store/browser'
 import { BookmarksPage } from './BookmarksPage'
+import { BrowserAiPanel } from './BrowserAiPanel'
 import { BrowserToolbar, SiteBar } from './BrowserToolbar'
 import { ErrorPage } from './ErrorPage'
 import { HistoryPage } from './HistoryPage'
+import { StartPage } from './StartPage'
 import { useBrowserSurface } from './useBrowserSurface'
 
 const newSite = (name: string, url: string) => {
@@ -36,6 +38,7 @@ export function BrowserView() {
   const [activeFree, setActiveFree] = useAtom(browserActiveTabAtom)
   const [page, setPage] = useAtom(browserPageAtom)
   const toast = useToast()
+  const [aiOpen, setAiOpen] = useState(false)
   const site = siteId ? sites.find((s) => s.id === siteId) : undefined
   const freeTabs = tabs.filter((t) => t.siteId === null)
   const tab: BrowserTabState | undefined = site
@@ -146,21 +149,23 @@ export function BrowserView() {
             onPin={pin}
             onStar={star}
             onPage={setPage}
+            aiOpen={aiOpen}
+            onAi={() => setAiOpen((o) => !o)}
           />
         </>
       )}
-      <div ref={surface} className="relative min-h-0 flex-1 bg-canvas">
-        {showingPage && page === 'history' && <HistoryPage onOpen={(url) => void openFree(url)} />}
-        {showingPage && page === 'bookmarks' && <BookmarksPage onOpen={(url) => void openFree(url)} />}
-        {!showingPage && tab && error && (
-          <ErrorPage tab={tab} error={error} onShowSite={() => setShown((all) => [...all, errorKey])} />
-        )}
-        {!showingPage && !tab && (
-          <p className="p-6 text-slate-400 text-sm">
-            {site
-              ? 'Caricamento…'
-              : 'Scrivi un indirizzo nella barra qui sopra. Cookie e accessi restano salvati tra un avvio e l’altro.'}
-          </p>
+      <div className="flex min-h-0 flex-1">
+        <div ref={surface} className="relative min-w-0 flex-1 bg-canvas">
+          {showingPage && page === 'history' && <HistoryPage onOpen={(url) => void openFree(url)} />}
+          {showingPage && page === 'bookmarks' && <BookmarksPage onOpen={(url) => void openFree(url)} />}
+          {!showingPage && tab && error && (
+            <ErrorPage tab={tab} error={error} onShowSite={() => setShown((all) => [...all, errorKey])} />
+          )}
+          {!showingPage && !tab && site && <p className="p-6 text-slate-400 text-sm">Caricamento…</p>}
+          {!showingPage && !tab && !site && <StartPage onOpen={(url) => void openFree(url)} />}
+        </div>
+        {aiOpen && !site && !showingPage && tab && !error && (
+          <BrowserAiPanel tab={tab} onClose={() => setAiOpen(false)} />
         )}
       </div>
     </div>

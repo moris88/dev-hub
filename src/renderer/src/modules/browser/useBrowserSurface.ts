@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** Vero se è aperto un popup dell'app (Modal, ricerca): il sito, che sta sopra, va nascosto. */
+/** Vero se è aperto un popup dell'app (Modal, ricerca, suggerimenti dell'indirizzo): il sito, che sta sopra, va nascosto. */
 function useOverlayOpen(): boolean {
   const [open, setOpen] = useState(false)
   useEffect(() => {
-    const check = () => setOpen(document.querySelector('[aria-modal="true"]') !== null)
+    const check = () =>
+      setOpen(document.querySelector('[aria-modal="true"], [data-browser-overlay]') !== null)
     check()
     const observer = new MutationObserver(check)
     observer.observe(document.body, { childList: true, subtree: true })

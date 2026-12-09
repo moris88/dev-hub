@@ -33,7 +33,7 @@ export function SidebarSettings() {
         Strumenti e Impostazioni in fondo. I siti fissati del browser compaiono qui come le altre sezioni.
         Vale per questo computer.
       </p>
-      <ul aria-label="Ordine delle sezioni" className="flex max-w-2xl flex-col gap-1">
+      <ul aria-label="Ordine delle sezioni" className="flex flex-col gap-1">
         {fixed(SIDEBAR_FIXED_TOP)}
         {prefs.order.map((id, i) => {
           const hidden = prefs.hidden.includes(id)

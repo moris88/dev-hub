@@ -108,19 +108,14 @@ body {
   -webkit-app-region: no-drag;
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Scrollbar nascoste finché il mouse non è sul contenitore (spazio riservato: niente salti di layout).
+   Si usa scrollbar-color perché in Chromium ::-webkit-scrollbar non si ridisegna con l'hover del contenitore. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
 }
-::-webkit-scrollbar-track {
-  background: var(--c-bg);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--c-thumb);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--c-thumb-hover);
+*:hover {
+  scrollbar-color: var(--accent) transparent;
 }
 
 .schedule-nav-button,

@@ -1,5 +1,6 @@
 import { app, type BrowserWindow, powerMonitor } from 'electron'
 import { registerIpcHandlers } from './ipc/register'
+import { migrateAiKey } from './services/ai-key'
 import { startAlarms, stopAlarms } from './services/alarms'
 import { stopMockServer } from './services/api-mock'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
@@ -78,6 +79,8 @@ if (!gotLock) {
       refreshTrayMenu((await getStorage().readSettings()).tray.items)
       applyQuickShortcut(reminders.quickCapture, reminders.quickShortcut)
       scheduleUpdateChecks((await getStorage().readSettings()).autoUpdate)
+      // chiave Anthropic rimasta in chiaro in settings.json (versioni precedenti) → archivio cifrato
+      void migrateAiKey().catch(() => undefined)
     }
 
     app.on('activate', showMainWindow)

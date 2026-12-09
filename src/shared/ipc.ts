@@ -11,7 +11,9 @@ import type {
   FolderEntry,
 } from './archive'
 import type { BrowserBounds, BrowserSite, BrowserTabState, TabAction } from './browser'
+import type { BrowserAiRequest, BrowserAiResult, BrowserPagePreview } from './browser-ai'
 import type { HistoryEntry } from './browser-history'
+import type { MediaPermission } from './browser-permissions'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
@@ -142,6 +144,7 @@ import type {
   MailTestResult,
   ReportKind,
 } from './mail'
+import type { ClaudeModel } from './models'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
@@ -230,6 +233,7 @@ export const IPC = {
     editWeek: 'ai:edit-week',
     retrospective: 'ai:retrospective',
     testKey: 'ai:test-key',
+    models: 'ai:models',
     usage: 'ai:usage',
     usageReset: 'ai:usage-reset',
     tools: 'ai:tools',
@@ -499,6 +503,11 @@ export const IPC = {
     history: 'browser:history',
     removeHistory: 'browser:remove-history',
     clearHistory: 'browser:clear-history',
+    aiPreview: 'browser:ai-preview',
+    ai: 'browser:ai',
+    aiSave: 'browser:ai-save',
+    mediaPermissions: 'browser:media-permissions',
+    removeMediaPermission: 'browser:remove-media-permission',
   },
   gcal: {
     state: 'gcal:state',
@@ -870,6 +879,8 @@ export interface DesktopApi {
     /** Strumenti → AWS/Regex: genera l'espressione da una descrizione. */
     tools(kind: ToolsAiKind, prompt: string): Promise<ToolsAiResult>
     testKey(): Promise<{ ok: boolean; message: string }>
+    /** Modelli disponibili per la chiave (API `GET /v1/models`): errore se manca la chiave o non c'è rete. */
+    models(): Promise<ClaudeModel[]>
     /** Token consumati dalle chiamate AI, per giorno, modello e funzione. */
     usage(): Promise<UsageData>
     resetUsage(): Promise<void>
@@ -1332,6 +1343,15 @@ export interface DesktopApi {
     history(): Promise<HistoryEntry[]>
     removeHistory(id: string): Promise<HistoryEntry[]>
     clearHistory(): Promise<HistoryEntry[]>
+    /** Cosa partirebbe per l'AI dalla scheda (senza chiamarla). */
+    aiPreview(tabId: string): Promise<BrowserPagePreview>
+    /** Domanda o riassunto sulla pagina della scheda (testo letto e oscurato nel main). */
+    ai(request: BrowserAiRequest): Promise<BrowserAiResult>
+    /** Salva un riassunto come documento (tag `browser`); ritorna il titolo. */
+    aiSave(title: string, url: string, text: string): Promise<string>
+    /** Siti con microfono/webcam consentiti o bloccati (userData). */
+    mediaPermissions(): Promise<MediaPermission[]>
+    removeMediaPermission(origin: string): Promise<MediaPermission[]>
     onTab(listener: (tab: BrowserTabState) => void): () => void
     /** Scheda aperta dal sito (link target=_blank). */
     onOpened(listener: (id: string) => void): () => void

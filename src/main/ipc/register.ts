@@ -7,6 +7,7 @@ import { collectionError, prepareRequest, variablesError } from '@shared/api-col
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
+import { summaryDocContent, summaryDocTitle } from '@shared/browser-ai'
 import { parseCaptureMode } from '@shared/capture'
 import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
@@ -68,6 +69,7 @@ import type {
 } from '@shared/types'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
+import { hasAiKey, writeAiKey } from '../services/ai-key'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
 import { describeApi } from '../services/api-docs-ai'
@@ -99,7 +101,9 @@ import {
   navigateTab,
   showTab,
 } from '../services/browser'
+import { previewBrowserAi, runBrowserAi } from '../services/browser-ai'
 import { clearHistory, listHistory, removeHistory } from '../services/browser-history'
+import { listMediaPermissions, removeMediaPermission } from '../services/browser-permissions'
 import {
   attachFiles,
   createChat,
@@ -885,16 +889,23 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
 
   // ───── Dati ─────
-  ipcMain.handle(IPC.data.loadAll, () => getStorage().loadAll())
+  ipcMain.handle(IPC.data.loadAll, async () => {
+    const data = await getStorage().loadAll()
+    // la chiave non sta più in settings.json: si chiede all'archivio cifrato
+    return { ...data, settings: { ...data.settings, ai: { ...data.settings.ai, hasKey: await hasAiKey() } } }
+  })
   ipcMain.handle(IPC.data.writeCollection, (_event, name: CollectionName, items: never[]) =>
     getStorage().writeCollection(name, items),
   )
   ipcMain.handle(IPC.data.saveSettings, async (_event, patch) => {
-    const saved = await getStorage().patchSettings(patch)
+    // la chiave Anthropic va solo nell'archivio cifrato, mai in settings.json
+    if (typeof patch?.aiApiKey === 'string') await writeAiKey(patch.aiApiKey)
+    const saved = await getStorage().patchSettings({ ...patch, aiApiKey: undefined })
     if (patch?.autoUpdate !== undefined) scheduleUpdateChecks(saved.autoUpdate)
     if (patch?.tray) refreshTrayMenu(saved.tray.items)
     if (patch?.reminders) applyQuickShortcut(saved.reminders.quickCapture, saved.reminders.quickShortcut)
-    return toPublicSettings(saved)
+    const pub = toPublicSettings(saved)
+    return { ...pub, ai: { ...pub.ai, hasKey: await hasAiKey() } }
   })
 
   // ───── Cattura rapida (scorciatoia globale) ─────
@@ -1198,6 +1209,28 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.browser.history, () => listHistory())
   ipcMain.handle(IPC.browser.removeHistory, (_event, id: string) => removeHistory(String(id ?? '')))
   ipcMain.handle(IPC.browser.clearHistory, () => clearHistory())
+  ipcMain.handle(IPC.browser.mediaPermissions, () => listMediaPermissions())
+  ipcMain.handle(IPC.browser.removeMediaPermission, (_event, origin: string) =>
+    removeMediaPermission(String(origin ?? '')),
+  )
+  ipcMain.handle(IPC.browser.aiPreview, (event, tabId: string) =>
+    previewBrowserAi(parentOf(event), String(tabId ?? '')),
+  )
+  ipcMain.handle(IPC.browser.ai, (event, request: unknown) => runBrowserAi(parentOf(event), request))
+  ipcMain.handle(IPC.browser.aiSave, async (_event, title: string, url: string, text: string) => {
+    const body = String(text ?? '').trim()
+    if (!body) throw new Error('Niente da salvare.')
+    const docTitle = summaryDocTitle(String(title ?? ''), String(url ?? ''))
+    await getStorage().saveDocument(
+      newDoc({
+        title: docTitle,
+        content: summaryDocContent(String(url ?? ''), body.slice(0, 200_000)),
+        tags: ['browser', 'riassunto-ai'],
+      }),
+    )
+    broadcast(IPC.events.dataDirChanged)
+    return docTitle
+  })
   ipcMain.handle(IPC.gcal.state, () => gcalState())
   ipcMain.handle(IPC.gcal.events, () => gcalEvents())
   ipcMain.handle(IPC.gcal.setOptions, (_event, enabled: boolean, interval: number) =>
@@ -1247,9 +1280,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.tools, (_event, kind: unknown, prompt: unknown) => runToolsAi(kind, prompt))
   ipcMain.handle(IPC.ai.status, async () => {
     const s = await getStorage().readSettings()
-    return { hasKey: s.ai.apiKey.length > 0, model: s.ai.model }
+    return { hasKey: await hasAiKey(), model: s.ai.model }
   })
   ipcMain.handle(IPC.ai.testKey, () => ai.testKey())
+  ipcMain.handle(IPC.ai.models, () => ai.listModels())
   ipcMain.handle(IPC.ai.usage, () => aiUsage.readUsage())
   ipcMain.handle(IPC.ai.usageReset, () => aiUsage.resetUsage())
   ipcMain.handle(IPC.ai.estimate, (_event, input) => ai.estimateProject(input))

@@ -64,6 +64,8 @@ function desktop() {
         },
       ),
       browser: {
+        mediaPermissions: async () => [],
+        removeMediaPermission: async () => [],
         sites: async () => [],
         bookmarks: async () => [],
         history: async () => [],
@@ -1653,6 +1655,36 @@ describe('impostazioni per categorie e tema', () => {
     expect(window.localStorage.getItem('dev-hub:board-layout')).toContain('"x"')
   })
 
+  it('Calendario: le modifiche (es. un festivo) si salvano in automatico', async () => {
+    await openSettings()
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    const saved: Record<string, unknown>[] = []
+    ;(d.data as Record<string, unknown>).saveSettings = async (p: Record<string, unknown>) => {
+      saved.push(p)
+      return {}
+    }
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })).getByRole('button', {
+          name: /^calendario/i,
+        }),
+      )
+    })
+    const section = screen.getByRole('region', { name: 'Calendario' })
+    const date = section.querySelector('input[type="date"]') as HTMLInputElement
+    await act(async () => {
+      fireEvent.change(date, { target: { value: '2026-12-24' } })
+    })
+    await act(async () => {
+      fireEvent.click(within(section).getByRole('button', { name: /^aggiungi$/i }))
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    const planner = saved.at(-1)?.planner as { holidays: string[] } | undefined
+    expect(planner?.holidays).toContain('2026-12-24')
+  })
+
   it('IA: il pannello Utilizzo token mostra i totali e salva il tetto mensile', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
@@ -1773,9 +1805,23 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^generale/i }))
     })
-    const link = screen.getByRole('link', { name: 'mauriziotolomeo.it' })
+    const link = screen.getByRole('link', { name: 'Maurizio Tolomeo' })
     expect(link.getAttribute('href')).toBe('https://mauriziotolomeo.it')
-    expect(link.parentElement?.textContent).toContain('Sviluppato da Maurizio')
+    expect(link.parentElement?.textContent).toContain('Sviluppato da Maurizio Tolomeo')
+    expect(screen.getByRole('link', { name: 'Repo GitHub' }).getAttribute('href')).toBe(
+      'https://github.com/moris88/dev-hub',
+    )
+    expect(screen.getByRole('link', { name: 'Segnala un bug o una miglioria' }).getAttribute('href')).toBe(
+      'https://github.com/moris88/dev-hub/issues',
+    )
+    expect(screen.getByRole('link', { name: 'MIT' }).getAttribute('href')).toBe(
+      'https://github.com/moris88/dev-hub/blob/main/LICENSE',
+    )
+    expect(
+      screen
+        .getByRole('link', { name: 'sostieni lo sviluppo con una donazione su PayPal' })
+        .getAttribute('href'),
+    ).toBe('https://www.paypal.com/paypalme/MaurizioTolomeo')
   })
 
   it('applica tema chiaro e colore primario e li ricorda', async () => {

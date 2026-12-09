@@ -41,7 +41,7 @@ export function EmergencyItemsEditor({
           </span>
           <input
             key={item.minutes}
-            className={`${field} !w-16 py-1 text-xs`}
+            className={`${field} w-16! py-1 text-xs`}
             type="number"
             min={0.25}
             step={0.25}
@@ -78,7 +78,7 @@ export function EmergencyItemsEditor({
             onChange={(e) => setTitle(e.target.value)}
           />
           <input
-            className={`${field} !w-16 py-1 text-xs`}
+            className={`${field} w-16! py-1 text-xs`}
             type="number"
             min={0.25}
             step={0.25}

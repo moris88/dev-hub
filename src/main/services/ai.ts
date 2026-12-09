@@ -9,8 +9,10 @@ import type {
   RefineEstimateInput,
   RetrospectiveInput,
 } from '@shared/ipc'
+import { type ClaudeModel, modelsFromApi } from '@shared/models'
 import { mergeSystem } from '@shared/system-prompt'
 import type { EstimateInput, EstimateResult, Priority } from '@shared/types'
+import { readAiKey } from './ai-key'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { readAttachment } from './attachments'
@@ -106,9 +108,10 @@ const NOTE_TOOL = {
 
 export async function client(): Promise<{ anthropic: Anthropic; model: string; userSystem: string }> {
   const settings = await getStorage().readSettings()
-  if (!settings.ai.apiKey) throw new Error('Chiave API Anthropic mancante: inseriscila in Impostazioni → AI.')
+  const apiKey = await readAiKey()
+  if (!apiKey) throw new Error('Chiave API Anthropic mancante: inseriscila in Impostazioni → AI.')
   return {
-    anthropic: new Anthropic({ apiKey: settings.ai.apiKey }),
+    anthropic: new Anthropic({ apiKey }),
     model: settings.ai.model,
     userSystem: settings.ai.systemPrompt,
   }
@@ -317,6 +320,18 @@ export async function testKey(): Promise<{ ok: boolean; message: string }> {
     return { ok: true, message: `Chiave valida · modello ${model}` }
   } catch (error) {
     return { ok: false, message: explain(error).message }
+  }
+}
+
+/** Modelli disponibili per la chiave, dall'API `GET /v1/models` (tutte le pagine). Nessun costo in token. */
+export async function listModels(): Promise<ClaudeModel[]> {
+  try {
+    const { anthropic, model } = await client()
+    const items: { id: string; display_name: string }[] = []
+    for await (const m of anthropic.models.list({ limit: 100 })) items.push(m)
+    return modelsFromApi(items, model)
+  } catch (error) {
+    throw explain(error)
   }
 }
 
