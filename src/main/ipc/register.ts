@@ -64,7 +64,7 @@ import type {
   Prompt,
   Snippet,
 } from '@shared/types'
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
@@ -85,6 +85,7 @@ import {
   readAttachment,
   removeAttachment,
   removeTaskAttachments,
+  safeFileName,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
 import {
@@ -124,6 +125,7 @@ import { cancelRequest, sendRequest } from '../services/http'
 import {
   mailAccountRemove,
   mailAccountSave,
+  mailAttachmentFile,
   mailDownloadAttachment,
   mailFetch,
   mailPurge,
@@ -242,6 +244,18 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.downloadAttachment, (_event, messageId: string, index: number) =>
     mailDownloadAttachment(String(messageId ?? ''), Number(index), notifyData),
   )
+  ipcMain.handle(IPC.mail.saveAttachmentAs, async (event, messageId: string, index: number) => {
+    const file = await mailAttachmentFile(String(messageId ?? ''), Number(index), notifyData)
+    const win = parentOf(event)
+    const options: Electron.SaveDialogOptions = {
+      title: 'Salva l’allegato sul PC',
+      defaultPath: path.join(app.getPath('downloads'), safeFileName(file.name)),
+    }
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return false
+    await writeFile(result.filePath, file.data)
+    return true
+  })
   ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>

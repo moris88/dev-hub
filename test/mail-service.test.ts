@@ -28,6 +28,9 @@ vi.mock('electron', () => ({
 
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
+    get dir() {
+      return h.userData
+    },
     listMailAccounts: async () => h.accounts,
     saveMailAccount: async (a: Record<string, unknown>) => {
       h.accounts = [...h.accounts.filter((x) => x.id !== a.id), a]
@@ -94,6 +97,7 @@ vi.mock('nodemailer', () => ({
   },
 }))
 
+import { addAttachment, readAttachment } from '../src/main/services/attachments'
 import {
   mailAccountSave,
   mailFetch,
@@ -239,6 +243,31 @@ describe('segnalazioni', () => {
     expect(h.docs).toHaveLength(1)
     expect(h.docs[0]?.tags).toEqual(['email'])
     expect(h.messages[0]?.links).toHaveLength(2)
+  })
+
+  it('copia gli allegati dell’email in task e nota, li elenca nel documento e avvisa di quelli mancanti', async () => {
+    const m = seed('seg4', 'Con allegati')
+    const file = await addAttachment(m.id, 'log.txt', new TextEncoder().encode('riga'))
+    h.messages = [
+      {
+        ...(m as unknown as Record<string, unknown>),
+        accountId: 'assente',
+        attachments: [
+          { index: 0, name: 'log.txt', mime: 'text/plain', size: 4, savedId: file.id },
+          { index: 1, name: 'foto.png', mime: 'image/png', size: 9 },
+        ],
+      },
+    ]
+    const t = await mailReport(m.id, 'task', notify)
+    expect(t.missing).toEqual(['foto.png'])
+    const copied = (h.tasks[0]?.attachments ?? []) as { id: string; name: string }[]
+    expect(copied.map((a) => a.name)).toEqual(['log.txt'])
+    expect(new TextDecoder().decode(await readAttachment(t.id, copied[0]?.id ?? ''))).toBe('riga')
+    await mailReport(m.id, 'note', notify)
+    expect(h.notes[0]?.attachments).toHaveLength(1)
+    await mailReport(m.id, 'doc', notify)
+    expect(String(h.docs[0]?.content)).toContain("## Allegati dell'email\n\n- log.txt")
+    expect(String(h.docs[0]?.content).split("## Allegati dell'email")[1]).not.toContain('foto.png')
   })
 
   it('un tipo non valido o un’email assente sono errori', async () => {

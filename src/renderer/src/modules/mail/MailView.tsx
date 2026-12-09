@@ -15,6 +15,7 @@ import {
   viewAtom,
 } from '../../store/atoms'
 import { useEmails } from '../../store/emails'
+import { MailAttachments } from './MailAttachments'
 import { ReplyModal, type ReplyPrefill } from './ReplyModal'
 
 /** Address di una riga «Nome <indirizzo>», o la riga intera se non ha parentesi. */
@@ -257,15 +258,8 @@ export function MailView() {
               )}
               <dt>Data</dt>
               <dd className="text-slate-300">{formatDate(selected.date)}</dd>
-              {selected.attachments.length > 0 && (
-                <>
-                  <dt>Allegati</dt>
-                  <dd>
-                    <AttachmentList message={selected} />
-                  </dd>
-                </>
-              )}
             </dl>
+            <MailAttachments message={selected} />
 
             <div className="flex flex-wrap gap-2">
               <button
@@ -343,7 +337,7 @@ export function MailView() {
                               </>
                             )}
                           </dl>
-                          <AttachmentList message={m} />
+                          <MailAttachments message={m} />
                           <pre className="whitespace-pre-wrap break-words font-sans text-slate-200 text-sm leading-relaxed">
                             {m.text || '(corpo vuoto)'}
                           </pre>
@@ -387,54 +381,6 @@ export function MailView() {
   )
 }
 
-/** Allegati di un'email: si scaricano nell'app solo al clic, poi si aprono dall'elenco degli allegati. */
-function AttachmentList({ message }: { message: MailMessage }) {
-  const toast = useToast()
-  const [pending, setPending] = useState<number | null>(null)
-  if (message.attachments.length === 0) return null
-
-  const download = (index: number) => {
-    setPending(index)
-    window.desktop.mail
-      .downloadAttachment(message.id, index)
-      .then(() => toast('info', 'Allegato salvato tra gli allegati dell’app.'))
-      .catch((error: unknown) =>
-        toast('error', error instanceof Error ? error.message : 'Download non riuscito.'),
-      )
-      .finally(() => setPending(null))
-  }
-
-  // Se il file è stato tolto dall'app, si scarica di nuovo dal server.
-  const open = (index: number, savedId: string) => {
-    window.desktop.attachments.reveal(message.id, savedId).catch(() => download(index))
-  }
-
-  return (
-    <ul className="space-y-1 text-xs">
-      {message.attachments.map((a) => (
-        <li key={a.index} className="flex flex-wrap items-center gap-2">
-          <span className="break-all text-slate-300">{a.name}</span>
-          <span className="text-slate-500">{Math.max(1, Math.round(a.size / 1024))} KB</span>
-          {a.savedId ? (
-            <button type="button" className={btnSecondary} onClick={() => open(a.index, a.savedId ?? '')}>
-              Mostra nella cartella
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={btnSecondary}
-              disabled={pending !== null || !message.accountId}
-              onClick={() => download(a.index)}
-            >
-              {pending === a.index ? 'Scarico…' : 'Scarica'}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1 text-slate-400 text-xs">
@@ -474,8 +420,9 @@ function ReportModal({
       if (!ok) return
       setBusy(true)
       try {
-        await window.desktop.mail.report(message.id, kind, { title: title.trim(), content })
-        toast('info', 'Creato.')
+        const r = await window.desktop.mail.report(message.id, kind, { title: title.trim(), content })
+        if (r.missing.length) toast('error', `Creato, ma senza questi allegati: ${r.missing.join(', ')}.`)
+        else toast('info', 'Creato.')
         onClose()
       } catch (error) {
         toast('error', error instanceof Error ? error.message : 'Creazione non riuscita.')

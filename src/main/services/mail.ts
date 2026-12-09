@@ -35,7 +35,7 @@ import { type ParsedMail, simpleParser } from 'mailparser'
 import nodemailer from 'nodemailer'
 import { callTool } from './ai'
 import { getStorage } from './app-config'
-import { addAttachment, readAttachment } from './attachments'
+import { addAttachment, copyAttachments, readAttachment } from './attachments'
 import { readReadme } from './git-readme'
 import { mailPasswordSaved, readMailPassword, removeMailPassword, saveMailPassword } from './mail-secrets'
 
@@ -356,7 +356,7 @@ export async function mailReport(
   kind: ReportKind,
   notify: () => void,
   edited?: { title: string; content: string },
-): Promise<{ kind: ReportKind; id: string }> {
+): Promise<{ kind: ReportKind; id: string; missing: string[] }> {
   if (!isReportKind(kind)) throw new Error('Tipo di segnalazione non valido.')
   const storage = getStorage()
   const message = (await storage.listMailMessages()).find((m) => m.id === messageId && !m.deletedAt)
@@ -365,26 +365,40 @@ export async function mailReport(
     edited && typeof edited.title === 'string' && typeof edited.content === 'string' ? edited : null
   const title = override?.title.trim() ? override.title.trim().slice(0, 300) : reportTitle(message)
   const content = override ? override.content : reportBody(message)
+  // Gli allegati dell'email vanno con l'elemento: quelli che non si scaricano non bloccano la creazione.
+  const { message: withFiles, missing } = await ensureSaved(
+    message,
+    message.attachments.map((x) => x.index),
+    false,
+  )
+  const savedIds = withFiles.attachments.flatMap((x) => (x.savedId ? [x.savedId] : []))
   let id: string
   if (kind === 'task') {
     const task = newTask({ title, description: content })
+    task.attachments = await copyAttachments(message.id, task.id, savedIds)
     const tasks = await storage.readCollection('tasks')
     await storage.writeCollection('tasks', [...tasks, task])
     id = task.id
   } else if (kind === 'note') {
     const note = newNote({ title, content })
+    note.attachments = await copyAttachments(message.id, note.id, savedIds)
     id = (await storage.saveNote(note)).id
   } else {
-    const doc = newDoc({ title, content, tags: ['email'] })
+    // I documenti non hanno allegati: i file restano nell'app collegati all'email e si elencano nel testo.
+    const names = withFiles.attachments.filter((x) => x.savedId).map((x) => `- ${x.name}`)
+    const list = names.length
+      ? `\n\n## Allegati dell'email\n\n${names.join('\n')}\n\nI file sono in Impostazioni → Allegati.`
+      : ''
+    const doc = newDoc({ title, content: content + list, tags: ['email'] })
     id = (await storage.saveDocument(doc)).id
   }
   await storage.saveMailMessage({
-    ...message,
-    links: [...message.links, { kind, id }],
+    ...withFiles,
+    links: [...withFiles.links, { kind, id }],
     updatedAt: new Date().toISOString(),
   })
   notify()
-  return { kind, id }
+  return { kind, id, missing }
 }
 
 export async function mailSetTrashed(messageId: string, trashed: boolean, notify: () => void): Promise<void> {
@@ -515,66 +529,115 @@ async function findRemote(client: ImapFlowClient, message: MailMessage): Promise
   return null
 }
 
+/**
+ * Porta tra gli allegati dell'app gli allegati scelti dell'email: quelli già presenti si riusano,
+ * gli altri si scaricano dal server con una sola lettura. Salva l'email aggiornata. Con `strict`
+ * lancia al primo problema, altrimenti elenca in `missing` i file non scaricati.
+ */
+async function ensureSaved(
+  message: MailMessage,
+  indexes: number[],
+  strict: boolean,
+): Promise<{ message: MailMessage; missing: string[] }> {
+  const wanted = message.attachments.filter((a) => indexes.includes(a.index))
+  const todo: typeof wanted = []
+  for (const att of wanted) {
+    // Già scaricato: se il file esiste ancora nell'app non si riscarica.
+    const present = att.savedId
+      ? await readAttachment(message.id, att.savedId).then(
+          () => true,
+          () => false,
+        )
+      : false
+    if (!present) todo.push(att)
+  }
+  if (todo.length === 0) return { message, missing: [] }
+  const saved = new Map<number, string>()
+  const missing: string[] = []
+  let remote: MailRemote | null = message.remote
+  try {
+    if (!message.accountId) throw new Error('Email senza casella: impossibile scaricare l’allegato.')
+    const { account, password } = await credentialsFor(message.accountId)
+    const client = imapClient({
+      host: account.imapHost,
+      port: account.imapPort,
+      security: account.imapSecurity,
+      user: account.user,
+      password,
+    })
+    await client.connect()
+    try {
+      // Email scaricate prima di questa funzione: si ritrova sul server dal Message-ID.
+      remote ??= await findRemote(client, message)
+      if (!remote) throw new Error('Email non più presente nella casella: impossibile scaricare l’allegato.')
+      const lock = await client.getMailboxLock(remote.folder, { readOnly: true })
+      try {
+        const msg = await client.fetchOne(String(remote.uid), { source: true }, { uid: true })
+        if (!msg) throw new Error('Email non trovata sul server.')
+        if (!msg.source) throw new Error('Email non trovata sul server.')
+        const parsed = await simpleParser(msg.source)
+        for (const att of todo) {
+          const part = parsed.attachments?.[att.index]
+          if (!part) {
+            if (strict) throw new Error('Allegato non trovato sul server.')
+            missing.push(att.name)
+            continue
+          }
+          const file = await addAttachment(
+            message.id,
+            part.filename ?? att.name,
+            new Uint8Array(part.content),
+          )
+          saved.set(att.index, file.id)
+        }
+      } finally {
+        lock.release()
+      }
+    } finally {
+      await client.logout().catch(() => undefined)
+    }
+  } catch (error) {
+    if (strict) throw error
+    for (const att of todo) if (!saved.has(att.index) && !missing.includes(att.name)) missing.push(att.name)
+  }
+  if (saved.size === 0) return { message, missing }
+  const next: MailMessage = {
+    ...message,
+    remote,
+    attachments: message.attachments.map((a) => {
+      const id = saved.get(a.index)
+      return id ? { ...a, savedId: id } : a
+    }),
+    updatedAt: new Date().toISOString(),
+  }
+  await getStorage().saveMailMessage(next)
+  return { message: next, missing }
+}
+
 /** Scarica un allegato dell'email dal server solo al clic e lo salva tra gli allegati dell'app, collegato all'email. */
 export async function mailDownloadAttachment(
   messageId: string,
   index: number,
   notify: () => void,
 ): Promise<string> {
-  const storage = getStorage()
-  const message = (await storage.listMailMessages()).find((m) => m.id === messageId && !m.deletedAt)
+  const message = (await getStorage().listMailMessages()).find((m) => m.id === messageId && !m.deletedAt)
   if (!message) throw new Error('Email non trovata.')
-  const att = message.attachments.find((a) => a.index === index)
-  if (!att) throw new Error('Allegato non trovato.')
-  if (att.savedId) {
-    // Già scaricato: se il file esiste ancora nell'app non si riscarica.
-    const present = await readAttachment(message.id, att.savedId).then(
-      () => true,
-      () => false,
-    )
-    if (present) return att.savedId
-  }
-  if (!message.accountId) throw new Error('Email senza casella: impossibile scaricare l’allegato.')
-  const { account, password } = await credentialsFor(message.accountId)
-  const client = imapClient({
-    host: account.imapHost,
-    port: account.imapPort,
-    security: account.imapSecurity,
-    user: account.user,
-    password,
-  })
-  let content: Buffer | null = null
-  let name = att.name
-  let remote: MailRemote | null = message.remote
-  await client.connect()
-  try {
-    // Email scaricate prima di questa funzione: si ritrova sul server dal Message-ID.
-    remote ??= await findRemote(client, message)
-    if (!remote) throw new Error('Email non più presente nella casella: impossibile scaricare l’allegato.')
-    const lock = await client.getMailboxLock(remote.folder, { readOnly: true })
-    try {
-      const msg = await client.fetchOne(String(remote.uid), { source: true }, { uid: true })
-      if (!msg) throw new Error('Email non trovata sul server.')
-      if (!msg.source) throw new Error('Email non trovata sul server.')
-      const parsed = await simpleParser(msg.source)
-      const part = parsed.attachments?.[index]
-      if (!part) throw new Error('Allegato non trovato sul server.')
-      content = part.content
-      name = part.filename ?? att.name
-    } finally {
-      lock.release()
-    }
-  } finally {
-    await client.logout().catch(() => undefined)
-  }
-  if (!content) throw new Error('Allegato non scaricato.')
-  const saved = await addAttachment(message.id, name, new Uint8Array(content))
-  await storage.saveMailMessage({
-    ...message,
-    remote,
-    attachments: message.attachments.map((a) => (a.index === index ? { ...a, savedId: saved.id } : a)),
-    updatedAt: new Date().toISOString(),
-  })
-  notify()
-  return saved.id
+  if (!message.attachments.some((a) => a.index === index)) throw new Error('Allegato non trovato.')
+  const next = (await ensureSaved(message, [index], true)).message
+  const savedId = next.attachments.find((a) => a.index === index)?.savedId
+  if (!savedId) throw new Error('Allegato non scaricato.')
+  if (next !== message) notify()
+  return savedId
+}
+
+/** Nome e contenuto di un allegato dell'email, scaricandolo nell'app se serve (per «Salva sul PC»). */
+export async function mailAttachmentFile(
+  messageId: string,
+  index: number,
+  notify: () => void,
+): Promise<{ name: string; data: Uint8Array }> {
+  const savedId = await mailDownloadAttachment(messageId, index, notify)
+  const message = (await getStorage().listMailMessages()).find((m) => m.id === messageId)
+  const name = message?.attachments.find((a) => a.index === index)?.name ?? 'allegato'
+  return { name, data: await readAttachment(messageId, savedId) }
 }
