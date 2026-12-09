@@ -33,6 +33,8 @@ export interface CalendarEvent {
   meetLink?: string
   declined?: boolean
   display?: 'background'
+  /** Evento importato da un calendario esterno: sola lettura, non salvato nella settimana. */
+  origin?: 'google'
 }
 
 export interface PlannerProject {

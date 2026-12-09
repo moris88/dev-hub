@@ -10,7 +10,16 @@ import {
   toMinutes,
   weekDays,
 } from '@shared/planner/scheduler'
-import { Ban, ChevronLeft, ChevronRight, GripVertical, Lock, Plus, StickyNote } from 'lucide-react'
+import {
+  Ban,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  GripVertical,
+  Lock,
+  Plus,
+  StickyNote,
+} from 'lucide-react'
 import { useState } from 'react'
 
 interface CalendarViewProps {
@@ -120,7 +129,8 @@ export function CustomCalendarView({
   const totalSlots = Math.max(1, Math.ceil((endMinutes - startMinutes) / SLOT_MINUTES))
   const days = weekDays(settings, weekStart)
 
-  const isEditable = (event: CalendarEvent) => !readOnly && !event.display && event.type !== 'FIXED'
+  const isEditable = (event: CalendarEvent) =>
+    !readOnly && !event.display && event.type !== 'FIXED' && event.origin !== 'google'
 
   const moveEventTo = (event: CalendarEvent, day: Date, minuteOfDay: number) => {
     if (!isEditable(event) || event.type === 'VACATION') return
@@ -307,18 +317,21 @@ export function CustomCalendarView({
                   const lane = lanes.get(event.id) ?? { lane: 0, lanes: 1 }
                   const width = 100 / lane.lanes
                   const conflict = conflictIds.has(event.id)
-                  const badge = event.declined
-                    ? 'RIFIUTATO'
-                    : past
-                      ? 'DONE'
-                      : inProgress
-                        ? 'IN PROGRESS'
-                        : 'TODO'
+                  const google = event.origin === 'google'
+                  const badge = google
+                    ? 'GOOGLE'
+                    : event.declined
+                      ? 'RIFIUTATO'
+                      : past
+                        ? 'DONE'
+                        : inProgress
+                          ? 'IN PROGRESS'
+                          : 'TODO'
                   return (
                     <button
                       type="button"
                       key={event.id}
-                      className={`schedule-event ${eventClasses[event.type]} ${past ? 'schedule-event--past' : ''} ${inProgress ? 'schedule-event--in-progress' : ''} ${event.declined ? 'schedule-event--declined' : ''} ${conflict ? 'schedule-event--conflict' : ''} ${movable ? 'schedule-event--movable' : ''}`}
+                      className={`schedule-event ${eventClasses[event.type]} ${past ? 'schedule-event--past' : ''} ${inProgress ? 'schedule-event--in-progress' : ''} ${event.declined ? 'schedule-event--declined' : ''} ${conflict ? 'schedule-event--conflict' : ''} ${movable ? 'schedule-event--movable' : ''} ${google ? 'schedule-event--google' : ''}`}
                       style={{
                         top,
                         height,
@@ -345,7 +358,9 @@ export function CustomCalendarView({
                         <span className="schedule-event-time">
                           {timeLabel(new Date(event.start))}–{timeLabel(new Date(event.end))}
                         </span>
-                        {event.declined ? (
+                        {google ? (
+                          <CalendarDays size={11} aria-label="Google Calendar" />
+                        ) : event.declined ? (
                           <Ban size={11} aria-label="Rifiutato" />
                         ) : editable ? (
                           <GripVertical size={12} aria-label="Modificabile" />
@@ -354,7 +369,7 @@ export function CustomCalendarView({
                         )}
                       </div>
                       <span className="schedule-event-title">
-                        {TYPE_LABELS[event.type]} · {event.title}
+                        {google ? 'Google' : TYPE_LABELS[event.type]} · {event.title}
                         {taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}
                       </span>
                       <span className="schedule-event-badge">{badge}</span>

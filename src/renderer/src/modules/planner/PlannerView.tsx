@@ -1,3 +1,4 @@
+import { gcalEventsInWeek } from '@shared/google-calendar'
 import { eventsToIcs, parseIcs } from '@shared/ics'
 import type { PlanWeekResult } from '@shared/ipc'
 import {
@@ -59,6 +60,7 @@ import {
 } from '../../store/atoms'
 import { displayTitle } from '../../store/notes'
 import { CustomCalendarView } from './CustomCalendarView'
+import { GcalSyncButton } from './GcalSyncButton'
 import {
   AbsencesView,
   type CompletedRow,
@@ -73,6 +75,9 @@ import {
 } from './ManagementViews'
 import { type PlanSlotInfo, PlanWeekModal } from './PlanWeekModal'
 import { EMPTY_WEEK_DATA, type WeekPlannerData } from './plannerData'
+import { useGcal } from './useGcal'
+
+const GCAL_VISIBLE_KEY = 'devhub.planner.showGoogle'
 
 type View = 'calendar' | 'projects' | 'absences' | 'emergencies' | 'meetings' | 'retrospective'
 const tabs: { id: View; label: string; icon: typeof CalendarDays }[] = [
@@ -517,6 +522,15 @@ export function PlannerView() {
     () => frameEvents(weekStart, settings, week.declinedFixed),
     [weekStart, settings, week.declinedFixed],
   )
+  // Gli eventi Google sono separati: si vedono nel calendario ma non entrano in piano, conflitti o export.
+  const gcal = useGcal()
+  const [showGoogle, setShowGoogle] = useState(() => localStorage.getItem(GCAL_VISIBLE_KEY) !== '0')
+  const toggleGoogle = () =>
+    setShowGoogle((current) => {
+      localStorage.setItem(GCAL_VISIBLE_KEY, current ? '0' : '1')
+      return !current
+    })
+  const gcalWeek = useMemo(() => gcalEventsInWeek(gcal.events, weekStart), [gcal.events, weekStart])
   const allEvents = useMemo(() => [...frame, ...week.events], [frame, week.events])
   const linkedOf = (weekProjectId?: string) =>
     weekProjectId
@@ -1183,7 +1197,14 @@ export function PlannerView() {
       },
     })
   }
-  const openEvent = (event: CalendarEvent) => setEditing({ event, isNew: false })
+  const openEvent = (event: CalendarEvent) => {
+    // Gli eventi di Google Calendar sono in sola lettura: si cambiano su Google e si risincronizza.
+    if (event.origin === 'google') {
+      notify([`«${event.title}» viene da Google Calendar: modificalo lì e premi «Sincronizza Google».`])
+      return
+    }
+    setEditing({ event, isNew: false })
+  }
 
   const totals = minutesByType(allEvents)
   const occupied = Object.entries(totals)
@@ -1297,6 +1318,20 @@ export function PlannerView() {
                 >
                   Importa .ics
                 </button>
+                {gcal.state?.enabled && (
+                  <>
+                    <GcalSyncButton lastSyncAt={gcal.state.lastSyncAt} notify={notify} />
+                    <button
+                      type="button"
+                      onClick={toggleGoogle}
+                      className={btnSecondary}
+                      aria-pressed={!showGoogle}
+                      title="Mostra o nasconde gli eventi di Google Calendar (non cambia il Planner)"
+                    >
+                      {showGoogle ? 'Nascondi Google' : `Mostra Google (${gcalWeek.length})`}
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -1396,7 +1431,7 @@ export function PlannerView() {
           <CustomCalendarView
             weekStart={weekStart}
             settings={settings}
-            events={allEvents}
+            events={showGoogle ? [...allEvents, ...gcalWeek] : allEvents}
             now={now}
             readOnly={readOnly}
             readOnlyReason={readOnlyReason}

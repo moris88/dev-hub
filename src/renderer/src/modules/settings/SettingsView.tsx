@@ -35,6 +35,7 @@ import { TrashView, useTrashCount } from '../trash/TrashView'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
+import { GoogleCalendarSettings } from './GoogleCalendarSettings'
 import { SidebarSettings } from './SidebarSettings'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
@@ -515,6 +516,7 @@ export function SettingsView({
                     toast('success', 'Impostazioni del calendario salvate.')
                   }}
                 />
+                <GoogleCalendarSettings />
               </section>
             )}
           </div>

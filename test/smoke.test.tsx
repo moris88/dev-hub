@@ -68,6 +68,23 @@ function desktop() {
       onNotesChanged: noop,
       onDataDirChanged: noop,
       onAlarmsChanged: noop,
+      onGcalChanged: noop,
+      gcal: {
+        state: async () => ({
+          enabled: false,
+          intervalMinutes: 0,
+          calendars: [],
+          lastSyncAt: null,
+          lastErrors: [],
+          lastCount: 0,
+          lastSkipped: 0,
+        }),
+        events: async () => [],
+        setOptions: async () => undefined,
+        saveCalendar: async () => undefined,
+        removeCalendar: async () => undefined,
+        sync: async () => ({ count: 0, skipped: 0, errors: [] }),
+      },
       onConvertNote: noop,
       onQuickOpen: (l: typeof quickListener) => {
         quickListener = l

@@ -178,6 +178,8 @@ describe('.ics', () => {
         start: '2026-12-07T15:00:00',
         end: '2026-12-07T15:30:00',
         meetLink: 'https://meet.google.com/abc',
+        uid: expect.stringMatching(/@devhub$/),
+        recurring: false,
       },
     ])
   })

@@ -477,6 +477,14 @@ body {
   text-decoration: line-through;
 }
 
+/* Eventi di Google Calendar: separati dal Planner, tratteggiati e senza colore di tipo. */
+.schedule-event.schedule-event--google {
+  border: 1px dashed var(--c-soft);
+  border-left: 3px dashed var(--c-soft);
+  background: repeating-linear-gradient(135deg, var(--c-panel) 0 6px, var(--c-grid) 6px 12px);
+  color: var(--c-text);
+}
+
 .schedule-event--conflict {
   box-shadow: 0 0 0 2px #ef4444;
 }

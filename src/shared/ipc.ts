@@ -131,6 +131,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { GcalCalendarInput, GcalState, GcalSyncResult } from './google-calendar'
 import type { IdeEntry } from './ide'
 import type {
   MailAccountInput,
@@ -144,6 +145,7 @@ import type {
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
+import type { CalendarEvent } from './planner/scheduler'
 import type {
   ApprovedScript,
   ApproveResult,
@@ -496,6 +498,14 @@ export const IPC = {
     removeHistory: 'browser:remove-history',
     clearHistory: 'browser:clear-history',
   },
+  gcal: {
+    state: 'gcal:state',
+    events: 'gcal:events',
+    setOptions: 'gcal:set-options',
+    saveCalendar: 'gcal:save-calendar',
+    removeCalendar: 'gcal:remove-calendar',
+    sync: 'gcal:sync',
+  },
   alarms: {
     list: 'alarms:list',
     save: 'alarms:save',
@@ -636,6 +646,7 @@ export const IPC = {
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
+    gcalChanged: 'events:gcal-changed',
     remoteChanged: 'events:remote-changed',
     browserTab: 'events:browser-tab',
     browserOpened: 'events:browser-opened',
@@ -1293,6 +1304,15 @@ export interface DesktopApi {
     /** Scheda aperta dal sito (link target=_blank). */
     onOpened(listener: (id: string) => void): () => void
   }
+  /** Google Calendar in sola importazione (indirizzi iCal segreti, mai esposti al renderer). */
+  gcal: {
+    state(): Promise<GcalState>
+    events(): Promise<CalendarEvent[]>
+    setOptions(enabled: boolean, intervalMinutes: number): Promise<GcalState>
+    saveCalendar(input: GcalCalendarInput): Promise<GcalState>
+    removeCalendar(id: string): Promise<GcalState>
+    sync(): Promise<GcalSyncResult>
+  }
   alarms: {
     list(): Promise<Alarm[]>
     save(alarm: Alarm): Promise<Alarm>
@@ -1529,6 +1549,7 @@ export interface DesktopApi {
   onDataDirChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
+  onGcalChanged(listener: () => void): () => void
   onRemoteChanged(listener: () => void): () => void
   /** Output in diretta dei comandi degli hook. */
   onGitOutput(listener: (event: GitOutputEvent) => void): () => void

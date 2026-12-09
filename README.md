@@ -18,15 +18,15 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
 ## 📦 Cosa c'è dentro
 
-| Area              | Sezioni                                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| 📊 Panoramica     | Dashboard, Bacheca                                                                                 |
-| 🗓️ Organizzazione | Stime AI, Progetti e task (elenco e Kanban), Calendario, Allarmi e countdown, Note adesive         |
-| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                           |
-| ✍️ Scrittura      | Email, Documenti                                                                                   |
-| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning           |
-| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, terminale, Node.js, Docker…), Backup |
-| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                |
+| Area              | Sezioni                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                     |
+| 🗓️ Organizzazione | Stime AI, Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive |
+| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                               |
+| ✍️ Scrittura      | Email, Documenti                                                                                                                       |
+| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning                                               |
+| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, terminale, Node.js, Docker…), Backup                                     |
+| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                                                    |
 
 Il comportamento di ogni sezione, limiti compresi, è raccontato in **[FUNZIONALITA.md](FUNZIONALITA.md)**.
 
