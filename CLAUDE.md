@@ -6,6 +6,8 @@ App desktop Windows (Electron + React 19 + Tailwind v4 + TypeScript strict, Jota
 
 Documentazione: `README.md` (per chi sviluppa), `FUNZIONALITA.md` (comportamento e limiti di ogni sezione, per chi usa l'app). Una funzione nuova o cambiata va riportata anche lì.
 
+Sito (`siteweb/index.html`, sezione «Novità e versioni»): a ogni nuova versione, con funzioni introdotte o fix rilasciati, aggiungi in cima una voce `<li class="current">` con il numero di versione e il badge «Corrente», scritta per chi usa l'app (cosa cambia, non come è fatto). Alla versione precedente togli `current` e il badge, e metti la data di rilascio in `<span class="mist">`.
+
 - `src/main` processo principale: `ipc/register.ts` (tutti gli handler), `services/` (storage, ai, backup, attachments, reminders, quick-capture, sticky-manager, documents, color-picker, chat, git-_, github_, planning/, terminal, sql, http…), `window.ts`, `tray.ts`.
 - `src/preload/index.ts` espone `window.desktop` (contratto `DesktopApi` in `src/shared/ipc.ts`, canali in `IPC`). Nuova funzione = costante IPC + tipo `DesktopApi` + preload + handler.
 - `src/renderer/src` UI: `modules/` (dashboard, board, estimator, chat, work, planner, alarms, notes, tools, email, docs, code, api, sql, git, claude, planning, backup, settings, trash, quick, capture), `components/`, `store/` (atoms Jotai, `DataSync.tsx` persiste, `work.ts` azioni sui task).
