@@ -1,34 +1,8 @@
 import type { AppState } from '@shared/ipc'
+import { sidebarOrder } from '@shared/sidebar'
 import { formatClock, isRunning } from '@shared/time'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import {
-  AlarmClock,
-  Archive,
-  BookOpen,
-  Bot,
-  CalendarDays,
-  Database,
-  FileCode2,
-  FolderKanban,
-  GitBranch,
-  Globe,
-  LayoutDashboard,
-  ListChecks,
-  Mail,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Pin,
-  Search,
-  Settings,
-  Sparkles,
-  Square,
-  SquareTerminal,
-  StickyNote,
-  Terminal,
-  Timer,
-  Wrench,
-} from 'lucide-react'
+import { Bot, PanelLeftClose, PanelLeftOpen, Search, type Settings, Square, Timer } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
@@ -37,6 +11,7 @@ import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
+import { NAV_BY_ID, NAV_IDS } from './lib/nav'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
@@ -81,31 +56,8 @@ import {
 } from './store/atoms'
 import { DataSync } from './store/DataSync'
 import { DiagramsSync } from './store/diagrams'
+import { sidebarPrefsAtom } from './store/sidebar'
 import { useWork } from './store/work'
-
-const NAV: { id: View; label: string; icon: typeof Settings }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'board', label: 'Bacheca', icon: Pin },
-  { id: 'estimates', label: 'Stime AI', icon: Sparkles },
-  { id: 'work', label: 'Progetti e task', icon: FolderKanban },
-  { id: 'planner', label: 'Calendario', icon: CalendarDays },
-  { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
-  { id: 'diagrams', label: 'Diagrammi', icon: Network },
-  { id: 'notes', label: 'Note adesive', icon: StickyNote },
-  { id: 'email', label: 'Email', icon: Mail },
-  { id: 'docs', label: 'Documenti', icon: BookOpen },
-  { id: 'code', label: 'Codice', icon: SquareTerminal },
-  { id: 'prompts', label: 'Prompt', icon: Sparkles },
-  { id: 'api', label: 'API', icon: Globe },
-  { id: 'sql', label: 'SQL', icon: Database },
-  { id: 'git', label: 'Git', icon: GitBranch },
-  { id: 'claude', label: 'Claude', icon: Terminal },
-  { id: 'ide', label: 'IDE', icon: FileCode2 },
-  { id: 'planning', label: 'Planning', icon: ListChecks },
-  { id: 'backup', label: 'Backup', icon: Archive },
-  { id: 'tools', label: 'Strumenti', icon: Wrench },
-  { id: 'settings', label: 'Impostazioni', icon: Settings },
-]
 
 /** Voci fissate in fondo alla sidebar, sopra il timer: restano sempre a portata anche con molte sezioni. */
 const NAV_BOTTOM: { id: View; label: string; icon: typeof Settings }[] = [
@@ -180,6 +132,7 @@ export function App() {
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
+  const sidebarPrefs = useAtomValue(sidebarPrefsAtom)
   const setSettingsCategory = useSetAtom(settingsCategoryAtom)
   // Allegati e Cestino stanno dentro Impostazioni: chi li apre (cattura, menu dell'icona) finisce lì.
   useEffect(() => {
@@ -308,27 +261,30 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           {!collapsed && <QuickMenu />}
         </div>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
-          {NAV.map((n) => (
-            <li key={n.id}>
-              <button
-                type="button"
-                title={n.label}
-                aria-label={collapsed ? n.label : undefined}
-                aria-current={view === n.id ? 'page' : undefined}
-                onClick={() => setView(n.id)}
-                className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
-              >
-                <n.icon size={collapsed ? 24 : 16} />
-                {!collapsed && <span className="truncate">{n.label}</span>}
-                {!collapsed && n.id === 'settings' && trashCount > 0 && (
-                  <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
-                )}
-                {collapsed && n.id === 'settings' && trashCount > 0 && (
-                  <span className="sr-only">{trashCount}</span>
-                )}
-              </button>
-            </li>
-          ))}
+          {sidebarOrder(sidebarPrefs, NAV_IDS)
+            .map((id) => NAV_BY_ID[id])
+            .filter((n) => n !== undefined)
+            .map((n) => (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  title={n.label}
+                  aria-label={collapsed ? n.label : undefined}
+                  aria-current={view === n.id ? 'page' : undefined}
+                  onClick={() => setView(n.id)}
+                  className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
+                >
+                  <n.icon size={collapsed ? 24 : 16} />
+                  {!collapsed && <span className="truncate">{n.label}</span>}
+                  {!collapsed && n.id === 'settings' && trashCount > 0 && (
+                    <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
+                  )}
+                  {collapsed && n.id === 'settings' && trashCount > 0 && (
+                    <span className="sr-only">{trashCount}</span>
+                  )}
+                </button>
+              </li>
+            ))}
         </ul>
         <ul
           aria-label="Sezioni fisse in fondo"

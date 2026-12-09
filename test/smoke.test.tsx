@@ -163,6 +163,12 @@ vi.mock('@xterm/addon-fit', () => ({
   },
 }))
 
+/** Apre un menu a tendina (es. «Altro» della repo Git) e sceglie una voce. */
+async function pickMenu(menu: string, entry: RegExp) {
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${menu}`) })))
+  await act(async () => void fireEvent.click(screen.getByRole('menuitem', { name: entry })))
+}
+
 describe('smoke: l’app si avvia e mostra le viste', () => {
   it.each(['vuoto', 'dati vecchi'])('rende ogni vista senza errori (%s)', async (kind) => {
     snap = kind === 'vuoto' ? snapshot : await oldFormatSnapshot()
@@ -4114,7 +4120,7 @@ describe('sezione Git', () => {
 
   it('README: si apre in un popup in sola lettura e rende il Markdown', async () => {
     await openGit()
-    await click(screen.getByRole('button', { name: /README/ }))
+    await pickMenu('Altro', /README/)
     await tick()
     expect(calls).toContain('readme:r1')
     const dlg = screen.getByRole('dialog')
@@ -4127,7 +4133,7 @@ describe('sezione Git', () => {
 
   it('README: se la repo non ne ha uno lo dice', async () => {
     await openGit({ readme: null })
-    await click(screen.getByRole('button', { name: /README/ }))
+    await pickMenu('Altro', /README/)
     await tick()
     expect(screen.getByText(/non ha un README/)).toBeTruthy()
   })
@@ -4356,9 +4362,7 @@ describe('sezione Git', () => {
 
   it('blocca l’AI per una repo e rimuove una repo dall’elenco con conferma', async () => {
     await openGit()
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Blocca AI/ }))
-    })
+    await pickMenu('Altro', /Blocca AI/)
     expect(calls).toContain('update:r1:true')
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Rimuovi altro dall'elenco/ }))
@@ -4616,8 +4620,8 @@ describe('sezione Git', () => {
   it('apre terminale e VS Code nella repo attiva e il pulsante GitHub dipende dal remote', async () => {
     await openGit()
     await tick()
-    await click(screen.getByRole('button', { name: 'Apri il terminale' }))
-    await click(screen.getByRole('button', { name: 'Apri in VS Code' }))
+    await pickMenu('Apri in…', /Terminale/)
+    await pickMenu('Apri in…', /VS Code/)
     expect(calls).toContain('terminal:r1')
     expect(calls).toContain('vscode:r1')
     expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(false)
@@ -4640,7 +4644,7 @@ describe('sezione Git', () => {
       onData: () => () => undefined,
       onExit: () => () => undefined,
     }
-    await click(screen.getByRole('button', { name: /Apri in Claude/ }))
+    await pickMenu('Apri in…', /Claude Code/)
     await tick()
     // una sessione rimasta aperta altrove chiede conferma prima di essere sostituita
     const confirm = screen.queryByRole('button', { name: 'Riavviare' })
@@ -5265,7 +5269,7 @@ describe('sezione Git', () => {
 
   it('salva gli hook dalla finestra dedicata', async () => {
     await openGit()
-    await click(screen.getByRole('button', { name: /Hook/ }))
+    await pickMenu('Altro', /Hook/)
     const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
     await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
     await act(
@@ -5288,7 +5292,7 @@ describe('sezione Git', () => {
       calls.push(`hooks-test:${stage}`)
       return { stage, ok: true, results: [] }
     }
-    await click(screen.getByRole('button', { name: /Hook/ }))
+    await pickMenu('Altro', /Hook/)
     const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
     await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
     await act(

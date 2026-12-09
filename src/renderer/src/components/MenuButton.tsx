@@ -1,0 +1,103 @@
+import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { btnSecondary } from './ui'
+
+export interface MenuEntry {
+  label: string
+  icon: LucideIcon
+  onSelect: () => void
+  /** Spiegazione breve sotto la voce. */
+  hint?: string
+  /** Contenuto a destra (es. un contatore). */
+  extra?: ReactNode
+  disabled?: boolean
+}
+
+export interface MenuGroup {
+  title?: string
+  items: MenuEntry[]
+}
+
+const item =
+  'flex w-full items-start gap-2.5 px-3 py-2 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50'
+
+/** Bottone che apre un menu di azioni raggruppate; si chiude con clic fuori, Esc o dopo la scelta. */
+export function MenuButton({
+  label,
+  icon: Icon,
+  groups,
+  align = 'right',
+}: {
+  label: string
+  icon: LucideIcon
+  groups: MenuGroup[]
+  align?: 'left' | 'right'
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (e.target instanceof Node && !ref.current?.contains(e.target)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        className={btnSecondary}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon size={14} /> {label} <ChevronDown size={14} className="text-slate-500" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={label}
+          className={`absolute top-full z-30 mt-1 w-72 border border-slate-700 bg-slate-950 py-1 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+        >
+          {groups.map((g, gi) => (
+            <div key={g.title ?? gi} className={gi > 0 ? 'mt-1 border-slate-800 border-t pt-1' : ''}>
+              {g.title && (
+                <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
+                  {g.title}
+                </div>
+              )}
+              {g.items.map((i) => (
+                <button
+                  key={i.label}
+                  type="button"
+                  role="menuitem"
+                  className={item}
+                  disabled={i.disabled}
+                  onClick={() => {
+                    setOpen(false)
+                    i.onSelect()
+                  }}
+                >
+                  <i.icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{i.label}</span>
+                    {i.hint && <span className="block text-slate-500 text-xs">{i.hint}</span>}
+                  </span>
+                  {i.extra}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

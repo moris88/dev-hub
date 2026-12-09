@@ -1,0 +1,62 @@
+/** Ordine e visibilità delle sezioni della sidebar (puro). */
+
+/** Sempre in cima, nell'ordine dato, e mai nascoste. */
+export const SIDEBAR_FIXED_TOP = ['dashboard', 'board']
+/** Sempre in fondo all'elenco, nell'ordine dato, e mai nascoste. */
+export const SIDEBAR_FIXED_BOTTOM = ['tools', 'settings']
+
+export interface SidebarPrefs {
+  /** Ordine delle sole sezioni spostabili. */
+  order: string[]
+  hidden: string[]
+}
+
+const isFixed = (id: string) => SIDEBAR_FIXED_TOP.includes(id) || SIDEBAR_FIXED_BOTTOM.includes(id)
+
+/** Sezioni spostabili, nell'ordine predefinito. */
+export const movableIds = (all: string[]): string[] => all.filter((id) => !isFixed(id))
+
+/**
+ * Rende valide le preferenze lette da disco: tiene solo sezioni note e spostabili, senza doppioni;
+ * quelle nuove (assenti dall'ordine salvato) vanno in fondo nell'ordine predefinito.
+ */
+export function normalizeSidebar(raw: unknown, all: string[]): SidebarPrefs {
+  const movable = movableIds(all)
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const list = (v: unknown) =>
+    Array.isArray(v)
+      ? [...new Set(v.filter((x): x is string => typeof x === 'string' && movable.includes(x)))]
+      : []
+  const saved = list(obj.order)
+  return {
+    order: [...saved, ...movable.filter((id) => !saved.includes(id))],
+    hidden: list(obj.hidden),
+  }
+}
+
+/** Sezioni da mostrare, in ordine: fisse in cima, spostabili visibili, fisse in fondo. */
+export function sidebarOrder(prefs: SidebarPrefs, all: string[]): string[] {
+  const p = normalizeSidebar(prefs, all)
+  return [
+    ...SIDEBAR_FIXED_TOP.filter((id) => all.includes(id)),
+    ...p.order.filter((id) => !p.hidden.includes(id)),
+    ...SIDEBAR_FIXED_BOTTOM.filter((id) => all.includes(id)),
+  ]
+}
+
+/** Sposta una sezione di una posizione (su = -1, giù = 1); fuori dai limiti non cambia nulla. */
+export function moveSection(prefs: SidebarPrefs, id: string, by: -1 | 1): SidebarPrefs {
+  const order = [...prefs.order]
+  const i = order.indexOf(id)
+  const j = i + by
+  if (i < 0 || j < 0 || j >= order.length) return prefs
+  ;[order[i], order[j]] = [order[j] as string, order[i] as string]
+  return { ...prefs, order }
+}
+
+/** Mostra o nasconde una sezione spostabile. */
+export function toggleHidden(prefs: SidebarPrefs, id: string): SidebarPrefs {
+  if (isFixed(id)) return prefs
+  const hidden = prefs.hidden.includes(id) ? prefs.hidden.filter((h) => h !== id) : [...prefs.hidden, id]
+  return { ...prefs, hidden }
+}
