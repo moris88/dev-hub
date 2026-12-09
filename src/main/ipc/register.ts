@@ -29,6 +29,7 @@ import type {
   StashPushInput,
   SwitchInput,
 } from '@shared/git-branch'
+import type { GcalCalendarInput } from '@shared/google-calendar'
 import {
   type BackupResult,
   type EmailAiRequest,
@@ -132,6 +133,14 @@ import * as packages from '../services/git-packages'
 import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
+import {
+  gcalEvents,
+  gcalRemoveCalendar,
+  gcalSaveCalendar,
+  gcalSetOptions,
+  gcalState,
+  gcalSync,
+} from '../services/google-calendar'
 import { cancelRequest, sendRequest } from '../services/http'
 import { ideList, ideRead, ideSave } from '../services/ide'
 import {
@@ -188,6 +197,7 @@ import { refreshTimers } from '../services/timers'
 import { runToolsAi } from '../services/tools-ai'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
+import { editWeek } from '../services/week-edit-ai'
 import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -1188,6 +1198,14 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.browser.history, () => listHistory())
   ipcMain.handle(IPC.browser.removeHistory, (_event, id: string) => removeHistory(String(id ?? '')))
   ipcMain.handle(IPC.browser.clearHistory, () => clearHistory())
+  ipcMain.handle(IPC.gcal.state, () => gcalState())
+  ipcMain.handle(IPC.gcal.events, () => gcalEvents())
+  ipcMain.handle(IPC.gcal.setOptions, (_event, enabled: boolean, interval: number) =>
+    gcalSetOptions(enabled === true, Number(interval)),
+  )
+  ipcMain.handle(IPC.gcal.saveCalendar, (_event, input: GcalCalendarInput) => gcalSaveCalendar(input))
+  ipcMain.handle(IPC.gcal.removeCalendar, (_event, id: string) => gcalRemoveCalendar(String(id ?? '')))
+  ipcMain.handle(IPC.gcal.sync, () => gcalSync())
   ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
   ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
     // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.
@@ -1239,6 +1257,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.noteToTask, (_event, input) => ai.noteToTask(input))
   ipcMain.handle(IPC.ai.retrospective, (_event, input) => ai.retrospective(input))
   ipcMain.handle(IPC.ai.planWeek, (_event, input) => ai.planWeek(input))
+  ipcMain.handle(IPC.ai.editWeek, (_event, input) => editWeek(input))
 
   // ───── Allegati dei task ─────
   ipcMain.handle(IPC.attachments.pick, async (event, taskId: string) => {

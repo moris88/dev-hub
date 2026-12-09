@@ -1,6 +1,5 @@
 import { newId, nowIso } from '@shared/factories'
-import { RECURRENCE_LABEL } from '@shared/time'
-import type { Attachment, Priority, Recurrence, Status, Task } from '@shared/types'
+import type { Attachment, Priority, Status, Task } from '@shared/types'
 import { useAtomValue } from 'jotai'
 import { Eye, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
@@ -11,7 +10,6 @@ import {
   btnPrimary,
   btnSecondary,
   field,
-  fieldFixed,
   iconBtn,
   Label,
   Markdown,
@@ -261,61 +259,6 @@ export function TaskEditor({
           <input type="checkbox" checked={draft.notify} onChange={(e) => set('notify', e.target.checked)} />
           Avvisami quando è in scadenza o scaduto
         </label>
-
-        <fieldset className="flex flex-wrap items-center gap-3 text-slate-300 text-sm">
-          <legend className="sr-only">Ripetizione</legend>
-          <label className="flex items-center gap-2">
-            Ripeti
-            <select
-              className={`${fieldFixed} w-56`}
-              value={
-                draft.recurrence
-                  ? `${draft.recurrence.every}${draft.recurrence.workdaysOnly ? '-work' : ''}`
-                  : ''
-              }
-              onChange={(e) => {
-                const v = e.target.value
-                const rule: Recurrence | null = !v
-                  ? null
-                  : v === 'daily-work'
-                    ? { every: 'daily', interval: 1, workdaysOnly: true }
-                    : { every: v as Recurrence['every'], interval: draft.recurrence?.interval ?? 1 }
-                set('recurrence', rule)
-              }}
-            >
-              <option value="">Non si ripete</option>
-              <option value="daily">Ogni giorno</option>
-              <option value="daily-work">Ogni giorno lavorativo</option>
-              <option value="weekly">Ogni settimana</option>
-              <option value="monthly">Ogni mese</option>
-            </select>
-          </label>
-          {draft.recurrence && !draft.recurrence.workdaysOnly && (
-            <label className="flex items-center gap-2">
-              ogni
-              <input
-                type="number"
-                min={1}
-                max={60}
-                className={`${fieldFixed} w-20`}
-                value={draft.recurrence.interval}
-                onChange={(e) =>
-                  set('recurrence', {
-                    ...draft.recurrence,
-                    every: draft.recurrence?.every ?? 'weekly',
-                    interval: Math.max(1, Number(e.target.value) || 1),
-                  })
-                }
-              />
-            </label>
-          )}
-          {draft.recurrence && (
-            <span className="text-slate-500 text-xs">
-              {RECURRENCE_LABEL(draft.recurrence)}: alla chiusura nasce il prossimo task con scadenza
-              successiva.
-            </span>
-          )}
-        </fieldset>
 
         <section>
           <h3 className="mb-2 font-medium text-slate-400 text-xs">

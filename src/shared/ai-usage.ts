@@ -50,6 +50,7 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_task: 'task',
   submit_diagram: 'diagram',
   submit_week_plan: 'week-plan',
+  submit_week_edit: 'week-plan',
   submit_summary: 'chat',
   submit_commit_message: 'commit',
   submit_review: 'review',

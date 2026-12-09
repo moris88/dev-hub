@@ -269,6 +269,13 @@ body {
   line-height: 1.15;
 }
 
+/* Stacco tra slot consecutivi (anche della stessa priorità): si vede dove uno finisce e il successivo inizia. */
+.schedule-event:not(.schedule-event--background):not(.schedule-event--google) {
+  border-top: 2px solid var(--c-bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--c-strong) 35%, transparent);
+  background-clip: padding-box;
+}
+
 .schedule-event--movable {
   cursor: grab;
 }
@@ -475,6 +482,52 @@ body {
 .schedule-event--declined {
   opacity: 0.45;
   text-decoration: line-through;
+}
+
+/* Eventi di Google Calendar: separati dal Planner, tratteggiati e senza colore di tipo. */
+.schedule-event.schedule-event--google {
+  border: 1px dashed var(--c-soft);
+  border-left: 3px dashed var(--c-soft);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--c-panel) 70%, transparent) 0 6px,
+    color-mix(in srgb, var(--c-grid) 70%, transparent) 6px 12px
+  );
+  color: var(--c-text);
+  /* Solo da vedere: i clic passano alla cella sotto (per aggiungere eventi), tranne «Copia». */
+  pointer-events: none;
+}
+
+.schedule-google-actions {
+  display: flex;
+  gap: 3px;
+  margin-top: auto;
+  pointer-events: auto;
+}
+
+.schedule-google-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-strong);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.schedule-google-actions button:hover {
+  border-color: var(--accent);
+}
+
+.schedule-google-copied {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: auto;
+  color: var(--accent-soft);
+  font-size: 10px;
 }
 
 .schedule-event--conflict {

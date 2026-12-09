@@ -131,6 +131,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { GcalCalendarInput, GcalState, GcalSyncResult } from './google-calendar'
 import type { IdeEntry } from './ide'
 import type {
   MailAccountInput,
@@ -144,6 +145,8 @@ import type {
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
+import type { CalendarEvent } from './planner/scheduler'
+import type { WeekEditOp } from './planner/week-edit'
 import type {
   ApprovedScript,
   ApproveResult,
@@ -224,6 +227,7 @@ export const IPC = {
     refineEstimate: 'ai:refine-estimate',
     noteToTask: 'ai:note-to-task',
     planWeek: 'ai:plan-week',
+    editWeek: 'ai:edit-week',
     retrospective: 'ai:retrospective',
     testKey: 'ai:test-key',
     usage: 'ai:usage',
@@ -496,6 +500,14 @@ export const IPC = {
     removeHistory: 'browser:remove-history',
     clearHistory: 'browser:clear-history',
   },
+  gcal: {
+    state: 'gcal:state',
+    events: 'gcal:events',
+    setOptions: 'gcal:set-options',
+    saveCalendar: 'gcal:save-calendar',
+    removeCalendar: 'gcal:remove-calendar',
+    sync: 'gcal:sync',
+  },
   alarms: {
     list: 'alarms:list',
     save: 'alarms:save',
@@ -636,6 +648,7 @@ export const IPC = {
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
+    gcalChanged: 'events:gcal-changed',
     remoteChanged: 'events:remote-changed',
     browserTab: 'events:browser-tab',
     browserOpened: 'events:browser-opened',
@@ -754,6 +767,34 @@ export interface PlanWeekInput {
   }[]
 }
 
+export interface EditWeekInput {
+  /** Richiesta dell'utente. */
+  request: string
+  /** Adesso, ora locale AAAA-MM-GGTHH:MM. */
+  now: string
+  /** Fasce di lavoro di ogni giorno (pausa pranzo e preparazione già escluse). */
+  days: { date: string; windows: string[] }[]
+  /** Slot di progetto modificabili. */
+  slots: {
+    id: string
+    project: string
+    projectId: string
+    priority: string
+    start: string
+    end: string
+    task?: string
+  }[]
+  /** Altri eventi che occupano tempo (meeting, ferie, obbligatori…): non si toccano. */
+  busy: { title: string; type: string; start: string; end: string }[]
+  /** Progetti in priorità questa settimana, per i nuovi slot. */
+  projects: { id: string; name: string; priority: string }[]
+}
+
+export interface EditWeekResult {
+  ops: WeekEditOp[]
+  summary: string
+}
+
 export interface PlanWeekResult {
   assignments: { slotId: string; taskId: string; reason: string }[]
   summary: string
@@ -839,6 +880,8 @@ export interface DesktopApi {
     retrospective(input: RetrospectiveInput): Promise<string>
     /** Propone quale task fissare su quali slot della settimana. */
     planWeek(input: PlanWeekInput): Promise<PlanWeekResult>
+    /** Propone modifiche agli slot di progetto della settimana a partire da una richiesta scritta. */
+    editWeek(input: EditWeekInput): Promise<EditWeekResult>
   }
   backup: {
     /** Chiede dove salvare e crea uno ZIP con tutti i JSON dell'app. */
@@ -1293,6 +1336,15 @@ export interface DesktopApi {
     /** Scheda aperta dal sito (link target=_blank). */
     onOpened(listener: (id: string) => void): () => void
   }
+  /** Google Calendar in sola importazione (indirizzi iCal segreti, mai esposti al renderer). */
+  gcal: {
+    state(): Promise<GcalState>
+    events(): Promise<CalendarEvent[]>
+    setOptions(enabled: boolean, intervalMinutes: number): Promise<GcalState>
+    saveCalendar(input: GcalCalendarInput): Promise<GcalState>
+    removeCalendar(id: string): Promise<GcalState>
+    sync(): Promise<GcalSyncResult>
+  }
   alarms: {
     list(): Promise<Alarm[]>
     save(alarm: Alarm): Promise<Alarm>
@@ -1529,6 +1581,7 @@ export interface DesktopApi {
   onDataDirChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
+  onGcalChanged(listener: () => void): () => void
   onRemoteChanged(listener: () => void): () => void
   /** Output in diretta dei comandi degli hook. */
   onGitOutput(listener: (event: GitOutputEvent) => void): () => void

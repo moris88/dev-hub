@@ -10,8 +10,20 @@ import {
   toMinutes,
   weekDays,
 } from '@shared/planner/scheduler'
-import { Ban, ChevronLeft, ChevronRight, GripVertical, Lock, Plus, StickyNote } from 'lucide-react'
+import {
+  Ban,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  GripVertical,
+  Lock,
+  Plus,
+  StickyNote,
+} from 'lucide-react'
 import { useState } from 'react'
+import { type GoogleCopyType, GoogleEventBlock } from './GoogleEventBlock'
+
+const copyKey = (event: CalendarEvent) => `${event.title}|${event.start}|${event.end}`
 
 interface CalendarViewProps {
   weekStart: Date
@@ -26,6 +38,8 @@ interface CalendarViewProps {
   onWeekChange: (date: Date) => void
   onSelect: (start: Date) => void
   onEventClick: (event: CalendarEvent) => void
+  /** Copia un evento di Google Calendar nel Planner (solo Meeting o Emergenza). */
+  onCopyGoogle?: (event: CalendarEvent, type: GoogleCopyType) => void
   onEventMove: (event: CalendarEvent) => void
   /** Titolo del task su cui si lavora in ogni slot (id slot → titolo). */
   taskTitles?: Record<string, string>
@@ -109,6 +123,7 @@ export function CustomCalendarView({
   onWeekChange,
   onSelect,
   onEventClick,
+  onCopyGoogle,
   onEventMove,
   taskTitles = {},
   dueNotes = {},
@@ -120,7 +135,10 @@ export function CustomCalendarView({
   const totalSlots = Math.max(1, Math.ceil((endMinutes - startMinutes) / SLOT_MINUTES))
   const days = weekDays(settings, weekStart)
 
-  const isEditable = (event: CalendarEvent) => !readOnly && !event.display && event.type !== 'FIXED'
+  // Un evento Google risulta già copiato se nel Planner c'è lo stesso titolo con lo stesso orario.
+  const copiedKeys = new Set(events.filter((e) => e.origin !== 'google').map(copyKey))
+  const isEditable = (event: CalendarEvent) =>
+    !readOnly && !event.display && event.type !== 'FIXED' && event.origin !== 'google'
 
   const moveEventTo = (event: CalendarEvent, day: Date, minuteOfDay: number) => {
     if (!isEditable(event) || event.type === 'VACATION') return
@@ -307,18 +325,40 @@ export function CustomCalendarView({
                   const lane = lanes.get(event.id) ?? { lane: 0, lanes: 1 }
                   const width = 100 / lane.lanes
                   const conflict = conflictIds.has(event.id)
-                  const badge = event.declined
-                    ? 'RIFIUTATO'
-                    : past
-                      ? 'DONE'
-                      : inProgress
-                        ? 'IN PROGRESS'
-                        : 'TODO'
+                  const google = event.origin === 'google'
+                  const badge = google
+                    ? 'GOOGLE'
+                    : event.declined
+                      ? 'RIFIUTATO'
+                      : past
+                        ? 'DONE'
+                        : inProgress
+                          ? 'IN PROGRESS'
+                          : 'TODO'
+                  if (google)
+                    return (
+                      <GoogleEventBlock
+                        key={event.id}
+                        event={event}
+                        readOnly={readOnly}
+                        copied={copiedKeys.has(copyKey(event))}
+                        onCopy={(item, type) => onCopyGoogle?.(item, type)}
+                        style={{
+                          top,
+                          height,
+                          // Sopra le celle ma trasparente ai clic, tranne il pulsante «Copia».
+                          zIndex: 4,
+                          left: `calc(${lane.lane * width}% + 3px)`,
+                          width: `calc(${width}% - 6px)`,
+                          right: 'auto',
+                        }}
+                      />
+                    )
                   return (
                     <button
                       type="button"
                       key={event.id}
-                      className={`schedule-event ${eventClasses[event.type]} ${past ? 'schedule-event--past' : ''} ${inProgress ? 'schedule-event--in-progress' : ''} ${event.declined ? 'schedule-event--declined' : ''} ${conflict ? 'schedule-event--conflict' : ''} ${movable ? 'schedule-event--movable' : ''}`}
+                      className={`schedule-event ${eventClasses[event.type]} ${past ? 'schedule-event--past' : ''} ${inProgress ? 'schedule-event--in-progress' : ''} ${event.declined ? 'schedule-event--declined' : ''} ${conflict ? 'schedule-event--conflict' : ''} ${movable ? 'schedule-event--movable' : ''} ${google ? 'schedule-event--google' : ''}`}
                       style={{
                         top,
                         height,
@@ -345,7 +385,9 @@ export function CustomCalendarView({
                         <span className="schedule-event-time">
                           {timeLabel(new Date(event.start))}–{timeLabel(new Date(event.end))}
                         </span>
-                        {event.declined ? (
+                        {google ? (
+                          <CalendarDays size={11} aria-label="Google Calendar" />
+                        ) : event.declined ? (
                           <Ban size={11} aria-label="Rifiutato" />
                         ) : editable ? (
                           <GripVertical size={12} aria-label="Modificabile" />
@@ -354,7 +396,7 @@ export function CustomCalendarView({
                         )}
                       </div>
                       <span className="schedule-event-title">
-                        {TYPE_LABELS[event.type]} · {event.title}
+                        {google ? 'Google' : TYPE_LABELS[event.type]} · {event.title}
                         {taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}
                       </span>
                       <span className="schedule-event-badge">{badge}</span>

@@ -61,6 +61,7 @@ const api: DesktopApi = {
     noteToTask: (input) => invoke(IPC.ai.noteToTask, input),
     retrospective: (input) => invoke(IPC.ai.retrospective, input),
     planWeek: (input) => invoke(IPC.ai.planWeek, input),
+    editWeek: (input) => invoke(IPC.ai.editWeek, input),
   },
   backup: {
     exportZip: () => invoke(IPC.backup.exportZip),
@@ -171,6 +172,14 @@ const api: DesktopApi = {
         ipcRenderer.removeListener(IPC.events.browserOpened, handler)
       }
     },
+  },
+  gcal: {
+    state: () => invoke(IPC.gcal.state),
+    events: () => invoke(IPC.gcal.events),
+    setOptions: (enabled, intervalMinutes) => invoke(IPC.gcal.setOptions, enabled, intervalMinutes),
+    saveCalendar: (input) => invoke(IPC.gcal.saveCalendar, input),
+    removeCalendar: (id) => invoke(IPC.gcal.removeCalendar, id),
+    sync: () => invoke(IPC.gcal.sync),
   },
   alarms: {
     list: () => invoke(IPC.alarms.list),
@@ -639,6 +648,7 @@ const api: DesktopApi = {
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
+  onGcalChanged: (listener) => subscribe(IPC.events.gcalChanged, listener),
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onGitOutput: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {

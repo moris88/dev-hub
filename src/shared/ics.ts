@@ -40,6 +40,10 @@ export interface IcsEvent {
   start: string
   end: string
   meetLink?: string
+  /** Identificativo dell'evento nel calendario di origine (UID). */
+  uid?: string
+  /** true se l'evento ha una regola di ripetizione (RRULE/RDATE) o è un'eccezione (RECURRENCE-ID). */
+  recurring?: boolean
 }
 
 function parseIcsDate(value: string): string | null {
@@ -79,6 +83,8 @@ export function parseIcs(text: string): IcsEvent[] {
       start,
       end,
       meetLink: url && /^https?:\/\//.test(url) ? url : undefined,
+      uid: field('UID'),
+      recurring: Boolean(field('RRULE') || field('RDATE') || field('RECURRENCE-ID')),
     })
   }
   return events

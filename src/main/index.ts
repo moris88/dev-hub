@@ -5,6 +5,7 @@ import { stopMockServer } from './services/api-mock'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
 import { stopAllPackageRuns } from './services/git-packages'
+import { startGcal, stopGcal } from './services/google-calendar'
 import { stopAllGlobalInstalls } from './services/node-packages'
 import { applyQuickShortcut, disposeQuickCapture } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
@@ -71,6 +72,7 @@ if (!gotLock) {
     startReminders(showMainWindow)
     startAlarms(showMainWindow)
     startTimers()
+    void startGcal()
     if (hasStorage()) {
       const { reminders } = await getStorage().readSettings()
       refreshTrayMenu((await getStorage().readSettings()).tray.items)
@@ -85,6 +87,7 @@ if (!gotLock) {
     scheduleUpdateChecks(false)
     stopReminders()
     stopAlarms()
+    stopGcal()
     void stopMockServer()
     void stopRemote()
     stopTimers()
