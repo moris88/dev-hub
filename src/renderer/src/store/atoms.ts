@@ -90,6 +90,19 @@ export const focusNoteAtom = atom<string | null>(null)
 export const focusDocAtom = atom<string | null>(null)
 /** La cattura appena salvata, da evidenziare negli Allegati. */
 export const focusAttachmentAtom = atom<string | null>(null)
+/** Categoria da aprire entrando in Impostazioni (Allegati e Cestino ci stanno dentro); poi torna null. */
+export type SettingsCategory =
+  | 'appearance'
+  | 'general'
+  | 'notifications'
+  | 'calendar'
+  | 'ai'
+  | 'email'
+  | 'git'
+  | 'data'
+  | 'attachments'
+  | 'trash'
+export const settingsCategoryAtom = atom<SettingsCategory | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)
 export const emailTabAtom = atom<'posta' | 'bozze' | 'rubrica'>('posta')

@@ -1615,7 +1615,7 @@ describe('impostazioni per categorie e tema', () => {
       .getAllByRole('button')
       .map((b) => b.textContent?.trim() ?? '')
     const assistant = names.findIndex((n) => n.startsWith('Assistente AI'))
-    expect(assistant).toBeGreaterThan(names.findIndex((n) => n.startsWith('Cestino')))
+    expect(assistant).toBeGreaterThan(names.findIndex((n) => n.startsWith('Impostazioni')))
     expect(names.findIndex((n) => n.startsWith('Dashboard'))).toBeLessThan(
       names.findIndex((n) => n.startsWith('Stime AI')),
     )
@@ -1636,7 +1636,7 @@ describe('impostazioni per categorie e tema', () => {
   it('mostra le categorie e cambia contenuto', async () => {
     await openSettings()
     const nav = screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })
-    expect(nav.querySelectorAll('button')).toHaveLength(8)
+    expect(nav.querySelectorAll('button')).toHaveLength(10)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))

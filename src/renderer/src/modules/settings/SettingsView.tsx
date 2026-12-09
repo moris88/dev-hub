@@ -10,10 +10,12 @@ import {
   Loader2,
   Mail,
   Palette,
+  Paperclip,
   Settings2,
   Sparkles,
+  Trash2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   askConfirm,
   btnPrimary,
@@ -25,25 +27,27 @@ import {
   SectionTitle,
   useToast,
 } from '../../components/ui'
-import { plannerDataAtom, settingsAtom } from '../../store/atoms'
+import { plannerDataAtom, type SettingsCategory, settingsAtom, settingsCategoryAtom } from '../../store/atoms'
+import { AttachmentsView } from '../attachments/AttachmentsView'
 import { CalendarSettings } from '../planner/ManagementViews'
+import { TrashView, useTrashCount } from '../trash/TrashView'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
 
-type Category = 'appearance' | 'general' | 'ai' | 'email' | 'git' | 'data' | 'notifications' | 'calendar'
-
-const CATEGORIES: { id: Category; label: string; icon: typeof Palette }[] = [
+const CATEGORIES: { id: SettingsCategory; label: string; icon: typeof Palette }[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
+  { id: 'notifications', label: 'Notifiche', icon: Bell },
+  { id: 'calendar', label: 'Calendario', icon: CalendarDays },
   { id: 'ai', label: 'Intelligenza artificiale', icon: Sparkles },
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'data', label: 'Dati e backup', icon: Database },
-  { id: 'notifications', label: 'Notifiche', icon: Bell },
-  { id: 'calendar', label: 'Calendario', icon: CalendarDays },
+  { id: 'attachments', label: 'Allegati', icon: Paperclip },
+  { id: 'trash', label: 'Cestino', icon: Trash2 },
 ]
 
 /** Data di build in italiano (es. «4 dicembre 2026»); vuota se manca o non è valida. */
@@ -69,7 +73,14 @@ export function SettingsView({
   const [key, setKey] = useState('')
   const [sysDraft, setSysDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
-  const [category, setCategory] = useState<Category>('appearance')
+  const [pendingCategory, setPendingCategory] = useAtom(settingsCategoryAtom)
+  const [category, setCategory] = useState<SettingsCategory>(pendingCategory ?? 'appearance')
+  useEffect(() => {
+    if (!pendingCategory) return
+    setCategory(pendingCategory)
+    setPendingCategory(null)
+  }, [pendingCategory, setPendingCategory])
+  const trashCount = useTrashCount()
 
   const run = async (name: string, fn: () => Promise<void>) => {
     setBusy(name)
@@ -151,336 +162,359 @@ export function SettingsView({
               className={navItem(category === id)}
             >
               <Icon size={15} /> {label}
+              {id === 'trash' && trashCount > 0 && (
+                <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
+              )}
             </button>
           ))}
         </nav>
-        <div className="min-h-0 max-w-3xl divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
-          {category === 'appearance' && <AppearanceSettings />}
-          {category === 'email' && <EmailSettings />}
-          {category === 'git' && <GitSettingsPanel />}
-          {category === 'general' && (
-            <>
-              <section className="space-y-3" aria-label="Cartella dati">
-                <SectionTitle>Cartella dati</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  Tutti i dati sono file JSON in questa cartella: puoi metterla su OneDrive/Dropbox o farne il
-                  backup.
-                </p>
-                <code className="block break-all border border-slate-800 bg-slate-900 px-3 py-2 text-slate-200 text-sm">
-                  {dataDir ?? '—'}
-                </code>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy === 'dir'}
-                    onClick={() => void changeDir()}
+        {category === 'attachments' || category === 'trash' ? (
+          <div className="min-h-0 [&>div]:px-0 [&>div]:pt-0">
+            {category === 'trash' ? <TrashView /> : <AttachmentsView />}
+          </div>
+        ) : (
+          <div className="min-h-0 max-w-3xl divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
+            {category === 'appearance' && <AppearanceSettings />}
+            {category === 'email' && <EmailSettings />}
+            {category === 'git' && <GitSettingsPanel />}
+            {category === 'general' && (
+              <>
+                <section className="space-y-3" aria-label="Cartella dati">
+                  <SectionTitle>Cartella dati</SectionTitle>
+                  <p className="text-slate-400 text-sm">
+                    Tutti i dati sono file JSON in questa cartella: puoi metterla su OneDrive/Dropbox o farne
+                    il backup.
+                  </p>
+                  <code className="block break-all border border-slate-800 bg-slate-900 px-3 py-2 text-slate-200 text-sm">
+                    {dataDir ?? '—'}
+                  </code>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy === 'dir'}
+                      onClick={() => void changeDir()}
+                    >
+                      Cambia cartella…
+                    </button>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      onClick={() => void window.desktop.app.openDataDir()}
+                    >
+                      <FolderOpen size={15} /> Apri in Esplora file
+                    </button>
+                  </div>
+                </section>
+                <section className="space-y-3" aria-label="Informazioni">
+                  <SectionTitle>Informazioni</SectionTitle>
+                  <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
+                    <dt className="text-slate-500">Versione</dt>
+                    <dd className="text-slate-200">{version || '—'}</dd>
+                    <dt className="text-slate-500">Data di build</dt>
+                    <dd className="text-slate-200">{(buildDate && formatBuildDate(buildDate)) || '—'}</dd>
+                  </dl>
+                </section>
+                <section className="space-y-3" aria-label="Aggiornamenti">
+                  <SectionTitle>Aggiornamenti</SectionTitle>
+                  <p className="text-slate-400 text-sm">
+                    Dev Hub cerca nuove versioni tra le release GitHub all'avvio e ogni 6 ore, le scarica da
+                    solo e ti chiede se riavviare. Funziona nell'app installata, non in sviluppo.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2 text-slate-300 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={settings.autoUpdate}
+                        onChange={(e) =>
+                          void run('autoUpdate', async () =>
+                            setSettings(
+                              await window.desktop.data.saveSettings({ autoUpdate: e.target.checked }),
+                            ),
+                          )
+                        }
+                      />
+                      Controlla gli aggiornamenti automaticamente
+                    </label>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy === 'update'}
+                      onClick={() =>
+                        void run('update', async () => {
+                          const r = await window.desktop.updates.check()
+                          toast(r.ok ? 'success' : 'error', r.message)
+                        })
+                      }
+                    >
+                      {busy === 'update' ? <Loader2 size={14} className="animate-spin" /> : null} Controlla
+                      ora
+                    </button>
+                  </div>
+                </section>
+                <footer className="border-slate-800 border-t pt-4 text-slate-400 text-sm">
+                  Sviluppato da Maurizio ·{' '}
+                  <a
+                    href="https://mauriziotolomeo.it"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-400 hover:underline"
                   >
-                    Cambia cartella…
-                  </button>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    onClick={() => void window.desktop.app.openDataDir()}
-                  >
-                    <FolderOpen size={15} /> Apri in Esplora file
-                  </button>
-                </div>
-              </section>
-              <section className="space-y-3" aria-label="Informazioni">
-                <SectionTitle>Informazioni</SectionTitle>
-                <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
-                  <dt className="text-slate-500">Versione</dt>
-                  <dd className="text-slate-200">{version || '—'}</dd>
-                  <dt className="text-slate-500">Data di build</dt>
-                  <dd className="text-slate-200">{(buildDate && formatBuildDate(buildDate)) || '—'}</dd>
-                </dl>
-              </section>
-              <section className="space-y-3" aria-label="Aggiornamenti">
-                <SectionTitle>Aggiornamenti</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  Dev Hub cerca nuove versioni tra le release GitHub all'avvio e ogni 6 ore, le scarica da
-                  solo e ti chiede se riavviare. Funziona nell'app installata, non in sviluppo.
-                </p>
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2 text-slate-300 text-sm">
+                    mauriziotolomeo.it
+                  </a>
+                </footer>
+              </>
+            )}
+            {category === 'ai' && (
+              <>
+                <section className="space-y-3" aria-label="Anthropic">
+                  <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
+                  <p className="text-slate-400 text-sm">
+                    La chiave è salvata in chiaro in <code>settings.json</code> nella cartella dati e usata
+                    solo dal processo principale. Stato:{' '}
+                    {settings.ai.hasKey ? (
+                      <span className="text-emerald-400">chiave presente</span>
+                    ) : (
+                      <span className="text-amber-400">nessuna chiave</span>
+                    )}
+                    . Si crea su{' '}
+                    <a
+                      href="https://console.anthropic.com/settings/keys"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-400 underline"
+                    >
+                      console.anthropic.com
+                    </a>
+                    .
+                  </p>
+                  <div className="flex gap-2">
                     <input
-                      type="checkbox"
-                      checked={settings.autoUpdate}
+                      type="password"
+                      autoComplete="off"
+                      className={field}
+                      placeholder="sk-ant-…"
+                      value={key}
+                      onChange={(e) => setKey(e.target.value)}
+                      aria-label="Chiave API Anthropic"
+                    />
+                    <button
+                      type="button"
+                      className={btnPrimary}
+                      disabled={!key.trim() || busy === 'key'}
+                      onClick={() => void saveKey(key.trim())}
+                    >
+                      Salva
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={!settings.ai.hasKey || busy === 'test'}
+                      onClick={() =>
+                        void run('test', async () => {
+                          const r = await window.desktop.ai.testKey()
+                          toast(r.ok ? 'success' : 'error', r.message)
+                        })
+                      }
+                    >
+                      {busy === 'test' && <Loader2 size={15} className="animate-spin" />} Verifica chiave
+                    </button>
+                    {settings.ai.hasKey && (
+                      <button type="button" className={btnSecondary} onClick={() => void saveKey('')}>
+                        Rimuovi chiave
+                      </button>
+                    )}
+                  </div>
+                  <Label text="Modello">
+                    <select
+                      className={`${field} max-w-sm`}
+                      value={settings.ai.model}
                       onChange={(e) =>
-                        void run('autoUpdate', async () =>
-                          setSettings(
-                            await window.desktop.data.saveSettings({ autoUpdate: e.target.checked }),
-                          ),
+                        void run('model', async () =>
+                          setSettings(await window.desktop.data.saveSettings({ aiModel: e.target.value })),
                         )
                       }
+                    >
+                      {CLAUDE_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Label>
+                </section>
+                <section className="space-y-3" aria-label="Istruzioni di sistema">
+                  <SectionTitle>Istruzioni di sistema</SectionTitle>
+                  <p className="text-slate-400 text-sm">
+                    Testo aggiunto come system prompt a ogni richiesta AI (chat, email, documenti, stime,
+                    retrospettive). Viene inviato ad Anthropic così com'è, senza oscuramento dei dati: non
+                    inserire informazioni riservate.
+                  </p>
+                  <textarea
+                    className={`${field} min-h-32 font-mono text-sm`}
+                    maxLength={MAX_SYSTEM_PROMPT}
+                    placeholder="Es. Rispondi sempre in italiano, in modo conciso e tecnico."
+                    value={sysValue}
+                    onChange={(e) => setSysDraft(e.target.value)}
+                    aria-label="Testo delle istruzioni di sistema"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className={btnPrimary}
+                      disabled={
+                        sysDraft === null || sysDraft.trim() === settings.ai.systemPrompt || busy === 'system'
+                      }
+                      onClick={() => void saveSystemPrompt(sysValue)}
+                    >
+                      Salva istruzioni
+                    </button>
+                    {settings.ai.systemPrompt && (
+                      <button
+                        type="button"
+                        className={btnSecondary}
+                        onClick={() => void saveSystemPrompt('')}
+                      >
+                        Rimuovi
+                      </button>
+                    )}
+                    <span className="text-slate-500 text-xs">
+                      {sysValue.length}/{MAX_SYSTEM_PROMPT}
+                    </span>
+                  </div>
+                </section>
+                <UsageSettings />
+              </>
+            )}
+            {category === 'data' && (
+              <>
+                <section className="space-y-3" aria-label="Esporta e importa">
+                  <SectionTitle>Esporta e importa</SectionTitle>
+                  <p className="text-slate-400 text-sm">
+                    Esporta crea uno ZIP con tutti i JSON dell'app (compresa la chiave API, quindi non
+                    condividerlo). Importa sceglie uno ZIP, sostituisce i dati attuali e ricarica tutto; prima
+                    copia i dati correnti in <code>backups/</code>.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={btnPrimary}
+                      disabled={busy === 'export'}
+                      onClick={() => void exportZip()}
+                    >
+                      Esporta ZIP…
+                    </button>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy === 'import'}
+                      onClick={() => void importZip()}
+                    >
+                      Importa ZIP…
+                    </button>
+                  </div>
+                </section>
+                <section className="space-y-3" aria-label="Backup documenti">
+                  <SectionTitle>Backup dei documenti</SectionTitle>
+                  <p className="text-slate-400 text-sm">
+                    Salva tutti i documenti della sezione Documenti come file <code>.md</code> in una cartella
+                    a tua scelta (viene creata una sottocartella <code>documenti-AAAA-MM-GG</code>, senza
+                    sovrascrivere nulla). I file si possono reimportare da Documenti → Importa .md. Quelli nel
+                    cestino non vengono inclusi.
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      disabled={busy === 'docs'}
+                      onClick={() => void exportDocuments()}
+                    >
+                      Salva i documenti in una cartella…
+                    </button>
+                  </div>
+                </section>
+              </>
+            )}
+            {category === 'notifications' && (
+              <section className="space-y-3" aria-label="Promemoria e cattura rapida">
+                <SectionTitle>Promemoria e cattura rapida</SectionTitle>
+                <p className="text-slate-400 text-sm">
+                  Notifiche di Windows per i task con «Avvisami» e per le call, attive finché Dev Hub è in
+                  esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
+                  finestra per annotare al volo.
+                </p>
+                <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                  <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={settings.reminders.enabled}
+                      onChange={(e) => saveReminders({ enabled: e.target.checked })}
                     />
-                    Controlla gli aggiornamenti automaticamente
+                    Notifiche attive (scadenze di task e note, call)
                   </label>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy === 'update'}
-                    onClick={() =>
-                      void run('update', async () => {
-                        const r = await window.desktop.updates.check()
-                        toast(r.ok ? 'success' : 'error', r.message)
-                      })
-                    }
-                  >
-                    {busy === 'update' ? <Loader2 size={14} className="animate-spin" /> : null} Controlla ora
-                  </button>
+                  <Label text="Avvisa le call (minuti prima)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={120}
+                      className={field}
+                      defaultValue={settings.reminders.meetingLeadMinutes}
+                      onBlur={(e) =>
+                        saveReminders({
+                          meetingLeadMinutes: Math.min(120, Math.max(0, Number(e.target.value) || 0)),
+                        })
+                      }
+                    />
+                  </Label>
+                  <Label text="Ora delle scadenze con sola data (0-23)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={23}
+                      className={field}
+                      defaultValue={settings.reminders.dueHour}
+                      onBlur={(e) =>
+                        saveReminders({ dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })
+                      }
+                    />
+                  </Label>
+                  <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={settings.reminders.quickCapture}
+                      onChange={(e) => saveReminders({ quickCapture: e.target.checked })}
+                    />
+                    Cattura rapida con scorciatoia globale
+                  </label>
+                  <Label text="Scorciatoia (es. CommandOrControl+Alt+N)">
+                    <input
+                      className={field}
+                      defaultValue={settings.reminders.quickShortcut}
+                      onBlur={(e) =>
+                        e.target.value.trim() && saveReminders({ quickShortcut: e.target.value.trim() })
+                      }
+                    />
+                  </Label>
                 </div>
               </section>
-              <footer className="border-slate-800 border-t pt-4 text-slate-400 text-sm">
-                Sviluppato da Maurizio ·{' '}
-                <a
-                  href="https://mauriziotolomeo.it"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-emerald-400 hover:underline"
-                >
-                  mauriziotolomeo.it
-                </a>
-              </footer>
-            </>
-          )}
-          {category === 'ai' && (
-            <>
-              <section className="space-y-3" aria-label="Anthropic">
-                <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  La chiave è salvata in chiaro in <code>settings.json</code> nella cartella dati e usata solo
-                  dal processo principale. Stato:{' '}
-                  {settings.ai.hasKey ? (
-                    <span className="text-emerald-400">chiave presente</span>
-                  ) : (
-                    <span className="text-amber-400">nessuna chiave</span>
-                  )}
-                  .
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    className={field}
-                    placeholder="sk-ant-…"
-                    value={key}
-                    onChange={(e) => setKey(e.target.value)}
-                    aria-label="Chiave API Anthropic"
-                  />
-                  <button
-                    type="button"
-                    className={btnPrimary}
-                    disabled={!key.trim() || busy === 'key'}
-                    onClick={() => void saveKey(key.trim())}
-                  >
-                    Salva
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={!settings.ai.hasKey || busy === 'test'}
-                    onClick={() =>
-                      void run('test', async () => {
-                        const r = await window.desktop.ai.testKey()
-                        toast(r.ok ? 'success' : 'error', r.message)
-                      })
-                    }
-                  >
-                    {busy === 'test' && <Loader2 size={15} className="animate-spin" />} Verifica chiave
-                  </button>
-                  {settings.ai.hasKey && (
-                    <button type="button" className={btnSecondary} onClick={() => void saveKey('')}>
-                      Rimuovi chiave
-                    </button>
-                  )}
-                </div>
-                <Label text="Modello">
-                  <select
-                    className={`${field} max-w-sm`}
-                    value={settings.ai.model}
-                    onChange={(e) =>
-                      void run('model', async () =>
-                        setSettings(await window.desktop.data.saveSettings({ aiModel: e.target.value })),
-                      )
-                    }
-                  >
-                    {CLAUDE_MODELS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                </Label>
-              </section>
-              <section className="space-y-3" aria-label="Istruzioni di sistema">
-                <SectionTitle>Istruzioni di sistema</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  Testo aggiunto come system prompt a ogni richiesta AI (chat, email, documenti, stime,
-                  retrospettive). Viene inviato ad Anthropic così com'è, senza oscuramento dei dati: non
-                  inserire informazioni riservate.
-                </p>
-                <textarea
-                  className={`${field} min-h-32 font-mono text-sm`}
-                  maxLength={MAX_SYSTEM_PROMPT}
-                  placeholder="Es. Rispondi sempre in italiano, in modo conciso e tecnico."
-                  value={sysValue}
-                  onChange={(e) => setSysDraft(e.target.value)}
-                  aria-label="Testo delle istruzioni di sistema"
+            )}
+            {category === 'notifications' && <TraySettings />}
+            {category === 'calendar' && (
+              <section aria-label="Calendario">
+                <CalendarSettings
+                  key={JSON.stringify(plannerData.settings)}
+                  settings={plannerData.settings}
+                  onChange={(next) => {
+                    setPlannerData((current) => ({ ...current, settings: next }))
+                    toast('success', 'Impostazioni del calendario salvate.')
+                  }}
                 />
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    className={btnPrimary}
-                    disabled={
-                      sysDraft === null || sysDraft.trim() === settings.ai.systemPrompt || busy === 'system'
-                    }
-                    onClick={() => void saveSystemPrompt(sysValue)}
-                  >
-                    Salva istruzioni
-                  </button>
-                  {settings.ai.systemPrompt && (
-                    <button type="button" className={btnSecondary} onClick={() => void saveSystemPrompt('')}>
-                      Rimuovi
-                    </button>
-                  )}
-                  <span className="text-slate-500 text-xs">
-                    {sysValue.length}/{MAX_SYSTEM_PROMPT}
-                  </span>
-                </div>
               </section>
-              <UsageSettings />
-            </>
-          )}
-          {category === 'data' && (
-            <>
-              <section className="space-y-3" aria-label="Esporta e importa">
-                <SectionTitle>Esporta e importa</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  Esporta crea uno ZIP con tutti i JSON dell'app (compresa la chiave API, quindi non
-                  condividerlo). Importa sceglie uno ZIP, sostituisce i dati attuali e ricarica tutto; prima
-                  copia i dati correnti in <code>backups/</code>.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={btnPrimary}
-                    disabled={busy === 'export'}
-                    onClick={() => void exportZip()}
-                  >
-                    Esporta ZIP…
-                  </button>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy === 'import'}
-                    onClick={() => void importZip()}
-                  >
-                    Importa ZIP…
-                  </button>
-                </div>
-              </section>
-              <section className="space-y-3" aria-label="Backup documenti">
-                <SectionTitle>Backup dei documenti</SectionTitle>
-                <p className="text-slate-400 text-sm">
-                  Salva tutti i documenti della sezione Documenti come file <code>.md</code> in una cartella a
-                  tua scelta (viene creata una sottocartella <code>documenti-AAAA-MM-GG</code>, senza
-                  sovrascrivere nulla). I file si possono reimportare da Documenti → Importa .md. Quelli nel
-                  cestino non vengono inclusi.
-                </p>
-                <div>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    disabled={busy === 'docs'}
-                    onClick={() => void exportDocuments()}
-                  >
-                    Salva i documenti in una cartella…
-                  </button>
-                </div>
-              </section>
-            </>
-          )}
-          {category === 'notifications' && (
-            <section className="space-y-3" aria-label="Promemoria e cattura rapida">
-              <SectionTitle>Promemoria e cattura rapida</SectionTitle>
-              <p className="text-slate-400 text-sm">
-                Notifiche di Windows per i task con «Avvisami» e per le call, attive finché Dev Hub è in
-                esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
-                finestra per annotare al volo.
-              </p>
-              <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
-                <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={settings.reminders.enabled}
-                    onChange={(e) => saveReminders({ enabled: e.target.checked })}
-                  />
-                  Notifiche attive (scadenze di task e note, call)
-                </label>
-                <Label text="Avvisa le call (minuti prima)">
-                  <input
-                    type="number"
-                    min={0}
-                    max={120}
-                    className={field}
-                    defaultValue={settings.reminders.meetingLeadMinutes}
-                    onBlur={(e) =>
-                      saveReminders({
-                        meetingLeadMinutes: Math.min(120, Math.max(0, Number(e.target.value) || 0)),
-                      })
-                    }
-                  />
-                </Label>
-                <Label text="Ora delle scadenze con sola data (0-23)">
-                  <input
-                    type="number"
-                    min={0}
-                    max={23}
-                    className={field}
-                    defaultValue={settings.reminders.dueHour}
-                    onBlur={(e) =>
-                      saveReminders({ dueHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })
-                    }
-                  />
-                </Label>
-                <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={settings.reminders.quickCapture}
-                    onChange={(e) => saveReminders({ quickCapture: e.target.checked })}
-                  />
-                  Cattura rapida con scorciatoia globale
-                </label>
-                <Label text="Scorciatoia (es. CommandOrControl+Alt+N)">
-                  <input
-                    className={field}
-                    defaultValue={settings.reminders.quickShortcut}
-                    onBlur={(e) =>
-                      e.target.value.trim() && saveReminders({ quickShortcut: e.target.value.trim() })
-                    }
-                  />
-                </Label>
-              </div>
-            </section>
-          )}
-          {category === 'notifications' && <TraySettings />}
-          {category === 'calendar' && (
-            <section aria-label="Calendario">
-              <CalendarSettings
-                key={JSON.stringify(plannerData.settings)}
-                settings={plannerData.settings}
-                onChange={(next) => {
-                  setPlannerData((current) => ({ ...current, settings: next }))
-                  toast('success', 'Impostazioni del calendario salvate.')
-                }}
-              />
-            </section>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
