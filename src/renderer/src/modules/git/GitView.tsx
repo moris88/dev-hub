@@ -7,11 +7,13 @@ import {
   Code2,
   Download,
   ExternalLink,
+  FileCode2,
   FolderOpen,
   FolderPlus,
   GitBranch,
   Link2,
   ListChecks,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -21,6 +23,7 @@ import {
   Terminal,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { MenuButton } from '../../components/MenuButton'
 import {
   askConfirm,
   Badge,
@@ -38,6 +41,7 @@ import {
 } from '../../components/ui'
 import {
   pendingClaudeDirAtom,
+  pendingIdeDirAtom,
   pendingPlanningDirAtom,
   pendingScriptsAtom,
   settingsAtom,
@@ -101,6 +105,7 @@ export function GitView() {
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
   const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
+  const setIdeDir = useSetAtom(pendingIdeDirAtom)
   const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
@@ -416,6 +421,12 @@ export function GitView() {
                         ? (status.branch ?? `HEAD staccato${status.head ? ` (${status.head})` : ''}`)
                         : '…'}
                     </span>
+                    {active.aiBlocked && (
+                      <Badge>
+                        <ShieldOff size={12} className="mr-1 inline" />
+                        AI bloccata
+                      </Badge>
+                    )}
                     {status?.upstream && (
                       <Badge>
                         {status.upstream}: ↑{status.ahead} ↓{status.behind}
@@ -423,72 +434,101 @@ export function GitView() {
                     )}
                   </p>
                 </div>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    onClick={() => void toggleBlock(active)}
-                    title="Con questa opzione nessun dato della repo viene inviato all'AI"
-                    aria-pressed={active.aiBlocked}
-                  >
-                    <ShieldOff size={14} /> {active.aiBlocked ? 'AI bloccata' : 'Blocca AI'}
-                  </button>
-                  <button type="button" className={btnSecondary} onClick={() => setReadmeOpen(true)}>
-                    <BookOpen size={14} /> README
-                  </button>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    title="Avvia Claude Code in questa repo"
-                    onClick={() => {
-                      setClaudeDir(active.path)
-                      setView('claude')
-                    }}
-                  >
-                    <Bot size={14} /> Apri in Claude
-                  </button>
-                  <button
-                    type="button"
-                    className={btnSecondary}
-                    title="Pianifica un lavoro su questa repo"
-                    onClick={() => {
-                      setPlanningDir(active.path)
-                      setView('planning')
-                    }}
-                  >
-                    <ListChecks size={14} /> Planning
-                  </button>
-                  <button type="button" className={btnSecondary} onClick={() => setHooksOpen(true)}>
-                    <Terminal size={14} /> Hook
-                    {hookCount > 0 && <Badge>{hookCount}</Badge>}
-                  </button>
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Apri la cartella"
-                    aria-label="Apri la cartella"
-                    onClick={() => void run(() => window.desktop.git.repos.reveal(active.id))}
-                  >
-                    <FolderOpen size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Apri un terminale nella cartella"
-                    aria-label="Apri il terminale"
-                    onClick={() => void run(() => window.desktop.git.repos.openTerminal(active.id))}
-                  >
-                    <SquareTerminal size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Apri la cartella in VS Code"
-                    aria-label="Apri in VS Code"
-                    onClick={() => void run(() => window.desktop.git.repos.openVscode(active.id))}
-                  >
-                    <Code2 size={16} />
-                  </button>
+                <div className="flex items-center gap-1">
+                  <MenuButton
+                    label="Apri in…"
+                    icon={ExternalLink}
+                    groups={[
+                      {
+                        title: 'In Dev Hub',
+                        items: [
+                          {
+                            label: 'IDE',
+                            icon: FileCode2,
+                            hint: 'Esplora e correggi i file',
+                            onSelect: () => {
+                              setIdeDir(active.path)
+                              setView('ide')
+                            },
+                          },
+                          {
+                            label: 'Claude Code',
+                            icon: Bot,
+                            hint: 'Avvia Claude Code nella repo',
+                            onSelect: () => {
+                              setClaudeDir(active.path)
+                              setView('claude')
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        title: 'Fuori da Dev Hub',
+                        items: [
+                          {
+                            label: 'VS Code',
+                            icon: Code2,
+                            onSelect: () => void run(() => window.desktop.git.repos.openVscode(active.id)),
+                          },
+                          {
+                            label: 'Terminale',
+                            icon: SquareTerminal,
+                            onSelect: () => void run(() => window.desktop.git.repos.openTerminal(active.id)),
+                          },
+                          {
+                            label: 'Esplora file',
+                            icon: FolderOpen,
+                            onSelect: () => void run(() => window.desktop.git.repos.reveal(active.id)),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
+                  <MenuButton
+                    label="Altro"
+                    icon={MoreHorizontal}
+                    groups={[
+                      {
+                        items: [
+                          {
+                            label: 'README',
+                            icon: BookOpen,
+                            hint: 'Leggi il README della repo',
+                            onSelect: () => setReadmeOpen(true),
+                          },
+                          {
+                            label: 'Planning',
+                            icon: ListChecks,
+                            hint: 'Pianifica un lavoro su questa repo',
+                            onSelect: () => {
+                              setPlanningDir(active.path)
+                              setView('planning')
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        title: 'Impostazioni della repo',
+                        items: [
+                          {
+                            label: 'Hook',
+                            icon: Terminal,
+                            hint: 'Comandi prima di commit e push',
+                            extra: hookCount > 0 ? <Badge>{hookCount}</Badge> : undefined,
+                            onSelect: () => setHooksOpen(true),
+                          },
+                          {
+                            label: active.aiBlocked ? 'Sblocca AI' : 'Blocca AI',
+                            icon: ShieldOff,
+                            hint: active.aiBlocked
+                              ? "Ora nessun dato della repo va all'AI"
+                              : "Nessun dato della repo verrà inviato all'AI",
+                            onSelect: () => void toggleBlock(active),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
                   <button
                     type="button"
                     className={iconBtn}

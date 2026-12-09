@@ -1,9 +1,9 @@
 name: Pull request
 
-# Su ogni pull request verso main: controllo Biome (lint + formattazione), test e build.
+# Su ogni pull request verso qualsiasi branch: controllo Audit dipendenze e Biome (lint + formattazione), test e build.
 on:
   pull_request:
-    branches: [main]
+    branches: ["*"]
 
 permissions:
   contents: read
@@ -27,6 +27,9 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Audit dependencies
+        run: pnpm audit --audit-level=critical
 
       - name: Biome
         run: pnpm lint

@@ -76,6 +76,7 @@ export type View =
   | 'sql'
   | 'git'
   | 'claude'
+  | 'ide'
   | 'planning'
   | 'backup'
   | 'settings'
@@ -118,6 +119,15 @@ export const focusRequestAtom = atom<string | null>(null)
 export const pendingAskAtom = atom<string | null>(null)
 /** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
 export const pendingClaudeDirAtom = atom<string | null>(null)
+
+/** Cartella arrivata da «Apri nell'IDE» (sezione Git): la sezione IDE la apre e azzera l'atomo. */
+export const pendingIdeDirAtom = atom<string | null>(null)
+
+/** File aperti nell'IDE (una scheda ciascuno): restano, con le modifiche non salvate, anche cambiando sezione. */
+export const ideFilesAtom = atom<{ root: string; path: string; content: string; original: string }[]>([])
+
+/** Scheda attiva dell'IDE (percorso relativo del file). */
+export const ideActiveAtom = atom<string | null>(null)
 /** Cartella arrivata dal pulsante «Planning» di Git: la sezione la compila e azzera l'atomo. */
 export const pendingPlanningDirAtom = atom<string | null>(null)
 /** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */

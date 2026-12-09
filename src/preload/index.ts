@@ -567,6 +567,13 @@ const api: DesktopApi = {
       }
     },
   },
+  ide: {
+    pickFolder: () => invoke(IPC.ide.pickFolder),
+    list: (root: string, rel: string) => invoke(IPC.ide.list, root, rel),
+    read: (root: string, rel: string) => invoke(IPC.ide.read, root, rel),
+    save: (root: string, rel: string, content: string, expected: string) =>
+      invoke(IPC.ide.save, root, rel, content, expected),
+  },
   claudeCode: {
     state: () => invoke(IPC.claudeCode.state),
     pickFolder: () => invoke(IPC.claudeCode.pickFolder),

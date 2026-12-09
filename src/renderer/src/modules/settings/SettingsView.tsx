@@ -34,6 +34,7 @@ import { TrashView, useTrashCount } from '../trash/TrashView'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
+import { SidebarSettings } from './SidebarSettings'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
 
@@ -179,6 +180,7 @@ export function SettingsView({
             {category === 'git' && <GitSettingsPanel />}
             {category === 'general' && (
               <>
+                <SidebarSettings />
                 <section className="space-y-3" aria-label="Cartella dati">
                   <SectionTitle>Cartella dati</SectionTitle>
                   <p className="text-slate-400 text-sm">
