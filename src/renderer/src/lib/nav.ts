@@ -1,8 +1,11 @@
+import { siteNavId } from '@shared/browser'
+import { useAtomValue } from 'jotai'
 import {
   AlarmClock,
   Archive,
   BookOpen,
   CalendarDays,
+  Compass,
   Database,
   FileCode2,
   FolderKanban,
@@ -20,7 +23,9 @@ import {
   Terminal,
   Wrench,
 } from 'lucide-react'
+import { useMemo } from 'react'
 import type { View } from '../store/atoms'
+import { browserSitesAtom } from '../store/browser'
 
 export interface NavEntry {
   id: View
@@ -47,6 +52,7 @@ export const NAV: NavEntry[] = [
   { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'claude', label: 'Claude', icon: Terminal },
   { id: 'ide', label: 'IDE', icon: FileCode2 },
+  { id: 'browser', label: 'Browser', icon: Compass },
   { id: 'planning', label: 'Planning', icon: ListChecks },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
@@ -55,3 +61,30 @@ export const NAV: NavEntry[] = [
 
 export const NAV_IDS: string[] = NAV.map((n) => n.id)
 export const NAV_BY_ID: Record<string, NavEntry | undefined> = Object.fromEntries(NAV.map((n) => [n.id, n]))
+
+/** Voce della sidebar: una sezione fissa o un sito fissato del browser. */
+export interface NavItem {
+  id: string
+  label: string
+  icon: typeof Settings
+  view: View
+  siteId: string | null
+}
+
+/** Sezioni + siti fissati (id `site:<id>`), da passare a `sidebarOrder`/`normalizeSidebar`. */
+export function useNavItems(): { ids: string[]; byId: Record<string, NavItem | undefined> } {
+  const sites = useAtomValue(browserSitesAtom)
+  return useMemo(() => {
+    const items: NavItem[] = [
+      ...NAV.map((n) => ({ ...n, view: n.id, siteId: null })),
+      ...sites.map((s) => ({
+        id: siteNavId(s.id),
+        label: s.name,
+        icon: Globe,
+        view: 'browser' as View,
+        siteId: s.id,
+      })),
+    ]
+    return { ids: items.map((i) => i.id), byId: Object.fromEntries(items.map((i) => [i.id, i])) }
+  }, [sites])
+}

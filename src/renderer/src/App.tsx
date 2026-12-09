@@ -11,12 +11,13 @@ import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
-import { NAV_BY_ID, NAV_IDS } from './lib/nav'
+import { useNavItems } from './lib/nav'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
+import { BrowserView } from './modules/browser/BrowserView'
 import { ChatView } from './modules/chat/ChatView'
 import { ClaudeView } from './modules/claude/ClaudeView'
 import { CodeView } from './modules/code/CodeView'
@@ -54,6 +55,7 @@ import {
   type View,
   viewAtom,
 } from './store/atoms'
+import { BrowserSync, browserSiteAtom } from './store/browser'
 import { DataSync } from './store/DataSync'
 import { DiagramsSync } from './store/diagrams'
 import { sidebarPrefsAtom } from './store/sidebar'
@@ -124,6 +126,7 @@ export function App() {
     <DataSync>
       <MailAutoRefresh />
       <DiagramsSync />
+      <BrowserSync />
       <Shell dataDir={state.dataDir} version={state.version} buildDate={state.buildDate} />
     </DataSync>
   )
@@ -133,6 +136,10 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
   const sidebarPrefs = useAtomValue(sidebarPrefsAtom)
+  const nav = useNavItems()
+  const [browserSite, setBrowserSite] = useAtom(browserSiteAtom)
+  const isCurrent = (n: { view: View; siteId: string | null }) =>
+    view === n.view && (n.view !== 'browser' || browserSite === n.siteId)
   const setSettingsCategory = useSetAtom(settingsCategoryAtom)
   // Allegati e Cestino stanno dentro Impostazioni: chi li apre (cattura, menu dell'icona) finisce lì.
   useEffect(() => {
@@ -261,8 +268,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           {!collapsed && <QuickMenu />}
         </div>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2">
-          {sidebarOrder(sidebarPrefs, NAV_IDS)
-            .map((id) => NAV_BY_ID[id])
+          {sidebarOrder(sidebarPrefs, nav.ids)
+            .map((id) => nav.byId[id])
             .filter((n) => n !== undefined)
             .map((n) => (
               <li key={n.id}>
@@ -270,11 +277,14 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                   type="button"
                   title={n.label}
                   aria-label={collapsed ? n.label : undefined}
-                  aria-current={view === n.id ? 'page' : undefined}
-                  onClick={() => setView(n.id)}
-                  className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
+                  aria-current={isCurrent(n) ? 'page' : undefined}
+                  onClick={() => {
+                    if (n.view === 'browser') setBrowserSite(n.siteId)
+                    setView(n.view)
+                  }}
+                  className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center px-0' : ''}`}
                 >
-                  <n.icon size={collapsed ? 24 : 16} />
+                  <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
                   {!collapsed && <span className="truncate">{n.label}</span>}
                   {!collapsed && n.id === 'settings' && trashCount > 0 && (
                     <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
@@ -300,7 +310,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                 onClick={() => setView(n.id)}
                 className={`${navItem(view === n.id)} ${collapsed ? 'justify-center px-0' : ''}`}
               >
-                <n.icon size={collapsed ? 24 : 16} />
+                <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
                 {!collapsed && <span className="truncate">{n.label}</span>}
               </button>
             </li>
@@ -356,6 +366,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <ClaudeView />
           ) : view === 'ide' ? (
             <IdeView />
+          ) : view === 'browser' ? (
+            <BrowserView />
           ) : view === 'backup' ? (
             <BackupView />
           ) : (

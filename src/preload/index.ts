@@ -1,3 +1,4 @@
+import type { BrowserTabState } from '@shared/browser'
 import { type DesktopApi, IPC, type QuickOpenTarget } from '@shared/ipc'
 import { contextBridge, ipcRenderer } from 'electron'
 
@@ -133,6 +134,43 @@ const api: DesktopApi = {
     addFiles: () => invoke(IPC.remote.addFiles),
     removeFile: (name) => invoke(IPC.remote.removeFile, name),
     openFolder: () => invoke(IPC.remote.openFolder),
+  },
+  browser: {
+    sites: () => invoke(IPC.browser.sites),
+    saveSite: (site) => invoke(IPC.browser.saveSite, site),
+    removeSite: (id) => invoke(IPC.browser.removeSite, id),
+    tabs: () => invoke(IPC.browser.tabs),
+    open: (url, siteId) => invoke(IPC.browser.open, url, siteId),
+    show: (id, bounds) => invoke(IPC.browser.show, id, bounds),
+    navigate: (id, url) => invoke(IPC.browser.navigate, id, url),
+    control: (id, action) => invoke(IPC.browser.control, id, action),
+    close: (id) => invoke(IPC.browser.close, id),
+    clearData: () => invoke(IPC.browser.clearData),
+    bookmarks: () => invoke(IPC.browser.bookmarks),
+    saveBookmark: (bookmark) => invoke(IPC.browser.saveBookmark, bookmark),
+    removeBookmark: (id) => invoke(IPC.browser.removeBookmark, id),
+    history: () => invoke(IPC.browser.history),
+    removeHistory: (id) => invoke(IPC.browser.removeHistory, id),
+    clearHistory: () => invoke(IPC.browser.clearHistory),
+    onTab: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const o = payload as BrowserTabState | null
+        if (o && typeof o.id === 'string' && typeof o.url === 'string') listener(o)
+      }
+      ipcRenderer.on(IPC.events.browserTab, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.browserTab, handler)
+      }
+    },
+    onOpened: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, id: unknown) => {
+        if (typeof id === 'string') listener(id)
+      }
+      ipcRenderer.on(IPC.events.browserOpened, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.browserOpened, handler)
+      }
+    },
   },
   alarms: {
     list: () => invoke(IPC.alarms.list),

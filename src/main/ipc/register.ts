@@ -6,6 +6,7 @@ import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
+import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
 import { parseCaptureMode } from '@shared/capture'
 import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
@@ -88,6 +89,16 @@ import {
   safeFileName,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
+import {
+  clearBrowserData,
+  closeTab,
+  controlTab,
+  createTab,
+  listTabs,
+  navigateTab,
+  showTab,
+} from '../services/browser'
+import { clearHistory, listHistory, removeHistory } from '../services/browser-history'
 import {
   attachFiles,
   createChat,
@@ -1131,6 +1142,52 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     await listInbox()
     await shell.openPath(inboxDir())
   })
+  ipcMain.handle(IPC.browser.sites, () => getStorage().listBrowserSites())
+  ipcMain.handle(IPC.browser.saveSite, (_event, site: BrowserSite) => {
+    const clean = normalizeBrowserSite(site ?? {})
+    const error = siteError(clean)
+    if (error) throw new Error(error)
+    return getStorage().saveBrowserSite(clean)
+  })
+  ipcMain.handle(IPC.browser.removeSite, (event, id: string) => {
+    const siteId = String(id ?? '')
+    const win = parentOf(event)
+    for (const t of listTabs(win)) if (t.siteId === siteId) closeTab(t.id, win)
+    return getStorage().removeBrowserSite(siteId)
+  })
+  ipcMain.handle(IPC.browser.tabs, (event) => listTabs(parentOf(event)))
+  ipcMain.handle(IPC.browser.open, (event, url: string, siteId: string | null) => {
+    const win = parentOf(event)
+    return win ? createTab(win, String(url ?? ''), typeof siteId === 'string' ? siteId : null) : null
+  })
+  ipcMain.handle(IPC.browser.show, (event, id: string | null, bounds: unknown) =>
+    showTab(parentOf(event), typeof id === 'string' ? id : null, parseBounds(bounds)),
+  )
+  ipcMain.handle(IPC.browser.navigate, (event, id: string, url: string) =>
+    navigateTab(parentOf(event), String(id ?? ''), String(url ?? '')),
+  )
+  ipcMain.handle(IPC.browser.control, (event, id: string, action: string) => {
+    if (!isTabAction(action)) return
+    controlTab(parentOf(event), String(id ?? ''), action)
+  })
+  ipcMain.handle(IPC.browser.close, (event, id: string) => {
+    const win = parentOf(event)
+    if (win) closeTab(String(id ?? ''), win)
+  })
+  ipcMain.handle(IPC.browser.clearData, () => clearBrowserData())
+  ipcMain.handle(IPC.browser.bookmarks, () => getStorage().listBookmarks())
+  ipcMain.handle(IPC.browser.saveBookmark, (_event, bookmark: BrowserSite) => {
+    const clean = normalizeBrowserSite(bookmark ?? {})
+    const error = siteError(clean)
+    if (error) throw new Error(error)
+    return getStorage().saveBookmark(clean)
+  })
+  ipcMain.handle(IPC.browser.removeBookmark, (_event, id: string) =>
+    getStorage().removeBookmark(String(id ?? '')),
+  )
+  ipcMain.handle(IPC.browser.history, () => listHistory())
+  ipcMain.handle(IPC.browser.removeHistory, (_event, id: string) => removeHistory(String(id ?? '')))
+  ipcMain.handle(IPC.browser.clearHistory, () => clearHistory())
   ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
   ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
     // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.

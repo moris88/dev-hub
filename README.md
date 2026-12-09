@@ -24,7 +24,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | 🗓️ Organizzazione | Stime AI, Progetti e task (elenco e Kanban), Calendario, Allarmi e countdown, Note adesive         |
 | 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                           |
 | ✍️ Scrittura      | Email, Documenti                                                                                   |
-| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Planning                    |
+| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning           |
 | 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, terminale, Node.js, Docker…), Backup |
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                |
 
@@ -169,8 +169,12 @@ Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
 ```
 settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
 chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
-sqlqueries/  sqlconn/  sqlcsv/  calendar/  attachments/  backups/
+sqlqueries/  sqlconn/  sqlcsv/  browsersites/  browserbookmarks/  browser-history.json
+calendar/  attachments/  backups/
 ```
+
+Il browser interno salva cookie e cache nella partizione `persist:browser` di Electron (cartella dell'app, non dei
+dati), separata dalla sessione di Dev Hub: i siti non vedono mai il preload dell'app.
 
 > ⚠️ **Da sapere:** la chiave Anthropic, le credenziali delle richieste API e le password dei database sono salvate
 > **in chiaro** in quella cartella (e nei backup). Non metterla in posti condivisi e non allegare quei file a una issue.
@@ -217,3 +221,7 @@ Libreria di prompt con generatore a domande, variabili `{{nome}}`, prova e migli
 ## Posta (sezione)
 
 Caselle IMAP/SMTP generiche, lettura in sola lettura, segnalazioni, cestino (ripristino ed eliminazione definitiva), invio con conferma e bozza di risposta con l'AI (oscuramento scelto dall'utente, repo di contesto facoltativa, anteprima di ciò che parte). File coinvolti: `src/shared/mail.ts` (presets, validazione, normalizzazione, testi delle segnalazioni), `src/shared/types.ts` (`MailAccount`, `MailMessage`), `src/main/services/mail.ts` (IMAP con `imapflow`, parsing con `mailparser`, SMTP con `nodemailer`), `src/main/services/mail-secrets.ts` (password cifrate con `safeStorage`), storage `mailaccounts/` e `mailmessages/`, IPC `mail:*`, UI `src/renderer/src/modules/mail/MailView.tsx`. Bozza AI: `shared/mail.ts` (`MAIL_REPLY_SYSTEM`, `MAIL_REPLY_TOOL` = `submit_mail_reply`, `buildReplyPrompt`, `parseMailReply`), `services/mail.ts` (`mailReplyContext`, `mailReplyDraft`, con `createPrivacySession` solo se l'oscuramento è attivo e `aiBlocked` che blocca). Test: `test/mail.test.ts`, `test/mail-service.test.ts` (IMAP e SMTP simulati), `test/mail-reply.test.ts`.
+
+## Browser (sezione)
+
+Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache persistenti. Niente iframe (la maggior parte dei siti li blocca con X-Frame-Options/CSP): ogni scheda è una `WebContentsView` del main nella partizione `persist:browser`, senza preload dell'app, con `sandbox`, `contextIsolation` e senza Node. Il renderer manda solo i bordi dell'area (`useBrowserSurface`) e i comandi. File coinvolti: `src/shared/browser.ts` (puro: `normalizeUrl`, `isWebUrl`, `normalizeBrowserSite`, `siteError`, `siteNavId`, `parseBounds`, `nextActiveTab`), `src/main/services/browser.ts` (schede, permessi, popup, download, pagine di errore con `loadErrorMessage`/`httpError`), storage `browsersites/`, IPC `browser:*`, UI `src/renderer/src/modules/browser/`. Cronologia e preferiti: `src/shared/browser-history.ts` (puro: `addVisit` una voce per URL, `pruneHistory` 90 giorni/5000 voci, `searchHistory`, `groupByDay`), `src/main/services/browser-history.ts` (scritture in coda su `browser-history.json`, registrate da `did-navigate` e dai titoli), preferiti in `browserbookmarks/`; UI `HistoryPage.tsx`, `BookmarksPage.tsx`, `BrowserToolbar.tsx` (barra completa nella sezione Browser, `SiteBar` senza indirizzo per i siti fissati). Test: `test/browser.test.ts`.

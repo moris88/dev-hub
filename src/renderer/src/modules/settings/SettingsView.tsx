@@ -29,6 +29,7 @@ import {
 } from '../../components/ui'
 import { plannerDataAtom, type SettingsCategory, settingsAtom, settingsCategoryAtom } from '../../store/atoms'
 import { AttachmentsView } from '../attachments/AttachmentsView'
+import { BrowserSettings } from '../browser/BrowserSettings'
 import { CalendarSettings } from '../planner/ManagementViews'
 import { TrashView, useTrashCount } from '../trash/TrashView'
 import { AppearanceSettings } from './AppearanceSettings'
@@ -181,6 +182,7 @@ export function SettingsView({
             {category === 'general' && (
               <>
                 <SidebarSettings />
+                <BrowserSettings />
                 <section className="space-y-3" aria-label="Cartella dati">
                   <SectionTitle>Cartella dati</SectionTitle>
                   <p className="text-slate-400 text-sm">
