@@ -39,6 +39,7 @@ import type { MailAccountInput, MailReplyInput, MailSendInput, ReportKind } from
 import type { NodeVersionAction } from '@shared/node-versions'
 import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
+import type { RemoteStartInput } from '@shared/remote'
 import { SNIPPET_MAX_CODE } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -144,6 +145,17 @@ import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
 import { promptAnswer, promptContext, promptGenerate, promptImprove, promptRun } from '../services/prompt-ai'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
+import {
+  copyToInbox,
+  inboxDir,
+  listInbox,
+  remoteState,
+  removeFromInbox,
+  revokeClient,
+  setRemoteListener,
+  startRemote,
+  stopRemote,
+} from '../services/remote-server'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
@@ -1055,6 +1067,30 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.diagrams.save, (_event, diagram: Diagram) => getStorage().saveDiagram(diagram))
   ipcMain.handle(IPC.diagrams.remove, (_event, id: string) => getStorage().removeDiagram(String(id ?? '')))
   ipcMain.handle(IPC.diagrams.ai, (_event, input: unknown) => generateDiagram(input))
+  setRemoteListener(() => broadcast(IPC.events.remoteChanged))
+  ipcMain.handle(IPC.remote.state, () => remoteState())
+  ipcMain.handle(IPC.remote.start, (_event, input: RemoteStartInput) => startRemote(input, broadcast))
+  ipcMain.handle(IPC.remote.stop, () => stopRemote())
+  ipcMain.handle(IPC.remote.revoke, (_event, ip: string) => revokeClient(String(ip ?? '')))
+  ipcMain.handle(IPC.remote.files, () => listInbox())
+  ipcMain.handle(IPC.remote.addFiles, async (event) => {
+    const win = parentOf(event)
+    const options: Electron.OpenDialogOptions = {
+      title: 'File da rendere disponibili al dispositivo',
+      properties: ['openFile', 'multiSelections'],
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (!result.canceled) await copyToInbox(result.filePaths)
+    return listInbox()
+  })
+  ipcMain.handle(IPC.remote.removeFile, async (_event, name: string) => {
+    await removeFromInbox(String(name ?? ''))
+    return listInbox()
+  })
+  ipcMain.handle(IPC.remote.openFolder, async () => {
+    await listInbox()
+    await shell.openPath(inboxDir())
+  })
   ipcMain.handle(IPC.alarms.list, () => getStorage().listAlarms())
   ipcMain.handle(IPC.alarms.save, async (_event, alarm: Alarm) => {
     // Cambiare orario o giorni riarma la sveglia: l'ultimo squillo non vale più.

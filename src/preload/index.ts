@@ -122,6 +122,16 @@ const api: DesktopApi = {
     save: (timer) => invoke(IPC.timers.save, timer),
     remove: (id) => invoke(IPC.timers.remove, id),
   },
+  remote: {
+    state: () => invoke(IPC.remote.state),
+    start: (input) => invoke(IPC.remote.start, input),
+    stop: () => invoke(IPC.remote.stop),
+    revoke: (ip) => invoke(IPC.remote.revoke, ip),
+    files: () => invoke(IPC.remote.files),
+    addFiles: () => invoke(IPC.remote.addFiles),
+    removeFile: (name) => invoke(IPC.remote.removeFile, name),
+    openFolder: () => invoke(IPC.remote.openFolder),
+  },
   alarms: {
     list: () => invoke(IPC.alarms.list),
     save: (alarm) => invoke(IPC.alarms.save, alarm),
@@ -580,6 +590,7 @@ const api: DesktopApi = {
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
+  onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onGitOutput: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
       const o = payload as Record<string, unknown> | null
