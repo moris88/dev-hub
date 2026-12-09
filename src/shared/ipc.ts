@@ -170,6 +170,7 @@ import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } f
 import type { StoredFile } from './stored-files'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
+import type { ToolsAiKind, ToolsAiResult } from './tools-ai'
 import type {
   ApiCollection,
   ApiEnvironment,
@@ -224,6 +225,7 @@ export const IPC = {
     testKey: 'ai:test-key',
     usage: 'ai:usage',
     usageReset: 'ai:usage-reset',
+    tools: 'ai:tools',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -256,6 +258,7 @@ export const IPC = {
     replyDraft: 'mail:reply-draft',
     purge: 'mail:purge',
     downloadAttachment: 'mail:download-attachment',
+    saveAttachmentAs: 'mail:save-attachment-as',
     notify: 'mail:notify',
   },
   prompts: {
@@ -279,6 +282,7 @@ export const IPC = {
     pickFolder: 'archive:pick-folder',
     pickZip: 'archive:pick-zip',
     pickSaveZip: 'archive:pick-save-zip',
+    pickRelative: 'archive:pick-relative',
     listFolder: 'archive:list-folder',
     compress: 'archive:compress',
     extract: 'archive:extract',
@@ -433,6 +437,7 @@ export const IPC = {
     csvRemove: 'sql:csv-remove',
     pickDbFile: 'sql:pick-db-file',
     run: 'sql:run',
+    runJson: 'sql:run-json',
     schema: 'sql:schema',
     test: 'sql:test',
   },
@@ -792,6 +797,8 @@ export interface DesktopApi {
   }
   ai: {
     status(): Promise<{ hasKey: boolean; model: string }>
+    /** Strumenti → AWS/Regex: genera l'espressione da una descrizione. */
+    tools(kind: ToolsAiKind, prompt: string): Promise<ToolsAiResult>
     testKey(): Promise<{ ok: boolean; message: string }>
     /** Token consumati dalle chiamate AI, per giorno, modello e funzione. */
     usage(): Promise<UsageData>
@@ -844,14 +851,14 @@ export interface DesktopApi {
     accountSave(input: MailAccountInput & { password: string | null }): Promise<MailAccount>
     accountRemove(id: string): Promise<void>
     /** Scarica le ultime email della posta in arrivo, in sola lettura. */
-    fetch(accountId: string): Promise<{ added: number; checked: number }>
+    fetch(accountId: string): Promise<{ added: number; checked: number; removed: number }>
     /** Apre la finestra di scelta e importa i file .eml selezionati. */
-    /** Crea un task, una nota o un documento dall'email e la collega. */
+    /** Crea un task, una nota o un documento dall'email e la collega, con gli allegati; `missing` = file non scaricati. */
     report(
       messageId: string,
       kind: ReportKind,
       edited?: { title: string; content: string },
-    ): Promise<{ kind: ReportKind; id: string }>
+    ): Promise<{ kind: ReportKind; id: string; missing: string[] }>
     trash(messageId: string, trashed: boolean): Promise<void>
     /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
     send(input: MailSendInput): Promise<{ messageId: string }>
@@ -863,6 +870,8 @@ export interface DesktopApi {
     purge(messageId: string): Promise<void>
     /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */
     downloadAttachment(messageId: string, index: number): Promise<string>
+    /** Salva un allegato dell'email in un file scelto dall'utente; false se annulla. */
+    saveAttachmentAs(messageId: string, index: number): Promise<boolean>
     /** Mostra una notifica di Windows sulla posta (nuove email). */
     notify(body: string): Promise<void>
   }
@@ -904,6 +913,8 @@ export interface DesktopApi {
     pickZip(): Promise<string | null>
     pickSaveZip(defaultName: string, folder?: string): Promise<string | null>
     listFolder(dir: string): Promise<FolderEntry[]>
+    /** Sceglie file o cartelle dentro `sourceDir` e ne restituisce il percorso relativo (con /). */
+    pickRelative(sourceDir: string, kind: 'file' | 'folder'): Promise<string[]>
     /** Crea lo ZIP cifrato; la password generata è restituita una sola volta. */
     compress(request: CompressRequest): Promise<CompressResult>
     extract(request: ExtractRequest): Promise<ExtractResult>
@@ -1195,6 +1206,8 @@ export interface DesktopApi {
     pickDbFile(): Promise<string | null>
     /** Esegue una sola istruzione su `csv` o su una connessione. Le scritture richiedono `allowWrite`. */
     run(sourceId: string, sql: string, allowWrite: boolean): Promise<SqlResult>
+    /** Strumenti → JSON: sola lettura sulla tabella `json` ricavata dal testo (e dal percorso). */
+    runJson(json: string, path: string, sql: string): Promise<SqlResult>
     schema(sourceId: string): Promise<SqlSchemaTable[]>
     test(connection: SqlConnection): Promise<void>
   }

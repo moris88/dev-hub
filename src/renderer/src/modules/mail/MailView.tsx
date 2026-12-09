@@ -15,6 +15,8 @@ import {
   viewAtom,
 } from '../../store/atoms'
 import { useEmails } from '../../store/emails'
+import { MailAttachments } from './MailAttachments'
+import { MailBody } from './MailBody'
 import { ReplyModal, type ReplyPrefill } from './ReplyModal'
 
 /** Address di una riga «Nome <indirizzo>», o la riga intera se non ha parentesi. */
@@ -126,22 +128,30 @@ export function MailView() {
     setFetching(true)
     void run('Aggiornamento', async () => {
       const r = await window.desktop.mail.fetch(account.id)
-      return r.added > 0 ? `${r.added} nuove email (su ${r.checked} controllate).` : 'Nessuna nuova email.'
+      const news =
+        r.added > 0 ? `${r.added} nuove email (su ${r.checked} controllate).` : 'Nessuna nuova email.'
+      return r.removed > 0 ? `${news} ${r.removed} eliminate dalla casella, spostate nel cestino.` : news
     }).finally(() => setFetching(false))
   }
 
+  /** Elimina l'intera conversazione (ricevute e inviate), come la mostra la lista. */
   const trash = (m: MailMessage) => {
+    const thread = messages.filter(
+      (x) => !x.deletedAt && x.accountId === m.accountId && threadOf(x) === threadOf(m),
+    )
     void askConfirm({
-      title: 'Spostare l’email nel cestino?',
-      text: `«${messageSubject(m)}» non viene cancellata dalla casella: resta solo nell’app.`,
+      title: thread.length > 1 ? 'Spostare la conversazione nel cestino?' : 'Spostare l’email nel cestino?',
+      text: `«${messageSubject(m)}»${
+        thread.length > 1 ? ` (${thread.length} email)` : ''
+      } non viene cancellata dalla casella: resta solo nell’app.`,
       confirmLabel: 'Sposta nel cestino',
       danger: true,
     }).then((ok) => {
       if (!ok) return
       void run('Operazione', async () => {
-        await window.desktop.mail.trash(m.id, true)
+        for (const x of thread) await window.desktop.mail.trash(x.id, true)
         setSelectedId(null)
-        return 'Email nel cestino.'
+        return thread.length > 1 ? 'Conversazione nel cestino.' : 'Email nel cestino.'
       })
     })
   }
@@ -249,15 +259,8 @@ export function MailView() {
               )}
               <dt>Data</dt>
               <dd className="text-slate-300">{formatDate(selected.date)}</dd>
-              {selected.attachments.length > 0 && (
-                <>
-                  <dt>Allegati</dt>
-                  <dd>
-                    <AttachmentList message={selected} />
-                  </dd>
-                </>
-              )}
             </dl>
+            <MailAttachments message={selected} />
 
             <div className="flex flex-wrap gap-2">
               <button
@@ -292,11 +295,7 @@ export function MailView() {
               </button>
             </div>
 
-            {conversation.length <= 1 && (
-              <pre className="whitespace-pre-wrap break-words font-sans text-slate-200 text-sm leading-relaxed">
-                {selected.text || '(corpo vuoto)'}
-              </pre>
-            )}
+            {conversation.length <= 1 && <MailBody message={selected} />}
             {conversation.length > 1 && (
               <div className="space-y-2">
                 <p className="text-slate-400 text-xs">Conversazione ({conversation.length} messaggi)</p>
@@ -335,10 +334,8 @@ export function MailView() {
                               </>
                             )}
                           </dl>
-                          <AttachmentList message={m} />
-                          <pre className="whitespace-pre-wrap break-words font-sans text-slate-200 text-sm leading-relaxed">
-                            {m.text || '(corpo vuoto)'}
-                          </pre>
+                          <MailAttachments message={m} />
+                          <MailBody message={m} />
                         </div>
                       )}
                     </div>
@@ -376,54 +373,6 @@ export function MailView() {
         />
       )}
     </div>
-  )
-}
-
-/** Allegati di un'email: si scaricano nell'app solo al clic, poi si aprono dall'elenco degli allegati. */
-function AttachmentList({ message }: { message: MailMessage }) {
-  const toast = useToast()
-  const [pending, setPending] = useState<number | null>(null)
-  if (message.attachments.length === 0) return null
-
-  const download = (index: number) => {
-    setPending(index)
-    window.desktop.mail
-      .downloadAttachment(message.id, index)
-      .then(() => toast('info', 'Allegato salvato tra gli allegati dell’app.'))
-      .catch((error: unknown) =>
-        toast('error', error instanceof Error ? error.message : 'Download non riuscito.'),
-      )
-      .finally(() => setPending(null))
-  }
-
-  // Se il file è stato tolto dall'app, si scarica di nuovo dal server.
-  const open = (index: number, savedId: string) => {
-    window.desktop.attachments.reveal(message.id, savedId).catch(() => download(index))
-  }
-
-  return (
-    <ul className="space-y-1 text-xs">
-      {message.attachments.map((a) => (
-        <li key={a.index} className="flex flex-wrap items-center gap-2">
-          <span className="break-all text-slate-300">{a.name}</span>
-          <span className="text-slate-500">{Math.max(1, Math.round(a.size / 1024))} KB</span>
-          {a.savedId ? (
-            <button type="button" className={btnSecondary} onClick={() => open(a.index, a.savedId ?? '')}>
-              Mostra nella cartella
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={btnSecondary}
-              disabled={pending !== null || !message.accountId}
-              onClick={() => download(a.index)}
-            >
-              {pending === a.index ? 'Scarico…' : 'Scarica'}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -466,8 +415,9 @@ function ReportModal({
       if (!ok) return
       setBusy(true)
       try {
-        await window.desktop.mail.report(message.id, kind, { title: title.trim(), content })
-        toast('info', 'Creato.')
+        const r = await window.desktop.mail.report(message.id, kind, { title: title.trim(), content })
+        if (r.missing.length) toast('error', `Creato, ma senza questi allegati: ${r.missing.join(', ')}.`)
+        else toast('info', 'Creato.')
         onClose()
       } catch (error) {
         toast('error', error instanceof Error ? error.message : 'Creazione non riuscita.')

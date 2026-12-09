@@ -229,3 +229,37 @@ describe('database SQLite su file', () => {
     await expect(testConnection(pg)).rejects.toThrow()
   }, 30_000)
 })
+
+describe('SQL sul JSON (Strumenti)', () => {
+  const json = JSON.stringify({
+    data: [
+      { id: 1, nome: 'Mario', a: { b: 2 } },
+      { id: 2, nome: 'Anna' },
+    ],
+  })
+
+  it('interroga la tabella json al percorso scelto', async () => {
+    const r = await runSql(
+      { kind: 'json', text: json, path: 'data' },
+      'SELECT nome, a_b FROM json WHERE id > 0 ORDER BY id',
+      false,
+    )
+    expect(r.columns).toEqual(['nome', 'a_b'])
+    expect(r.rows).toEqual([
+      ['Mario', 2],
+      ['Anna', null],
+    ])
+  })
+
+  it('rifiuta scritture, JSON non valido e percorsi inesistenti', async () => {
+    await expect(
+      runSql({ kind: 'json', text: json, path: 'data' }, 'DELETE FROM json', false),
+    ).rejects.toThrow()
+    await expect(runSql({ kind: 'json', text: '{x', path: '' }, 'SELECT 1', false)).rejects.toThrow(
+      'JSON non valido',
+    )
+    await expect(runSql({ kind: 'json', text: json, path: 'manca' }, 'SELECT 1', false)).rejects.toThrow(
+      'non esiste',
+    )
+  })
+})

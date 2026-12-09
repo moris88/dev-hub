@@ -11,6 +11,7 @@ import {
   ignorePatternsFor,
   isSafeEntryName,
   isSafeZipPath,
+  normalizeCustomPattern,
 } from '../src/shared/archive'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'devhub-arc-'))
@@ -101,7 +102,11 @@ describe('backup ZIP con password', () => {
     expect(readFileSync(out).includes('console.log(1)')).toBe(false)
 
     const dest = tmp()
-    const ex = await extract({ zipPath: out, destinationDir: dest, password: res.password })
+    const ex = await extract({
+      zipPath: out,
+      destinationDir: dest,
+      password: res.password,
+    })
     expect(ex.fileCount).toBe(4)
     expect(ex.extractedTo.startsWith(join(dest, 'extracted_b_'))).toBe(true)
     expect(readFileSync(join(ex.extractedTo, 'src/[id]/page.tsx'), 'utf8')).toBe('pagina')
@@ -160,7 +165,11 @@ describe('backup ZIP con password', () => {
 
   it('errori di input: niente selezione, nessun file, cartella o estensione errate', async () => {
     const src = project()
-    const base = { sourceDir: src, outputPath: join(tmp(), 'x.zip'), excludedFilters: [] as string[] }
+    const base = {
+      sourceDir: src,
+      outputPath: join(tmp(), 'x.zip'),
+      excludedFilters: [] as string[],
+    }
     await expect(compress({ ...base, items: [] }, () => undefined)).rejects.toThrow(/almeno un elemento/)
     await expect(
       compress({ ...base, items: ['debug.log'], excludedFilters: ['logs'] }, () => undefined),
@@ -173,5 +182,35 @@ describe('backup ZIP con password', () => {
     await expect(
       compress({ ...base, items: ['src'], outputPath: join(tmp(), 'x.txt') }, () => undefined),
     ).rejects.toThrow(/\.zip/)
+  })
+})
+
+describe('voci personalizzate del backup', () => {
+  it('normalizza i percorsi e rifiuta quelli fuori dalla cartella', () => {
+    expect(normalizeCustomPattern(' ./docs\\guide/ ')).toBe('docs/guide')
+    expect(normalizeCustomPattern('**/*.sql')).toBe('**/*.sql')
+    for (const bad of ['', '../x', '/etc', 'C:/x', 'a/../b', './'])
+      expect(normalizeCustomPattern(bad)).toBeNull()
+  })
+
+  it('include i file scelti anche se esclusi dai filtri', async () => {
+    const src = project()
+    put(src, 'note/appunti.txt', 'x')
+    const out = join(tmp(), 'c.zip')
+    await compress(
+      {
+        sourceDir: src,
+        items: ['README.md'],
+        outputPath: out,
+        excludedFilters: DEFAULT_EXCLUDED,
+        customInclude: ['note', 'node_modules/pkg/index.js'],
+      },
+      () => undefined,
+    )
+    const names = new AdmZip(out)
+      .getEntries()
+      .map((e) => e.entryName)
+      .sort()
+    expect(names).toEqual(['README.md', 'node_modules/pkg/index.js', 'note/appunti.txt'])
   })
 })

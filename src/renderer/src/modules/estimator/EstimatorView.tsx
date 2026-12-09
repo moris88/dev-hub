@@ -1,5 +1,6 @@
 import { addDaysToKey, localDateKey, mondayKeyOf } from '@shared/dates'
 import { estimateToMarkdown, planFromEstimate } from '@shared/estimate'
+import { MANUAL_MODEL } from '@shared/estimate-manual'
 import { newId, newProject, nowIso } from '@shared/factories'
 import type {
   Attachment,
@@ -18,6 +19,7 @@ import {
   ListChecks,
   Loader2,
   Paperclip,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -46,26 +48,9 @@ import {
 import { formatHours } from '../../lib/labels'
 import { focusEstimateAtom, settingsAtom, viewAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
+import { DEFAULT_INPUT } from './defaults'
+import { ManualEstimate } from './ManualEstimate'
 import { TechStackSelector } from './TechStackSelector'
-
-const DEFAULT_INPUT: EstimateInput = {
-  techStack: '',
-  scope: 'Frontend',
-  projectType: 'new',
-  experienceLevel: 'intermediate',
-  testingEnabled: true,
-  testingPercentage: 15,
-  bufferEnabled: true,
-  bufferPercentage: 20,
-  changeRequestEnabled: true,
-  changeRequestPercentage: 10,
-  aiPercentage: 20,
-  requirements: '',
-  notes: '',
-  existingContext: '',
-  previousEstimates: '',
-  files: [],
-}
 
 const FILE_EXTENSIONS = /\.(md|markdown|txt|pdf)$/i
 const MAX_ESTIMATE_FILE_BYTES = 10 * 1024 * 1024
@@ -153,7 +138,7 @@ function ContextFiles({
 
 export function EstimatorView() {
   const work = useWork()
-  const [selectedId, setSelectedId] = useState<string | 'new' | null>(null)
+  const [selectedId, setSelectedId] = useState<string | 'new' | 'manual' | null>(null)
   const [query, setQuery] = useState('')
   const [focusEstimate, setFocusEstimate] = useAtom(focusEstimateAtom)
   useEffect(() => {
@@ -165,7 +150,8 @@ export function EstimatorView() {
     .filter((e) => !e.deletedAt)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const current = estimates.find((e) => e.id === selectedId)
-  const mode: 'new' | 'detail' = selectedId === 'new' || !current ? 'new' : 'detail'
+  const mode: 'new' | 'manual' | 'detail' =
+    selectedId === 'manual' ? 'manual' : selectedId === 'new' || !current ? 'new' : 'detail'
   const q = query.trim().toLowerCase()
   const visible = q ? estimates.filter((e) => e.name.toLowerCase().includes(q)) : estimates
 
@@ -173,10 +159,13 @@ export function EstimatorView() {
     <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
       <PageHeader
         title="Stime AI"
-        text="L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali."
+        text="L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali. Puoi anche scrivere la stima a mano."
       >
         <button type="button" className={btnPrimary} onClick={() => setSelectedId('new')}>
           <Plus size={14} /> Nuova stima
+        </button>
+        <button type="button" className={btnSecondary} onClick={() => setSelectedId('manual')}>
+          <Pencil size={14} /> Stima manuale
         </button>
       </PageHeader>
       <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[16rem_1fr]">
@@ -218,7 +207,9 @@ export function EstimatorView() {
           </ul>
         </div>
         <article className="min-h-0 min-w-0 overflow-y-auto border border-slate-800 p-5">
-          {mode === 'new' ? (
+          {mode === 'manual' ? (
+            <ManualEstimate onSaved={(id) => setSelectedId(id)} onCancel={() => setSelectedId(null)} />
+          ) : mode === 'new' ? (
             <NewEstimate onCreated={(id) => setSelectedId(id)} />
           ) : (
             current && (
@@ -514,6 +505,7 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
   const [tab, setTab] = useState<'doc' | 'tasks'>('doc')
   const [applying, setApplying] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [editing, setEditing] = useState(false)
   const printRef = useRef<HTMLDivElement>(null)
   const [pdfBusy, setPdfBusy] = useState(false)
   const markdown = useMemo(() => estimateToMarkdown(estimate.name, estimate.result), [estimate])
@@ -542,11 +534,20 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
     }
   }
 
+  if (editing)
+    return (
+      <ManualEstimate
+        estimate={estimate}
+        onSaved={() => setEditing(false)}
+        onCancel={() => setEditing(false)}
+      />
+    )
+
   return (
     <div className="space-y-4">
       <PageHeader
         title={estimate.name}
-        text={`${new Date(estimate.createdAt).toLocaleString('it-IT')} · modello ${estimate.model}`}
+        text={`${new Date(estimate.createdAt).toLocaleString('it-IT')} · ${estimate.model === MANUAL_MODEL ? 'stima manuale' : `modello ${estimate.model}`}`}
       >
         <button type="button" className={btnPrimary} onClick={() => setApplying(true)}>
           <ListChecks size={16} />{' '}
@@ -562,6 +563,9 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
           }
         >
           <FileText size={15} /> Markdown
+        </button>
+        <button type="button" className={btnSecondary} onClick={() => setEditing(true)}>
+          <Pencil size={15} /> Modifica
         </button>
         <button type="button" className={btnSecondary} disabled={pdfBusy} onClick={() => void exportPdf()}>
           {pdfBusy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} PDF

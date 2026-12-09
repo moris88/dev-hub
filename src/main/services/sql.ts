@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { buildTable, CSV_MAX_BYTES, parseCsv } from '@shared/csv'
+import { JSON_QUERY_MAX_CHARS, JSON_TABLE, jsonToMatrix, pickPath } from '@shared/json-query'
 import {
   hasMultipleStatements,
   quoteIdent,
@@ -15,7 +16,11 @@ import {
 } from '@shared/sql'
 
 /** Dove eseguire: i file CSV caricati (SQLite in memoria) o una connessione. */
-export type SqlTarget = { kind: 'csv'; files: SqlCsvFile[] } | { kind: 'conn'; conn: SqlConnection }
+export type SqlTarget =
+  | { kind: 'csv'; files: SqlCsvFile[] }
+  | { kind: 'conn'; conn: SqlConnection }
+  /** Strumenti → JSON: il documento (o la parte al percorso indicato) diventa la tabella `json`. */
+  | { kind: 'json'; text: string; path: string }
 
 interface Raw {
   columns: string[]
@@ -52,6 +57,33 @@ function runLocal(db: DatabaseSync, sql: string): Raw {
     if (rows.length > SQL_MAX_ROWS) break
   }
   return { columns: names, rows, affected: null }
+}
+
+/** Database usa e getta con la tabella `json`, chiuso subito dopo la query. */
+function runOnJson(jsonText: string, path: string, sql: string): Raw {
+  if (jsonText.length > JSON_QUERY_MAX_CHARS) throw new Error('JSON troppo grande (massimo 20 MB).')
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonText)
+  } catch (e) {
+    throw new Error(`JSON non valido: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  const picked = pickPath(parsed, path)
+  if (!picked.ok) throw new Error(picked.error)
+  const table = buildTable(jsonToMatrix(picked.value), true)
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec(
+      `CREATE TABLE ${quoteIdent(JSON_TABLE)} (${table.columns.map((c) => `${quoteIdent(c.name)} ${c.type}`).join(', ')})`,
+    )
+    const insert = db.prepare(
+      `INSERT INTO ${quoteIdent(JSON_TABLE)} VALUES (${table.columns.map(() => '?').join(', ')})`,
+    )
+    for (const row of table.rows) insert.run(...row)
+    return runLocal(db, sql)
+  } finally {
+    db.close()
+  }
 }
 
 let csvDb: DatabaseSync | null = null
@@ -260,7 +292,9 @@ export async function runSql(target: SqlTarget, sql: string, allowWrite: boolean
     const raw =
       target.kind === 'csv'
         ? runLocal(await csvDatabase(target.files), text)
-        : await withTimeout(runConnection(target.conn, text, allowWrite), SQL_TIMEOUT_MS + 5000)
+        : target.kind === 'json'
+          ? runOnJson(target.text, target.path, text)
+          : await withTimeout(runConnection(target.conn, text, allowWrite), SQL_TIMEOUT_MS + 5000)
     const truncated = raw.rows.length > SQL_MAX_ROWS
     const rows = truncated ? raw.rows.slice(0, SQL_MAX_ROWS) : raw.rows
     return {
@@ -308,6 +342,7 @@ export async function loadSchema(target: SqlTarget): Promise<SqlSchemaTable[]> {
   try {
     if (target.kind === 'csv')
       return target.files.length ? schemaOfLocal(await csvDatabase(target.files)) : []
+    if (target.kind === 'json') return []
     const c = target.conn
     if (c.engine === 'sqlite') {
       if (!c.file.trim()) throw new Error('Scegli il file SQLite.')

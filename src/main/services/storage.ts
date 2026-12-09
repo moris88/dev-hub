@@ -399,6 +399,7 @@ export class DataStorage {
         title: typeof d.title === 'string' ? d.title : '',
         content: typeof d.content === 'string' ? d.content : '',
         tags: cleanTags(d.tags),
+        attachments: Array.isArray(d.attachments) ? d.attachments : [],
         createdAt: d.createdAt ?? new Date(0).toISOString(),
         updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0).toISOString(),
         deletedAt: d.deletedAt ?? null,

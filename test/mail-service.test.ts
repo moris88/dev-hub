@@ -28,6 +28,9 @@ vi.mock('electron', () => ({
 
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
+    get dir() {
+      return h.userData
+    },
     listMailAccounts: async () => h.accounts,
     saveMailAccount: async (a: Record<string, unknown>) => {
       h.accounts = [...h.accounts.filter((x) => x.id !== a.id), a]
@@ -70,7 +73,12 @@ vi.mock('imapflow', () => ({
       return { release() {} }
     }
     async *fetch() {
-      for (const m of h.remote) yield { uid: m.uid, source: Buffer.from(m.raw) }
+      for (const m of h.remote)
+        yield {
+          uid: m.uid,
+          source: Buffer.from(m.raw),
+          envelope: { messageId: /^Message-ID: (.+)$/im.exec(m.raw)?.[1]?.trim() },
+        }
     }
   },
 }))
@@ -89,6 +97,7 @@ vi.mock('nodemailer', () => ({
   },
 }))
 
+import { addAttachment, readAttachment } from '../src/main/services/attachments'
 import {
   mailAccountSave,
   mailFetch,
@@ -180,6 +189,41 @@ describe('caselle e password', () => {
 })
 
 describe('lettura in sola lettura', () => {
+  it('converte l’HTML in Markdown e salva le immagini incorporate tra gli allegati dell’app', async () => {
+    const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
+    const png = Buffer.from([137, 80, 78, 71, 1, 2, 3]).toString('base64')
+    const raw = [
+      'From: Cliente <cliente@x.it>',
+      'To: io@azienda.it',
+      'Subject: Con logo',
+      'Message-ID: <html1@x.it>',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/related; boundary="B"',
+      '',
+      '--B',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>Ciao <b>Mario</b></p><img src="cid:logo@x" alt="Logo"><img src="https://t.it/p.gif">',
+      '--B',
+      'Content-Type: image/png; name="logo.png"',
+      'Content-Transfer-Encoding: base64',
+      'Content-ID: <logo@x>',
+      'Content-Disposition: inline; filename="logo.png"',
+      '',
+      png,
+      '--B--',
+      '',
+    ].join('\r\n')
+    h.remote = [{ uid: 1, raw }]
+    await mailFetch(acc.id, notify)
+    const m = h.messages[0] as { id: string; markdown: string; attachments: { savedId: string | null }[] }
+    expect(m.markdown).toContain('**Mario**')
+    const savedId = m.attachments[0]?.savedId ?? ''
+    expect(m.markdown).toContain(`![Logo](devhub-att:${m.id}/${savedId})`)
+    expect(m.markdown).toContain('[immagine esterna](https://t.it/p.gif)')
+    expect([...(await readAttachment(m.id, savedId))]).toEqual([137, 80, 78, 71, 1, 2, 3])
+  })
+
   it('scarica le email una volta sola, senza duplicati, con la casella aperta in sola lettura', async () => {
     const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
     h.remote = [
@@ -187,12 +231,27 @@ describe('lettura in sola lettura', () => {
       { uid: 2, raw: EML('a2', 'Secondo') },
     ]
     const first = await mailFetch(acc.id, notify)
-    expect(first).toEqual({ added: 2, checked: 2 })
+    expect(first).toEqual({ added: 2, checked: 2, removed: 0 })
     expect(h.lockCalls[0]).toMatchObject({ path: 'INBOX', opts: { readOnly: true } })
     const second = await mailFetch(acc.id, notify)
     expect(second.added).toBe(0)
     expect(h.messages).toHaveLength(2)
     expect(h.messages.every((m) => m.source === 'imap' && m.accountId === acc.id)).toBe(true)
+  })
+
+  it('manda nel cestino dell’app le email eliminate dalla casella', async () => {
+    const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
+    h.remote = [
+      { uid: 1, raw: EML('b1', 'Resta') },
+      { uid: 2, raw: EML('b2', 'Eliminata su Zoho') },
+    ]
+    await mailFetch(acc.id, notify)
+    h.remote = h.remote.slice(0, 1)
+    const again = await mailFetch(acc.id, notify)
+    expect(again.removed).toBe(1)
+    const bySubject = (s: string) => h.messages.find((m) => m.subject === s)
+    expect(bySubject('Eliminata su Zoho')?.deletedAt).toBeTruthy()
+    expect(bySubject('Resta')?.deletedAt).toBeNull()
   })
 
   it('con la casella senza password dice cosa fare', async () => {
@@ -219,6 +278,31 @@ describe('segnalazioni', () => {
     expect(h.docs).toHaveLength(1)
     expect(h.docs[0]?.tags).toEqual(['email'])
     expect(h.messages[0]?.links).toHaveLength(2)
+  })
+
+  it('copia gli allegati dell’email in task e nota, li elenca nel documento e avvisa di quelli mancanti', async () => {
+    const m = seed('seg4', 'Con allegati')
+    const file = await addAttachment(m.id, 'log.txt', new TextEncoder().encode('riga'))
+    h.messages = [
+      {
+        ...(m as unknown as Record<string, unknown>),
+        accountId: 'assente',
+        attachments: [
+          { index: 0, name: 'log.txt', mime: 'text/plain', size: 4, savedId: file.id },
+          { index: 1, name: 'foto.png', mime: 'image/png', size: 9 },
+        ],
+      },
+    ]
+    const t = await mailReport(m.id, 'task', notify)
+    expect(t.missing).toEqual(['foto.png'])
+    const copied = (h.tasks[0]?.attachments ?? []) as { id: string; name: string }[]
+    expect(copied.map((a) => a.name)).toEqual(['log.txt'])
+    expect(new TextDecoder().decode(await readAttachment(t.id, copied[0]?.id ?? ''))).toBe('riga')
+    await mailReport(m.id, 'note', notify)
+    expect(h.notes[0]?.attachments).toHaveLength(1)
+    await mailReport(m.id, 'doc', notify)
+    expect(String(h.docs[0]?.content)).toContain("## Allegati dell'email\n\n- log.txt")
+    expect(String(h.docs[0]?.content).split("## Allegati dell'email")[1]).not.toContain('foto.png')
   })
 
   it('un tipo non valido o un’email assente sono errori', async () => {

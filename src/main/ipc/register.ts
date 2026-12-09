@@ -64,7 +64,7 @@ import type {
   Prompt,
   Snippet,
 } from '@shared/types'
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
@@ -85,6 +85,7 @@ import {
   readAttachment,
   removeAttachment,
   removeTaskAttachments,
+  safeFileName,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
 import {
@@ -124,6 +125,7 @@ import { cancelRequest, sendRequest } from '../services/http'
 import {
   mailAccountRemove,
   mailAccountSave,
+  mailAttachmentFile,
   mailDownloadAttachment,
   mailFetch,
   mailPurge,
@@ -171,6 +173,7 @@ import {
   writeTerminal,
 } from '../services/terminal'
 import { refreshTimers } from '../services/timers'
+import { runToolsAi } from '../services/tools-ai'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
 import { refreshTrayMenu } from '../tray'
@@ -241,6 +244,18 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.downloadAttachment, (_event, messageId: string, index: number) =>
     mailDownloadAttachment(String(messageId ?? ''), Number(index), notifyData),
   )
+  ipcMain.handle(IPC.mail.saveAttachmentAs, async (event, messageId: string, index: number) => {
+    const file = await mailAttachmentFile(String(messageId ?? ''), Number(index), notifyData)
+    const win = parentOf(event)
+    const options: Electron.SaveDialogOptions = {
+      title: 'Salva l’allegato sul PC',
+      defaultPath: path.join(app.getPath('downloads'), safeFileName(file.name)),
+    }
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return false
+    await writeFile(result.filePath, file.data)
+    return true
+  })
   ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
@@ -282,6 +297,21 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       properties: ['openDirectory'],
     })
     return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC.archive.pickRelative, async (event, sourceDir: unknown, kind: unknown) => {
+    const root = path.resolve(String(sourceDir ?? ''))
+    const result = await showOpen(event, {
+      title: kind === 'folder' ? 'Cartelle da includere' : 'File da includere',
+      defaultPath: root,
+      properties: [kind === 'folder' ? 'openDirectory' : 'openFile', 'multiSelections'],
+    })
+    if (result.canceled) return []
+    return result.filePaths.map((p) => {
+      const rel = path.relative(root, p)
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel))
+        throw new Error('Scegli file o cartelle dentro la cartella da archiviare.')
+      return rel.split(path.sep).join('/')
+    })
   })
   ipcMain.handle(IPC.archive.pickZip, async (event) => {
     const result = await showOpen(event, {
@@ -677,6 +707,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (!conn) throw new Error('Connessione non trovata.')
     return { kind: 'conn', conn }
   }
+  ipcMain.handle(IPC.sql.runJson, (_event, json: unknown, path: unknown, sql: unknown) =>
+    runSql({ kind: 'json', text: String(json ?? ''), path: String(path ?? '') }, String(sql ?? ''), false),
+  )
   ipcMain.handle(IPC.sql.run, async (_event, sourceId: string, sql: string, allowWrite: boolean) =>
     runSql(await sqlTarget(String(sourceId ?? '')), String(sql ?? ''), allowWrite === true),
   )
@@ -1129,6 +1162,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
 
   // ───── AI ─────
+  ipcMain.handle(IPC.ai.tools, (_event, kind: unknown, prompt: unknown) => runToolsAi(kind, prompt))
   ipcMain.handle(IPC.ai.status, async () => {
     const s = await getStorage().readSettings()
     return { hasKey: s.ai.apiKey.length > 0, model: s.ai.model }

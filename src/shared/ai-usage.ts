@@ -20,6 +20,7 @@ export const USAGE_KEEP_DAYS = 400
 
 export const FEATURE_LABEL: Record<string, string> = {
   planning: 'Planning',
+  tools: 'Strumenti (AWS, regex)',
   diagram: 'Diagrammi',
   mail: 'Posta: risposte',
   actions: 'GitHub Actions',
@@ -71,6 +72,8 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_prompt: 'prompt',
   submit_mail_reply: 'mail',
   submit_prompt_improve: 'prompt',
+  submit_aws_schedule: 'tools',
+  submit_regex: 'tools',
 }
 
 /** Funzione (per il riepilogo) a partire dal nome dello strumento forzato della chiamata. */

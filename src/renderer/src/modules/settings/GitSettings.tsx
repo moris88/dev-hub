@@ -56,6 +56,16 @@ function GithubTokenSection() {
         Per pull request e issue serve un token personale (fine-grained): Pull requests e Issues in lettura e
         scrittura, Contents e Metadata in lettura. Viene verificato con GitHub e salvato cifrato dal sistema
         (su Windows con DPAPI), fuori dalla cartella dati e dai backup; non arriva mai alle pagine dell’app.
+        Si crea su{' '}
+        <a
+          href="https://github.com/settings/personal-access-tokens/new"
+          target="_blank"
+          rel="noreferrer"
+          className="text-emerald-400 underline"
+        >
+          github.com
+        </a>
+        .
       </p>
       {status && !status.available && (
         <p role="alert" className="text-amber-300 text-sm">

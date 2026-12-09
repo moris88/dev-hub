@@ -108,6 +108,24 @@ export function DockerTool() {
         <p className="text-slate-400">
           Dev Hub usa solo il comando <code>docker</code> (anche senza Docker Desktop, ad esempio dentro WSL).
         </p>
+        <p className="flex flex-wrap gap-4">
+          <a
+            className="text-emerald-400 underline"
+            href="https://docs.docker.com/desktop/setup/install/windows-install/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Scarica Docker Desktop per Windows
+          </a>
+          <a
+            className="text-emerald-400 underline"
+            href="https://docs.docker.com/engine/install/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Docker Engine (Linux/WSL)
+          </a>
+        </p>
         <button type="button" className={btnSecondary} disabled={!!busy} onClick={() => void load()}>
           Riprova
         </button>

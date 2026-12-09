@@ -20,6 +20,7 @@ import {
   urlDecode,
 } from '@shared/devtools'
 import { countWords, generateText, LOREM_LIMITS, type LoremLanguage, type LoremUnit } from '@shared/lorem'
+import { AWS_FIELD_HELP, AWS_GUIDE, REGEX_FLAGS, REGEX_GUIDE } from '@shared/tools-ai'
 import {
   type Issue,
   SQL_DIALECTS,
@@ -58,11 +59,14 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { JsonTree } from '../../components/JsonTree'
 import { btnSecondary, chip, diffTone, field, navItem, PageHeader, useToast } from '../../components/ui'
 import { pendingToolAtom } from '../../store/atoms'
+import { Base64FileTool } from './Base64FileTool'
 import { DockerTool } from './DockerTool'
+import { JsonSearch, JsonSql } from './JsonQueryTool'
 import { NodeTool } from './NodeTool'
 import { QrTool } from './QrTool'
 import { RemoteTool } from './RemoteTool'
 import { TerminalTool } from './TerminalTool'
+import { AiAssist, GuideBox } from './ToolHelp'
 
 const mono = `${field} font-mono`
 
@@ -156,19 +160,20 @@ function Segmented<T extends string>({
 
 function JsonTool() {
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<'tree' | 'format' | 'minify' | 'sort'>('tree')
+  const [mode, setMode] = useState<'tree' | 'format' | 'minify' | 'sort' | 'search' | 'sql'>('tree')
+  const viewOnly = mode === 'tree' || mode === 'search' || mode === 'sql'
   const out = useMemo(
-    () => (text.trim() ? jsonTransform(text, mode === 'tree' ? 'format' : mode) : null),
-    [text, mode],
+    () => (text.trim() ? jsonTransform(text, viewOnly ? 'format' : mode) : null),
+    [text, mode, viewOnly],
   )
   const parsed = useMemo(() => {
-    if (mode !== 'tree' || !out?.ok) return undefined
+    if (!viewOnly || !out?.ok) return undefined
     try {
       return { value: JSON.parse(out.value) as unknown }
     } catch {
       return undefined
     }
-  }, [mode, out])
+  }, [viewOnly, out])
   return (
     <div className="space-y-3">
       <Segmented
@@ -179,22 +184,26 @@ function JsonTool() {
           { id: 'format', label: 'Formatta' },
           { id: 'minify', label: 'Minifica' },
           { id: 'sort', label: 'Ordina chiavi' },
+          { id: 'search', label: 'Cerca' },
+          { id: 'sql', label: 'Query SQL' },
         ]}
       />
       <Area label="JSON" value={text} onChange={setText} placeholder='{"nome": "Dev Hub", "versione": 1}' />
       {out && !out.ok && <ErrorBox message={`JSON non valido: ${out.error}`} />}
-      {parsed && <JsonTree value={parsed.value} />}
-      {out?.ok && mode !== 'tree' && <Area label="Risultato" value={out.value} readOnly />}
+      {parsed && mode === 'tree' && <JsonTree value={parsed.value} />}
+      {parsed && mode === 'search' && <JsonSearch value={parsed.value} />}
+      {parsed && mode === 'sql' && <JsonSql text={text} value={parsed.value} />}
+      {out?.ok && !viewOnly && <Area label="Risultato" value={out.value} readOnly />}
     </div>
   )
 }
 
 function Base64Tool() {
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<'encode' | 'decode'>('encode')
+  const [mode, setMode] = useState<'encode' | 'decode' | 'file'>('encode')
   const [urlSafe, setUrlSafe] = useState(false)
   const out = useMemo(() => {
-    if (!text) return null
+    if (!text || mode === 'file') return null
     return mode === 'encode'
       ? ({ ok: true, value: base64Encode(text, urlSafe) } as const)
       : base64Decode(text)
@@ -207,15 +216,19 @@ function Base64Tool() {
         options={[
           { id: 'encode', label: 'Codifica' },
           { id: 'decode', label: 'Decodifica' },
+          { id: 'file', label: 'File' },
         ]}
       />
+      {mode === 'file' && <Base64FileTool />}
       {mode === 'encode' && (
         <label className="flex items-center gap-2 text-slate-300 text-sm">
           <input type="checkbox" checked={urlSafe} onChange={(e) => setUrlSafe(e.target.checked)} />
           Variante URL-safe (senza padding)
         </label>
       )}
-      <Area label="Testo" value={text} onChange={setText} placeholder="Scrivi o incolla qui…" />
+      {mode !== 'file' && (
+        <Area label="Testo" value={text} onChange={setText} placeholder="Scrivi o incolla qui…" />
+      )}
       {out && !out.ok && <ErrorBox message={out.error} />}
       {out?.ok && <Area label="Risultato" value={out.value} readOnly />}
     </div>
@@ -495,6 +508,14 @@ function RegexTool() {
   const out = useMemo(() => regexMatches(pattern, flags, text), [pattern, flags, text])
   return (
     <div className="space-y-3">
+      <AiAssist
+        kind="regex"
+        placeholder="es. email aziendali che finiscono con .it"
+        onResult={(r) => {
+          setPattern(r.value)
+          setFlags(r.flags)
+        }}
+      />
       <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
         <input
           className={mono}
@@ -511,6 +532,8 @@ function RegexTool() {
           onChange={(e) => setFlags(e.target.value.replace(/[^dgimsuvy]/g, ''))}
         />
       </div>
+      <GuideBox title="Guida: cosa si può scrivere nell'espressione" rows={REGEX_GUIDE} />
+      <GuideBox title="Guida: i flag (g, i, m…)" rows={REGEX_FLAGS} />
       <Area
         label="Testo da analizzare"
         value={text}
@@ -701,6 +724,11 @@ function AwsScheduleTool() {
   }
   return (
     <div className="space-y-4">
+      <AiAssist
+        kind="aws"
+        placeholder="es. ogni giorno feriale alle 9 ora italiana"
+        onResult={(r) => setExpr(r.value)}
+      />
       <div className="flex flex-wrap gap-1.5">
         {AWS_PRESETS.map(([label, value]) => (
           <button key={value} type="button" className={chip(false, true)} onClick={() => setExpr(value)}>
@@ -732,10 +760,14 @@ function AwsScheduleTool() {
                 onChange={(e) => setField(i, e.target.value)}
                 spellCheck={false}
               />
+              <span className="mt-1 block font-mono font-normal text-[11px] text-slate-500">
+                {AWS_FIELD_HELP[i]}
+              </span>
             </label>
           ))}
         </div>
       )}
+      <GuideBox title="Guida: simboli e formati di AWS" rows={AWS_GUIDE} />
       {!schedule.ok && expr.trim() && <ErrorBox message={schedule.error} />}
       {info && (
         <div className="space-y-2">
@@ -756,7 +788,7 @@ function AwsScheduleTool() {
         </div>
       )}
       {runs.length > 0 && (
-        <table className="w-full border border-slate-800 text-sm">
+        <table aria-label="Prossime esecuzioni" className="w-full border border-slate-800 text-sm">
           <thead className="text-left text-slate-400 text-xs">
             <tr>
               <th className="p-2">#</th>
@@ -1020,14 +1052,14 @@ const TOOLS: ToolItem[] = [
     id: 'json',
     label: 'JSON',
     icon: Braces,
-    text: 'Formatta, minifica, ordina le chiavi e valida.',
+    text: 'Formatta, minifica, ordina le chiavi, valida, cerca un testo e interroga con SQL (risultato in CSV).',
     render: () => <JsonTool />,
   },
   {
     id: 'base64',
     label: 'Base64',
     icon: Binary,
-    text: 'Codifica e decodifica testo UTF-8.',
+    text: 'Codifica e decodifica testo UTF-8 e file (immagini, PDF…), in entrambi i sensi.',
     render: () => <Base64Tool />,
   },
   {

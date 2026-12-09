@@ -134,6 +134,8 @@ export interface Doc {
   title: string
   content: string
   tags: string[]
+  /** Immagini e file del documento: il contenuto sta in attachments/<idDocumento>/, nel testo `devhub-att:<id>/<file>`. */
+  attachments: Attachment[]
   createdAt: string
   updatedAt: string
   /** Se valorizzato il documento è nel cestino. */
@@ -595,6 +597,8 @@ export interface MailMessage {
   date: string | null
   /** Corpo in testo semplice. */
   text: string
+  /** Corpo HTML convertito in Markdown (immagini incorporate come `devhub-att:`); vuoto se l'email non ha HTML o è vecchia. */
+  markdown: string
   attachments: MailAttachment[]
   /** Dove sta l'email sul server, per scaricare gli allegati solo al clic (null per le email vecchie). */
   remote: MailRemote | null

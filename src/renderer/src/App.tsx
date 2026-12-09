@@ -17,7 +17,6 @@ import {
   Network,
   PanelLeftClose,
   PanelLeftOpen,
-  Paperclip,
   Pin,
   Search,
   Settings,
@@ -27,7 +26,6 @@ import {
   StickyNote,
   Terminal,
   Timer,
-  Trash2,
   Wrench,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -41,7 +39,6 @@ import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './compon
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { ApiView } from './modules/api/ApiView'
-import { AttachmentsView } from './modules/attachments/AttachmentsView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
 import { ChatView } from './modules/chat/ChatView'
@@ -61,7 +58,7 @@ import { PromptsView } from './modules/prompts/PromptsView'
 import { SettingsView } from './modules/settings/SettingsView'
 import { SqlView } from './modules/sql/SqlView'
 import { ToolsView } from './modules/tools/ToolsView'
-import { TrashView, useTrashCount } from './modules/trash/TrashView'
+import { useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
   focusAttachmentAtom,
@@ -74,6 +71,7 @@ import {
   loadedAtom,
   pendingAskAtom,
   searchOpenAtom,
+  settingsCategoryAtom,
   tasksAtom,
   toastsAtom,
   type View,
@@ -92,8 +90,6 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
   { id: 'diagrams', label: 'Diagrammi', icon: Network },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
-  { id: 'attachments', label: 'Allegati', icon: Paperclip },
-  { id: 'tools', label: 'Strumenti', icon: Wrench },
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
   { id: 'code', label: 'Codice', icon: SquareTerminal },
@@ -104,8 +100,8 @@ const NAV: { id: View; label: string; icon: typeof Settings }[] = [
   { id: 'claude', label: 'Claude', icon: Terminal },
   { id: 'planning', label: 'Planning', icon: ListChecks },
   { id: 'backup', label: 'Backup', icon: Archive },
+  { id: 'tools', label: 'Strumenti', icon: Wrench },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
-  { id: 'trash', label: 'Cestino', icon: Trash2 },
 ]
 
 /** Voci fissate in fondo alla sidebar, sopra il timer: restano sempre a portata anche con molte sezioni. */
@@ -181,6 +177,13 @@ export function App() {
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
+  const setSettingsCategory = useSetAtom(settingsCategoryAtom)
+  // Allegati e Cestino stanno dentro Impostazioni: chi li apre (cattura, menu dell'icona) finisce lì.
+  useEffect(() => {
+    if (view !== 'attachments' && view !== 'trash') return
+    setSettingsCategory(view)
+    setView('settings')
+  }, [view, setView, setSettingsCategory])
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('devhub.sidebar.collapsed') === '1'
@@ -314,10 +317,10 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
               >
                 <n.icon size={collapsed ? 24 : 16} />
                 {!collapsed && <span className="truncate">{n.label}</span>}
-                {!collapsed && n.id === 'trash' && trashCount > 0 && (
+                {!collapsed && n.id === 'settings' && trashCount > 0 && (
                   <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
                 )}
-                {collapsed && n.id === 'trash' && trashCount > 0 && (
+                {collapsed && n.id === 'settings' && trashCount > 0 && (
                   <span className="sr-only">{trashCount}</span>
                 )}
               </button>
@@ -370,8 +373,6 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <DiagramsView />
           ) : view === 'notes' ? (
             <NotesView convertNoteId={convertNoteId} onConvertHandled={() => setConvertNoteId(null)} />
-          ) : view === 'attachments' ? (
-            <AttachmentsView />
           ) : view === 'chat' ? (
             <ChatView />
           ) : view === 'tools' ? (
@@ -396,8 +397,6 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <ClaudeView />
           ) : view === 'backup' ? (
             <BackupView />
-          ) : view === 'trash' ? (
-            <TrashView />
           ) : (
             <SettingsView dataDir={dataDir} version={version} buildDate={buildDate} />
           )}
