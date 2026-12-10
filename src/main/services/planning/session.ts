@@ -16,6 +16,7 @@ import {
   SESSION_DIR,
   SESSION_FILE,
 } from '@shared/planning/machine'
+import { isPlanDir, planDirName } from '@shared/planning/paths'
 import { parseDocList, REMOVABLE_DOCS } from '@shared/planning/removable'
 import { summarize } from '@shared/planning/summary'
 import type {
@@ -69,6 +70,34 @@ export async function sessionDir(folder: string, create: boolean): Promise<strin
       throw new Error(`«${part}» non è una cartella normale: non la uso.`)
   }
   return current
+}
+
+/** La cartella del planning nel progetto: solo cartelle vere (un link porterebbe a scrivere altrove). */
+export async function planFolder(folder: string, dir: string, create: boolean): Promise<string | null> {
+  if (!dir) return folder
+  if (!isPlanDir(dir)) throw new Error('Cartella del planning non valida.')
+  let current = folder
+  for (const part of dir.split('/')) {
+    current = path.join(current, part)
+    let stat = await fs.lstat(current).catch(() => null)
+    if (!stat) {
+      if (!create) return null
+      await fs.mkdir(current)
+      stat = await fs.lstat(current)
+    }
+    if (stat.isSymbolicLink() || !stat.isDirectory())
+      throw new Error(`«${part}» non è una cartella normale: non la uso.`)
+  }
+  return current
+}
+
+/** Cartella libera per un nuovo planning (aggiunge -2, -3… se il nome c'è già). */
+async function freeDir(folder: string, base: string): Promise<string> {
+  for (let n = 1; n < 100; n++) {
+    const dir = n === 1 ? base : `${base.slice(0, 76)}-${n}`
+    if (!(await fs.lstat(path.join(folder, dir)).catch(() => null))) return dir
+  }
+  throw new Error('Troppe cartelle di planning con lo stesso nome.')
 }
 
 export async function readSession(folder: string, rel = SESSION_FILE): Promise<PlanningSession | null> {
@@ -174,11 +203,15 @@ export async function startSession(
   const folder = await workFolder(input)
   if (!isScenario(scenario)) throw new Error('Scenario non valido.')
   return exclusive(folder, async () => {
-    const dir = await sessionDir(folder, false)
-    const existing = dir && (await fs.lstat(path.join(folder, SESSION_FILE)).catch(() => null))
+    const saved = await sessionDir(folder, false)
+    const existing = saved && (await fs.lstat(path.join(folder, SESSION_FILE)).catch(() => null))
     if (existing && replace !== true) throw new Error('In questa cartella c’è già un planning salvato.')
     if (existing) await archive(folder)
-    const session = await writeSession(folder, newSession(scenario, randomUUID(), new Date()))
+    const id = randomUUID()
+    const now = new Date()
+    const dir = await freeDir(folder, planDirName(now, '', id))
+    await planFolder(folder, dir, true)
+    const session = await writeSession(folder, { ...newSession(scenario, id, now), dir })
     await excludeFromGit(folder).catch(() => undefined)
     return session
   })
@@ -208,7 +241,23 @@ export const saveRequirements = (folder: unknown, id: unknown, requirements: unk
     throw new Error('I requisiti si modificano solo nel loro passo.')
   })
 
-export const advance = (folder: unknown, id: unknown) => change(folder, id, nextStep)
+/** Uscendo dai requisiti la cartella prende il nome dal titolo (se è ancora quello provvisorio). */
+export async function advance(input: unknown, id: unknown): Promise<PlanningSession> {
+  const folder = await workFolder(input)
+  const current = await readSession(folder)
+  if (current && current.id === id && current.step === 'requirements' && current.dir) {
+    const title = current.requirements.functional.split('\n').find((l) => l.trim()) ?? ''
+    const wanted = planDirName(new Date(current.createdAt), title, current.id)
+    if (wanted !== current.dir && current.dir === planDirName(new Date(current.createdAt), '', current.id)) {
+      const dir = await freeDir(folder, wanted)
+      if (await planFolder(folder, current.dir, false))
+        await fs.rename(path.join(folder, current.dir), path.join(folder, dir))
+      else await planFolder(folder, dir, true)
+      await change(folder, id, (s) => ({ ...s, dir }))
+    }
+  }
+  return change(folder, id, nextStep)
+}
 
 export const backTo = (folder: unknown, id: unknown, step: unknown) =>
   change(folder, id, (s) => goToStep(s, step as StepId))
@@ -271,12 +320,16 @@ export async function overview(input: unknown): Promise<PlanningFolderOverview[]
 }
 
 /** Elimina definitivamente un planning in archivio (solo i file scritti dall'app). */
-/** Quali dei .md del planning ci sono nella cartella (file normali, non link). */
-export async function rootDocs(input: unknown): Promise<DocName[]> {
+/** Quali dei .md del planning ci sono (nella sua cartella; `file` = planning in archivio, vuoto = in corso). */
+export async function rootDocs(input: unknown, file?: unknown): Promise<DocName[]> {
   const folder = await workFolder(input)
+  const session = file ? await readArchived(folder, file) : await readSession(folder)
+  const dir = session?.dir ?? ''
+  const base = await planFolder(folder, dir, false)
+  if (!base) return []
   const found: DocName[] = []
   for (const name of REMOVABLE_DOCS) {
-    const stat = await fs.lstat(path.join(folder, `${name}.md`)).catch(() => null)
+    const stat = await fs.lstat(path.join(base, `${name}.md`)).catch(() => null)
     if (stat?.isFile()) found.push(name)
   }
   return found
@@ -287,10 +340,11 @@ export async function deleteArchived(input: unknown, file: unknown, docs?: unkno
   if (typeof file !== 'string' || !ARCHIVE_NAME.test(file))
     throw new Error('Planning in archivio non valido.')
   if (!(await archivedFiles(folder)).includes(file)) throw new Error('Il planning in archivio non c’è più.')
-  await exclusive(folder, () => fs.rm(path.join(folder, ARCHIVE_DIR, file)))
+  const { dir } = await readArchived(folder, file)
   // import dinamico: documents.ts importa già questo modulo
   const { removeRootDoc } = await import('./documents')
-  for (const name of parseDocList(docs)) await removeRootDoc(folder, name)
+  for (const name of parseDocList(docs)) await removeRootDoc(folder, name, dir)
+  await exclusive(folder, () => fs.rm(path.join(folder, ARCHIVE_DIR, file)))
 }
 
 /** Un planning in archivio, solo da consultare. */

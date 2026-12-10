@@ -14,7 +14,7 @@ const STATUS: Record<TaskStatus, string> = {
   manual: 'manuale',
 }
 
-export type Section = 'requirements' | 'tasks' | DocName
+export type Section = 'requirements' | 'tasks' | 'RECAP' | DocName
 
 /** Un planning in sola lettura (in archivio o in corso, con `file` vuoto): requisiti, task e documenti. */
 export function ArchivedPlanning({
@@ -68,6 +68,7 @@ export function ArchivedPlanning({
             tabs={[
               { id: 'requirements', label: 'Requisiti' },
               { id: 'tasks', label: `Task (${session.tasks.length})` },
+              ...(session.recap.trim() ? [{ id: 'RECAP' as const, label: 'RECAP.md' }] : []),
               ...docs.map((d) => ({ id: d, label: `${d}.md` })),
             ]}
           />
@@ -108,7 +109,10 @@ export function ArchivedPlanning({
             ) : (
               <p className="text-slate-500 text-sm">Nessun task.</p>
             ))}
-          {tab !== 'requirements' && tab !== 'tasks' && <MarkdownView text={session.drafts[tab] ?? ''} />}
+          {tab === 'RECAP' && <MarkdownView text={session.recap} />}
+          {tab !== 'requirements' && tab !== 'tasks' && tab !== 'RECAP' && (
+            <MarkdownView text={session.drafts[tab] ?? ''} />
+          )}
         </div>
       )}
     </Modal>

@@ -50,7 +50,7 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
 
   /** Un pulsante per ogni documento scritto: si apre in sola lettura. */
   const docButtons = (folder: string, summary: PlanningSummary) =>
-    summary.docs.map((d) => (
+    [...(summary.recap ? (['RECAP'] as const) : []), ...summary.docs].map((d) => (
       <button
         key={d}
         type="button"
@@ -191,6 +191,7 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
       {deleting && (
         <DeletePlanning
           folder={deleting.folder}
+          file={deleting.file}
           name={deleting.name}
           onClose={() => setDeleting(null)}
           onConfirm={(docs) => void remove(deleting.folder, deleting.file, docs)}

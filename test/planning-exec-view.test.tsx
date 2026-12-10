@@ -42,6 +42,7 @@ function mount() {
           finish: async (_f: string, _id: string, remove: string[]) => void calls.push(`finish:${remove}`),
         },
         rootDocs: async () => ['PLAN', 'TODO'],
+        overview: async () => [],
         inspect: async (folder: string) => ({
           folder,
           name: 'app',

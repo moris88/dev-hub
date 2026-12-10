@@ -237,10 +237,16 @@ export function PlanningView() {
             onDraft={(r) => {
               draft.current = r
             }}
+            keep={keep}
             onContinue={(requirements) =>
               void run(async () => {
                 await save(requirements)
                 draft.current = null
+                // gli allegati si leggono una sola volta: RECAP.md poi li sostituisce
+                if (session.attachments.length && !session.recap) {
+                  toast('info', 'Leggo gli allegati e scrivo RECAP.md…')
+                  keep(await api.recap(info.folder, session.id))
+                }
                 setSession(await api.advance(info.folder, session.id))
               })
             }

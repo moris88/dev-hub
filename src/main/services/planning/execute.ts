@@ -53,7 +53,7 @@ import { type AiRules, hasSecret, listTree, readFiles, rulesFor } from './worksp
 const TASK_TOKENS = 16_000
 const TRUNCATED = '\n[… file troncato]'
 /** Documenti del planning: le loro modifiche non contano come lavoro non committato. */
-const PLANNING_FILES = /^(\.devhub\/|(PLAN|TODO|BUGS|CLAUDE|README|ENDING|TESTING)\.md$)/i
+const PLANNING_FILES = /^(\.devhub\/|planning\/|(PLAN|TODO|BUGS|CLAUDE|README|ENDING|TESTING)\.md$)/i
 
 /** Il task non si può portare a termine: finisce in BUGS.md e l'esecuzione si ferma. */
 class Blocked extends Error {}

@@ -165,6 +165,7 @@ import { mailNotify } from '../services/mail-notify'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
+import * as planningAttachments from '../services/planning/attachments'
 import * as planningClosing from '../services/planning/closing'
 import * as planningDocs from '../services/planning/documents'
 import * as planningExec from '../services/planning/execute'
@@ -998,6 +999,20 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
   ipcMain.handle(IPC.planning.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
   ipcMain.handle(IPC.planning.inspect, (_e, folder: unknown) => planning.inspectFolder(folder))
+  ipcMain.handle(IPC.planning.attach, async (event, folder: unknown, id: unknown) => {
+    const result = await showOpen(event, {
+      title: 'Allega PDF ai requisiti',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    })
+    return result.canceled ? null : planningAttachments.addAttachments(folder, id, result.filePaths)
+  })
+  ipcMain.handle(IPC.planning.detach, (_e, folder: unknown, id: unknown, name: unknown) =>
+    planningAttachments.removeAttachment(folder, id, name),
+  )
+  ipcMain.handle(IPC.planning.recap, (_e, folder: unknown, id: unknown) =>
+    planningAttachments.writeRecap(folder, id),
+  )
   ipcMain.handle(IPC.planning.overview, (_e, folders: unknown) => planning.overview(folders))
   ipcMain.handle(IPC.planning.checkRequirements, (_e, folder: unknown, id: unknown) =>
     checkRequirements(folder, id),
@@ -1005,7 +1020,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.deleteArchived, (_e, folder: unknown, file: unknown, docs: unknown) =>
     planning.deleteArchived(folder, file, docs),
   )
-  ipcMain.handle(IPC.planning.rootDocs, (_e, folder: unknown) => planning.rootDocs(folder))
+  ipcMain.handle(IPC.planning.rootDocs, (_e, folder: unknown, file: unknown) =>
+    planning.rootDocs(folder, file),
+  )
   ipcMain.handle(IPC.planning.archived, (_e, folder: unknown, file: unknown) =>
     planning.readArchived(folder, file),
   )

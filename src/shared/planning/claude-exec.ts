@@ -79,6 +79,7 @@ const DENY_EDIT = [
   './BUGS.md',
   './ENDING.md',
   './TESTING.md',
+  './planning/**',
   '**/pnpm-workspace.yaml',
   '**/.pnpmfile.cjs',
   '**/pnpmfile.js',

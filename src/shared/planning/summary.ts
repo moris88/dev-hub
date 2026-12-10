@@ -38,6 +38,7 @@ export function summarize(session: PlanningSession, file = ''): PlanningSummary 
     tasksDone: session.tasks.filter((t) => t.status === 'done').length,
     tasksTotal: session.tasks.length,
     docs: DOC_ORDER.filter((d) => session.drafts[d]?.trim()),
+    recap: !!session.recap.trim(),
     updatedAt: session.updatedAt,
   }
 }

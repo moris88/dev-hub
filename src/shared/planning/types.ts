@@ -85,6 +85,14 @@ export interface PlanningSession {
   installs: InstallRequest[]
   closing: ClosingState
   messages: { step: StepId; role: 'user' | 'assistant'; text: string; at: string }[]
+  /** Cartella del planning nel progetto (`planning/<nome>`); vuota per i planning creati prima. */
+  dir: string
+  /** I PDF allegati ai requisiti (nomi in `<dir>/allegati`). */
+  attachments: string[]
+  /** Il contenuto di RECAP.md: le informazioni estratte dagli allegati, usate al posto dei PDF. */
+  recap: string
+  /** Gli allegati da cui è stato scritto RECAP.md (per avvisare se sono cambiati). */
+  recapOf: string[]
   /** `executor`: chi scrive il codice dei task, l'API (predefinito) o Claude Code in background. */
   settings: { checks: ApprovedScript[]; pauseEachTask: boolean; executor: PlanningExecutor }
   usage: { input: number; output: number }
@@ -123,6 +131,8 @@ export interface PlanningSummary {
   tasksTotal: number
   /** I documenti scritti durante il planning (bozze salvate nella sessione). */
   docs: DocName[]
+  /** C'è RECAP.md (informazioni dagli allegati). */
+  recap: boolean
   updatedAt: string
 }
 

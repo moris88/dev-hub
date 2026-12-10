@@ -70,6 +70,7 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_task_changes: 'planning',
   submit_doc_update: 'planning',
   submit_requirements_check: 'planning',
+  submit_recap: 'planning',
   submit_api_docs: 'api-docs',
   submit_prompt_questions: 'prompt',
   submit_prompt: 'prompt',

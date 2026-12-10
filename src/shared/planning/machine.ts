@@ -1,4 +1,5 @@
 /** Macchina a stati del Planning: passi per scenario e passaggi consentiti. Codice puro. */
+import { attachmentName, isPlanDir, MAX_ATTACHMENTS } from './paths'
 import type {
   ClosingState,
   DocName,
@@ -143,6 +144,10 @@ export function newSession(scenario: Scenario, id: string, now: Date): PlanningS
     execution: { startedAt: null },
     installs: [],
     closing: { validatedAt: null, docs: {}, base: {} },
+    dir: '',
+    attachments: [],
+    recap: '',
+    recapOf: [],
     messages: [],
     settings: { checks: [], pauseEachTask: false, executor: 'api' },
     usage: { input: 0, output: 0 },
@@ -206,6 +211,12 @@ export function normalizeSession(raw: unknown): PlanningSession | null {
     step: one(o.step, stepsFor(scenario), 'requirements'),
     phase: one(o.phase, PHASES, 'idle'),
     requirements: parseRequirements(o.requirements),
+    dir: isPlanDir(o.dir) ? o.dir : '',
+    attachments: strings(o.attachments)
+      .filter((a) => attachmentName(a) === a)
+      .slice(0, MAX_ATTACHMENTS),
+    recap: text(o.recap, MAX_DOC_CHARS),
+    recapOf: strings(o.recapOf).slice(0, MAX_ATTACHMENTS),
     survey: survey && {
       feasibility: text(survey.feasibility),
       strengths: strings(survey.strengths),

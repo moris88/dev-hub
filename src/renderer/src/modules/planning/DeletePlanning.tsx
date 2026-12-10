@@ -7,11 +7,13 @@ import { DocsPicker } from './DocsPicker'
 /** Elimina per sempre un planning in archivio e, a scelta, i suoi .md nella cartella. */
 export function DeletePlanning({
   folder,
+  file,
   name,
   onConfirm,
   onClose,
 }: {
   folder: string
+  file: string
   name: string
   onConfirm: (docs: DocName[]) => void
   onClose: () => void
@@ -37,7 +39,7 @@ export function DeletePlanning({
           Il planning di «{name}» viene cancellato per sempre e non si può recuperare. Gli altri file del
           progetto non cambiano.
         </p>
-        <DocsPicker folder={folder} value={docs} onChange={setDocs} />
+        <DocsPicker folder={folder} file={file} value={docs} onChange={setDocs} />
       </div>
     </Modal>
   )
