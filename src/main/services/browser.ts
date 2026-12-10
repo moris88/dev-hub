@@ -10,6 +10,7 @@ import {
 } from '@shared/browser'
 import { IPC } from '@shared/ipc'
 import { type BrowserWindow, type Session, session, type WebContents, WebContentsView } from 'electron'
+import { handleDownload } from './browser-download'
 import { recordTitle, recordVisit } from './browser-history'
 import { mediaAllowed, requestMedia } from './browser-permissions'
 
@@ -56,10 +57,11 @@ function browserSession(): Session {
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) =>
     permission === 'media' ? mediaAllowed(requestingOrigin) : ALLOWED_PERMISSIONS.has(permission),
   )
-  // Download: chiede sempre dove salvare; annullare la finestra annulla il download.
-  ses.on('will-download', (_event, item) => {
+  // Download: una finestra chiede se metterlo negli Allegati dell'app o in una cartella a scelta.
+  ses.on('will-download', (_event, item, wc) => {
     if (!isWebUrl(item.getURL())) return item.cancel()
-    item.setSaveDialogOptions({ title: 'Salva il download' })
+    const win = [...tabs.values()].find((t) => t.view.webContents === wc)?.win
+    handleDownload(item, win)
   })
   return ses
 }

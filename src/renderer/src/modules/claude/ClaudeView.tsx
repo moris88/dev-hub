@@ -1,8 +1,8 @@
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
 import type { GitRepo } from '@shared/git'
 import { USER_SCOPE } from '@shared/git-claude'
-import { useAtom } from 'jotai'
-import { FolderOpen, Loader2, RotateCcw, Terminal, X } from 'lucide-react'
+import { useAtom, useSetAtom } from 'jotai'
+import { Code, FolderOpen, Loader2, RotateCcw, Terminal, X } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { TerminalPane } from '../../components/TerminalPane'
 import {
@@ -17,7 +17,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
-import { pendingClaudeDirAtom } from '../../store/atoms'
+import { pendingClaudeDirAtom, pendingIdeDirAtom, viewAtom } from '../../store/atoms'
 import { ClaudeTab } from '../git/ClaudeTab'
 
 const terminal = createTerminalController({
@@ -84,6 +84,8 @@ function RepoSettings() {
 export function ClaudeView() {
   const toast = useToast()
   const [folder, setFolder] = useState(readFolder)
+  const setView = useSetAtom(viewAtom)
+  const setIdeDir = useSetAtom(pendingIdeDirAtom)
   const [state, setState] = useState<ClaudeCodeState | null>(null)
   const [tab, setTab] = useState<'terminale' | 'configurazione' | 'repo'>('terminale')
   const session = terminal.useState()
@@ -164,7 +166,20 @@ export function ClaudeView() {
       <PageHeader
         title="Claude"
         text="Claude Code dentro Dev Hub, nella cartella che scegli. Resta aperto anche cambiando sezione."
-      />
+      >
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => {
+            // stessa cartella dell'IDE = si torna lì com'era; altrimenti l'IDE apre questa
+            const target = (open && session.cwd) || dir
+            if (target) setIdeDir(target)
+            setView('ide')
+          }}
+        >
+          <Code size={15} /> Apri nell'IDE
+        </button>
+      </PageHeader>
       <Tabs
         label="Sezione Claude"
         tabs={[

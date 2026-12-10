@@ -668,6 +668,9 @@ export const IPC = {
   },
   nodePackages: {
     install: 'node-packages:install',
+    modulesList: 'node-packages:modules-list',
+    modulesSize: 'node-packages:modules-size',
+    modulesRemove: 'node-packages:modules-remove',
     stop: 'node-packages:stop',
   },
   events: {
@@ -1671,6 +1674,11 @@ export interface DesktopApi {
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */
     install(runId: string, spec: string): Promise<NodeInstallResult>
+    /** Repo salvate in Git con una cartella node_modules nella radice. */
+    modulesList(): Promise<import('./node-modules').NodeModulesEntry[]>
+    modulesSize(repoId: string): Promise<import('./node-modules').FolderSize>
+    /** Elimina per sempre node_modules della repo. */
+    modulesRemove(repoId: string): Promise<void>
     stop(runId: string): Promise<void>
     onOutput(listener: (event: NodeInstallOutput) => void): () => void
   }

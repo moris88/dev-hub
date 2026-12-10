@@ -19,6 +19,7 @@ import { IdeAiEdit } from './IdeAiEdit'
 import { IdeTerminalPanel } from './IdeScripts'
 import { IdeSidebar } from './IdeSidebar'
 import { IdeTabs } from './IdeTabs'
+import { OpenInClaude } from './OpenInClaude'
 import { ProblemsPanel } from './ProblemsPanel'
 import { useIdeCheck } from './useIdeCheck'
 
@@ -212,6 +213,7 @@ export function IdeView() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-5">
       <PageHeader title="IDE" text="Esplora i file di un progetto e fai piccole correzioni.">
+        {root && <OpenInClaude dir={root} />}
         <button type="button" className={btnSecondary} onClick={() => void pick()}>
           <FolderOpen size={14} /> Scegli cartella
         </button>

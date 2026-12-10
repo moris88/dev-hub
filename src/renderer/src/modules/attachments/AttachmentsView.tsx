@@ -135,7 +135,9 @@ export function AttachmentsView() {
   const remove = async (list: ListedFile[]) => {
     const first = list[0]
     if (!first) return
-    const linked = list.filter((f) => f.source !== 'capture' && f.source !== 'orphan').length
+    const linked = list.filter(
+      (f) => f.source !== 'capture' && f.source !== 'download' && f.source !== 'orphan',
+    ).length
     const what = list.length === 1 ? `«${first.name}»` : `${list.length} file`
     const ok = await askConfirm({
       title: list.length === 1 ? 'Eliminare il file?' : 'Eliminare i file?',

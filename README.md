@@ -170,7 +170,7 @@ Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
 settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
 chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
 sqlqueries/  sqlconn/  sqlcsv/  browsersites/  browserbookmarks/  browser-history.json
-calendar/  attachments/  backups/
+analyses/  calendar/  attachments/  backups/
 ```
 
 Il browser interno salva cookie e cache nella partizione `persist:browser` di Electron (cartella dell'app, non dei
@@ -224,7 +224,27 @@ Caselle IMAP/SMTP generiche, lettura in sola lettura, segnalazioni, cestino (rip
 
 ## Browser (sezione)
 
-Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache persistenti. Niente iframe (la maggior parte dei siti li blocca con X-Frame-Options/CSP): ogni scheda è una `WebContentsView` del main nella partizione `persist:browser`, senza preload dell'app, con `sandbox`, `contextIsolation` e senza Node. Il renderer manda solo i bordi dell'area (`useBrowserSurface`) e i comandi. File coinvolti: `src/shared/browser.ts` (puro: `normalizeUrl`, `isWebUrl`, `normalizeBrowserSite`, `siteError`, `siteNavId`, `parseBounds`, `nextActiveTab`), `src/main/services/browser.ts` (schede, permessi, popup, download, pagine di errore con `loadErrorMessage`/`httpError`), storage `browsersites/`, IPC `browser:*`, UI `src/renderer/src/modules/browser/`. Cronologia e preferiti: `src/shared/browser-history.ts` (puro: `addVisit` una voce per URL, `pruneHistory` 90 giorni/5000 voci, `searchHistory`, `groupByDay`), `src/main/services/browser-history.ts` (scritture in coda su `browser-history.json`, registrate da `did-navigate` e dai titoli), preferiti in `browserbookmarks/`; UI `HistoryPage.tsx`, `BookmarksPage.tsx`, `BrowserToolbar.tsx` (barra completa nella sezione Browser, `SiteBar` senza indirizzo per i siti fissati). Test: `test/browser.test.ts`.
+Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache persistenti. Niente iframe (la maggior parte dei siti li blocca con X-Frame-Options/CSP): ogni scheda è una `WebContentsView` del main nella partizione `persist:browser`, senza preload dell'app, con `sandbox`, `contextIsolation` e senza Node. Il renderer manda solo i bordi dell'area (`useBrowserSurface`) e i comandi. File coinvolti: `src/shared/browser.ts` (puro: `normalizeUrl`, `isWebUrl`, `normalizeBrowserSite`, `siteError`, `siteNavId`, `parseBounds`, `nextActiveTab`), `src/main/services/browser.ts` (schede, permessi, popup, download, pagine di errore con `loadErrorMessage`/`httpError`; i download passano da `services/browser-download.ts`: file in una cartella temporanea, finestra nativa «Allegati dell'app / Scegli cartella… / Annulla» — nativa perché un popup React resterebbe sotto la `WebContentsView` — e notifica a fine download; logica pura in `src/shared/browser-download.ts`), storage `browsersites/`, IPC `browser:*`, UI `src/renderer/src/modules/browser/`. Cronologia e preferiti: `src/shared/browser-history.ts` (puro: `addVisit` una voce per URL, `pruneHistory` 90 giorni/5000 voci, `searchHistory`, `groupByDay`), `src/main/services/browser-history.ts` (scritture in coda su `browser-history.json`, registrate da `did-navigate` e dai titoli), preferiti in `browserbookmarks/`; UI `HistoryPage.tsx`, `BookmarksPage.tsx`, `BrowserToolbar.tsx` (barra completa nella sezione Browser, `SiteBar` senza indirizzo per i siti fissati). Test: `test/browser.test.ts`.
+
+## Stime e Analisi (sezione)
+
+Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente, senza AI. Logica pura in `src/shared/client-analysis.ts` (passi `ANALYSIS_STEPS` con domande condizionate `when`, `toggleAnswer`, `openQuestions`, `classify`, `analysisToMarkdown`/`analysisToRequirements`); salvataggio automatico in `analyses/<id>.json` (`normalizeAnalysis`, IPC `analyses:*`, incluso nel backup). UI `src/renderer/src/modules/estimator/` (`AnalysesPanel.tsx`, `ClientAnalysis.tsx`, `AnalysisStepper.tsx`); alla fine documento con tag `analisi-cliente` o stima precompilata. Scheda **Stime**: stime AI e manuali (`src/shared/estimate-manual.ts`, `ManualEstimate.tsx`). Test: `test/client-analysis.test.ts`.
+
+## IDE (sezione)
+
+Editor per piccole correzioni, senza autocompletamento. Il main confina tutto nella cartella scelta (`src/main/services/ide.ts`: niente link simbolici, solo testo ≤ 1 MB, salvataggio rifiutato se il file è cambiato su disco). Editor `src/renderer/src/components/CodeEditor.tsx`: textarea trasparente sopra le righe colorate, a capo solo a video, righe memorizzate (si ridisegna solo quella cambiata), minimappa e prop `marks` per gli errori. Funzioni:
+
+- **Script** del `package.json` nel terminale integrato (`IdeScripts.tsx`, IPC `ide:scripts|script`).
+- **Cerca e sostituisci** nel file (`FindBar.tsx`) e nella cartella (`FolderSearch.tsx`); logica pura `src/shared/ide-search.ts`, IPC `ide:search|replace`.
+- **Modifica con AI** (`IdeAiEdit.tsx`): API con il tool `submit_ide_edit` oppure Claude Code headless senza strumenti in una cartella temporanea (`src/main/services/ide-ai.ts`, `src/shared/ide-ai.ts`); diff prima di applicare, nulla su disco.
+- **Problemi** (`ProblemsPanel.tsx`, `useIdeCheck.ts`): `src/main/services/ide-check.ts` lancia tsc (progetto), Biome, ESLint o Prettier (file) dalla `node_modules` del progetto con il Node di Electron, senza shell; parser puri in `src/shared/ide-problems.ts`.
+- **Apri in VS Code** (`ide:vscode`) e **Apri in Claude** (`OpenInClaude.tsx`); la sezione Claude torna all'IDE con `pendingIdeDirAtom`.
+
+Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.ts`.
+
+## Strumenti → Node.js
+
+Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su npm» nel browser dell'app (`GlobalPackages.tsx`, `useOpenInBrowser`) e **pulizia di node_modules** delle repo salvate in Git: `src/main/services/node-modules.ts` (solo `node_modules` della radice e mai se è un link, dimensione con `lstat` senza seguire i link di pnpm, `fs.rm` con retry), logica pura `src/shared/node-modules.ts`, IPC `node-packages:modules-*` (il renderer manda solo l'id della repo), UI `NodeModulesCleaner.tsx`. Eliminazione definitiva dopo conferma. Test: `test/node-modules.test.ts`.
 
 ## Licenza
 

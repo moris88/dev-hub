@@ -659,6 +659,9 @@ const api: DesktopApi = {
   },
   nodePackages: {
     install: (runId, spec) => invoke(IPC.nodePackages.install, runId, spec),
+    modulesList: () => invoke(IPC.nodePackages.modulesList),
+    modulesSize: (id) => invoke(IPC.nodePackages.modulesSize, id),
+    modulesRemove: (id) => invoke(IPC.nodePackages.modulesRemove, id),
     stop: (runId) => invoke(IPC.nodePackages.stop, runId),
     onOutput: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, out: unknown) => {

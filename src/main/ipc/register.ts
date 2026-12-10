@@ -174,6 +174,7 @@ import {
   mailTest,
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
+import { nodeModulesList, nodeModulesRemove, nodeModulesSize } from '../services/node-modules'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
@@ -1179,6 +1180,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.nodeInstallOutput, out)
     }),
   )
+  ipcMain.handle(IPC.nodePackages.modulesList, () => nodeModulesList())
+  ipcMain.handle(IPC.nodePackages.modulesSize, (_e, id: unknown) => nodeModulesSize(id))
+  ipcMain.handle(IPC.nodePackages.modulesRemove, (_e, id: unknown) => nodeModulesRemove(id))
   ipcMain.handle(IPC.nodePackages.stop, (_e, runId: string) => stopGlobalInstall(String(runId ?? '')))
   ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
   ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))
