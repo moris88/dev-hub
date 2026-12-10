@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Search,
   ShieldOff,
+  Sparkles,
   SquareTerminal,
   Terminal,
 } from 'lucide-react'
@@ -48,7 +49,6 @@ import {
   viewAtom,
 } from '../../store/atoms'
 import { ActionsTab } from './ActionsTab'
-import { AiEngineSwitch } from './AiEngineSwitch'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
@@ -69,6 +69,7 @@ import { RepoDetailsModal } from './RepoDetailsModal'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncBar } from './SyncBar'
+import { useGitAiEngine } from './useGitAiEngine'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
 type Tab =
@@ -106,6 +107,7 @@ export function GitView() {
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
   const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
+  const [aiEngine, setAiEngine] = useGitAiEngine()
   const setIdeDir = useSetAtom(pendingIdeDirAtom)
   const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -436,7 +438,6 @@ export function GitView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
-                  {!active.aiBlocked && <AiEngineSwitch />}
                   <MenuButton
                     label="Apri in…"
                     icon={ExternalLink}
@@ -526,6 +527,17 @@ export function GitView() {
                               ? "Ora nessun dato della repo va all'AI"
                               : "Nessun dato della repo verrà inviato all'AI",
                             onSelect: () => void toggleBlock(active),
+                          },
+                          {
+                            label: 'Usa Claude Code',
+                            icon: Sparkles,
+                            hint:
+                              aiEngine === 'claude-code'
+                                ? 'Le funzioni AI di Git usano Claude Code (solo testo)'
+                                : 'Spento: le funzioni AI di Git usano l’API',
+                            checked: aiEngine === 'claude-code',
+                            disabled: active.aiBlocked,
+                            onSelect: () => setAiEngine(aiEngine === 'claude-code' ? 'api' : 'claude-code'),
                           },
                         ],
                       },

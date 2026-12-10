@@ -1,5 +1,6 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { SwitchTrack } from './Switch'
 import { btnSecondary } from './ui'
 
 export interface MenuEntry {
@@ -11,6 +12,8 @@ export interface MenuEntry {
   /** Contenuto a destra (es. un contatore). */
   extra?: ReactNode
   disabled?: boolean
+  /** Voce con interruttore: mostra lo switch e il menu resta aperto quando cambia. */
+  checked?: boolean
 }
 
 export interface MenuGroup {
@@ -74,26 +77,46 @@ export function MenuButton({
                   {g.title}
                 </div>
               )}
-              {g.items.map((i) => (
-                <button
-                  key={i.label}
-                  type="button"
-                  role="menuitem"
-                  className={item}
-                  disabled={i.disabled}
-                  onClick={() => {
-                    setOpen(false)
-                    i.onSelect()
-                  }}
-                >
-                  <i.icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block">{i.label}</span>
-                    {i.hint && <span className="block text-slate-500 text-xs">{i.hint}</span>}
-                  </span>
-                  {i.extra}
-                </button>
-              ))}
+              {g.items.map((i) => {
+                const body = (
+                  <>
+                    <i.icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block">{i.label}</span>
+                      {i.hint && <span className="block text-slate-500 text-xs">{i.hint}</span>}
+                    </span>
+                    {i.extra}
+                  </>
+                )
+                return i.checked === undefined ? (
+                  <button
+                    key={i.label}
+                    type="button"
+                    role="menuitem"
+                    className={item}
+                    disabled={i.disabled}
+                    onClick={() => {
+                      setOpen(false)
+                      i.onSelect()
+                    }}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <button
+                    key={i.label}
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={i.checked}
+                    className={item}
+                    disabled={i.disabled}
+                    onClick={i.onSelect}
+                  >
+                    {body}
+                    <SwitchTrack on={i.checked} />
+                  </button>
+                )
+              })}
             </div>
           ))}
         </div>
