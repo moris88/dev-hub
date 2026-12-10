@@ -246,6 +246,10 @@ Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.
 
 Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su npm» nel browser dell'app (`GlobalPackages.tsx`, `useOpenInBrowser`) e **pulizia di node_modules** delle repo salvate in Git: `src/main/services/node-modules.ts` (solo `node_modules` della radice e mai se è un link, dimensione con `lstat` senza seguire i link di pnpm, `fs.rm` con retry), logica pura `src/shared/node-modules.ts`, IPC `node-packages:modules-*` (il renderer manda solo l'id della repo), UI `NodeModulesCleaner.tsx`. Eliminazione definitiva dopo conferma. Test: `test/node-modules.test.ts`.
 
+## Git: motore AI
+
+Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. Il selettore è `AiEngineSwitch.tsx` nell'intestazione della repo (preferenza per computer). Test: `test/ai-engine.test.ts`.
+
 ## Licenza
 
 Dev Hub è open source con licenza [MIT](LICENSE): puoi usarlo, modificarlo, farne un fork e ridistribuirlo liberamente, anche per scopi commerciali, purché mantenga l'avviso di copyright e il testo della licenza. Il software è fornito «così com'è», senza garanzie.
