@@ -16,9 +16,9 @@ import {
   type UsageSite,
 } from '@shared/git-audit'
 import { excludeReason, scanSecrets } from '@shared/git-diff'
-import { callTool } from './ai'
 import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
+import { gitCallTool as callTool } from './git-ai-engine'
 import { emitOutput } from './git-hooks'
 import { runGit } from './git-run'
 

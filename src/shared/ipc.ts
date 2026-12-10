@@ -322,6 +322,7 @@ export const IPC = {
     reposReadme: 'git:repos-readme',
     reposTerminal: 'git:repos-terminal',
     reposVscode: 'git:repos-vscode',
+    aiEngine: 'git:ai-engine',
     ideVscode: 'ide:vscode',
     status: 'git:status',
     log: 'git:log',
@@ -1036,6 +1037,8 @@ export interface DesktopApi {
   }
   git: {
     info(): Promise<GitInfo>
+    /** Motore delle funzioni AI di Git: API o Claude Code (solo testo, nessuno strumento). */
+    setAiEngine(engine: import('./ai-engine').AiEngine): Promise<void>
     repos: {
       list(): Promise<GitRepo[]>
       /** Apre la scelta della cartella; null se annullata. */

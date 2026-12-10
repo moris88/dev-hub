@@ -195,6 +195,7 @@ const api: DesktopApi = {
   },
   git: {
     info: () => invoke(IPC.git.info),
+    setAiEngine: (engine) => invoke(IPC.git.aiEngine, engine),
     repos: {
       list: () => invoke(IPC.git.reposList),
       add: () => invoke(IPC.git.reposAdd),

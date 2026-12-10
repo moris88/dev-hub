@@ -35,9 +35,9 @@ import {
   VERSION_SYSTEM,
   validateTagName,
 } from '@shared/git-release'
-import { callTool } from './ai'
 import { getStorage } from './app-config'
 import { findRepo, repoPath, status } from './git'
+import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 import { defaultBranch } from './git-sync'
 

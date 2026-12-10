@@ -37,9 +37,9 @@ import {
   validateClaudeContent,
 } from '@shared/git-claude'
 import { estimateTokens, excludeReason, scanSecrets } from '@shared/git-diff'
-import { callTool } from './ai'
 import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
+import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit } from './git-run'
 
 const str = (description: string) => ({ type: 'string', description })

@@ -48,6 +48,7 @@ import {
   viewAtom,
 } from '../../store/atoms'
 import { ActionsTab } from './ActionsTab'
+import { AiEngineSwitch } from './AiEngineSwitch'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
@@ -435,6 +436,7 @@ export function GitView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
+                  {!active.aiBlocked && <AiEngineSwitch />}
                   <MenuButton
                     label="Apri in…"
                     icon={ExternalLink}

@@ -127,6 +127,7 @@ import * as git from '../services/git'
 import { gitInfo } from '../services/git'
 import * as workflows from '../services/git-actions'
 import * as actionsAi from '../services/git-actions-ai'
+import { setGitAiEngine } from '../services/git-ai-engine'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
 import * as envFiles from '../services/git-env'
@@ -421,6 +422,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
+  ipcMain.handle(IPC.git.aiEngine, (_e, engine: unknown) => setGitAiEngine(engine))
   ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
   ipcMain.handle(IPC.git.ideVscode, (_e, dir: unknown) => gitOpen.openVscodeFolder(dir))
   ipcMain.handle(IPC.git.reposReadme, (_e, id: string) => gitReadme.readReadme(String(id ?? '')))

@@ -3044,6 +3044,7 @@ describe('sezione Git', () => {
     d.timers = { list: async () => [], save: async (t: unknown) => t, remove: async () => undefined }
     d.alarms = { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined }
     d.git = {
+      setAiEngine: async () => undefined,
       info: async () => options.info ?? { available: true, version: '2.43.0', supported: true, problem: '' },
       repos: {
         list: async () => [...repos],

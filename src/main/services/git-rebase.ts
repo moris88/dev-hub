@@ -27,10 +27,10 @@ import {
   validatePlan,
 } from '@shared/git-rebase'
 import { shell } from 'electron'
-import { callTool } from './ai'
 import { getStorage } from './app-config'
 import { findRepo, repoPath, status } from './git'
 import { collectRules, recentMessages } from './git-ai'
+import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 import { defaultBranch } from './git-sync'
 
