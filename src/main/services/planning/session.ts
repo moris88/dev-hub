@@ -4,6 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathKey } from '@shared/git'
 import {
+  ARCHIVE_DIR,
+  ARCHIVE_NAME,
   CONTEXT_FILES,
   goToStep,
   isScenario,
@@ -14,7 +16,16 @@ import {
   SESSION_DIR,
   SESSION_FILE,
 } from '@shared/planning/machine'
-import type { PlanningFolderInfo, PlanningSession, StepId } from '@shared/planning/types'
+import { parseDocList, REMOVABLE_DOCS } from '@shared/planning/removable'
+import { summarize } from '@shared/planning/summary'
+import type {
+  DocName,
+  PlanningFolderInfo,
+  PlanningFolderOverview,
+  PlanningSession,
+  PlanningSummary,
+  StepId,
+} from '@shared/planning/types'
 import { getStorage } from '../app-config'
 import { checkFolder } from '../claude-terminal'
 import { runGit } from '../git-run'
@@ -60,9 +71,9 @@ export async function sessionDir(folder: string, create: boolean): Promise<strin
   return current
 }
 
-export async function readSession(folder: string): Promise<PlanningSession | null> {
+export async function readSession(folder: string, rel = SESSION_FILE): Promise<PlanningSession | null> {
   if (!(await sessionDir(folder, false))) return null
-  const file = path.join(folder, SESSION_FILE)
+  const file = path.join(folder, rel)
   const stat = await fs.lstat(file).catch(() => null)
   if (!stat) return null
   if (!stat.isFile() || stat.size > MAX_SESSION_BYTES)
@@ -208,4 +219,86 @@ export const setPaused = (folder: unknown, id: unknown, paused: unknown) =>
 export async function discardSession(input: unknown): Promise<void> {
   const folder = await workFolder(input)
   await exclusive(folder, () => archive(folder))
+}
+
+const MAX_OVERVIEW_FOLDERS = 30
+const MAX_ARCHIVED = 50
+
+/** I nomi dei file in archivio, dal più recente; niente link né nomi diversi da quelli dell'app. */
+async function archivedFiles(folder: string): Promise<string[]> {
+  if (!(await sessionDir(folder, false))) return []
+  const dir = path.join(folder, ARCHIVE_DIR)
+  const stat = await fs.lstat(dir).catch(() => null)
+  if (!stat?.isDirectory()) return []
+  const entries = await fs.readdir(dir, { withFileTypes: true })
+  return entries
+    .filter((e) => e.isFile() && ARCHIVE_NAME.test(e.name))
+    .map((e) => e.name)
+    .sort((a, b) => Number.parseInt(b, 10) - Number.parseInt(a, 10))
+    .slice(0, MAX_ARCHIVED)
+}
+
+async function overviewOf(input: string): Promise<PlanningFolderOverview> {
+  const base = { folder: input, name: path.basename(input), active: null, archived: [] }
+  try {
+    const folder = await workFolder(input)
+    const active = await readSession(folder).catch(() => null)
+    const archived: PlanningSummary[] = []
+    for (const file of await archivedFiles(folder)) {
+      const session = await readSession(folder, `${ARCHIVE_DIR}/${file}`).catch(() => null)
+      if (session) archived.push(summarize(session, file))
+    }
+    return {
+      ...base,
+      folder,
+      name: path.basename(folder),
+      error: '',
+      active: active && summarize(active),
+      archived,
+    }
+  } catch (e) {
+    return { ...base, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** I planning delle cartelle già usate su questo computer (l'elenco lo tiene l'interfaccia). */
+export async function overview(input: unknown): Promise<PlanningFolderOverview[]> {
+  if (!Array.isArray(input)) throw new Error('Elenco di cartelle non valido.')
+  const folders = input
+    .filter((f): f is string => typeof f === 'string' && !!f.trim())
+    .slice(0, MAX_OVERVIEW_FOLDERS)
+  return Promise.all(folders.map(overviewOf))
+}
+
+/** Elimina definitivamente un planning in archivio (solo i file scritti dall'app). */
+/** Quali dei .md del planning ci sono nella cartella (file normali, non link). */
+export async function rootDocs(input: unknown): Promise<DocName[]> {
+  const folder = await workFolder(input)
+  const found: DocName[] = []
+  for (const name of REMOVABLE_DOCS) {
+    const stat = await fs.lstat(path.join(folder, `${name}.md`)).catch(() => null)
+    if (stat?.isFile()) found.push(name)
+  }
+  return found
+}
+
+export async function deleteArchived(input: unknown, file: unknown, docs?: unknown): Promise<void> {
+  const folder = await workFolder(input)
+  if (typeof file !== 'string' || !ARCHIVE_NAME.test(file))
+    throw new Error('Planning in archivio non valido.')
+  if (!(await archivedFiles(folder)).includes(file)) throw new Error('Il planning in archivio non c’è più.')
+  await exclusive(folder, () => fs.rm(path.join(folder, ARCHIVE_DIR, file)))
+  // import dinamico: documents.ts importa già questo modulo
+  const { removeRootDoc } = await import('./documents')
+  for (const name of parseDocList(docs)) await removeRootDoc(folder, name)
+}
+
+/** Un planning in archivio, solo da consultare. */
+export async function readArchived(input: unknown, file: unknown): Promise<PlanningSession> {
+  const folder = await workFolder(input)
+  if (typeof file !== 'string' || !ARCHIVE_NAME.test(file))
+    throw new Error('Planning in archivio non valido.')
+  const session = await readSession(folder, `${ARCHIVE_DIR}/${file}`)
+  if (!session) throw new Error('Il planning in archivio non c’è più.')
+  return session
 }

@@ -36,6 +36,7 @@ function mount() {
       planning: {
         pickFolder: async () => 'C:/app',
         inspect: async (folder: string) => info(folder),
+        overview: async () => [],
         start: async (_f: string, scenario: PlanningSession['scenario']) => {
           saved = newSession(scenario, 's1', new Date())
           return saved

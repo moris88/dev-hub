@@ -446,7 +446,7 @@ describe('Planning: esecuzione', () => {
     await fs.writeFile(path.join(dir, 'README.md'), 'readme\n')
     expect((await write('README')).session.closing.docs.README).toBe('unchanged')
 
-    await closing.finish(dir, id, true)
+    await closing.finish(dir, id, ['PLAN', 'TODO', 'NON-ESISTE'])
     await expect(read('PLAN.md')).rejects.toThrow()
     await expect(read('TODO.md')).rejects.toThrow()
     expect(await read('ENDING.md')).toContain('Changelog')

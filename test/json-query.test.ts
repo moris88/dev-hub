@@ -50,4 +50,10 @@ describe('ricerca nel JSON', () => {
     })
     expect(searchJson(doc, '  ')).toEqual([])
   })
+
+  it('non converte interi i rami trovati per chiave', () => {
+    expect(searchJson(doc, 'items')[0]?.value).toBe('[2 elementi]')
+    expect(searchJson(doc, 'data')[0]?.value).toBe('{1 chiavi}')
+    expect(searchJson({ testo: 'x'.repeat(5000) }, 'x')[0]?.value).toHaveLength(200)
+  })
 })

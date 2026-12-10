@@ -566,7 +566,16 @@
         <p class="lead section-intro">Cosa è cambiato in ogni versione, dalla più recente. L’app installata ti avvisa quando ne esce una nuova.</p>
         <ol class="releases">
           <li class="current">
-            <div class="release-head"><h3>Versione 0.4.7</h3><span class="badge">Corrente</span></div>
+            <div class="release-head"><h3>Versione 0.4.8</h3><span class="badge">Corrente</span></div>
+            <ul class="changes">
+              <li>Planning: nell’esecuzione dei task puoi scegliere chi scrive il codice, l’API (come prima) o Claude Code installato sul computer, che lavora in background. Vedi comunque le modifiche, il diff e l’annullamento; se tocca file vietati (come <code>.env</code> o i documenti del planning) le modifiche vengono ripristinate.</li>
+              <li>Strumenti → JSON: incollare un JSON molto grande non blocca più l’app. L’analisi parte quando smetti di scrivere e un risultato enorme di Formatta, Minifica o Ordina chiavi si copia o si scarica come file invece di essere mostrato.</li>
+              <li>Planning: nuovo elenco di tutti i planning delle cartelle che hai usato. Quelli in corso si riprendono con un clic in qualsiasi momento, quelli conclusi si riaprono in sola lettura per rivedere requisiti, task e documenti. Ogni planning ha un badge di stato (in pianificazione, in esecuzione, in attesa, in pausa, concluso, archiviato); puoi archiviarlo dall'elenco ed eliminare per sempre quelli conclusi o archiviati; da ogni riga apri in sola lettura i documenti scritti (PLAN.md, TODO.md, ENDING.md, TESTING.md…). Quando elimini un planning o lo concludi scegli quali di questi file togliere dalla cartella: tutti, alcuni o nessuno.</li>
+              <li>Planning: nel passo dei requisiti il pulsante «Controlla con AI» ti dice se i requisiti sono chiari o cosa manca, con gravità e domanda suggerita.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.4.7</h3><span class="mist">10 dicembre 2026</span></div>
             <ul class="changes">
               <li>Browser: pagina iniziale con i link per sviluppatori divisi per categoria e suggerimenti dalla cronologia e dai preferiti nella barra degli indirizzi.</li>
               <li>Browser: pannello AI per fare domande sulla pagina, riassumerla e salvarla come documento.</li>

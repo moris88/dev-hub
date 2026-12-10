@@ -11,6 +11,9 @@ import type {
 
 export const SESSION_DIR = '.devhub/planning'
 export const SESSION_FILE = `${SESSION_DIR}/session.json`
+export const ARCHIVE_DIR = `${SESSION_DIR}/archive`
+/** Nome dei file in archivio, come li scrive l'app. */
+export const ARCHIVE_NAME = /^\d+-[0-9a-f]{8}\.json$/
 export const CONTEXT_FILES = [
   'CLAUDE.md',
   'README.md',
@@ -64,8 +67,8 @@ export function stepLabel(step: StepId, scenario: Scenario): string {
   const labels: Record<StepId, string> = {
     requirements: bugfix ? 'Segnalazioni' : 'Requisiti',
     survey: bugfix ? 'Diagnosi' : 'Sopralluogo',
-    plan: 'PLAN.md',
-    todo: 'TODO.md',
+    plan: 'Pianificazione',
+    todo: 'Compiti',
     execution: bugfix ? 'Correzioni' : 'Esecuzione',
     closing: 'Chiusura',
   }
@@ -141,7 +144,7 @@ export function newSession(scenario: Scenario, id: string, now: Date): PlanningS
     installs: [],
     closing: { validatedAt: null, docs: {}, base: {} },
     messages: [],
-    settings: { checks: [], pauseEachTask: false },
+    settings: { checks: [], pauseEachTask: false, executor: 'api' },
     usage: { input: 0, output: 0 },
     git: { branch: null, baseCommit: null },
     createdAt: at,
@@ -264,6 +267,7 @@ export function normalizeSession(raw: unknown): PlanningSession | null {
         .map((c) => ({ name: text(c.name, 100), signature: text(c.signature) }))
         .filter((c) => c.name && c.signature),
       pauseEachTask: settings.pauseEachTask === true,
+      executor: settings.executor === 'claude-code' ? 'claude-code' : 'api',
     },
     usage: { input: Number(usage.input) || 0, output: Number(usage.output) || 0 },
     git: {

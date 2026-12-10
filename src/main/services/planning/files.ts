@@ -75,11 +75,14 @@ export async function applyWrites(
   writes: Write[],
   /** Copie di un passaggio precedente sullo stesso task: l'annullamento torna all'inizio del task. */
   previous: Write[] = [],
+  /** Vero se i file li ha già scritti Claude Code: si salvano solo le copie. */
+  written = false,
 ) {
   // se un file è cambiato mentre l'AI scriveva, non si tocca niente
-  for (const w of writes)
-    if (!same(await readTarget(folder, w.path), w.before))
-      throw new Error(`«${w.path}» è cambiato durante l’esecuzione: non ho scritto niente. Riprova.`)
+  if (!written)
+    for (const w of writes)
+      if (!same(await readTarget(folder, w.path), w.before))
+        throw new Error(`«${w.path}» è cambiato durante l’esecuzione: non ho scritto niente. Riprova.`)
   if (!writes.length) return
   const dir = await taskDir(folder, sessionId, taskId)
   await dropWrites(folder, sessionId, taskId)
@@ -99,7 +102,7 @@ export async function applyWrites(
     if (w.after) await fs.writeFile(path.join(dir, `${i}.after`), w.after)
   }
   await fs.writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest))
-  for (const w of writes) await put(folder, w.path, w.after)
+  if (!written) for (const w of writes) await put(folder, w.path, w.after)
 }
 
 /** Le copie salvate per un task; elenco vuoto se non ha modificato niente. */

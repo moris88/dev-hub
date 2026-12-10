@@ -17,6 +17,8 @@ import { DocStep } from './DocStep'
 import type { Flushers } from './DraftEditor'
 import { ExecutionStep } from './ExecutionStep'
 import { abortExecution, useExecution } from './execStore'
+import { readFolder, rememberFolder } from './folders'
+import { PlanningList } from './PlanningList'
 import { RequirementsStep } from './RequirementsStep'
 import { cancelRun, clearRun, startRun, usePlanningRun } from './runStore'
 import { ScenarioSelector } from './ScenarioSelector'
@@ -24,25 +26,6 @@ import { StepWizard } from './StepWizard'
 import { SurveyStep } from './SurveyStep'
 import type { StepActions } from './steps'
 import { WritingPane } from './WritingPane'
-
-/** L'ultima cartella usata vale per questo computer. */
-const FOLDER_KEY = 'devhub.planning.dir'
-
-const readFolder = (): string => {
-  try {
-    return localStorage.getItem(FOLDER_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-const rememberFolder = (folder: string) => {
-  try {
-    localStorage.setItem(FOLDER_KEY, folder)
-  } catch {
-    // senza memoria locale la cartella si reinserisce
-  }
-}
 
 /** Sezione Planning: scelta di cartella e scenario, poi il percorso a passi salvato nella cartella. */
 export function PlanningView() {
@@ -152,6 +135,18 @@ export function PlanningView() {
       enter(await window.desktop.planning.setPaused(info.folder, info.session.id, false), info.folder)
     })
 
+  /** Dall'elenco: apre la cartella e riprende il suo planning. */
+  const resumeAt = (target: string) =>
+    run(async () => {
+      latest.current++
+      const next = await window.desktop.planning.inspect(target)
+      setFolder(next.folder)
+      rememberFolder(next.folder)
+      setInfo(next)
+      if (!next.session) throw new Error('In questa cartella non c’è più un planning in corso.')
+      enter(await window.desktop.planning.setPaused(next.folder, next.session.id, false), next.folder)
+    })
+
   const discard = async () => {
     if (!info) return
     const ok = await askConfirm({
@@ -234,6 +229,8 @@ export function PlanningView() {
         ) : session.step === 'requirements' ? (
           <RequirementsStep
             key={session.id}
+            folder={info.folder}
+            aiBlocked={info.aiBlocked}
             session={session}
             busy={busy}
             onSave={save}
@@ -370,6 +367,7 @@ export function PlanningView() {
         {saved ? 'Oppure inizia un nuovo planning' : 'Scegli lo scenario'}
       </h2>
       <ScenarioSelector disabled={!info || busy} onSelect={(s) => void start(s)} />
+      <PlanningList busy={busy} refresh={info} onResume={(f) => void resumeAt(f)} />
     </div>
   )
 }

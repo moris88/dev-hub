@@ -39,8 +39,9 @@ function mount() {
             calls.push('validate')
             return update({ closing: { ...saved.closing, validatedAt: 'ora' } })
           },
-          finish: async (_f: string, _id: string, remove: boolean) => void calls.push(`finish:${remove}`),
+          finish: async (_f: string, _id: string, remove: string[]) => void calls.push(`finish:${remove}`),
         },
+        rootDocs: async () => ['PLAN', 'TODO'],
         inspect: async (folder: string) => ({
           folder,
           name: 'app',
@@ -236,10 +237,10 @@ describe('Planning: esecuzione in interfaccia', () => {
     expect(screen.queryByRole('region', { name: 'CLAUDE.md' })).toBeNull()
     await click(/I test sono andati bene/)
     expect(screen.getByRole('region', { name: 'CLAUDE.md' }).textContent).toContain('+riga proposta')
-    await act(async () => void fireEvent.click(screen.getByLabelText(/Rimuovi PLAN.md/)))
+    await act(async () => void fireEvent.click(screen.getByLabelText('Tutti')))
     await click(/Concludi e ricomincia/)
     expect(calls).toEqual(['validate'])
     await click(/^Concludi$/)
-    expect(calls).toEqual(['validate', 'finish:true'])
+    expect(calls).toEqual(['validate', 'finish:PLAN,TODO'])
   })
 })

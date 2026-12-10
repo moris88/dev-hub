@@ -4,15 +4,20 @@ import { ArrowRight } from 'lucide-react'
 import { btnPrimary, field, useToast } from '../../components/ui'
 import { useAutosave } from '../../lib/useAutosave'
 import { cleanError } from '../git/HistoryTab'
+import { RequirementsCheck } from './RequirementsCheck'
 
 /** Raccolta dei requisiti, salvata mentre si scrive. */
 export function RequirementsStep({
+  folder,
+  aiBlocked,
   session,
   busy,
   onSave,
   onDraft,
   onContinue,
 }: {
+  folder: string
+  aiBlocked: boolean
   session: PlanningSession
   busy: boolean
   onSave: (requirements: Requirements) => Promise<unknown>
@@ -69,6 +74,12 @@ export function RequirementsStep({
         </button>
         {reason && <p className="text-slate-500 text-sm">{reason}</p>}
       </div>
+      <RequirementsCheck
+        folder={folder}
+        id={session.id}
+        disabled={busy || aiBlocked || !requirements.functional.trim()}
+        before={() => onSave(requirements)}
+      />
     </form>
   )
 }

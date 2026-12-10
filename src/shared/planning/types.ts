@@ -1,4 +1,7 @@
 /** Sezione Planning: tipi condivisi tra main e interfaccia. */
+import type { PlanningExecutor } from './claude-exec'
+
+export type { PlanningExecutor }
 
 export type Scenario = 'create' | 'modify' | 'bugfix'
 export type StepId = 'requirements' | 'survey' | 'plan' | 'todo' | 'execution' | 'closing'
@@ -82,7 +85,8 @@ export interface PlanningSession {
   installs: InstallRequest[]
   closing: ClosingState
   messages: { step: StepId; role: 'user' | 'assistant'; text: string; at: string }[]
-  settings: { checks: ApprovedScript[]; pauseEachTask: boolean }
+  /** `executor`: chi scrive il codice dei task, l'API (predefinito) o Claude Code in background. */
+  settings: { checks: ApprovedScript[]; pauseEachTask: boolean; executor: PlanningExecutor }
   usage: { input: number; output: number }
   git: { branch: string | null; baseCommit: string | null }
   createdAt: string
@@ -101,6 +105,35 @@ export interface PlanningFolderInfo {
   session: PlanningSession | null
   /** Perché la sessione salvata non si può leggere. */
   sessionError: string
+}
+
+/** Stato mostrato nell'elenco dei planning. */
+export type PlanningStatus = 'planning' | 'running' | 'waiting' | 'done' | 'paused' | 'archived'
+
+/** Riepilogo di un planning per l'elenco (attivo o in archivio). */
+export interface PlanningSummary {
+  id: string
+  status: PlanningStatus
+  /** Nome del file in archivio; vuoto per quello attivo. */
+  file: string
+  scenario: Scenario
+  step: StepId
+  title: string
+  tasksDone: number
+  tasksTotal: number
+  /** I documenti scritti durante il planning (bozze salvate nella sessione). */
+  docs: DocName[]
+  updatedAt: string
+}
+
+/** I planning di una cartella: l'attivo da riprendere e quelli archiviati, solo da consultare. */
+export interface PlanningFolderOverview {
+  folder: string
+  name: string
+  /** Perché la cartella non si legge (spostata, cancellata…). */
+  error: string
+  active: PlanningSummary | null
+  archived: PlanningSummary[]
 }
 
 /** Cosa far scrivere all'AI. */
@@ -172,6 +205,8 @@ export interface ExecutionInfo {
   suggestedBranch: string
   /** File con modifiche non committate (esclusi i documenti del planning). */
   dirty: string[]
+  /** Claude Code installato (come eseguibile nativo): serve per l'esecutore 'claude-code'. */
+  claude: { installed: boolean; version: string }
 }
 
 export interface RestoreResult {

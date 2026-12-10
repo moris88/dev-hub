@@ -40,6 +40,7 @@ import {
   Container,
   Copy,
   Diff,
+  Download,
   Fingerprint,
   Hash,
   Hexagon,
@@ -158,22 +159,51 @@ function Segmented<T extends string>({
 
 /* ───────────── Strumenti ───────────── */
 
+/** Oltre questa lunghezza il risultato non va in una casella di testo: blocca l'interfaccia. */
+const JSON_SHOW_MAX = 1_000_000
+
+function downloadJson(text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'risultato.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** Il testo da analizzare: subito se è piccolo, solo quando si smette di scrivere se è grande. */
+function useSettled(text: string): string {
+  const [delayed, setDelayed] = useState(text)
+  const big = text.length > 50_000
+  useEffect(() => {
+    if (!big) return
+    const timer = setTimeout(() => setDelayed(text), 400)
+    return () => clearTimeout(timer)
+  }, [text, big])
+  return big ? delayed : text
+}
+
 function JsonTool() {
   const [text, setText] = useState('')
   const [mode, setMode] = useState<'tree' | 'format' | 'minify' | 'sort' | 'search' | 'sql'>('tree')
   const viewOnly = mode === 'tree' || mode === 'search' || mode === 'sql'
+  const source = useSettled(text)
   const out = useMemo(
-    () => (text.trim() ? jsonTransform(text, viewOnly ? 'format' : mode) : null),
-    [text, mode, viewOnly],
+    () => (!viewOnly && source.trim() ? jsonTransform(source, mode) : null),
+    [source, mode, viewOnly],
   )
-  const parsed = useMemo(() => {
-    if (!viewOnly || !out?.ok) return undefined
+  // un solo JSON.parse per albero, ricerca e SQL
+  const parsed = useMemo((): { value: unknown } | { error: string } | undefined => {
+    if (!viewOnly || !source.trim()) return undefined
     try {
-      return { value: JSON.parse(out.value) as unknown }
-    } catch {
-      return undefined
+      return { value: JSON.parse(source) as unknown }
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) }
     }
-  }, [viewOnly, out])
+  }, [viewOnly, source])
+  const error = out && !out.ok ? out.error : parsed && 'error' in parsed ? parsed.error : null
+  const value = parsed && 'value' in parsed ? parsed : null
+  const pending = source !== text
   return (
     <div className="space-y-3">
       <Segmented
@@ -189,11 +219,28 @@ function JsonTool() {
         ]}
       />
       <Area label="JSON" value={text} onChange={setText} placeholder='{"nome": "Dev Hub", "versione": 1}' />
-      {out && !out.ok && <ErrorBox message={`JSON non valido: ${out.error}`} />}
-      {parsed && mode === 'tree' && <JsonTree value={parsed.value} />}
-      {parsed && mode === 'search' && <JsonSearch value={parsed.value} />}
-      {parsed && mode === 'sql' && <JsonSql text={text} value={parsed.value} />}
-      {out?.ok && !viewOnly && <Area label="Risultato" value={out.value} readOnly />}
+      {pending && <p className="text-slate-500 text-xs">Analisi del JSON…</p>}
+      {!pending && error && <ErrorBox message={`JSON non valido: ${error}`} />}
+      {!pending && value && mode === 'tree' && <JsonTree value={value.value} />}
+      {!pending && value && mode === 'search' && <JsonSearch value={value.value} />}
+      {!pending && value && mode === 'sql' && <JsonSql text={source} value={value.value} />}
+      {!pending && out?.ok && out.value.length <= JSON_SHOW_MAX && (
+        <Area label="Risultato" value={out.value} readOnly />
+      )}
+      {!pending && out?.ok && out.value.length > JSON_SHOW_MAX && (
+        <div className="space-y-2 border border-slate-800 bg-panel p-3">
+          <p className="text-slate-300 text-sm">
+            Risultato di {(out.value.length / 1_000_000).toFixed(1)} milioni di caratteri: troppo grande da
+            mostrare senza rallentare l'app. Copialo o scaricalo.
+          </p>
+          <div className="flex gap-2">
+            <CopyButton text={out.value} />
+            <button type="button" className={btnSecondary} onClick={() => downloadJson(out.value)}>
+              <Download size={14} /> Scarica
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
