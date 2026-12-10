@@ -5,6 +5,7 @@ import { startAlarms, stopAlarms } from './services/alarms'
 import { stopMockServer } from './services/api-mock'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
+import { setupContextMenu } from './services/context-menu'
 import { stopAllPackageRuns } from './services/git-packages'
 import { startGcal, stopGcal } from './services/google-calendar'
 import { stopAllGlobalInstalls } from './services/node-packages'
@@ -40,6 +41,7 @@ if (!gotLock) {
   }
 
   app.on('second-instance', () => void showMainWindow())
+  setupContextMenu()
 
   app.on('before-quit', (event) => {
     if (isQuitting()) {

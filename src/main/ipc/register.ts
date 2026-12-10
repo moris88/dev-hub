@@ -81,6 +81,7 @@ import {
   extract as extractArchive,
   listFolder as listArchiveFolder,
 } from '../services/archive'
+import { assistInit, assistRun } from '../services/assist'
 import {
   addAttachment,
   addFromPaths,
@@ -1182,6 +1183,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.nodeInstallOutput, out)
     }),
   )
+  ipcMain.handle(IPC.assist.init, (event) => assistInit(event.sender))
+  ipcMain.handle(IPC.assist.run, (_e, req: unknown) => assistRun(req))
   ipcMain.handle(IPC.nodePackages.modulesList, () => nodeModulesList())
   ipcMain.handle(IPC.nodePackages.modulesSize, (_e, id: unknown) => nodeModulesSize(id))
   ipcMain.handle(IPC.nodePackages.modulesRemove, (_e, id: unknown) => nodeModulesRemove(id))

@@ -667,6 +667,7 @@ export const IPC = {
     state: 'claude-code:state',
     pickFolder: 'claude-code:pick-folder',
   },
+  assist: { init: 'assist:init', run: 'assist:run' },
   nodePackages: {
     install: 'node-packages:install',
     modulesList: 'node-packages:modules-list',
@@ -1673,6 +1674,11 @@ export interface DesktopApi {
   claudeCode: {
     state(): Promise<ClaudeCodeState>
     pickFolder(): Promise<string | null>
+  }
+  /** Finestra Traduci / Chiedi all'AI del tasto destro (niente viene salvato). */
+  assist: {
+    init(): Promise<{ kind: import('./assist').AssistKind; text: string }>
+    run(req: Omit<import('./assist').AssistRequest, 'language'> & { language?: string }): Promise<string>
   }
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */

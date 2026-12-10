@@ -246,9 +246,13 @@ Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.
 
 Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su npm» nel browser dell'app (`GlobalPackages.tsx`, `useOpenInBrowser`) e **pulizia di node_modules** delle repo salvate in Git: `src/main/services/node-modules.ts` (solo `node_modules` della radice e mai se è un link, dimensione con `lstat` senza seguire i link di pnpm, `fs.rm` con retry), logica pura `src/shared/node-modules.ts`, IPC `node-packages:modules-*` (il renderer manda solo l'id della repo), UI `NodeModulesCleaner.tsx`. Eliminazione definitiva dopo conferma. Test: `test/node-modules.test.ts`.
 
+## Menu del tasto destro
+
+`src/main/services/context-menu.ts` aggancia a ogni `webContents` (finestre e schede del browser) un menu con Taglia, Copia, Incolla, Seleziona tutto e Ispeziona; le voci attive le decide `contextItems` in `src/shared/context-menu.ts`. «Traduci…» e «Chiedi all'AI…» aprono una finestra a parte (`mode=assist`, `src/renderer/src/modules/assist/AssistWindow.tsx`; servizio `src/main/services/assist.ts`), perché un popup React resterebbe sotto le schede del browser; l'AI passa da `callToolWith` (`src/main/services/ai-engine-call.ts`: API o Claude Code). Niente viene salvato. Test: `test/context-menu.test.ts`, `test/assist.test.ts`.
+
 ## Git: motore AI
 
-Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. La scelta è l'interruttore «Usa Claude Code» nel menu «Altro» della repo (`useGitAiEngine.ts`, preferenza per computer). Test: `test/ai-engine.test.ts`.
+Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`, che delega a `callToolWith` di `ai-engine-call.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. La scelta è l'interruttore «Usa Claude Code» nel menu «Altro» della repo (`useGitAiEngine.ts`, preferenza per computer). Test: `test/ai-engine.test.ts`.
 
 ## Licenza
 

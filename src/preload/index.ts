@@ -658,6 +658,10 @@ const api: DesktopApi = {
     state: () => invoke(IPC.claudeCode.state),
     pickFolder: () => invoke(IPC.claudeCode.pickFolder),
   },
+  assist: {
+    init: () => invoke(IPC.assist.init),
+    run: (req) => invoke(IPC.assist.run, req),
+  },
   nodePackages: {
     install: (runId, spec) => invoke(IPC.nodePackages.install, runId, spec),
     modulesList: () => invoke(IPC.nodePackages.modulesList),
