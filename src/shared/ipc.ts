@@ -150,6 +150,7 @@ import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
 import type { CalendarEvent } from './planner/scheduler'
 import type { WeekEditOp } from './planner/week-edit'
+import type { RequirementsCheck } from './planning/requirements-check'
 import type {
   ApprovedScript,
   ApproveResult,
@@ -161,7 +162,9 @@ import type {
   GenerateRequest,
   GenerateResult,
   InstallResult,
+  PlanningExecutor,
   PlanningFolderInfo,
+  PlanningFolderOverview,
   PlanningProgress,
   PlanningSession,
   Requirements,
@@ -267,6 +270,7 @@ export const IPC = {
     send: 'mail:send',
     replyContext: 'mail:reply-context',
     replyDraft: 'mail:reply-draft',
+    summarize: 'mail:summarize',
     purge: 'mail:purge',
     downloadAttachment: 'mail:download-attachment',
     saveAttachmentAs: 'mail:save-attachment-as',
@@ -597,6 +601,14 @@ export const IPC = {
   planning: {
     pickFolder: 'planning:pick-folder',
     inspect: 'planning:inspect',
+    overview: 'planning:overview',
+    archived: 'planning:archived',
+    deleteArchived: 'planning:delete-archived',
+    rootDocs: 'planning:root-docs',
+    attach: 'planning:attach',
+    detach: 'planning:detach',
+    recap: 'planning:recap',
+    checkRequirements: 'planning:check-requirements',
     start: 'planning:start',
     requirements: 'planning:requirements',
     advance: 'planning:advance',
@@ -612,6 +624,7 @@ export const IPC = {
     execInfo: 'planning:exec-info',
     execStart: 'planning:exec-start',
     execPauseEach: 'planning:exec-pause-each',
+    execExecutor: 'planning:exec-executor',
     execRun: 'planning:exec-run',
     execMark: 'planning:exec-mark',
     execRestore: 'planning:exec-restore',
@@ -949,6 +962,8 @@ export interface DesktopApi {
     replyContext(input: MailReplyInput): Promise<MailReplyContext>
     /** Bozza di risposta dall'AI: non invia nulla. */
     replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
+    /** Riassume con l'AI la conversazione dell'email (dati personali oscurati) e crea un documento. */
+    summarize(messageId: string): Promise<{ id: string; count: number }>
     /** Elimina per sempre un'email già nel cestino dell'app. */
     purge(messageId: string): Promise<void>
     /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */
@@ -1526,6 +1541,21 @@ export interface DesktopApi {
   planning: {
     pickFolder(): Promise<string | null>
     inspect(folder: string): Promise<PlanningFolderInfo>
+    /** I planning (attivo e in archivio) di ogni cartella dell'elenco. */
+    overview(folders: string[]): Promise<PlanningFolderOverview[]>
+    /** Un planning in archivio, in sola lettura. */
+    archived(folder: string, file: string): Promise<PlanningSession>
+    /** Elimina per sempre un planning in archivio. */
+    deleteArchived(folder: string, file: string, docs: DocName[]): Promise<void>
+    /** I .md del planning presenti nella cartella (PLAN, TODO, ENDING, TESTING, BUGS). */
+    rootDocs(folder: string, file: string): Promise<DocName[]>
+    /** Sceglie dei PDF e li allega ai requisiti (null se annullato). */
+    attach(folder: string, id: string): Promise<PlanningSession | null>
+    detach(folder: string, id: string, name: string): Promise<PlanningSession>
+    /** L'AI legge gli allegati e scrive RECAP.md. */
+    recap(folder: string, id: string): Promise<PlanningSession>
+    /** Nel passo dei requisiti: l'AI valuta se i requisiti sono chiari e completi. */
+    checkRequirements(folder: string, id: string): Promise<RequirementsCheck>
     /** Con `replace` la sessione già presente finisce in archivio. */
     start(folder: string, scenario: Scenario, replace: boolean): Promise<PlanningSession>
     saveRequirements(folder: string, id: string, requirements: Requirements): Promise<PlanningSession>
@@ -1552,6 +1582,7 @@ export interface DesktopApi {
       /** `branch` vuoto = si resta sul ramo corrente. */
       start(folder: string, id: string, branch: string): Promise<PlanningSession>
       setPauseEachTask(folder: string, id: string, value: boolean): Promise<PlanningSession>
+      setExecutor(folder: string, id: string, value: PlanningExecutor): Promise<PlanningSession>
       /** Esegue il prossimo task; l'avanzamento arriva da `onProgress`, si interrompe con `cancel`. */
       run(folder: string, id: string, runId: string): Promise<TaskOutcome>
       mark(folder: string, id: string, taskId: string, action: 'done' | 'skip'): Promise<PlanningSession>
@@ -1575,8 +1606,8 @@ export interface DesktopApi {
       /** Aggiunge un bug e un task, e torna all'esecuzione. */
       reportProblem(folder: string, id: string, problem: string): Promise<PlanningSession>
       skip(folder: string, id: string, name: ContextDoc): Promise<PlanningSession>
-      /** Archivia la sessione; con `removeDocs` toglie anche PLAN.md e TODO.md. */
-      finish(folder: string, id: string, removeDocs: boolean): Promise<void>
+      /** Archivia la sessione e toglie dalla cartella i .md scelti (ne resta una copia). */
+      finish(folder: string, id: string, removeDocs: DocName[]): Promise<void>
     }
   }
   ide: {

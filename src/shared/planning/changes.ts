@@ -118,6 +118,7 @@ export function writeRefusal(path: string, aiExclude: string[]): string | null {
   if (parts.some((p) => FORBIDDEN_DIRS.includes(p.toLowerCase()) || /~\d/.test(p)))
     return 'cartella riservata'
   if (parts.length === 1 && OWNED.test(path)) return 'documento gestito dal Planning'
+  if (parts.length > 1 && parts[0]?.toLowerCase() === 'planning') return 'cartella dei documenti del Planning'
   if (PM_CONFIG.test(parts.at(-1) as string)) return 'configurazione del gestore di pacchetti'
   return excludeReason(path, aiExclude)
 }

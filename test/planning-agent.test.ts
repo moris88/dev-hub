@@ -101,7 +101,16 @@ describe('Planning: AI e salvataggio', () => {
   let dir = ''
   const progress: PlanningProgress[] = []
   const send = (p: PlanningProgress) => progress.push(p)
-  const read = (name: string) => fs.readFile(path.join(dir, name), 'utf-8')
+  let planDir = ''
+  /** I documenti del planning stanno nella sua cartella (`planning/<nome>`), CLAUDE.md e README.md nella radice. */
+  const at = async (name: string) => {
+    const s = await planning.readSession(dir).catch(() => null)
+    if (s) planDir = s.dir
+    return /^(PLAN|TODO|BUGS|ENDING|TESTING)\.md$/.test(name)
+      ? path.join(dir, planDir, name)
+      : path.join(dir, name)
+  }
+  const read = async (name: string) => fs.readFile(await at(name), 'utf-8')
 
   beforeAll(async () => {
     tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'devhub-plan-ai-')))
@@ -151,7 +160,7 @@ describe('Planning: AI e salvataggio', () => {
     await expect(read('PLAN.md')).rejects.toThrow()
     await saveAnswers(dir, s.id, [{ id: 'q1', answer: 'ISO' }])
 
-    await fs.writeFile(path.join(dir, 'PLAN.md'), 'mio')
+    await fs.writeFile(await at('PLAN.md'), 'mio')
     expect((await approveDoc(dir, s.id, 'PLAN', false)).exists).toBe(true)
     expect(await read('PLAN.md')).toBe('mio')
     const ok = await approveDoc(dir, s.id, 'PLAN', true)
@@ -162,7 +171,7 @@ describe('Planning: AI e salvataggio', () => {
     expect(await fs.readFile(path.join(archive, copy as string), 'utf-8')).toBe('mio')
 
     // il TODO parte dal file su disco, modifiche a mano comprese
-    await fs.appendFile(path.join(dir, 'PLAN.md'), '\nNOTA-A-MANO\n')
+    await fs.appendFile(await at('PLAN.md'), '\nNOTA-A-MANO\n')
     ai.text = '# TODO\n\n- [X] aggiungi il filtro\n'
     ai.stop = 'max_tokens'
     const todo = await generate(dir, s.id, { runId: 'r3', kind: 'TODO' }, send)
@@ -216,7 +225,7 @@ describe('Planning: AI e salvataggio', () => {
     if (process.platform === 'win32') return
     const outside = path.join(tmp, 'altro.md')
     await fs.writeFile(outside, PLAN)
-    await fs.symlink(outside, path.join(dir, 'PLAN.md'))
+    await fs.symlink(outside, await at('PLAN.md'))
     await expect(adoptDoc(dir, s.id, 'PLAN')).rejects.toThrow(/non è un file normale/)
     await saveDraft(dir, s.id, 'PLAN', `${PLAN}x`)
     await expect(approveDoc(dir, s.id, 'PLAN', true)).rejects.toThrow(/non è un file normale/)

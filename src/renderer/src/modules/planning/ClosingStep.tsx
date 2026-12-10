@@ -1,9 +1,10 @@
-import type { ClosingInfo, ContextDoc, PlanningSession } from '@shared/planning/types'
+import type { ClosingInfo, ContextDoc, DocName, PlanningSession } from '@shared/planning/types'
 import { Check, Flag, RefreshCw, RotateCcw, Sparkles, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { askConfirm, btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 import { PatchView } from '../git/PatchView'
+import { DocsPicker } from './DocsPicker'
 import { DraftEditor } from './DraftEditor'
 import { MarkdownView } from './MarkdownView'
 import type { StepActions } from './steps'
@@ -225,7 +226,7 @@ export function ClosingStep(props: Props) {
   const toast = useToast()
   const [info, setInfo] = useState<ClosingInfo | null>(null)
   const [problem, setProblem] = useState('')
-  const [remove, setRemove] = useState(false)
+  const [remove, setRemove] = useState<DocName[]>([])
   const [working, setWorking] = useState(false)
   const locked = busy || working
   const validated = !!session.closing.validatedAt
@@ -261,15 +262,15 @@ export function ClosingStep(props: Props) {
       title: 'Concludere il planning?',
       text: [
         pending.length ? `Non hai deciso su ${pending.map((n) => `${n}.md`).join(' e ')}: resta com’è.` : '',
-        remove
-          ? 'PLAN.md e TODO.md vengono tolti dalla cartella; ne resta una copia in .devhub/planning/archive.'
-          : '',
+        remove.length
+          ? `Dalla cartella vengono tolti ${remove.map((d) => `${d}.md`).join(', ')}; ne resta una copia in .devhub/planning/archive/docs.`
+          : 'I file .md restano nella cartella.',
         'La sessione va in archivio.',
       ]
         .filter(Boolean)
         .join(' '),
       confirmLabel: 'Concludi',
-      danger: remove,
+      danger: remove.length > 0,
     })
     if (!ok) return
     await act(async () => {
@@ -326,10 +327,7 @@ export function ClosingStep(props: Props) {
             />
           ))}
           <section aria-label="Concludi" className="space-y-3 border border-emerald-400/50 p-3 text-sm">
-            <label className="flex items-center gap-2 text-slate-300">
-              <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} />
-              Rimuovi PLAN.md e TODO.md dalla cartella
-            </label>
+            <DocsPicker folder={folder} value={remove} onChange={setRemove} />
             <button type="button" className={btnPrimary} disabled={locked} onClick={() => void finish()}>
               <Flag size={14} /> Concludi e ricomincia
             </button>

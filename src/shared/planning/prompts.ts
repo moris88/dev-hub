@@ -83,7 +83,11 @@ export function requirementsText(session: PlanningSession): string {
     ...requirementFields(session.scenario)
       .filter((f) => session.requirements[f.key].trim())
       .map((f) => `${f.label}:\n${session.requirements[f.key].trim()}`),
-  ].join('\n\n')
+    // RECAP.md sostituisce i PDF allegati: non si rielaborano a ogni passo
+    session.recap.trim() ? `Informazioni estratte dagli allegati (RECAP.md):\n${session.recap.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 const fileBlocks = (files: PromptFile[]) =>

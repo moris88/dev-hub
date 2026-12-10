@@ -6,6 +6,13 @@ export const JSON_TABLE = 'json'
 
 type Json = unknown
 
+/** Anteprima breve: oggetti e array non si convertono interi (con JSON grandi bloccherebbe l'interfaccia). */
+export function previewText(v: Json): string {
+  if (Array.isArray(v)) return `[${v.length} elementi]`
+  if (v !== null && typeof v === 'object') return `{${Object.keys(v).length} chiavi}`
+  return cellText(v).slice(0, 200)
+}
+
 /** Percorso tipo `data.items` o `data.items[0].righe`; vuoto = radice. */
 export function pickPath(
   value: Json,
@@ -81,7 +88,7 @@ export function searchJson(value: Json, query: string): JsonHit[] {
           hits.push({
             path: childPath,
             where: 'key',
-            value: cellText(child).slice(0, 200),
+            value: previewText(child),
           })
         visit(child, childPath)
       }
@@ -89,7 +96,7 @@ export function searchJson(value: Json, query: string): JsonHit[] {
       hits.push({
         path: path || '(radice)',
         where: 'value',
-        value: cellText(v),
+        value: cellText(v).slice(0, 200),
       })
   }
   visit(value, '')

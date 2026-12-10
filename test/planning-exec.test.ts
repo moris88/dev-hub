@@ -131,7 +131,16 @@ describe('Planning: esecuzione', () => {
   let tmp = ''
   let dir = ''
   let id = ''
-  const read = (name: string) => fs.readFile(path.join(dir, name), 'utf-8')
+  let planDir = ''
+  /** I documenti del planning stanno nella sua cartella (`planning/<nome>`), CLAUDE.md e README.md nella radice. */
+  const at = async (name: string) => {
+    const s = await planning.readSession(dir).catch(() => null)
+    if (s) planDir = s.dir
+    return /^(PLAN|TODO|BUGS|ENDING|TESTING)\.md$/.test(name)
+      ? path.join(dir, planDir, name)
+      : path.join(dir, name)
+  }
+  const read = async (name: string) => fs.readFile(await at(name), 'utf-8')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir }).toString().trim()
   const edit = (find: string, replace: string) => ({
     files: [{ path: 'src/a.ts', action: 'edit', edits: [{ find, replace }] }],
@@ -446,7 +455,7 @@ describe('Planning: esecuzione', () => {
     await fs.writeFile(path.join(dir, 'README.md'), 'readme\n')
     expect((await write('README')).session.closing.docs.README).toBe('unchanged')
 
-    await closing.finish(dir, id, true)
+    await closing.finish(dir, id, ['PLAN', 'TODO', 'NON-ESISTE'])
     await expect(read('PLAN.md')).rejects.toThrow()
     await expect(read('TODO.md')).rejects.toThrow()
     expect(await read('ENDING.md')).toContain('Changelog')
@@ -458,7 +467,7 @@ describe('Planning: esecuzione', () => {
 
   it('chiede di rileggere TODO.md se cambiato a mano', async () => {
     await exec.startExecution(dir, id, '')
-    await fs.appendFile(path.join(dir, 'TODO.md'), '- [ ] quarto\n')
+    await fs.appendFile(await at('TODO.md'), '- [ ] quarto\n')
     await expect(run()).rejects.toThrow(/Rileggi/)
     expect((await exec.reloadTasks(dir, id)).tasks.map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4'])
   })

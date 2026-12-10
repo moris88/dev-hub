@@ -23,6 +23,8 @@ export interface RunOptions {
 
 export interface RunResult {
   stdout: string
+  /** Lo stdout così com'è, per i contenuti binari (es. `git show HEAD:file`). */
+  raw?: Buffer
   stderr: string
   code: number | null
   truncated: boolean
@@ -115,8 +117,10 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
     })
     child.on('close', (code) => {
       clearTimeout(timer)
+      const raw = Buffer.concat(out)
       resolve({
-        stdout: Buffer.concat(out).toString('utf-8'),
+        stdout: raw.toString('utf-8'),
+        raw,
         stderr: Buffer.concat(err).toString('utf-8'),
         code,
         truncated,

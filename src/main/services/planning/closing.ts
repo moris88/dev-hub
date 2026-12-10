@@ -1,8 +1,10 @@
 /** Chiusura del planning: validazione dei test, ritorno all'esecuzione e pulizia finale. */
+
 import { randomUUID } from 'node:crypto'
 import { sameTasks } from '@shared/planning/changes'
 import { unifiedDiff } from '@shared/planning/diff'
 import { parseTodo } from '@shared/planning/docs'
+import { parseDocList } from '@shared/planning/removable'
 import type { ClosingInfo, ContextDoc, PlanningSession } from '@shared/planning/types'
 import { fingerprint, readRootDoc, removeRootDoc, writeRootDoc } from './documents'
 import { addBugs } from './execute'
@@ -107,15 +109,12 @@ export const skipDoc = (input: unknown, id: unknown, name: unknown) =>
     })
   })
 
-/** Chiude il planning: la sessione va in archivio e, se richiesto, anche PLAN.md e TODO.md. */
+/** Chiude il planning: la sessione va in archivio e i .md scelti si tolgono dalla cartella (con copia). */
 export async function finish(input: unknown, id: unknown, removeDocs: unknown): Promise<void> {
   const folder = await inClosing(input, id, async (folder, session) => {
     if (!approved(session) || !session.closing.validatedAt)
       throw new Error('Prima approva ENDING.md e TESTING.md e conferma i test.')
-    if (removeDocs === true) {
-      await removeRootDoc(folder, 'PLAN')
-      await removeRootDoc(folder, 'TODO')
-    }
+    for (const name of parseDocList(removeDocs)) await removeRootDoc(folder, name)
     await change(folder, id, (s) => ({ ...s, phase: 'completed' }))
     return folder
   })

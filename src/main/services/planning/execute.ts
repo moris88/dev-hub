@@ -12,8 +12,10 @@ import {
   type TaskResult,
   writeRefusal,
 } from '@shared/planning/changes'
+import { claudePrompt, type PlanningExecutor } from '@shared/planning/claude-exec'
 import { type PackageRequest, packageJsonRefusal, scriptSignatures } from '@shared/planning/commands'
 import { parseTodo } from '@shared/planning/docs'
+import { docRel } from '@shared/planning/paths'
 import {
   type PromptFile,
   selectPrompt,
@@ -41,6 +43,7 @@ import { callTool, client, explain } from '../ai'
 import { recordUsage } from '../ai-usage'
 import { runGit } from '../git-run'
 import { refuseSecrets, SELECT_TOOL, strings, unlessAborted } from './agent'
+import { ClaudeBlocked, claudeExecState, claudeWork } from './claude-exec'
 import { installArgs, isWorkspaceRoot, readProject, runChecks, runInstall } from './commands'
 import { readRootDoc, writeRootDoc } from './documents'
 import { applyWrites, dropWrites, readTarget, revertWrites, savedWrites, toDiff, type Write } from './files'
@@ -51,7 +54,7 @@ import { type AiRules, hasSecret, listTree, readFiles, rulesFor } from './worksp
 const TASK_TOKENS = 16_000
 const TRUNCATED = '\n[… file troncato]'
 /** Documenti del planning: le loro modifiche non contano come lavoro non committato. */
-const PLANNING_FILES = /^(\.devhub\/|(PLAN|TODO|BUGS|CLAUDE|README|ENDING|TESTING)\.md$)/i
+const PLANNING_FILES = /^(\.devhub\/|planning\/|(PLAN|TODO|BUGS|CLAUDE|README|ENDING|TESTING)\.md$)/i
 
 /** Il task non si può portare a termine: finisce in BUGS.md e l'esecuzione si ferma. */
 class Blocked extends Error {}
@@ -165,6 +168,7 @@ export async function executionInfo(input: unknown, id: unknown): Promise<Execut
     branch: isGit ? await currentBranch(folder) : '',
     suggestedBranch: `planning/${slug(session.requirements.functional.split('\n')[0] ?? '')}`,
     dirty: isGit && !session.execution.startedAt ? (await dirtyFiles(folder)).slice(0, 100) : [],
+    claude: await claudeExecState(),
   }
 }
 
@@ -207,6 +211,22 @@ export async function startExecution(input: unknown, id: unknown, branch: unknow
   } finally {
     done()
   }
+}
+
+/** Chi scrive il codice dei task: si cambia solo tra un task e l'altro. */
+export async function setExecutor(input: unknown, id: unknown, value: unknown) {
+  const executor: PlanningExecutor = value === 'claude-code' ? 'claude-code' : 'api'
+  const folder = await workFolder(input)
+  if (executor === 'claude-code' && !(await isGitFolder(folder)))
+    throw new Error(
+      'Claude Code si può usare solo in una cartella con git: serve per controllare cosa ha cambiato.',
+    )
+  if (executor === 'claude-code' && !(await claudeExecState()).installed)
+    throw new Error('Claude Code non risulta installato come eseguibile nativo («claude.exe»).')
+  return change(folder, id, (s) => {
+    if (s.tasks.some((t) => t.status === 'running')) throw new Error('Aspetta che il task in corso finisca.')
+    return { ...s, settings: { ...s.settings, executor } }
+  })
 }
 
 export async function setPauseEachTask(input: unknown, id: unknown, value: unknown) {
@@ -367,6 +387,21 @@ async function work(
     ],
     rules,
   )
+  if (session.settings.executor === 'claude-code') {
+    const failure = fix ? withoutSecrets(fix.failure, rules) : undefined
+    try {
+      return await claudeWork(
+        folder,
+        claudePrompt(taskText(session, index), failure, docRel(session.dir, 'PLAN')),
+        rules,
+        signal,
+        send,
+      )
+    } catch (error) {
+      if (error instanceof ClaudeBlocked) throw new Blocked(error.message)
+      throw error
+    }
+  }
   send('status', 'Leggo la cartella…')
   const tree = await listTree(folder, rules)
   const allowed = new Set(tree)
@@ -529,7 +564,7 @@ export async function runTask(
       // la sessione dev'essere ancora questa prima di toccare i file
       await currentSession(folder, id)
       emit({ runId: run, type: 'status', text: 'Scrivo i file…' })
-      await applyWrites(folder, session.id, task.id, writes)
+      await applyWrites(folder, session.id, task.id, writes, [], started.settings.executor === 'claude-code')
       await addBugs(folder, result.bugs)
       packages = await requestPackages(folder, id, result.packages)
       const status = result.manual ? 'manual' : 'done'
@@ -664,7 +699,14 @@ export async function fixTask(
       if (abort.signal.aborted) throw new Error('Esecuzione interrotta.')
       await currentSession(folder, id)
       writing = writes.length > 0
-      await applyWrites(folder, session.id, task.id, writes, previous)
+      await applyWrites(
+        folder,
+        session.id,
+        task.id,
+        writes,
+        previous,
+        started.settings.executor === 'claude-code',
+      )
       await addBugs(folder, result.bugs)
       packages = await requestPackages(folder, id, result.packages)
       const status = result.manual ? 'manual' : task.status

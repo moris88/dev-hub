@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { askConfirm, btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 import { ChecksPanel, InstallsPanel } from './CommandPanels'
+import { ExecutorChoice } from './ExecutorChoice'
 import {
   abortExecution,
   clearExecutionResult,
@@ -118,6 +119,7 @@ function Start({
         </p>
       )}
       <PauseEach checked={session.settings.pauseEachTask} onChange={onPauseEach} />
+      <ExecutorChoice folder={folder} session={session} keep={keep} locked={busy} />
       {children}
       <div className="flex flex-wrap gap-2">
         <button
@@ -292,6 +294,7 @@ export function ExecutionStep({ folder, session, keep }: Props) {
           {session.git.branch && <span className="text-slate-500"> · ramo {session.git.branch}</span>}
         </p>
         <PauseEach checked={session.settings.pauseEachTask} onChange={pauseEach} />
+        <ExecutorChoice folder={folder} session={session} keep={keep} locked={busy || running} />
         <div className="ml-auto flex flex-wrap gap-2">
           {running ? (
             <>

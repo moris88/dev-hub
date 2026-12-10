@@ -373,3 +373,64 @@ export function missingOnServer(
   if (!inFolder.some((m) => serverIds.has(mailIdKey(m.messageId)))) return []
   return inFolder.filter((m) => !serverIds.has(mailIdKey(m.messageId)))
 }
+
+/** Riassunto di una conversazione con l'AI: limiti, prompt e tool. */
+export const MAIL_SUMMARY_PER_MESSAGE_MAX = 8_000
+export const MAIL_SUMMARY_CONTEXT_MAX = 60_000
+
+export const MAIL_SUMMARY_SYSTEM = `Riassumi conversazioni email di lavoro, in italiano, in Markdown.
+Usa solo le informazioni presenti nelle email. Non inventare fatti, date, prezzi o impegni.
+Struttura: un paragrafo di sintesi, poi «## Punti principali», «## Decisioni e impegni» (chi deve fare cosa) e «## Domande aperte»; ometti una sezione se è vuota.
+I segnaposto nella forma [TIPO_n] (per esempio [EMAIL_1]) indicano dati personali: lasciali invariati.`
+
+export const MAIL_SUMMARY_TOOL = {
+  name: 'submit_mail_summary',
+  description: 'Consegna il riassunto della conversazione.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      title: { type: 'string' as const, description: 'Titolo breve del riassunto' },
+      summary: { type: 'string' as const, description: 'Riassunto in Markdown' },
+    },
+    required: ['title', 'summary'],
+  },
+}
+
+/** Email della stessa conversazione di `selected` (stessa casella e stessa radice), dalla più vecchia. */
+export function conversationOf(all: MailMessage[], selected: MailMessage): MailMessage[] {
+  const root = (m: MailMessage) => m.threadRoot ?? m.messageId
+  return all
+    .filter((m) => !m.deletedAt && m.accountId === selected.accountId && root(m) === root(selected))
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+}
+
+/** Conversazione come testo per il prompt: ogni email tagliata, totale entro il limite (le più recenti restano). */
+export function conversationForSummary(messages: MailMessage[]): string {
+  const parts = messages.map((m, i) => {
+    const head = [
+      `Email ${i + 1} (${m.direction === 'out' ? 'inviata' : 'ricevuta'})`,
+      `Da: ${m.from || 'non indicato'}`,
+      `A: ${m.to || 'non indicato'}`,
+      `Data: ${m.date ?? 'non indicata'}`,
+      `Oggetto: ${messageSubject(m)}`,
+    ].join('\n')
+    return `<email>\n${head}\n\n${m.text.trim().slice(0, MAIL_SUMMARY_PER_MESSAGE_MAX) || '(corpo vuoto)'}\n</email>`
+  })
+  const kept: string[] = []
+  let size = 0
+  for (const p of [...parts].reverse()) {
+    if (size + p.length > MAIL_SUMMARY_CONTEXT_MAX) break
+    kept.unshift(p)
+    size += p.length
+  }
+  const skipped = parts.length - kept.length
+  return (skipped ? `(${skipped} email più vecchie omesse per lunghezza)\n\n` : '') + kept.join('\n\n')
+}
+
+export function parseMailSummary(raw: unknown): { title: string; summary: string } {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const title = typeof o.title === 'string' ? o.title.trim().slice(0, 300) : ''
+  const summary = typeof o.summary === 'string' ? o.summary.trim() : ''
+  if (!summary) throw new Error("L'AI non ha restituito un riassunto: riprova.")
+  return { title, summary }
+}

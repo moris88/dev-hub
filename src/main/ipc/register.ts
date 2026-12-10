@@ -159,15 +159,18 @@ import {
   mailReport,
   mailSend,
   mailSetTrashed,
+  mailSummarize,
   mailTest,
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
+import * as planningAttachments from '../services/planning/attachments'
 import * as planningClosing from '../services/planning/closing'
 import * as planningDocs from '../services/planning/documents'
 import * as planningExec from '../services/planning/execute'
+import { checkRequirements } from '../services/planning/requirements-check'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
 import { promptAnswer, promptContext, promptGenerate, promptImprove, promptRun } from '../services/prompt-ai'
@@ -258,6 +261,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
   ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
+  ipcMain.handle(IPC.mail.summarize, (_event, messageId: string) =>
+    mailSummarize(String(messageId ?? ''), notifyData),
+  )
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
   ipcMain.handle(IPC.contacts.bulk, (_event, input: unknown) => contactBulk(input, notifyData))
@@ -997,6 +1003,33 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
   ipcMain.handle(IPC.planning.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
   ipcMain.handle(IPC.planning.inspect, (_e, folder: unknown) => planning.inspectFolder(folder))
+  ipcMain.handle(IPC.planning.attach, async (event, folder: unknown, id: unknown) => {
+    const result = await showOpen(event, {
+      title: 'Allega PDF ai requisiti',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    })
+    return result.canceled ? null : planningAttachments.addAttachments(folder, id, result.filePaths)
+  })
+  ipcMain.handle(IPC.planning.detach, (_e, folder: unknown, id: unknown, name: unknown) =>
+    planningAttachments.removeAttachment(folder, id, name),
+  )
+  ipcMain.handle(IPC.planning.recap, (_e, folder: unknown, id: unknown) =>
+    planningAttachments.writeRecap(folder, id),
+  )
+  ipcMain.handle(IPC.planning.overview, (_e, folders: unknown) => planning.overview(folders))
+  ipcMain.handle(IPC.planning.checkRequirements, (_e, folder: unknown, id: unknown) =>
+    checkRequirements(folder, id),
+  )
+  ipcMain.handle(IPC.planning.deleteArchived, (_e, folder: unknown, file: unknown, docs: unknown) =>
+    planning.deleteArchived(folder, file, docs),
+  )
+  ipcMain.handle(IPC.planning.rootDocs, (_e, folder: unknown, file: unknown) =>
+    planning.rootDocs(folder, file),
+  )
+  ipcMain.handle(IPC.planning.archived, (_e, folder: unknown, file: unknown) =>
+    planning.readArchived(folder, file),
+  )
   ipcMain.handle(IPC.planning.start, (_e, folder: unknown, scenario: unknown, replace: unknown) =>
     planning.startSession(folder, scenario, replace),
   )
@@ -1025,6 +1058,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.planning.execPauseEach, (_e, folder: unknown, id: unknown, value: unknown) =>
     planningExec.setPauseEachTask(folder, id, value),
+  )
+  ipcMain.handle(IPC.planning.execExecutor, (_e, folder: unknown, id: unknown, value: unknown) =>
+    planningExec.setExecutor(folder, id, value),
   )
   ipcMain.handle(IPC.planning.execRun, (event, folder: unknown, id: unknown, runId: unknown) =>
     planningExec.runTask(folder, id, runId, (progress) => {

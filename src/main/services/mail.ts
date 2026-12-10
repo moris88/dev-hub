@@ -4,6 +4,8 @@ import { createPrivacySession } from '@shared/email/redact'
 import { newDoc, newNote, newTask } from '@shared/factories'
 import {
   buildReplyPrompt,
+  conversationForSummary,
+  conversationOf,
   emailForReply,
   isReportKind,
   MAIL_FETCH_LIMIT,
@@ -12,6 +14,8 @@ import {
   MAIL_REPLY_README_MAX,
   MAIL_REPLY_SYSTEM,
   MAIL_REPLY_TOOL,
+  MAIL_SUMMARY_SYSTEM,
+  MAIL_SUMMARY_TOOL,
   MAIL_TEXT_MAX,
   type MailAccountInput,
   type MailReplyContext,
@@ -20,10 +24,12 @@ import {
   type MailSendInput,
   type MailTestResult,
   mailIdKey,
+  messageSubject,
   missingOnServer,
   normalizeMailAccount,
   normalizeMailMessage,
   parseMailReply,
+  parseMailSummary,
   type ReportKind,
   reportBody,
   reportTitle,
@@ -538,6 +544,40 @@ export async function mailReplyDraft(input: MailReplyInput): Promise<MailReplyDr
     text: c.session ? c.session.restore(draft.text) : draft.text,
     redactions: (c.session?.summary() ?? {}) as RedactionSummary,
   }
+}
+
+/**
+ * Riassume con l'AI la conversazione dell'email (almeno due messaggi) e la salva come documento.
+ * I dati personali partono sempre oscurati; i valori veri tornano solo nel documento locale.
+ */
+export async function mailSummarize(
+  messageId: string,
+  notify: () => void,
+): Promise<{ id: string; count: number }> {
+  const storage = getStorage()
+  const all = await storage.listMailMessages()
+  const selected = all.find((m) => m.id === messageId && !m.deletedAt)
+  if (!selected) throw new Error('Email non trovata.')
+  const thread = conversationOf(all, selected)
+  if (thread.length < 2) throw new Error('Il riassunto serve per conversazioni con almeno due email.')
+  const session = createPrivacySession()
+  const prompt = session.redact(conversationForSummary(thread))
+  const { input: raw } = await callTool(MAIL_SUMMARY_SYSTEM, prompt, MAIL_SUMMARY_TOOL, 4096)
+  const parsed = parseMailSummary(raw)
+  const title = session.restore(parsed.title) || `Riassunto: ${messageSubject(thread[0])}`
+  const doc = newDoc({
+    title: title.slice(0, 300),
+    content: `${session.restore(parsed.summary)}\n\n---\n\nRiassunto con AI di ${thread.length} email («${messageSubject(thread[0])}»).`,
+    tags: ['email', 'riassunto-ai'],
+  })
+  const id = (await storage.saveDocument(doc)).id
+  await storage.saveMailMessage({
+    ...selected,
+    links: [...selected.links, { kind: 'doc', id }],
+    updatedAt: new Date().toISOString(),
+  })
+  notify()
+  return { id, count: thread.length }
 }
 
 /** Elimina per sempre un'email dal cestino dell'app. La casella del server non viene toccata. */
