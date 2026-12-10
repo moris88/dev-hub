@@ -13,6 +13,7 @@ import {
 } from '@shared/alarms'
 import { AlarmClock, Bell, BellOff, Pencil, Plus, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Switch } from '../../components/Switch'
 import {
   btnPrimary,
   btnSecondary,
@@ -41,24 +42,6 @@ const dayLabel = (iso: string, now: Date): string => {
   if (diff === 0) return 'Oggi'
   if (diff === 1) return 'Domani'
   return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
-}
-
-/** Interruttore quadrato, coerente con lo stile dell'app. */
-function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-      className={`relative h-6 w-11 shrink-0 border transition-colors ${on ? 'border-emerald-400 bg-emerald-500' : 'border-slate-600 bg-slate-800'}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 h-4 w-4 bg-white transition-transform ${on ? 'translate-x-5' : ''}`}
-      />
-    </button>
-  )
 }
 
 /** Sigle dei sette giorni: in sola lettura sulla scheda, cliccabili nell'editor. */

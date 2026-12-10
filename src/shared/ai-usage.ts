@@ -43,11 +43,16 @@ export const FEATURE_LABEL: Record<string, string> = {
   rebase: 'Git: piano di rebase',
   claude: 'Git: file di Claude',
   migration: 'Git: guida alla migrazione',
+  ide: 'IDE: modifica con AI',
+  assist: 'Tasto destro: traduci e chiedi all’AI',
   other: 'Altro',
 }
 
 const TOOL_FEATURE: Record<string, string> = {
   submit_estimate: 'estimate',
+  submit_ide_edit: 'ide',
+  submit_translation: 'assist',
+  submit_answer: 'assist',
   submit_task: 'task',
   submit_diagram: 'diagram',
   submit_week_plan: 'week-plan',

@@ -14,6 +14,8 @@ import type {
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   ArrowRight,
+  Calculator,
+  ClipboardList,
   Download,
   FileText,
   ListChecks,
@@ -26,7 +28,7 @@ import {
   Undo2,
   Wand2,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
   askConfirm,
   Badge,
@@ -48,6 +50,7 @@ import {
 import { formatHours } from '../../lib/labels'
 import { focusEstimateAtom, settingsAtom, viewAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
+import { AnalysesPanel } from './AnalysesPanel'
 import { DEFAULT_INPUT } from './defaults'
 import { ManualEstimate } from './ManualEstimate'
 import { TechStackSelector } from './TechStackSelector'
@@ -139,11 +142,18 @@ function ContextFiles({
 export function EstimatorView() {
   const work = useWork()
   const [selectedId, setSelectedId] = useState<string | 'new' | 'manual' | null>(null)
+  const [tab, setTab] = useState<'estimates' | 'analyses'>('analyses')
+  const [prefill, setPrefill] = useState<{
+    name: string
+    initial: Partial<EstimateInput>
+    key: number
+  } | null>(null)
   const [query, setQuery] = useState('')
   const [focusEstimate, setFocusEstimate] = useAtom(focusEstimateAtom)
   useEffect(() => {
     if (!focusEstimate) return
     setSelectedId(focusEstimate)
+    setTab('estimates')
     setFocusEstimate(null)
   }, [focusEstimate, setFocusEstimate])
   const estimates = work.estimates
@@ -153,84 +163,140 @@ export function EstimatorView() {
   const mode: 'new' | 'manual' | 'detail' =
     selectedId === 'manual' ? 'manual' : selectedId === 'new' || !current ? 'new' : 'detail'
   const q = query.trim().toLowerCase()
+  const newButtons = (
+    <>
+      <button
+        type="button"
+        className={btnPrimary}
+        onClick={() => {
+          setPrefill(null)
+          setSelectedId('new')
+        }}
+      >
+        <Plus size={14} /> Nuova stima
+      </button>
+      <button type="button" className={btnSecondary} onClick={() => setSelectedId('manual')}>
+        <Pencil size={14} /> Stima manuale
+      </button>
+    </>
+  )
   const visible = q ? estimates.filter((e) => e.name.toLowerCase().includes(q)) : estimates
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
       <PageHeader
-        title="Stime AI"
-        text="L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali. Puoi anche scrivere la stima a mano."
-      >
-        <button type="button" className={btnPrimary} onClick={() => setSelectedId('new')}>
-          <Plus size={14} /> Nuova stima
-        </button>
-        <button type="button" className={btnSecondary} onClick={() => setSelectedId('manual')}>
-          <Pencil size={14} /> Stima manuale
-        </button>
-      </PageHeader>
-      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[16rem_1fr]">
-        <div className="flex min-h-0 flex-col gap-2">
-          <input
-            aria-label="Cerca nelle stime"
-            placeholder="Cerca nelle stime…"
-            className={field}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+        title="Stime e Analisi"
+        text={
+          tab === 'estimates'
+            ? "L'AI scompone i requisiti in task con ore e li organizza in sprint settimanali. Puoi anche scrivere la stima a mano."
+            : 'Questionario a clic da compilare con il cliente per capire che sviluppo serve. Si salva da solo e diventa un documento o una stima.'
+        }
+      />
+      <Tabs
+        label="Stime e Analisi"
+        tabs={[
+          { id: 'analyses', label: 'Analisi', icon: ClipboardList },
+          { id: 'estimates', label: 'Stime', icon: Calculator },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'analyses' ? (
+        <article className="min-h-0 flex-1 overflow-y-auto border border-slate-800 p-5">
+          <AnalysesPanel
+            onEstimate={(name, initial) => {
+              setPrefill({ name, initial, key: Date.now() })
+              setSelectedId('new')
+              setTab('estimates')
+            }}
           />
-          <ul aria-label="Elenco stime" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
-            {estimates.length === 0 && (
-              <li className="px-3 py-2 text-slate-500 text-sm">Nessuna stima salvata.</li>
-            )}
-            {estimates.length > 0 && visible.length === 0 && (
-              <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
-            )}
-            {visible.map((e) => (
-              <ListRow
-                key={e.id}
-                active={mode === 'detail' && current?.id === e.id}
-                title={e.name}
-                subtitle={`${e.result.totalHours} h · ${new Date(e.createdAt).toLocaleDateString('it-IT')}${e.appliedSprintIds.length > 0 ? ' · applicata' : ''}`}
-                onSelect={() => setSelectedId(e.id)}
-                deleteLabel="Elimina"
-                onDelete={() => {
-                  void askConfirm({
-                    title: `Eliminare la stima «${e.name}»?`,
-                    text: 'La stima viene eliminata e non si può annullare.',
-                    confirmLabel: 'Elimina',
-                    danger: true,
-                  }).then((ok) => {
-                    if (ok) work.removeEstimate(e.id)
-                  })
-                }}
-              />
-            ))}
-          </ul>
-        </div>
-        <article className="min-h-0 min-w-0 overflow-y-auto border border-slate-800 p-5">
-          {mode === 'manual' ? (
-            <ManualEstimate onSaved={(id) => setSelectedId(id)} onCancel={() => setSelectedId(null)} />
-          ) : mode === 'new' ? (
-            <NewEstimate onCreated={(id) => setSelectedId(id)} />
-          ) : (
-            current && (
-              <EstimateDetail key={current.id} estimate={current} onDeleted={() => setSelectedId(null)} />
-            )
-          )}
         </article>
-      </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[16rem_1fr]">
+          <div className="flex min-h-0 flex-col gap-2">
+            <input
+              aria-label="Cerca nelle stime"
+              placeholder="Cerca nelle stime…"
+              className={field}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <ul aria-label="Elenco stime" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
+              {estimates.length === 0 && (
+                <li className="px-3 py-2 text-slate-500 text-sm">Nessuna stima salvata.</li>
+              )}
+              {estimates.length > 0 && visible.length === 0 && (
+                <li className="px-3 py-2 text-slate-500 text-sm">Nessun risultato.</li>
+              )}
+              {visible.map((e) => (
+                <ListRow
+                  key={e.id}
+                  active={mode === 'detail' && current?.id === e.id}
+                  title={e.name}
+                  subtitle={`${e.result.totalHours} h · ${new Date(e.createdAt).toLocaleDateString('it-IT')}${e.appliedSprintIds.length > 0 ? ' · applicata' : ''}`}
+                  onSelect={() => setSelectedId(e.id)}
+                  deleteLabel="Elimina"
+                  onDelete={() => {
+                    void askConfirm({
+                      title: `Eliminare la stima «${e.name}»?`,
+                      text: 'La stima viene eliminata e non si può annullare.',
+                      confirmLabel: 'Elimina',
+                      danger: true,
+                    }).then((ok) => {
+                      if (ok) work.removeEstimate(e.id)
+                    })
+                  }}
+                />
+              ))}
+            </ul>
+          </div>
+          <article className="relative min-h-0 min-w-0 overflow-y-auto border border-slate-800 p-5">
+            {mode === 'detail' && current ? (
+              <EstimateDetail
+                key={current.id}
+                estimate={current}
+                actions={newButtons}
+                onDeleted={() => setSelectedId(null)}
+              />
+            ) : (
+              <>
+                <div className="absolute top-5 right-5 flex gap-2">{newButtons}</div>
+                {mode === 'manual' ? (
+                  <ManualEstimate onSaved={(id) => setSelectedId(id)} onCancel={() => setSelectedId(null)} />
+                ) : (
+                  <NewEstimate
+                    key={prefill?.key ?? 0}
+                    initialName={prefill?.name}
+                    initial={prefill?.initial}
+                    onCreated={(id) => setSelectedId(id)}
+                  />
+                )}
+              </>
+            )}
+          </article>
+        </div>
+      )}
     </div>
   )
 }
 
 /* ───────────────────────── Nuova stima ───────────────────────── */
 
-function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
+function NewEstimate({
+  onCreated,
+  initialName = '',
+  initial,
+}: {
+  onCreated: (id: string) => void
+  initialName?: string
+  initial?: Partial<EstimateInput>
+}) {
   const work = useWork()
   const hasKey = useAtomValue(settingsAtom).ai.hasKey
   const setView = useSetAtom(viewAtom)
   const toast = useToast()
-  const [name, setName] = useState('')
-  const [input, setInput] = useState<EstimateInput>(DEFAULT_INPUT)
+  const [name, setName] = useState(initialName)
+  const [input, setInput] = useState<EstimateInput>({ ...DEFAULT_INPUT, ...initial })
   const [references, setReferences] = useState<string[]>([])
   // Id della futura stima: gli allegati stanno già in attachments/<id>/ prima della generazione.
   const [draftId] = useState(newId)
@@ -300,7 +366,7 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       <h2 className="font-semibold text-lg">Nuova stima</h2>
       {!hasKey && (
         <div className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm">
@@ -498,7 +564,15 @@ function NewEstimate({ onCreated }: { onCreated: (id: string) => void }) {
 
 /* ───────────────────────── Dettaglio stima ───────────────────────── */
 
-function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted: () => void }) {
+function EstimateDetail({
+  estimate,
+  actions,
+  onDeleted,
+}: {
+  estimate: Estimate
+  actions: ReactNode
+  onDeleted: () => void
+}) {
   const work = useWork()
   const toast = useToast()
   const setView = useSetAtom(viewAtom)
@@ -549,9 +623,13 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
         title={estimate.name}
         text={`${new Date(estimate.createdAt).toLocaleString('it-IT')} · ${estimate.model === MANUAL_MODEL ? 'stima manuale' : `modello ${estimate.model}`}`}
       >
+        {actions}
         <button type="button" className={btnPrimary} onClick={() => setApplying(true)}>
           <ListChecks size={16} />{' '}
           {estimate.appliedSprintIds.length ? 'Applica di nuovo' : 'Crea sprint e task'}
+        </button>
+        <button type="button" className={btnSecondary} onClick={() => setEditing(true)}>
+          <Pencil size={15} /> Modifica
         </button>
         <button
           type="button"
@@ -563,9 +641,6 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
           }
         >
           <FileText size={15} /> Markdown
-        </button>
-        <button type="button" className={btnSecondary} onClick={() => setEditing(true)}>
-          <Pencil size={15} /> Modifica
         </button>
         <button type="button" className={btnSecondary} disabled={pdfBusy} onClick={() => void exportPdf()}>
           {pdfBusy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} PDF
@@ -612,9 +687,9 @@ function EstimateDetail({ estimate, onDeleted }: { estimate: Estimate; onDeleted
         onChange={setTab}
       />
       {tab === 'doc' ? (
-        <Markdown className="max-w-4xl">{markdown}</Markdown>
+        <Markdown>{markdown}</Markdown>
       ) : (
-        <div className="max-w-4xl space-y-5">
+        <div className="space-y-5">
           {r.sprints.map((s, i) => (
             <section key={`${s.name}-${i}`} className="border border-slate-800">
               <header className="border-slate-800 border-b bg-panel px-4 py-3">

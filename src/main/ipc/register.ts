@@ -9,6 +9,7 @@ import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
 import { summaryDocContent, summaryDocTitle } from '@shared/browser-ai'
 import { parseCaptureMode } from '@shared/capture'
+import { normalizeAnalysis } from '@shared/client-analysis'
 import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import type { Diagram } from '@shared/diagram'
@@ -80,6 +81,7 @@ import {
   extract as extractArchive,
   listFolder as listArchiveFolder,
 } from '../services/archive'
+import { assistInit, assistRun } from '../services/assist'
 import {
   addAttachment,
   addFromPaths,
@@ -126,6 +128,7 @@ import * as git from '../services/git'
 import { gitInfo } from '../services/git'
 import * as workflows from '../services/git-actions'
 import * as actionsAi from '../services/git-actions-ai'
+import { setGitAiEngine } from '../services/git-ai-engine'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
 import * as envFiles from '../services/git-env'
@@ -146,7 +149,17 @@ import {
   gcalSync,
 } from '../services/google-calendar'
 import { cancelRequest, sendRequest } from '../services/http'
-import { ideList, ideRead, ideSave } from '../services/ide'
+import {
+  ideList,
+  ideRead,
+  ideReplace,
+  ideSave,
+  ideScriptCommand,
+  ideScripts,
+  ideSearch,
+} from '../services/ide'
+import { ideAiCancel, ideAiEdit } from '../services/ide-ai'
+import { ideCheck } from '../services/ide-check'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -163,10 +176,12 @@ import {
   mailTest,
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
+import { nodeModulesList, nodeModulesRemove, nodeModulesSize } from '../services/node-modules'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
 import * as planningAttachments from '../services/planning/attachments'
+import { claudeExecState } from '../services/planning/claude-exec'
 import * as planningClosing from '../services/planning/closing'
 import * as planningDocs from '../services/planning/documents'
 import * as planningExec from '../services/planning/execute'
@@ -289,6 +304,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return true
   })
   ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
+  ipcMain.handle(IPC.analyses.list, () => getStorage().listAnalyses())
+  ipcMain.handle(IPC.analyses.save, (_event, a: unknown) =>
+    getStorage().saveAnalysis(normalizeAnalysis(a && typeof a === 'object' ? a : {})),
+  )
+  ipcMain.handle(IPC.analyses.remove, (_event, id: string) => getStorage().removeAnalysis(String(id ?? '')))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
     getStorage().savePrompt(normalizePrompt(prompt)),
@@ -403,7 +423,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
+  ipcMain.handle(IPC.git.aiEngine, (_e, engine: unknown) => setGitAiEngine(engine))
   ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
+  ipcMain.handle(IPC.git.ideVscode, (_e, dir: unknown) => gitOpen.openVscodeFolder(dir))
   ipcMain.handle(IPC.git.reposReadme, (_e, id: string) => gitReadme.readReadme(String(id ?? '')))
   ipcMain.handle(IPC.git.reposReveal, async (_event, id: string) => {
     const error = await shell.openPath(await git.repoFolder(String(id ?? '')))
@@ -1136,6 +1158,22 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>
     ideSave(root, rel, content, expected),
   )
+  ipcMain.handle(IPC.ide.scripts, (_e, root: unknown) => ideScripts(root))
+  ipcMain.handle(IPC.ide.ai, (_e, input: unknown) => ideAiEdit(input))
+  ipcMain.handle(IPC.ide.aiCancel, () => ideAiCancel())
+  ipcMain.handle(IPC.ide.check, (_e, root: unknown, rel: unknown) => ideCheck(root, rel))
+  ipcMain.handle(IPC.ide.search, (_e, root: unknown, query: unknown, opts: unknown) =>
+    ideSearch(root, query, opts),
+  )
+  ipcMain.handle(
+    IPC.ide.replace,
+    (_e, root: unknown, q: unknown, rep: unknown, opts: unknown, paths: unknown) =>
+      ideReplace(root, q, rep, opts, paths),
+  )
+  ipcMain.handle(IPC.ide.claudeState, () => claudeExecState())
+  ipcMain.handle(IPC.ide.script, async (event, root: unknown, name: unknown, input: unknown) =>
+    startCommandTerminal(input, await ideScriptCommand(root, name), terminalOwner(event)),
+  )
   ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
   ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>
     pickDirectory(event, 'Scegli la cartella in cui avviare Claude Code'),
@@ -1145,6 +1183,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.nodeInstallOutput, out)
     }),
   )
+  ipcMain.handle(IPC.assist.init, (event) => assistInit(event.sender))
+  ipcMain.handle(IPC.assist.run, (_e, req: unknown) => assistRun(req))
+  ipcMain.handle(IPC.nodePackages.modulesList, () => nodeModulesList())
+  ipcMain.handle(IPC.nodePackages.modulesSize, (_e, id: unknown) => nodeModulesSize(id))
+  ipcMain.handle(IPC.nodePackages.modulesRemove, (_e, id: unknown) => nodeModulesRemove(id))
   ipcMain.handle(IPC.nodePackages.stop, (_e, runId: string) => stopGlobalInstall(String(runId ?? '')))
   ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
   ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))

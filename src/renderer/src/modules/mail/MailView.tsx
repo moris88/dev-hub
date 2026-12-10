@@ -2,9 +2,18 @@ import { newEmail } from '@shared/factories'
 import { emailForReply, messageSubject, type ReportKind, reportBody, reportTitle } from '@shared/mail'
 import type { MailAccount, MailDirection, MailMessage } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Loader2 } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, chip, field, Modal, useToast } from '../../components/ui'
+import {
+  askConfirm,
+  btnPrimary,
+  btnSecondary,
+  field,
+  iconBtn,
+  Modal,
+  Tabs,
+  useToast,
+} from '../../components/ui'
 import { loadEmailPrefs } from '../../lib/emailPrefs'
 import {
   emailTabAtom,
@@ -168,31 +177,32 @@ export function MailView() {
             </option>
           ))}
         </select>
-        <div className="flex gap-2">
-          <button type="button" className={chip(box === 'in')} onClick={() => setBox('in')}>
-            Ricevute
-          </button>
-          <button type="button" className={chip(box === 'out')} onClick={() => setBox('out')}>
-            Inviate
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-1 border-slate-800 border-b">
+          <Tabs
+            inline
+            label="Cartella"
+            tabs={[
+              { id: 'in', label: 'Ricevute' },
+              { id: 'out', label: 'Inviate' },
+            ]}
+            value={box}
+            onChange={setBox}
+          />
           {activeAccount && (
             <button
               type="button"
-              className={btnPrimary}
+              className={iconBtn}
               disabled={busy || fetching}
+              aria-label={fetching ? 'Aggiornamento in corso' : 'Aggiorna'}
+              title={fetching ? 'Scarico le email…' : 'Aggiorna'}
+              aria-busy={fetching}
               onClick={() => fetchMail(activeAccount)}
             >
-              {fetching ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" /> Aggiornamento…
-                </>
-              ) : (
-                'Aggiorna'
-              )}
+              <RefreshCw size={16} className={fetching ? 'animate-spin' : ''} />
             </button>
           )}
+        </div>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             className={btnPrimary}

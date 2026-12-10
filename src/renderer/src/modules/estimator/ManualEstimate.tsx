@@ -80,7 +80,7 @@ export function ManualEstimate({
   )
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="space-y-5">
       <h2 className="font-semibold text-lg">{estimate ? 'Modifica la stima' : 'Nuova stima manuale'}</h2>
       <p className="text-slate-400 text-sm">
         Nessuna AI: compili tu task, ore e sprint. I totali si calcolano da soli.

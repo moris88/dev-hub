@@ -18,15 +18,15 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
 ## 📦 Cosa c'è dentro
 
-| Area              | Sezioni                                                                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                     |
-| 🗓️ Organizzazione | Stime AI, Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive |
-| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                               |
-| ✍️ Scrittura      | Email, Documenti                                                                                                                       |
-| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning                                               |
-| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, terminale, Node.js, Docker…), Backup                                     |
-| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                                                    |
+| Area              | Sezioni                                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                                                              |
+| 🗓️ Organizzazione | Stime e Analisi (con questionario per il cliente), Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive |
+| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                        |
+| ✍️ Scrittura      | Email, Documenti                                                                                                                                                                |
+| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning                                                                                        |
+| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, terminale, Node.js, Docker…), Backup                                                                              |
+| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                                                                                             |
 
 Il comportamento di ogni sezione, limiti compresi, è raccontato in **[FUNZIONALITA.md](FUNZIONALITA.md)**.
 
@@ -170,7 +170,7 @@ Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
 settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
 chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
 sqlqueries/  sqlconn/  sqlcsv/  browsersites/  browserbookmarks/  browser-history.json
-calendar/  attachments/  backups/
+analyses/  calendar/  attachments/  backups/
 ```
 
 Il browser interno salva cookie e cache nella partizione `persist:browser` di Electron (cartella dell'app, non dei
@@ -224,7 +224,35 @@ Caselle IMAP/SMTP generiche, lettura in sola lettura, segnalazioni, cestino (rip
 
 ## Browser (sezione)
 
-Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache persistenti. Niente iframe (la maggior parte dei siti li blocca con X-Frame-Options/CSP): ogni scheda è una `WebContentsView` del main nella partizione `persist:browser`, senza preload dell'app, con `sandbox`, `contextIsolation` e senza Node. Il renderer manda solo i bordi dell'area (`useBrowserSurface`) e i comandi. File coinvolti: `src/shared/browser.ts` (puro: `normalizeUrl`, `isWebUrl`, `normalizeBrowserSite`, `siteError`, `siteNavId`, `parseBounds`, `nextActiveTab`), `src/main/services/browser.ts` (schede, permessi, popup, download, pagine di errore con `loadErrorMessage`/`httpError`), storage `browsersites/`, IPC `browser:*`, UI `src/renderer/src/modules/browser/`. Cronologia e preferiti: `src/shared/browser-history.ts` (puro: `addVisit` una voce per URL, `pruneHistory` 90 giorni/5000 voci, `searchHistory`, `groupByDay`), `src/main/services/browser-history.ts` (scritture in coda su `browser-history.json`, registrate da `did-navigate` e dai titoli), preferiti in `browserbookmarks/`; UI `HistoryPage.tsx`, `BookmarksPage.tsx`, `BrowserToolbar.tsx` (barra completa nella sezione Browser, `SiteBar` senza indirizzo per i siti fissati). Test: `test/browser.test.ts`.
+Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache persistenti. Niente iframe (la maggior parte dei siti li blocca con X-Frame-Options/CSP): ogni scheda è una `WebContentsView` del main nella partizione `persist:browser`, senza preload dell'app, con `sandbox`, `contextIsolation` e senza Node. Il renderer manda solo i bordi dell'area (`useBrowserSurface`) e i comandi. File coinvolti: `src/shared/browser.ts` (puro: `normalizeUrl`, `isWebUrl`, `normalizeBrowserSite`, `siteError`, `siteNavId`, `parseBounds`, `nextActiveTab`), `src/main/services/browser.ts` (schede, permessi, popup, download, pagine di errore con `loadErrorMessage`/`httpError`; la barra accetta `/search …` (Google) e `/ai …` (Assistente AI) con `parseBarCommand`; i download passano da `services/browser-download.ts`: file in una cartella temporanea, finestra nativa «Allegati dell'app / Scegli cartella… / Annulla» — nativa perché un popup React resterebbe sotto la `WebContentsView` — e notifica a fine download; logica pura in `src/shared/browser-download.ts`), storage `browsersites/`, IPC `browser:*`, UI `src/renderer/src/modules/browser/`. Cronologia e preferiti: `src/shared/browser-history.ts` (puro: `addVisit` una voce per URL, `pruneHistory` 90 giorni/5000 voci, `searchHistory`, `groupByDay`), `src/main/services/browser-history.ts` (scritture in coda su `browser-history.json`, registrate da `did-navigate` e dai titoli), preferiti in `browserbookmarks/`; UI `HistoryPage.tsx`, `BookmarksPage.tsx`, `BrowserToolbar.tsx` (barra completa nella sezione Browser, `SiteBar` senza indirizzo per i siti fissati). Test: `test/browser.test.ts`.
+
+## Stime e Analisi (sezione)
+
+Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente, senza AI. Logica pura in `src/shared/client-analysis.ts` (passi `ANALYSIS_STEPS` con domande condizionate `when`, `toggleAnswer`, `openQuestions`, `classify`, `analysisToMarkdown`/`analysisToRequirements`); salvataggio automatico in `analyses/<id>.json` (`normalizeAnalysis`, IPC `analyses:*`, incluso nel backup). UI `src/renderer/src/modules/estimator/` (`AnalysesPanel.tsx`, `ClientAnalysis.tsx`, `AnalysisStepper.tsx`); alla fine documento con tag `analisi-cliente` o stima precompilata. Scheda **Stime**: stime AI e manuali (`src/shared/estimate-manual.ts`, `ManualEstimate.tsx`). Test: `test/client-analysis.test.ts`.
+
+## IDE (sezione)
+
+Editor per piccole correzioni, senza autocompletamento. Il main confina tutto nella cartella scelta (`src/main/services/ide.ts`: niente link simbolici, solo testo ≤ 1 MB, salvataggio rifiutato se il file è cambiato su disco). Editor `src/renderer/src/components/CodeEditor.tsx`: textarea trasparente sopra le righe colorate, a capo solo a video, righe memorizzate (si ridisegna solo quella cambiata), minimappa e prop `marks` per gli errori. Funzioni:
+
+- **Script** del `package.json` nel terminale integrato (`IdeScripts.tsx`, IPC `ide:scripts|script`).
+- **Cerca e sostituisci** nel file (`FindBar.tsx`) e nella cartella (`FolderSearch.tsx`); logica pura `src/shared/ide-search.ts`, IPC `ide:search|replace`.
+- **Modifica con AI** (`IdeAiEdit.tsx`): API con il tool `submit_ide_edit` oppure Claude Code headless senza strumenti in una cartella temporanea (`src/main/services/ide-ai.ts`, `src/shared/ide-ai.ts`); diff prima di applicare, nulla su disco.
+- **Problemi** (`ProblemsPanel.tsx`, `useIdeCheck.ts`): `src/main/services/ide-check.ts` lancia tsc (progetto), Biome, ESLint o Prettier (file) dalla `node_modules` del progetto con il Node di Electron, senza shell; parser puri in `src/shared/ide-problems.ts`.
+- **Apri in VS Code** (`ide:vscode`) e **Apri in Claude** (`OpenInClaude.tsx`); la sezione Claude torna all'IDE con `pendingIdeDirAtom`.
+
+Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.ts`.
+
+## Strumenti → Node.js
+
+Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su npm» nel browser dell'app (`GlobalPackages.tsx`, `useOpenInBrowser`) e **pulizia di node_modules** delle repo salvate in Git: `src/main/services/node-modules.ts` (solo `node_modules` della radice e mai se è un link, dimensione con `lstat` senza seguire i link di pnpm, `fs.rm` con retry), logica pura `src/shared/node-modules.ts`, IPC `node-packages:modules-*` (il renderer manda solo l'id della repo), UI `NodeModulesCleaner.tsx`. Eliminazione definitiva dopo conferma. Test: `test/node-modules.test.ts`.
+
+## Menu del tasto destro
+
+`src/main/services/context-menu.ts` aggancia a ogni `webContents` (finestre e schede del browser) un menu con Taglia, Copia, Incolla, Seleziona tutto e Ispeziona; le voci attive le decide `contextItems` in `src/shared/context-menu.ts`. «Traduci…» e «Chiedi all'AI…» aprono una finestra a parte (`mode=assist`, `src/renderer/src/modules/assist/AssistWindow.tsx`; servizio `src/main/services/assist.ts`), perché un popup React resterebbe sotto le schede del browser; l'AI passa da `callToolWith` (`src/main/services/ai-engine-call.ts`: API o Claude Code). Niente viene salvato. Test: `test/context-menu.test.ts`, `test/assist.test.ts`.
+
+## Git: motore AI
+
+Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`, che delega a `callToolWith` di `ai-engine-call.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. La scelta è l'interruttore «Usa Claude Code» nel menu «Altro» della repo (`useGitAiEngine.ts`, preferenza per computer). Test: `test/ai-engine.test.ts`.
 
 ## Licenza
 

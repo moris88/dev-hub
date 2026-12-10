@@ -3,15 +3,18 @@ import type { Attachment, Doc, Estimate, MailMessage, Note, Task } from './types
 
 /** Cartella (in `attachments/`) delle catture dal «+» e dal menu dell'icona, e dei file senza task o nota. */
 export const CAPTURES_OWNER = 'catture'
+/** Cartella dei file scaricati dal browser dell'app e salvati negli allegati. */
+export const DOWNLOADS_OWNER = 'download'
 
 export interface StoredFile extends Attachment {
   ownerId: string
 }
 
-export type FileSource = 'capture' | 'task' | 'note' | 'doc' | 'estimate' | 'mail' | 'orphan'
+export type FileSource = 'capture' | 'download' | 'task' | 'note' | 'doc' | 'estimate' | 'mail' | 'orphan'
 
 export const SOURCE_LABEL: Record<FileSource, string> = {
   capture: 'Catture e file liberi',
+  download: 'Download dal browser',
   task: 'Task',
   note: 'Note adesive',
   doc: 'Documenti',
@@ -46,6 +49,7 @@ export function classifyFiles(
       trashed,
     })
     if (file.ownerId === CAPTURES_OWNER) return as('capture', '')
+    if (file.ownerId === DOWNLOADS_OWNER) return as('download', '')
     // collegato solo se l'elemento elenca davvero quel file
     const find = (list: Attachment[] | undefined) => list?.find((a) => a.id === file.id)
     const task = tasks.get(file.ownerId)

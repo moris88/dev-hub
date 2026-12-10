@@ -56,6 +56,7 @@ function desktop() {
         deleteWeek: async () => undefined,
       },
       notes: { list: async () => [] },
+      analyses: { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined },
       // Gli altri metodi dell'AI restano finti (undefined) come per le aree non simulate.
       ai: new Proxy(
         { editWeek: async () => ({ ops: [], summary: 'Niente da cambiare.' }) } as Record<string, unknown>,
@@ -607,6 +608,9 @@ describe('stime: nuovi campi', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^stime/i })[0] as HTMLElement)
     })
     await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Stime' }))
+    })
+    await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: /nuova stima/i })[0] as HTMLElement)
     })
     expect(screen.getByRole('option', { name: 'Senior (−20%)' })).toBeTruthy()
@@ -658,7 +662,10 @@ describe('stime: elenco allineato alle altre sezioni', () => {
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^stime/i })[0] as HTMLElement)
     })
-    expect(screen.getByRole('heading', { name: 'Stime AI' })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Stime' }))
+    })
+    expect(screen.getByRole('heading', { name: 'Stime e Analisi' })).toBeTruthy()
     const list = screen.getByRole('list', { name: 'Elenco stime' })
     expect(within(list).getByText('Widget ordini Zoho')).toBeTruthy()
     expect(within(list).getByText(/120 h .* applicata/)).toBeTruthy()
@@ -1733,7 +1740,7 @@ describe('impostazioni per categorie e tema', () => {
     const assistant = names.findIndex((n) => n.startsWith('Assistente AI'))
     expect(assistant).toBeGreaterThan(names.findIndex((n) => n.startsWith('Impostazioni')))
     expect(names.findIndex((n) => n.startsWith('Dashboard'))).toBeLessThan(
-      names.findIndex((n) => n.startsWith('Stime AI')),
+      names.findIndex((n) => n.startsWith('Stime e Analisi')),
     )
     const bottom = within(nav).getByRole('list', { name: 'Sezioni fisse in fondo' })
     expect(within(bottom).getAllByRole('button')).toHaveLength(1)
@@ -3037,6 +3044,7 @@ describe('sezione Git', () => {
     d.timers = { list: async () => [], save: async (t: unknown) => t, remove: async () => undefined }
     d.alarms = { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined }
     d.git = {
+      setAiEngine: async () => undefined,
       info: async () => options.info ?? { available: true, version: '2.43.0', supported: true, problem: '' },
       repos: {
         list: async () => [...repos],

@@ -1,7 +1,8 @@
 import { isPackageSpec } from '@shared/node-packages'
-import { Download, Eraser, Loader2, Square } from 'lucide-react'
+import { Download, Eraser, Globe, Loader2, Square } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary, field } from '../../components/ui'
+import { useOpenInBrowser } from '../../components/useOpenInBrowser'
 import { type NodeInstallJob, useNodeInstall } from '../../store/nodeInstall'
 
 function statusText({ running, result }: NodeInstallJob): string {
@@ -19,6 +20,14 @@ export function GlobalPackages() {
   const out = useRef<HTMLPreElement>(null)
   const running = !!job?.running
   const valid = isPackageSpec(spec)
+  const openInBrowser = useOpenInBrowser()
+  /** Ricerca su npmjs.com nel browser dell'app; senza testo la home del sito. */
+  const searchNpm = () => {
+    const q = spec.trim()
+    void openInBrowser(
+      q ? `https://www.npmjs.com/search?q=${encodeURIComponent(q)}` : 'https://www.npmjs.com/',
+    )
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: il terminale segue ogni nuovo pezzo di output
   useEffect(() => {
@@ -51,6 +60,9 @@ export function GlobalPackages() {
         />
         <button type="submit" className={btnPrimary} disabled={!valid || running}>
           {running ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Installa globale
+        </button>
+        <button type="button" className={btnSecondary} onClick={searchNpm}>
+          <Globe size={14} /> Cerca su npm
         </button>
       </form>
       {spec.trim() && !valid && (

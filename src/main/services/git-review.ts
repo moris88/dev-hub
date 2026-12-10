@@ -22,8 +22,8 @@ import {
   scopeLabel,
   sortFindings,
 } from '@shared/git-review'
-import { callTool } from './ai'
 import { getStorage } from './app-config'
+import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 
 const str = (description: string) => ({ type: 'string', description })

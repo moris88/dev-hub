@@ -16,6 +16,7 @@ import {
   normalizeSources,
 } from '@shared/chat'
 import { normalizeAttachments } from '@shared/chat-attachments'
+import { type ClientAnalysisRecord, normalizeAnalysis } from '@shared/client-analysis'
 import { normalizeContact } from '@shared/contacts'
 import { type Diagram, normalizeDiagram } from '@shared/diagram'
 import { newEmail, newId } from '@shared/factories'
@@ -138,6 +139,7 @@ export class DataStorage {
     await fs.mkdir(this.file('mailmessages'), { recursive: true })
     await fs.mkdir(this.file('contacts'), { recursive: true })
     await fs.mkdir(this.file('diagrams'), { recursive: true })
+    await fs.mkdir(this.file('analyses'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -541,6 +543,10 @@ export class DataStorage {
     await fs.rm(target, { force: true })
   }
 
+  listAnalyses = (): Promise<ClientAnalysisRecord[]> => this.listDir('analyses', normalizeAnalysis)
+  saveAnalysis = (a: ClientAnalysisRecord): Promise<ClientAnalysisRecord> =>
+    this.saveInDir('analyses', a, normalizeAnalysis)
+  removeAnalysis = (id: string): Promise<void> => this.removeFromDir('analyses', id)
   listDiagrams = (): Promise<Diagram[]> => this.listDir('diagrams', normalizeDiagram)
   saveDiagram = (diagram: Diagram): Promise<Diagram> => this.saveInDir('diagrams', diagram, normalizeDiagram)
   removeDiagram = (id: string): Promise<void> => this.removeFromDir('diagrams', id)

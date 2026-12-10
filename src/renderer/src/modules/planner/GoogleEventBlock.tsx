@@ -42,7 +42,7 @@ export function GoogleEventBlock({
         <span className="schedule-event-time">{range}</span>
         <CalendarDays size={11} aria-label="Google Calendar" />
       </div>
-      <span className="schedule-event-title">Google · {event.title}</span>
+      <span className="schedule-event-title">{event.title}</span>
       {copied ? (
         <span className="schedule-google-copied">
           <Check size={11} aria-hidden /> Nel Planner

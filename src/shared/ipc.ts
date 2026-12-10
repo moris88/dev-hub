@@ -17,6 +17,7 @@ import type { MediaPermission } from './browser-permissions'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
+import type { ClientAnalysisRecord } from './client-analysis'
 import type { ContactBulkInput, ContactImportResult, ContactSaveInput } from './contacts'
 import type { Diagram } from './diagram'
 import type { DiagramAiInput, DiagramDraft } from './diagram-ai'
@@ -88,7 +89,7 @@ import type {
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { EnvFileInfo } from './git-env'
 import type { IgnoreCheck, IgnoreInfo } from './git-ignore'
-import type { PackageAction, PackagesInfo, PackagesRunResult } from './git-packages'
+import type { PackageAction, PackageScript, PackagesInfo, PackagesRunResult } from './git-packages'
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
@@ -135,6 +136,8 @@ import type {
 } from './github'
 import type { GcalCalendarInput, GcalState, GcalSyncResult } from './google-calendar'
 import type { IdeEntry } from './ide'
+import type { IdeAiRequest, IdeEdit } from './ide-ai'
+import type { FileMatches, SearchOptions } from './ide-search'
 import type {
   MailAccountInput,
   MailReplyContext,
@@ -319,6 +322,8 @@ export const IPC = {
     reposReadme: 'git:repos-readme',
     reposTerminal: 'git:repos-terminal',
     reposVscode: 'git:repos-vscode',
+    aiEngine: 'git:ai-engine',
+    ideVscode: 'ide:vscode',
     status: 'git:status',
     log: 'git:log',
     show: 'git:show',
@@ -538,6 +543,7 @@ export const IPC = {
     openFolder: 'remote:open-folder',
   },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
+  analyses: { list: 'analyses:list', save: 'analyses:save', remove: 'analyses:remove' },
   diagrams: { list: 'diagrams:list', save: 'diagrams:save', remove: 'diagrams:remove', ai: 'diagrams:ai' },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
   documents: {
@@ -648,13 +654,25 @@ export const IPC = {
     list: 'ide:list',
     read: 'ide:read',
     save: 'ide:save',
+    scripts: 'ide:scripts',
+    ai: 'ide:ai',
+    search: 'ide:search',
+    check: 'ide:check',
+    replace: 'ide:replace',
+    aiCancel: 'ide:ai-cancel',
+    claudeState: 'ide:claude-state',
+    script: 'ide:script',
   },
   claudeCode: {
     state: 'claude-code:state',
     pickFolder: 'claude-code:pick-folder',
   },
+  assist: { init: 'assist:init', run: 'assist:run' },
   nodePackages: {
     install: 'node-packages:install',
+    modulesList: 'node-packages:modules-list',
+    modulesSize: 'node-packages:modules-size',
+    modulesRemove: 'node-packages:modules-remove',
     stop: 'node-packages:stop',
   },
   events: {
@@ -1020,6 +1038,8 @@ export interface DesktopApi {
   }
   git: {
     info(): Promise<GitInfo>
+    /** Motore delle funzioni AI di Git: API o Claude Code (solo testo, nessuno strumento). */
+    setAiEngine(engine: import('./ai-engine').AiEngine): Promise<void>
     repos: {
       list(): Promise<GitRepo[]>
       /** Apre la scelta della cartella; null se annullata. */
@@ -1046,6 +1066,8 @@ export interface DesktopApi {
       openTerminal(id: string): Promise<void>
       /** Apre la cartella della repo in VS Code. */
       openVscode(id: string): Promise<void>
+      /** Apre una cartella qualsiasi (IDE) in VS Code. */
+      openVscodeFolder(dir: string): Promise<void>
     }
     status(id: string): Promise<GitStatus>
     log(id: string, query: LogQuery): Promise<GitLogPage>
@@ -1312,6 +1334,12 @@ export interface DesktopApi {
   timers: {
     list(): Promise<CountdownTimer[]>
     save(timer: CountdownTimer): Promise<CountdownTimer>
+    remove(id: string): Promise<void>
+  }
+  /** Analisi con il cliente (sezione Stime). */
+  analyses: {
+    list(): Promise<ClientAnalysisRecord[]>
+    save(analysis: ClientAnalysisRecord): Promise<ClientAnalysisRecord>
     remove(id: string): Promise<void>
   }
   diagrams: {
@@ -1617,14 +1645,49 @@ export interface DesktopApi {
     read(root: string, rel: string): Promise<string>
     /** Rifiuta se il file su disco non è più `expected`. */
     save(root: string, rel: string, content: string, expected: string): Promise<void>
+    /** Script del package.json nella radice e gestore di pacchetti (vuoti se manca il file). */
+    scripts(root: string): Promise<{ pm: string; scripts: PackageScript[] }>
+    /** Avvia uno script nel terminale integrato; input e output come per `terminal`. */
+    script(root: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
+    /** Propone la modifica del file aperto (API o Claude Code); non scrive nulla. */
+    ai(input: IdeAiRequest): Promise<IdeEdit>
+    aiCancel(): Promise<void>
+    /** Cerca in tutti i file di testo della cartella (salta node_modules, .git, build…). */
+    /** Errori e avvisi da TypeScript (progetto) e Biome/ESLint/Prettier (file). */
+    check(root: string, path: string): Promise<import('./ide-problems').CheckResult>
+    search(
+      root: string,
+      query: string,
+      opts: SearchOptions,
+    ): Promise<{ files: FileMatches[]; truncated: boolean }>
+    /** Sostituisce nei file indicati; i file cambiati su disco nel frattempo vengono saltati. */
+    replace(
+      root: string,
+      query: string,
+      replacement: string,
+      opts: SearchOptions,
+      paths: string[],
+    ): Promise<{ files: number; count: number; errors: string[] }>
+    /** Claude Code utilizzabile senza shell (claude.exe su Windows). */
+    claudeState(): Promise<{ installed: boolean; version: string }>
   }
   claudeCode: {
     state(): Promise<ClaudeCodeState>
     pickFolder(): Promise<string | null>
   }
+  /** Finestra Traduci / Chiedi all'AI del tasto destro (niente viene salvato). */
+  assist: {
+    init(): Promise<{ kind: import('./assist').AssistKind; text: string }>
+    run(req: Omit<import('./assist').AssistRequest, 'language'> & { language?: string }): Promise<string>
+  }
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */
     install(runId: string, spec: string): Promise<NodeInstallResult>
+    /** Repo salvate in Git con una cartella node_modules nella radice. */
+    modulesList(): Promise<import('./node-modules').NodeModulesEntry[]>
+    modulesSize(repoId: string): Promise<import('./node-modules').FolderSize>
+    /** Elimina per sempre node_modules della repo. */
+    modulesRemove(repoId: string): Promise<void>
     stop(runId: string): Promise<void>
     onOutput(listener: (event: NodeInstallOutput) => void): () => void
   }

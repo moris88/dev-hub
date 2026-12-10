@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { isScriptName, listScripts, type PackageScript, parsePackageJson } from '@shared/git-packages'
 import {
   IDE_HIDDEN,
   IDE_MAX_BYTES,
@@ -9,7 +10,18 @@ import {
   safeIdePath,
   sortEntries,
 } from '@shared/ide'
+import {
+  buildMatcher,
+  type FileMatches,
+  findMatches,
+  IDE_SEARCH_MAX_FILES,
+  IDE_SEARCH_MAX_MATCHES,
+  IDE_SEARCH_SKIP,
+  parseSearchOptions,
+  replaceAll,
+} from '@shared/ide-search'
 import { checkFolder } from './claude-terminal'
+import { detect, refuseShadow } from './git-packages'
 
 /** Risolve un percorso dentro la radice: niente link simbolici, niente uscite dalla cartella. */
 async function resolveInside(rootInput: unknown, relInput: unknown) {
@@ -74,4 +86,117 @@ export async function ideSave(
     await fs.rm(tmp, { force: true })
     throw e
   }
+}
+
+/** package.json della radice letto senza seguire link; `null` se manca o non è valido. */
+async function rootPackage(root: unknown): Promise<{ dir: string; pkg: Record<string, unknown> } | null> {
+  const { root: dir, full, stat } = await resolveInside(root, 'package.json')
+  if (!stat?.isFile() || stat.size > IDE_MAX_BYTES) return null
+  try {
+    return { dir, pkg: parsePackageJson(await fs.readFile(full, 'utf-8')) }
+  } catch {
+    return null
+  }
+}
+
+const declared = (pkg: Record<string, unknown>) =>
+  typeof pkg.packageManager === 'string' ? pkg.packageManager : ''
+
+/** Script del package.json nella radice della cartella aperta, con il gestore rilevato dal lockfile. */
+export async function ideScripts(root: unknown): Promise<{ pm: string; scripts: PackageScript[] }> {
+  const found = await rootPackage(root)
+  if (!found) return { pm: '', scripts: [] }
+  const { pm } = await detect(found.dir, declared(found.pkg))
+  return { pm, scripts: listScripts(found.pkg) }
+}
+
+/** Comando per il terminale: lo script deve esistere nel package.json salvato e avere un nome sicuro. */
+export async function ideScriptCommand(
+  root: unknown,
+  rawName: unknown,
+): Promise<{ cwd: string; parts: string[] }> {
+  const name = typeof rawName === 'string' ? rawName : ''
+  const found = await rootPackage(root)
+  if (!found) throw new Error('Nella cartella non c’è un package.json valido.')
+  if (!listScripts(found.pkg).some((s) => s.name === name))
+    throw new Error('Questo script non è più nel package.json: ricarica l’elenco.')
+  if (!isScriptName(name))
+    throw new Error('Il nome dello script contiene caratteri che non posso passare al terminale.')
+  const { pm } = await detect(found.dir, declared(found.pkg))
+  await refuseShadow(found.dir, pm)
+  return { cwd: found.dir, parts: [pm, 'run', name] }
+}
+
+/** Tutti i file di testo della cartella, saltando cartelle pesanti, link e binari. */
+async function* textFiles(root: string): AsyncGenerator<{ rel: string; text: string }> {
+  const stack = ['']
+  let seen = 0
+  while (stack.length) {
+    const dir = stack.pop() as string
+    const items = await fs.readdir(path.join(root, dir), { withFileTypes: true }).catch(() => [])
+    for (const d of items) {
+      const rel = dir ? `${dir}/${d.name}` : d.name
+      if (d.isDirectory()) {
+        if (!IDE_SEARCH_SKIP.has(d.name)) stack.push(rel)
+        continue
+      }
+      if (!d.isFile() || ++seen > IDE_SEARCH_MAX_FILES) continue
+      const full = path.join(root, rel)
+      const stat = await fs.stat(full).catch(() => null)
+      if (!stat || stat.size > IDE_MAX_BYTES) continue
+      const bytes = await fs.readFile(full).catch(() => null)
+      if (bytes && !looksBinary(bytes)) yield { rel, text: bytes.toString('utf-8') }
+    }
+  }
+}
+
+/** Cerca in tutta la cartella; si ferma a IDE_SEARCH_MAX_MATCHES corrispondenze. */
+export async function ideSearch(
+  rootInput: unknown,
+  query: unknown,
+  rawOpts: unknown,
+): Promise<{ files: FileMatches[]; truncated: boolean }> {
+  const { root } = await resolveInside(rootInput, '')
+  const re = buildMatcher(typeof query === 'string' ? query : '', parseSearchOptions(rawOpts))
+  if (!re) return { files: [], truncated: false }
+  const files: FileMatches[] = []
+  let total = 0
+  for await (const { rel, text } of textFiles(root)) {
+    const matches = findMatches(text, re, IDE_SEARCH_MAX_MATCHES - total)
+    if (!matches.length) continue
+    files.push({ path: rel, matches })
+    total += matches.length
+    if (total >= IDE_SEARCH_MAX_MATCHES) return { files, truncated: true }
+  }
+  return { files, truncated: false }
+}
+
+/** Sostituisce nei file indicati (scelti dai risultati); ogni file passa dal salvataggio atomico. */
+export async function ideReplace(
+  rootInput: unknown,
+  query: unknown,
+  replacement: unknown,
+  rawOpts: unknown,
+  paths: unknown,
+): Promise<{ files: number; count: number; errors: string[] }> {
+  const opts = parseSearchOptions(rawOpts)
+  const re = buildMatcher(typeof query === 'string' ? query : '', opts)
+  if (!re || typeof replacement !== 'string' || !Array.isArray(paths))
+    throw new Error('Richiesta non valida.')
+  let files = 0
+  let count = 0
+  const errors: string[] = []
+  for (const rel of paths.slice(0, IDE_SEARCH_MAX_FILES)) {
+    try {
+      const before = await ideRead(rootInput, rel)
+      const after = replaceAll(before, re, replacement, opts)
+      if (!after.count) continue
+      await ideSave(rootInput, rel, after.text, before)
+      files++
+      count += after.count
+    } catch (e) {
+      errors.push(`${String(rel)}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  return { files, count, errors }
 }

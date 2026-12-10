@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { checkFolder } from './claude-terminal'
 import { repoFolder } from './git'
 
 /** Avvia un programma staccato e aspetta di sapere se è partito (un `ENOENT` arriva in modo asincrono). */
@@ -33,7 +34,15 @@ export async function openTerminal(id: string): Promise<void> {
 
 /** Apre la cartella della repo in VS Code (serve il comando `code` nel PATH). */
 export async function openVscode(id: string): Promise<void> {
-  const cwd = await repoFolder(id)
+  await vscodeIn(await repoFolder(id))
+}
+
+/** Apre in VS Code una cartella scelta nell'IDE (validata come per il terminale). */
+export async function openVscodeFolder(dir: unknown): Promise<void> {
+  await vscodeIn(await checkFolder(dir))
+}
+
+async function vscodeIn(cwd: string): Promise<void> {
   // su Windows `code` è uno script .cmd: serve la shell; argomenti fissi, il percorso resta nel cwd
   await launch('code', ['.'], cwd, process.platform === 'win32').catch(() => {
     throw new Error(
