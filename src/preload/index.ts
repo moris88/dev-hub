@@ -429,6 +429,11 @@ const api: DesktopApi = {
     improve: (input) => invoke(IPC.prompts.improve, input),
     context: (input) => invoke(IPC.prompts.context, input),
   },
+  analyses: {
+    list: () => invoke(IPC.analyses.list),
+    save: (analysis) => invoke(IPC.analyses.save, analysis),
+    remove: (id) => invoke(IPC.analyses.remove, id),
+  },
   snippets: {
     list: () => invoke(IPC.snippets.list),
     save: (snippet) => invoke(IPC.snippets.save, snippet),

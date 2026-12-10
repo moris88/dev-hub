@@ -4,6 +4,7 @@ import {
   AlarmClock,
   Archive,
   BookOpen,
+  Calculator,
   CalendarDays,
   Compass,
   Database,
@@ -37,7 +38,7 @@ export interface NavEntry {
 export const NAV: NavEntry[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'board', label: 'Bacheca', icon: Pin },
-  { id: 'estimates', label: 'Stime AI', icon: Sparkles },
+  { id: 'estimates', label: 'Stime e Analisi', icon: Calculator },
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
   { id: 'alarms', label: 'Allarmi', icon: AlarmClock },

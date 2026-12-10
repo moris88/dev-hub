@@ -9,6 +9,7 @@ import type { CompressRequest, ExtractRequest } from '@shared/archive'
 import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
 import { summaryDocContent, summaryDocTitle } from '@shared/browser-ai'
 import { parseCaptureMode } from '@shared/capture'
+import { normalizeAnalysis } from '@shared/client-analysis'
 import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import type { Diagram } from '@shared/diagram'
@@ -289,6 +290,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return true
   })
   ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
+  ipcMain.handle(IPC.analyses.list, () => getStorage().listAnalyses())
+  ipcMain.handle(IPC.analyses.save, (_event, a: unknown) =>
+    getStorage().saveAnalysis(normalizeAnalysis(a && typeof a === 'object' ? a : {})),
+  )
+  ipcMain.handle(IPC.analyses.remove, (_event, id: string) => getStorage().removeAnalysis(String(id ?? '')))
   ipcMain.handle(IPC.prompts.list, () => getStorage().listPrompts())
   ipcMain.handle(IPC.prompts.save, (_event, prompt: Prompt) =>
     getStorage().savePrompt(normalizePrompt(prompt)),

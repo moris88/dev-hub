@@ -17,6 +17,7 @@ import type { MediaPermission } from './browser-permissions'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
+import type { ClientAnalysisRecord } from './client-analysis'
 import type { ContactBulkInput, ContactImportResult, ContactSaveInput } from './contacts'
 import type { Diagram } from './diagram'
 import type { DiagramAiInput, DiagramDraft } from './diagram-ai'
@@ -538,6 +539,7 @@ export const IPC = {
     openFolder: 'remote:open-folder',
   },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
+  analyses: { list: 'analyses:list', save: 'analyses:save', remove: 'analyses:remove' },
   diagrams: { list: 'diagrams:list', save: 'diagrams:save', remove: 'diagrams:remove', ai: 'diagrams:ai' },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
   documents: {
@@ -1312,6 +1314,12 @@ export interface DesktopApi {
   timers: {
     list(): Promise<CountdownTimer[]>
     save(timer: CountdownTimer): Promise<CountdownTimer>
+    remove(id: string): Promise<void>
+  }
+  /** Analisi con il cliente (sezione Stime). */
+  analyses: {
+    list(): Promise<ClientAnalysisRecord[]>
+    save(analysis: ClientAnalysisRecord): Promise<ClientAnalysisRecord>
     remove(id: string): Promise<void>
   }
   diagrams: {
