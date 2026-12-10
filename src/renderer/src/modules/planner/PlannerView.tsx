@@ -1485,7 +1485,7 @@ export function PlannerView() {
                 <RefreshCw size={15} /> Genera piano
               </button>
             )}
-            {(activeView === 'calendar' || activeView === 'meetings') && (
+            {activeView === 'calendar' && (
               <div className="flex gap-2">
                 <button
                   type="button"

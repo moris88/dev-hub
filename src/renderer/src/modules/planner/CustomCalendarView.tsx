@@ -396,7 +396,7 @@ export function CustomCalendarView({
                         )}
                       </div>
                       <span className="schedule-event-title">
-                        {google ? 'Google' : TYPE_LABELS[event.type]} · {event.title}
+                        {google ? event.title : `${TYPE_LABELS[event.type]} · ${event.title}`}
                         {taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}
                       </span>
                       <span className="schedule-event-badge">{badge}</span>

@@ -5,6 +5,7 @@ import {
   DURATION_OPTIONS,
   dayIndex,
   type FixedBlock,
+  isAbsence,
   isEmergencyCard,
   maxProjectsOf,
   type PlannerProject,
@@ -15,8 +16,10 @@ import {
 import { CalendarPlus, Copy, FileDown, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
+import { eventMinutes, formatDuration } from './duration'
 import { MeetingTitleField } from './MeetingTitleField'
 import type { Retrospective } from './plannerData'
+import { WeekSlots } from './WeekSlots'
 
 export const fieldClass = field
 export const primaryButtonClass = btnPrimary
@@ -28,16 +31,6 @@ export interface SlotRequest {
   day: number
   start: string
   end: string
-}
-
-const eventMinutes = (event: CalendarEvent) =>
-  Math.max(0, Math.round((new Date(event.end).getTime() - new Date(event.start).getTime()) / 60_000))
-
-/** Es. 90 → "1h30", 120 → "2h", 45 → "45min". */
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return h ? (m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`) : `${m}min`
 }
 
 function slotLabel(event: CalendarEvent) {
@@ -349,7 +342,7 @@ export function AbsencesView({
       year: 'numeric',
     })
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <ViewHeader
         title="Permessi e ferie"
         text="Inseriscili anche con largo anticipo: scegli la data (o il periodo per le ferie) e finiscono nella settimana giusta. Hanno priorità massima: se si sovrappongono a slot già presenti comparirà il pannello dei conflitti."
@@ -526,7 +519,7 @@ export function MeetingsView({
     if (onSchedule(name, project?.id, date, start, end)) setTitle('')
   }
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <ViewHeader
         title="Meeting"
         text="Programmali anche con largo anticipo, scegliendo la data. Hanno priorità su emergenze e progetti e non vengono mai spostati automaticamente."
@@ -978,6 +971,7 @@ export function CalendarSettings({
 const REPORT_TYPES = [
   'VACATION',
   'LEAVE',
+  'HOLIDAY',
   'FIXED',
   'MEETING',
   'EMERGENCY',
@@ -1072,9 +1066,9 @@ export function RetrospectiveView({
   const slots = events
     .filter((event) => REPORT_TYPES.includes(event.type))
     .sort((left, right) => left.start.localeCompare(right.start))
-  const reported = slots.filter((event) => !event.declined)
+  const reported = slots.filter((event) => !event.declined && !isAbsence(event.type))
   const reportLine = (event: CalendarEvent) =>
-    `${event.title} | ${new Date(event.start).toLocaleDateString('it-IT')} | ${event.type === 'VACATION' ? 'giornata intera' : `${event.start.slice(11, 16)}-${event.end.slice(11, 16)}`} | ${TYPE_LABELS[event.type]} | ${formatDuration(eventMinutes(event))}`
+    `${event.title} | ${new Date(event.start).toLocaleDateString('it-IT')} | ${event.type === 'VACATION' || event.type === 'HOLIDAY' ? 'giornata intera' : `${event.start.slice(11, 16)}-${event.end.slice(11, 16)}`} | ${TYPE_LABELS[event.type]} | ${formatDuration(eventMinutes(event))}`
   const totalMinutes = reported.reduce((sum, event) => sum + eventMinutes(event), 0)
   const copyReport = async () => {
     await navigator.clipboard.writeText(
@@ -1088,7 +1082,7 @@ export function RetrospectiveView({
   }
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="space-y-5">
       <ViewHeader
         title="Retrospettiva settimanale"
         text="La nota viene richiamata il lunedì mattina della settimana successiva."
@@ -1155,25 +1149,7 @@ export function RetrospectiveView({
           </ul>
         </section>
       )}
-      <section>
-        <h4 className="mb-2 font-semibold text-sm">Slot della settimana</h4>
-        <p className="mb-2 text-slate-500 text-xs">
-          Gli slot rifiutati sono barrati e non vengono conteggiati nel report.
-        </p>
-        <ul className="divide-y divide-slate-800 border-slate-800 border-y">
-          {slots.map((event) => (
-            <li
-              key={event.id}
-              className={`py-1.5 font-mono text-xs ${event.declined ? 'text-slate-600 line-through' : 'text-slate-300'}`}
-            >
-              {reportLine(event)}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-right font-mono text-slate-200 text-xs">
-          Totale ore: <b>{formatDuration(totalMinutes)}</b> ({reported.length} slot)
-        </p>
-      </section>
+      <WeekSlots slots={slots} />
       {showReport ? (
         <section aria-label="Report attività settimana" className="border-slate-800 border-y py-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

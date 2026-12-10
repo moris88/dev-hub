@@ -144,6 +144,11 @@ export const PRIORITY: Record<EventType, number> = {
   SETUP: 0,
 }
 
+/** Assenze: ferie, permessi e festivi non sono ore lavorate e restano fuori dai totali della retrospettiva. */
+export const ABSENCE_TYPES: readonly EventType[] = ['VACATION', 'LEAVE', 'HOLIDAY']
+
+export const isAbsence = (type: EventType): boolean => ABSENCE_TYPES.includes(type)
+
 export const TYPE_LABELS: Record<EventType, string> = {
   VACATION: 'Ferie',
   LEAVE: 'Permesso',
