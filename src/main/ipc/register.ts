@@ -147,7 +147,17 @@ import {
   gcalSync,
 } from '../services/google-calendar'
 import { cancelRequest, sendRequest } from '../services/http'
-import { ideList, ideRead, ideSave } from '../services/ide'
+import {
+  ideList,
+  ideRead,
+  ideReplace,
+  ideSave,
+  ideScriptCommand,
+  ideScripts,
+  ideSearch,
+} from '../services/ide'
+import { ideAiCancel, ideAiEdit } from '../services/ide-ai'
+import { ideCheck } from '../services/ide-check'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -168,6 +178,7 @@ import { installGlobalPackage, stopGlobalInstall } from '../services/node-packag
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
 import * as planningAttachments from '../services/planning/attachments'
+import { claudeExecState } from '../services/planning/claude-exec'
 import * as planningClosing from '../services/planning/closing'
 import * as planningDocs from '../services/planning/documents'
 import * as planningExec from '../services/planning/execute'
@@ -410,6 +421,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
   ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
+  ipcMain.handle(IPC.git.ideVscode, (_e, dir: unknown) => gitOpen.openVscodeFolder(dir))
   ipcMain.handle(IPC.git.reposReadme, (_e, id: string) => gitReadme.readReadme(String(id ?? '')))
   ipcMain.handle(IPC.git.reposReveal, async (_event, id: string) => {
     const error = await shell.openPath(await git.repoFolder(String(id ?? '')))
@@ -1141,6 +1153,22 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>
     ideSave(root, rel, content, expected),
+  )
+  ipcMain.handle(IPC.ide.scripts, (_e, root: unknown) => ideScripts(root))
+  ipcMain.handle(IPC.ide.ai, (_e, input: unknown) => ideAiEdit(input))
+  ipcMain.handle(IPC.ide.aiCancel, () => ideAiCancel())
+  ipcMain.handle(IPC.ide.check, (_e, root: unknown, rel: unknown) => ideCheck(root, rel))
+  ipcMain.handle(IPC.ide.search, (_e, root: unknown, query: unknown, opts: unknown) =>
+    ideSearch(root, query, opts),
+  )
+  ipcMain.handle(
+    IPC.ide.replace,
+    (_e, root: unknown, q: unknown, rep: unknown, opts: unknown, paths: unknown) =>
+      ideReplace(root, q, rep, opts, paths),
+  )
+  ipcMain.handle(IPC.ide.claudeState, () => claudeExecState())
+  ipcMain.handle(IPC.ide.script, async (event, root: unknown, name: unknown, input: unknown) =>
+    startCommandTerminal(input, await ideScriptCommand(root, name), terminalOwner(event)),
   )
   ipcMain.handle(IPC.claudeCode.state, () => claudeCodeState())
   ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>

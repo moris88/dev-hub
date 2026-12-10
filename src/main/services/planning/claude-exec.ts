@@ -29,7 +29,7 @@ const TEXT_TAIL = 6000
  * Percorso dell'eseguibile. Su Windows serve `claude.exe` (installazione nativa): un `claude.cmd`
  * richiederebbe la shell, che altererebbe gli argomenti (schema e regole in JSON).
  */
-async function claudeBinary(): Promise<string | null> {
+export async function claudeBinary(): Promise<string | null> {
   if (process.platform !== 'win32') return (await claudeCodeState()).installed ? 'claude' : null
   return new Promise((resolve) => {
     // dalla cartella utente: `where` cerca anche nella cartella corrente
@@ -106,7 +106,7 @@ interface RunOutcome {
   model: string
 }
 
-function runClaude(
+export function runClaude(
   bin: string,
   folder: string,
   args: string[],

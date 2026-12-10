@@ -1,7 +1,8 @@
 import { ideLanguage } from '@shared/ide'
+import type { Problem } from '@shared/ide-problems'
 import { useAtom } from 'jotai'
-import { FolderOpen, RefreshCw, Save, Undo2 } from 'lucide-react'
-import { type KeyboardEvent, useCallback, useEffect, useState } from 'react'
+import { FolderOpen, Save, Search, Sparkles, Undo2 } from 'lucide-react'
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
 import {
   askConfirm,
@@ -13,8 +14,13 @@ import {
   useToast,
 } from '../../components/ui'
 import { ideActiveAtom, ideFilesAtom, pendingIdeDirAtom } from '../../store/atoms'
-import { FileTree } from './FileTree'
+import { FindBar, selectInEditor } from './FindBar'
+import { IdeAiEdit } from './IdeAiEdit'
+import { IdeTerminalPanel } from './IdeScripts'
+import { IdeSidebar } from './IdeSidebar'
 import { IdeTabs } from './IdeTabs'
+import { ProblemsPanel } from './ProblemsPanel'
+import { useIdeCheck } from './useIdeCheck'
 
 type OpenFile = { root: string; path: string; content: string; original: string }
 
@@ -45,11 +51,47 @@ export function IdeView() {
   const [files, setFiles] = useAtom(ideFilesAtom)
   const [active, setActive] = useAtom(ideActiveAtom)
   const [pending, setPending] = useAtom(pendingIdeDirAtom)
-  const [reloadKey, setReloadKey] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [sideTab, setSideTab] = useState<'files' | 'search'>('files')
+  const editorRef = useRef<HTMLTextAreaElement>(null)
+  const [pendingSelect, setPendingSelect] = useState<{ path: string; start: number; end: number } | null>(
+    null,
+  )
   const isDirty = (f: OpenFile) => f.content !== f.original
   const current = files.find((f) => f.root === root && f.path === active) ?? null
   const dirty = Boolean(current && isDirty(current))
+  const check = useIdeCheck(root, current?.path, (e) => toast('error', cleanError(e)))
+
+  const jump = async (p: Problem) => {
+    if (p.path !== active) await open(p.path)
+    requestAnimationFrame(() => {
+      const el = editorRef.current
+      if (!el) return
+      const lines = el.value.split('\n')
+      let pos = 0
+      for (let i = 0; i < p.line - 1 && i < lines.length; i++) pos += (lines[i]?.length ?? 0) + 1
+      pos += Math.max(0, p.col - 1)
+      selectInEditor(el, pos, pos)
+    })
+  }
+
+  // Un risultato della ricerca apre il file e ne seleziona la corrispondenza appena l'editor è pronto.
+  useEffect(() => {
+    if (!pendingSelect || active !== pendingSelect.path) return
+    const { start, end } = pendingSelect
+    setPendingSelect(null)
+    requestAnimationFrame(() => selectInEditor(editorRef.current, start, end))
+  }, [pendingSelect, active])
+
+  /** Dopo una sostituzione nella cartella: i file aperti e senza modifiche si ricaricano da disco. */
+  const reloadReplaced = async (paths: string[]) => {
+    for (const f of files.filter((x) => paths.includes(x.path) && !isDirty(x))) {
+      const text = await window.desktop.ide.read(f.root, f.path).catch(() => null)
+      if (text !== null) update(f.path, { content: text, original: text })
+    }
+  }
 
   const onError = useCallback((message: string) => toast('error', cleanError(message)), [toast])
   const update = (path: string, patch: Partial<OpenFile>) =>
@@ -113,6 +155,14 @@ export function IdeView() {
     if (active === path) setActive((rest[i] ?? rest[i - 1])?.path ?? null)
   }
 
+  const closeAll = async () => {
+    const unsaved = files.filter(isDirty).length
+    if (unsaved && !(await confirmDiscard(`${unsaved} file con modifiche non salvate verranno chiusi.`)))
+      return
+    setFiles([])
+    setActive(null)
+  }
+
   const save = async () => {
     if (!current || !dirty || saving) return
     setSaving(true)
@@ -120,6 +170,7 @@ export function IdeView() {
       await window.desktop.ide.save(current.root, current.path, current.content, current.original)
       update(current.path, { original: current.content })
       toast('success', `${current.path} salvato.`)
+      if (check.result) void check.run(current.path)
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -139,7 +190,13 @@ export function IdeView() {
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      setSideTab('search')
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      setFindOpen(true)
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
       void save()
     } else if (e.key === 'Tab' && !e.shiftKey && current) {
@@ -163,31 +220,20 @@ export function IdeView() {
         <Empty>Scegli la cartella di una repo per vederne i file.</Empty>
       ) : (
         <div className="flex min-h-0 flex-1 border border-slate-800 bg-panel">
-          <aside className="flex w-64 shrink-0 flex-col border-slate-800 border-r">
-            <div className="flex items-center gap-1 border-slate-800 border-b px-2 py-1.5">
-              <span className="min-w-0 flex-1 truncate font-mono text-slate-400 text-xs" title={root}>
-                {root}
-              </span>
-              <button
-                type="button"
-                className={iconBtn}
-                title="Ricarica l'albero"
-                aria-label="Ricarica l'albero"
-                onClick={() => setReloadKey((k) => k + 1)}
-              >
-                <RefreshCw size={14} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto">
-              <FileTree
-                root={root}
-                selected={current?.path ?? null}
-                onOpen={(p) => void open(p)}
-                onError={onError}
-                reloadKey={reloadKey}
-              />
-            </div>
-          </aside>
+          <IdeSidebar
+            root={root}
+            tab={sideTab}
+            onTab={setSideTab}
+            selected={current?.path ?? null}
+            dirtyPaths={files.filter(isDirty).map((f) => f.path)}
+            onOpen={(p) => void open(p)}
+            onOpenMatch={(path, m) => {
+              setPendingSelect({ path, start: m.start, end: m.end })
+              void open(path)
+            }}
+            onReplaced={(paths) => void reloadReplaced(paths)}
+            onError={onError}
+          />
           <section className="flex min-w-0 flex-1 flex-col">
             {files.length > 0 && (
               <IdeTabs
@@ -195,15 +241,33 @@ export function IdeView() {
                 active={current?.path ?? null}
                 onSelect={setActive}
                 onClose={(p) => void close(p)}
+                onCloseAll={() => void closeAll()}
               />
             )}
             {current ? (
               <>
                 <div className="flex items-center gap-2 border-slate-800 border-b px-3 py-1.5">
-                  <span className="min-w-0 flex-1 truncate font-mono text-slate-300 text-sm">
-                    {current.path}
-                    {dirty && <span className="ml-2 text-amber-400">● non salvato</span>}
+                  <span
+                    className="min-w-0 flex-1 truncate font-mono text-slate-500 text-xs"
+                    title={current.path}
+                  >
+                    {current.path.includes('/')
+                      ? `${current.path.slice(0, current.path.lastIndexOf('/'))}/`
+                      : ''}
+                    {dirty && <span className="ml-2 font-sans text-amber-400">● non salvato</span>}
                   </span>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title="Cerca nel file (Ctrl+F)"
+                    aria-label="Cerca nel file"
+                    onClick={() => setFindOpen(true)}
+                  >
+                    <Search size={14} />
+                  </button>
+                  <button type="button" className={btnSecondary} onClick={() => setAiOpen(true)}>
+                    <Sparkles size={14} /> Modifica con AI
+                  </button>
                   <button
                     type="button"
                     className={iconBtn}
@@ -222,17 +286,56 @@ export function IdeView() {
                     <Save size={14} /> Salva
                   </button>
                 </div>
+                {findOpen && (
+                  <FindBar
+                    content={current.content}
+                    editor={editorRef}
+                    onChange={(text) => update(current.path, { content: text })}
+                    onClose={() => {
+                      setFindOpen(false)
+                      editorRef.current?.focus()
+                    }}
+                  />
+                )}
                 <CodeEditor
                   key={current.path}
+                  textareaRef={editorRef}
                   value={current.content}
                   onChange={(v) => update(current.path, { content: v })}
                   onKeyDown={onKeyDown}
                   ariaLabel={`Contenuto di ${current.path}`}
                   language={ideLanguage(current.path)}
+                  minimap
+                  marks={check.marks}
                 />
+                <div
+                  role="status"
+                  className="flex shrink-0 justify-end gap-4 border-slate-800 border-t px-3 py-1 text-slate-500 text-xs tabular-nums"
+                >
+                  <span>{current.content.split('\n').length.toLocaleString('it-IT')} righe</span>
+                  <span>{current.content.length.toLocaleString('it-IT')} caratteri</span>
+                </div>
               </>
             ) : (
               <p className="m-auto text-slate-500 text-sm">Apri un file dall'albero a sinistra.</p>
+            )}
+            {current && (
+              <ProblemsPanel
+                result={check.result}
+                busy={check.busy}
+                onCheck={() => void check.run()}
+                onJump={(p) => void jump(p)}
+              />
+            )}
+            <IdeTerminalPanel />
+            {aiOpen && current && (
+              <IdeAiEdit
+                root={current.root}
+                path={current.path}
+                content={current.content}
+                onApply={(text) => update(current.path, { content: text })}
+                onClose={() => setAiOpen(false)}
+              />
             )}
           </section>
         </div>

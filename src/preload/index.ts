@@ -211,6 +211,7 @@ const api: DesktopApi = {
       readme: (id) => invoke(IPC.git.reposReadme, id),
       openTerminal: (id) => invoke(IPC.git.reposTerminal, id),
       openVscode: (id) => invoke(IPC.git.reposVscode, id),
+      openVscodeFolder: (dir) => invoke(IPC.git.ideVscode, dir),
     },
     status: (id) => invoke(IPC.git.status, id),
     log: (id, query) => invoke(IPC.git.log, id, query),
@@ -641,6 +642,16 @@ const api: DesktopApi = {
     read: (root: string, rel: string) => invoke(IPC.ide.read, root, rel),
     save: (root: string, rel: string, content: string, expected: string) =>
       invoke(IPC.ide.save, root, rel, content, expected),
+    scripts: (root: string) => invoke(IPC.ide.scripts, root),
+    ai: (input) => invoke(IPC.ide.ai, input),
+    aiCancel: () => invoke(IPC.ide.aiCancel),
+    search: (root, query, opts) => invoke(IPC.ide.search, root, query, opts),
+    check: (root, path) => invoke(IPC.ide.check, root, path),
+    replace: (root, query, replacement, opts, paths) =>
+      invoke(IPC.ide.replace, root, query, replacement, opts, paths),
+    claudeState: () => invoke(IPC.ide.claudeState),
+    script: (root: string, name: string, terminal: { id: string; cols: number; rows: number }) =>
+      invoke(IPC.ide.script, root, name, terminal),
   },
   claudeCode: {
     state: () => invoke(IPC.claudeCode.state),

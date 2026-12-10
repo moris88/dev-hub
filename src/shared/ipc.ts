@@ -89,7 +89,7 @@ import type {
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { EnvFileInfo } from './git-env'
 import type { IgnoreCheck, IgnoreInfo } from './git-ignore'
-import type { PackageAction, PackagesInfo, PackagesRunResult } from './git-packages'
+import type { PackageAction, PackageScript, PackagesInfo, PackagesRunResult } from './git-packages'
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
@@ -136,6 +136,8 @@ import type {
 } from './github'
 import type { GcalCalendarInput, GcalState, GcalSyncResult } from './google-calendar'
 import type { IdeEntry } from './ide'
+import type { IdeAiRequest, IdeEdit } from './ide-ai'
+import type { FileMatches, SearchOptions } from './ide-search'
 import type {
   MailAccountInput,
   MailReplyContext,
@@ -320,6 +322,7 @@ export const IPC = {
     reposReadme: 'git:repos-readme',
     reposTerminal: 'git:repos-terminal',
     reposVscode: 'git:repos-vscode',
+    ideVscode: 'ide:vscode',
     status: 'git:status',
     log: 'git:log',
     show: 'git:show',
@@ -650,6 +653,14 @@ export const IPC = {
     list: 'ide:list',
     read: 'ide:read',
     save: 'ide:save',
+    scripts: 'ide:scripts',
+    ai: 'ide:ai',
+    search: 'ide:search',
+    check: 'ide:check',
+    replace: 'ide:replace',
+    aiCancel: 'ide:ai-cancel',
+    claudeState: 'ide:claude-state',
+    script: 'ide:script',
   },
   claudeCode: {
     state: 'claude-code:state',
@@ -1048,6 +1059,8 @@ export interface DesktopApi {
       openTerminal(id: string): Promise<void>
       /** Apre la cartella della repo in VS Code. */
       openVscode(id: string): Promise<void>
+      /** Apre una cartella qualsiasi (IDE) in VS Code. */
+      openVscodeFolder(dir: string): Promise<void>
     }
     status(id: string): Promise<GitStatus>
     log(id: string, query: LogQuery): Promise<GitLogPage>
@@ -1625,6 +1638,31 @@ export interface DesktopApi {
     read(root: string, rel: string): Promise<string>
     /** Rifiuta se il file su disco non è più `expected`. */
     save(root: string, rel: string, content: string, expected: string): Promise<void>
+    /** Script del package.json nella radice e gestore di pacchetti (vuoti se manca il file). */
+    scripts(root: string): Promise<{ pm: string; scripts: PackageScript[] }>
+    /** Avvia uno script nel terminale integrato; input e output come per `terminal`. */
+    script(root: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
+    /** Propone la modifica del file aperto (API o Claude Code); non scrive nulla. */
+    ai(input: IdeAiRequest): Promise<IdeEdit>
+    aiCancel(): Promise<void>
+    /** Cerca in tutti i file di testo della cartella (salta node_modules, .git, build…). */
+    /** Errori e avvisi da TypeScript (progetto) e Biome/ESLint/Prettier (file). */
+    check(root: string, path: string): Promise<import('./ide-problems').CheckResult>
+    search(
+      root: string,
+      query: string,
+      opts: SearchOptions,
+    ): Promise<{ files: FileMatches[]; truncated: boolean }>
+    /** Sostituisce nei file indicati; i file cambiati su disco nel frattempo vengono saltati. */
+    replace(
+      root: string,
+      query: string,
+      replacement: string,
+      opts: SearchOptions,
+      paths: string[],
+    ): Promise<{ files: number; count: number; errors: string[] }>
+    /** Claude Code utilizzabile senza shell (claude.exe su Windows). */
+    claudeState(): Promise<{ installed: boolean; version: string }>
   }
   claudeCode: {
     state(): Promise<ClaudeCodeState>
