@@ -93,7 +93,7 @@ describe('elenco dei planning (servizio)', () => {
     const file = found?.archived[0]?.file as string
     expect((await readArchived(one, file)).id).toBe(first.id)
     // ogni planning ha la sua cartella
-    expect(first.dir).toMatch(/^planning\/\d{4}-\d{2}-\d{2}-/)
+    expect(first.dir).toMatch(/^\.devhub\/plans\/\d{4}-\d{2}-\d{2}-/)
     expect(second.dir).not.toBe(first.dir)
     await fs.writeFile(path.join(one, first.dir, 'PLAN.md'), 'p')
     await fs.writeFile(path.join(one, first.dir, 'TODO.md'), 't')
@@ -103,6 +103,20 @@ describe('elenco dei planning (servizio)', () => {
     expect(await fs.readdir(path.join(one, first.dir))).toEqual(['TODO.md'])
     expect((await overview([one]))[0]?.archived).toEqual([])
     await expect(deleteArchived(one, '../session.json')).rejects.toThrow()
+  })
+
+  it('elimina anche il planning in corso, con i .md scelti', async () => {
+    const two = path.join(root, 'due')
+    await fs.mkdir(two)
+    const s = await startSession(two, 'create', false)
+    await fs.writeFile(path.join(two, s.dir, 'PLAN.md'), 'p')
+    expect(await rootDocs(two, '')).toEqual(['PLAN'])
+    await deleteArchived(two, '', ['PLAN'])
+    const [found] = await overview([two])
+    expect(found?.active).toBeNull()
+    expect(found?.archived).toEqual([])
+    expect(await fs.readdir(path.join(two, s.dir))).toEqual([])
+    await expect(deleteArchived(two, '')).rejects.toThrow(/non c’è più/)
   })
 
   it('in archivio legge solo i file scritti dall’app', async () => {

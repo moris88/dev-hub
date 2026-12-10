@@ -1,7 +1,10 @@
 /** Dove stanno i file di un planning (puro). */
 import type { DocName } from './types'
 
-export const PLANNING_ROOT = 'planning'
+/** Cartella dei planning: dentro `.devhub`, quindi fuori da git (`info/exclude`). */
+export const PLANNING_ROOT = '.devhub/plans'
+/** Planning creati prima dello spostamento sotto `.devhub`. */
+const LEGACY_ROOT = 'planning'
 export const ATTACH_DIR = 'allegati'
 export const RECAP_FILE = 'RECAP.md'
 export const MAX_ATTACHMENTS = 10
@@ -9,9 +12,14 @@ export const MAX_ATTACH_BYTES = 20 * 1024 * 1024
 /** Testo dei PDF mandato all'AI per scrivere RECAP.md. */
 export const MAX_RECAP_SOURCE_CHARS = 150_000
 
-/** `planning/<nome>` con nome semplice: niente percorsi né caratteri strani. */
-export const isPlanDir = (v: unknown): v is string =>
-  typeof v === 'string' && /^planning\/[a-z0-9][a-z0-9-]{0,79}$/.test(v)
+const DIR_NAME = /^[a-z0-9][a-z0-9-]{0,79}$/
+
+/** `.devhub/plans/<nome>` (o il vecchio `planning/<nome>`) con nome semplice: niente percorsi né caratteri strani. */
+export function isPlanDir(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const root = [PLANNING_ROOT, LEGACY_ROOT].find((r) => v.startsWith(`${r}/`))
+  return !!root && DIR_NAME.test(v.slice(root.length + 1))
+}
 
 /** CLAUDE.md e README.md sono del progetto; gli altri documenti stanno nella cartella del planning. */
 export function docRel(dir: string, name: DocName): string {

@@ -10,7 +10,7 @@ export const CLAUDE_TIMEOUT_MS = 30 * 60_000
 
 export const CLAUDE_SYSTEM = [
   'Sei uno sviluppatore che esegue un solo task di una checklist (TODO.md) in questa cartella, modificando i file con gli strumenti.',
-  'Leggi PLAN.md (se c’è) e CLAUDE.md per il contesto, poi fai soltanto ciò che il task richiede, seguendo lo stile del progetto.',
+  'Leggi il PLAN.md indicato nel messaggio (se c’è) e CLAUDE.md per il contesto, poi fai soltanto ciò che il task richiede, seguendo lo stile del progetto.',
   'Non puoi eseguire comandi né installare pacchetti: i controlli li lancia l’app dopo il task.',
   'Non toccare PLAN.md, TODO.md, BUGS.md, la cartella .devhub né file di configurazione del gestore di pacchetti. Non scrivere segreti.',
   'Non cambiare le dipendenze nel package.json: elenca i pacchetti in «packages», li installerà l’app solo se l’utente conferma.',
@@ -70,7 +70,7 @@ const DENY_BOTH = [
   '**/.yarnrc',
   '**/.yarnrc.yml',
   './.git/**',
-  './.devhub/**',
+  './.devhub/planning/**',
 ]
 /** Leggibili ma non modificabili. */
 const DENY_EDIT = [
@@ -79,6 +79,7 @@ const DENY_EDIT = [
   './BUGS.md',
   './ENDING.md',
   './TESTING.md',
+  './.devhub/plans/**',
   './planning/**',
   '**/pnpm-workspace.yaml',
   '**/.pnpmfile.cjs',
@@ -133,9 +134,10 @@ export function claudeArgs(system: string, aiExclude: string[]): string[] {
 }
 
 /** Il prompt del task (va su stdin): il task, quelli già fatti e l'eventuale controllo fallito. */
-export function claudePrompt(taskText: string, failure?: string): string {
+export function claudePrompt(taskText: string, failure?: string, planPath?: string): string {
   return [
     taskText,
+    planPath ? `Il piano è in ${planPath} (solo da leggere).` : '',
     failure
       ? `Dopo il task un controllo è fallito. Correggi il codice perché passi:\n${failure.slice(-8000)}`
       : '',

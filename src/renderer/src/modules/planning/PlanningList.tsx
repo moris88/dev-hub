@@ -142,8 +142,9 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
                     </>
                   )
                 }
-                deleteLabel="Togli dall’elenco (i file restano nella cartella)"
+                deleteLabel={i.active ? 'Elimina per sempre' : 'Togli dall’elenco'}
                 onDelete={() => {
+                  if (i.active) return setDeleting({ folder: i.folder, name: i.name, file: '' })
                   forgetFolder(i.folder)
                   void load()
                 }}

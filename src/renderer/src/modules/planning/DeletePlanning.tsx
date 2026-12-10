@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { btnDanger, btnSecondary, Modal } from '../../components/ui'
 import { DocsPicker } from './DocsPicker'
 
-/** Elimina per sempre un planning in archivio e, a scelta, i suoi .md nella cartella. */
+/** Elimina per sempre un planning (in corso con `file` vuoto, o in archivio) e, a scelta, i suoi .md. */
 export function DeletePlanning({
   folder,
   file,

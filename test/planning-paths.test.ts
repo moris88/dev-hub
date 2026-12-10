@@ -27,10 +27,10 @@ import { advance, readSession, saveRequirements, startSession } from '../src/mai
 describe('cartella del planning (puro)', () => {
   it('nomi e percorsi', () => {
     expect(planDirName(new Date('2026-12-10T10:00:00Z'), 'Quiz per dòminio!', 'abc')).toBe(
-      'planning/2026-12-10-quiz-per-dominio',
+      '.devhub/plans/2026-12-10-quiz-per-dominio',
     )
     expect(planDirName(new Date('2026-12-10T10:00:00Z'), '', 'AB-12cd34ef')).toBe(
-      'planning/2026-12-10-ab12cd34',
+      '.devhub/plans/2026-12-10-ab12cd34',
     )
     expect(docRel('planning/x', 'PLAN')).toBe('planning/x/PLAN.md')
     expect(docRel('planning/x', 'README')).toBe('README.md')

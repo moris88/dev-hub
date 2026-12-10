@@ -335,8 +335,22 @@ export async function rootDocs(input: unknown, file?: unknown): Promise<DocName[
   return found
 }
 
+/**
+ * Elimina per sempre un planning e, a scelta, i suoi .md. `file` vuoto = il planning in corso
+ * (rifiutato se un task sta girando), altrimenti un file dell'archivio.
+ */
 export async function deleteArchived(input: unknown, file: unknown, docs?: unknown): Promise<void> {
   const folder = await workFolder(input)
+  if (file === '') {
+    const session = await readSession(folder)
+    if (!session) throw new Error('Il planning in corso non c’è più.')
+    if (session.tasks.some((t) => t.status === 'running'))
+      throw new Error('Un task è in esecuzione: fermalo prima di eliminare il planning.')
+    const { removeRootDoc } = await import('./documents')
+    for (const name of parseDocList(docs)) await removeRootDoc(folder, name, session.dir)
+    await exclusive(folder, () => fs.rm(path.join(folder, SESSION_FILE)))
+    return
+  }
   if (typeof file !== 'string' || !ARCHIVE_NAME.test(file))
     throw new Error('Planning in archivio non valido.')
   if (!(await archivedFiles(folder)).includes(file)) throw new Error('Il planning in archivio non c’è più.')

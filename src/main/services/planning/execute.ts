@@ -15,6 +15,7 @@ import {
 import { claudePrompt, type PlanningExecutor } from '@shared/planning/claude-exec'
 import { type PackageRequest, packageJsonRefusal, scriptSignatures } from '@shared/planning/commands'
 import { parseTodo } from '@shared/planning/docs'
+import { docRel } from '@shared/planning/paths'
 import {
   type PromptFile,
   selectPrompt,
@@ -389,7 +390,13 @@ async function work(
   if (session.settings.executor === 'claude-code') {
     const failure = fix ? withoutSecrets(fix.failure, rules) : undefined
     try {
-      return await claudeWork(folder, claudePrompt(taskText(session, index), failure), rules, signal, send)
+      return await claudeWork(
+        folder,
+        claudePrompt(taskText(session, index), failure, docRel(session.dir, 'PLAN')),
+        rules,
+        signal,
+        send,
+      )
     } catch (error) {
       if (error instanceof ClaudeBlocked) throw new Blocked(error.message)
       throw error
