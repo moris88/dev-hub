@@ -42,7 +42,7 @@ export function AddressInput({
         ref={inputRef}
         className={`${field} py-1`}
         aria-label="Indirizzo"
-        placeholder="Indirizzo del sito, es. github.com"
+        placeholder="Indirizzo (es. github.com), /search parole o /ai domanda"
         role="combobox"
         aria-expanded={items.length > 0}
         aria-controls="browser-suggestions"

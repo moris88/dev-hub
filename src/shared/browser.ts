@@ -79,6 +79,25 @@ export function normalizeUrl(input: string): string | null {
   return new URL(candidate).toString()
 }
 
+/** Comando nella barra degli indirizzi: `/search testo` cerca su Google, `/ai testo` chiede all'assistente. */
+export type BarCommand =
+  | { kind: 'url'; text: string }
+  | { kind: 'search'; url: string }
+  | { kind: 'ai'; question: string }
+  | { kind: 'empty'; command: 'search' | 'ai' }
+
+export function parseBarCommand(input: string): BarCommand {
+  const text = String(input ?? '').trim()
+  const m = /^\/(search|ai)(?:\s+([\s\S]*))?$/i.exec(text)
+  if (!m) return { kind: 'url', text }
+  const command = (m[1] as string).toLowerCase() as 'search' | 'ai'
+  const rest = (m[2] ?? '').trim()
+  if (!rest) return { kind: 'empty', command }
+  return command === 'search'
+    ? { kind: 'search', url: `https://www.google.com/search?q=${encodeURIComponent(rest)}` }
+    : { kind: 'ai', question: rest }
+}
+
 /** Nome predefinito di un sito: l'host senza www. */
 export function siteNameFromUrl(url: string): string {
   try {

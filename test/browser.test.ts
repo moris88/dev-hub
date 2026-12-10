@@ -169,3 +169,20 @@ describe('browser: cronologia e preferiti', () => {
     expect(bookmarkFor([{ url: 'https://a.it/' }], 'https://a.it/')).toBeDefined()
   })
 })
+
+describe('parseBarCommand', () => {
+  it('riconosce /search e /ai, il resto è un indirizzo', async () => {
+    const { parseBarCommand } = await import('../src/shared/browser')
+    expect(parseBarCommand('/search react hooks')).toEqual({
+      kind: 'search',
+      url: 'https://www.google.com/search?q=react%20hooks',
+    })
+    expect(parseBarCommand('  /AI cosa devo fare oggi? ')).toEqual({
+      kind: 'ai',
+      question: 'cosa devo fare oggi?',
+    })
+    expect(parseBarCommand('/search')).toEqual({ kind: 'empty', command: 'search' })
+    expect(parseBarCommand('/searchx')).toEqual({ kind: 'url', text: '/searchx' })
+    expect(parseBarCommand('example.com')).toEqual({ kind: 'url', text: 'example.com' })
+  })
+})

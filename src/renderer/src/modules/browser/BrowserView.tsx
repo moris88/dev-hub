@@ -1,9 +1,10 @@
-import { type BrowserTabState, nextActiveTab, normalizeUrl, tabLabel } from '@shared/browser'
+import { type BrowserTabState, nextActiveTab, normalizeUrl, parseBarCommand, tabLabel } from '@shared/browser'
 import { bookmarkFor } from '@shared/browser-history'
-import { useAtom } from 'jotai'
+import { useAtom, useSetAtom } from 'jotai'
 import { Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { askConfirm, iconBtn, useToast } from '../../components/ui'
+import { pendingAskAtom, viewAtom } from '../../store/atoms'
 import {
   browserActiveTabAtom,
   browserBookmarksAtom,
@@ -37,6 +38,8 @@ export function BrowserView() {
   const [tabs, setTabs] = useAtom(browserTabsAtom)
   const [activeFree, setActiveFree] = useAtom(browserActiveTabAtom)
   const [page, setPage] = useAtom(browserPageAtom)
+  const setView = useSetAtom(viewAtom)
+  const setPendingAsk = useSetAtom(pendingAskAtom)
   const toast = useToast()
   const [aiOpen, setAiOpen] = useState(false)
   const site = siteId ? sites.find((s) => s.id === siteId) : undefined
@@ -71,8 +74,19 @@ export function BrowserView() {
     setActiveFree(id)
   }
 
-  const go = async (text: string) => {
-    const url = normalizeUrl(text)
+  const go = async (input: string) => {
+    const cmd = parseBarCommand(input)
+    if (cmd.kind === 'empty')
+      return toast(
+        'error',
+        cmd.command === 'search' ? 'Scrivi cosa cercare dopo /search.' : 'Scrivi la domanda dopo /ai.',
+      )
+    if (cmd.kind === 'ai') {
+      // Nuova conversazione dell'Assistente AI con la domanda già inviata
+      setPendingAsk(cmd.question)
+      return setView('chat')
+    }
+    const url = cmd.kind === 'search' ? cmd.url : normalizeUrl(cmd.text)
     if (!url) return toast('error', 'Indirizzo non valido: scrivi un sito http o https.')
     setPage('tabs')
     if (tab) return void window.desktop.browser.navigate(tab.id, url)
