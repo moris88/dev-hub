@@ -159,6 +159,7 @@ import {
   mailReport,
   mailSend,
   mailSetTrashed,
+  mailSummarize,
   mailTest,
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
@@ -260,6 +261,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
   ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
+  ipcMain.handle(IPC.mail.summarize, (_event, messageId: string) =>
+    mailSummarize(String(messageId ?? ''), notifyData),
+  )
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
   ipcMain.handle(IPC.contacts.bulk, (_event, input: unknown) => contactBulk(input, notifyData))

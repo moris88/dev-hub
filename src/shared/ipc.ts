@@ -270,6 +270,7 @@ export const IPC = {
     send: 'mail:send',
     replyContext: 'mail:reply-context',
     replyDraft: 'mail:reply-draft',
+    summarize: 'mail:summarize',
     purge: 'mail:purge',
     downloadAttachment: 'mail:download-attachment',
     saveAttachmentAs: 'mail:save-attachment-as',
@@ -961,6 +962,8 @@ export interface DesktopApi {
     replyContext(input: MailReplyInput): Promise<MailReplyContext>
     /** Bozza di risposta dall'AI: non invia nulla. */
     replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
+    /** Riassume con l'AI la conversazione dell'email (dati personali oscurati) e crea un documento. */
+    summarize(messageId: string): Promise<{ id: string; count: number }>
     /** Elimina per sempre un'email già nel cestino dell'app. */
     purge(messageId: string): Promise<void>
     /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */

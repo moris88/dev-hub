@@ -62,6 +62,7 @@ import { btnSecondary, chip, diffTone, field, navItem, PageHeader, useToast } fr
 import { pendingToolAtom } from '../../store/atoms'
 import { Base64FileTool } from './Base64FileTool'
 import { DockerTool } from './DockerTool'
+import { JsonInput } from './JsonInput'
 import { JsonSearch, JsonSql } from './JsonQueryTool'
 import { NodeTool } from './NodeTool'
 import { QrTool } from './QrTool'
@@ -171,23 +172,12 @@ function downloadJson(text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** Il testo da analizzare: subito se è piccolo, solo quando si smette di scrivere se è grande. */
-function useSettled(text: string): string {
-  const [delayed, setDelayed] = useState(text)
-  const big = text.length > 50_000
-  useEffect(() => {
-    if (!big) return
-    const timer = setTimeout(() => setDelayed(text), 400)
-    return () => clearTimeout(timer)
-  }, [text, big])
-  return big ? delayed : text
-}
-
 function JsonTool() {
-  const [text, setText] = useState('')
+  // Il testo arriva dalla casella già «assestato»: subito se piccolo, dopo una pausa se grande.
+  const [source, setSource] = useState('')
+  const [pending, setPending] = useState(false)
   const [mode, setMode] = useState<'tree' | 'format' | 'minify' | 'sort' | 'search' | 'sql'>('tree')
   const viewOnly = mode === 'tree' || mode === 'search' || mode === 'sql'
-  const source = useSettled(text)
   const out = useMemo(
     () => (!viewOnly && source.trim() ? jsonTransform(source, mode) : null),
     [source, mode, viewOnly],
@@ -203,7 +193,6 @@ function JsonTool() {
   }, [viewOnly, source])
   const error = out && !out.ok ? out.error : parsed && 'error' in parsed ? parsed.error : null
   const value = parsed && 'value' in parsed ? parsed : null
-  const pending = source !== text
   return (
     <div className="space-y-3">
       <Segmented
@@ -218,7 +207,7 @@ function JsonTool() {
           { id: 'sql', label: 'Query SQL' },
         ]}
       />
-      <Area label="JSON" value={text} onChange={setText} placeholder='{"nome": "Dev Hub", "versione": 1}' />
+      <JsonInput onText={setSource} onPending={setPending} />
       {pending && <p className="text-slate-500 text-xs">Analisi del JSON…</p>}
       {!pending && error && <ErrorBox message={`JSON non valido: ${error}`} />}
       {!pending && value && mode === 'tree' && <JsonTree value={value.value} />}

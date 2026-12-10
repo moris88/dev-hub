@@ -17,6 +17,7 @@ import {
 import { useEmails } from '../../store/emails'
 import { MailAttachments } from './MailAttachments'
 import { MailBody } from './MailBody'
+import { MailSummarize } from './MailSummarize'
 import { ReplyModal, type ReplyPrefill } from './ReplyModal'
 
 /** Address di una riga «Nome <indirizzo>», o la riga intera se non ha parentesi. */
@@ -290,6 +291,9 @@ export function MailView() {
               <button type="button" className={btnSecondary} onClick={() => setReplyTo(selected)}>
                 Rispondi
               </button>
+              {conversation.length > 1 && (
+                <MailSummarize messageId={selected.id} count={conversation.length} />
+              )}
               <button type="button" className={btnSecondary} onClick={() => trash(selected)}>
                 Cestino
               </button>

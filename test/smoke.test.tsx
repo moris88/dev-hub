@@ -724,7 +724,7 @@ describe('strumenti', () => {
     })
     expect(tree.textContent).not.toContain('"b"')
     await act(async () => {
-      fireEvent.click(within(tree).getByRole('button', { name: 'Espandi tutto' }))
+      fireEvent.click(within(tree).getByRole('button', { name: 'Espandi 5 livelli' }))
     })
     expect(tree.textContent).toContain('"b"')
     await act(async () => {
