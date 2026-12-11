@@ -1,5 +1,5 @@
 import { newId } from '@shared/factories'
-import { entryMinutes, formatMinutes, trackedMinutes } from '@shared/time'
+import { entryMinutes, formatMinutes, hoursToMinutes, trackedMinutes } from '@shared/time'
 import type { Task, TimeEntry } from '@shared/types'
 import { Clock, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -26,8 +26,8 @@ export function TimeSection({ task, onChange }: { task: Task; onChange: (entries
   const entries = [...task.timeEntries].sort((a, b) => b.start.localeCompare(a.start))
 
   const add = () => {
-    const m = Math.round(Number(minutes.replace(',', '.')))
-    if (!Number.isFinite(m) || m <= 0) return
+    const m = hoursToMinutes(minutes)
+    if (m === null || m <= 0) return
     const start = new Date(`${day}T09:00:00`)
     onChange([
       ...task.timeEntries,
@@ -81,11 +81,11 @@ export function TimeSection({ task, onChange }: { task: Task; onChange: (entries
           />
         </label>
         <label className="text-slate-400 text-xs">
-          Minuti
+          Ore
           <input
             className={`${field} mt-1 w-24`}
-            inputMode="numeric"
-            placeholder="es. 90"
+            inputMode="decimal"
+            placeholder="es. 1,5"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
           />

@@ -11,6 +11,17 @@ export const entryMinutes = (e: TimeEntry, now = new Date()): number =>
 export const trackedMinutes = (task: Pick<Task, 'timeEntries'>, now = new Date()): number =>
   task.timeEntries.reduce((sum, e) => sum + entryMinutes(e, now), 0)
 
+/** Da ore decimali scritte dall'utente («1,5», «2.25») a minuti; vuoto o non valido = null. */
+export function hoursToMinutes(text: string): number | null {
+  const t = text.trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(t)) return null
+  return Math.round(Number(t) * 60)
+}
+
+/** Da minuti a ore decimali per un campo («1,5»), al massimo due decimali. */
+export const minutesToHours = (minutes: number | null): string =>
+  minutes === null ? '' : String(Math.round((minutes / 60) * 100) / 100).replace('.', ',')
+
 export const isRunning = (task: Pick<Task, 'timeEntries'>): boolean => task.timeEntries.some((e) => !e.end)
 
 /** Chiude gli intervalli aperti del task. */

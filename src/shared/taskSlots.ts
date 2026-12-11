@@ -1,7 +1,8 @@
 import type { CalendarEvent } from './planner/scheduler'
 import type { Priority, Sprint, Task } from './types'
 
-export const DEFAULT_TASK_MINUTES = 120
+/** Durata di un task senza stima (0,5 h), nel piano e nel confronto stima vs reale. */
+export const DEFAULT_TASK_MINUTES = 30
 /** Un task non viene spezzato in pezzi più piccoli di così (a meno che il pezzo lo completi). */
 /** Pezzo minimo di un task in uno slot: 15 minuti, come l'unità minima del calendario. */
 export const MIN_CHUNK_MINUTES = 15

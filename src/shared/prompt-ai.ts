@@ -137,3 +137,88 @@ export interface PromptContextResult {
   redactions: Record<string, number>
   truncated: boolean
 }
+
+export const PROMPT_CHECK_SYSTEM = `Controlla la qualità di un prompt per Claude e dai consigli concreti, in italiano.
+Valuta: chiarezza del compito, contesto sufficiente, vincoli, formato di uscita, struttura,
+uso dei segnaposto {{nome}}, ambiguità e contraddizioni. Non riscrivere il prompt:
+per ogni problema indica dove si trova e come sistemarlo. Se il prompt è già buono, dillo e restituisci pochi consigli.`
+
+export const PROMPT_REGENERATE_SYSTEM = `Riscrivi da capo un prompt esistente per Claude, in italiano, rendendolo più efficace.
+Mantieni lo stesso obiettivo e gli stessi segnaposto {{nome}}. Usa sezioni XML utili tra
+<ruolo>, <contesto>, <compito>, <vincoli>, <formato_uscita>. Non scrivere nomi di modelli.
+Restituisci il testo completo e l'elenco delle variabili.`
+
+export const PROMPT_CHECK_LEVELS = ['alta', 'media', 'bassa'] as const
+export type PromptCheckLevel = (typeof PROMPT_CHECK_LEVELS)[number]
+
+export interface PromptCheckItem {
+  level: PromptCheckLevel
+  problem: string
+  suggestion: string
+}
+
+export interface PromptCheckResult {
+  /** Voto da 1 a 10. */
+  score: number
+  summary: string
+  items: PromptCheckItem[]
+}
+
+export const CHECK_TOOL = {
+  name: 'submit_prompt_check',
+  description: 'Consegna la valutazione del prompt con i consigli per sistemarlo.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      score: { type: 'integer' as const, description: 'Voto complessivo da 1 a 10' },
+      summary: str('Giudizio in una o due frasi'),
+      items: {
+        type: 'array' as const,
+        description: 'Al massimo 8 problemi, dal più importante',
+        items: {
+          type: 'object' as const,
+          properties: {
+            level: { type: 'string' as const, enum: [...PROMPT_CHECK_LEVELS] },
+            problem: str('Il problema e dove si trova'),
+            suggestion: str('Come sistemarlo, in concreto'),
+          },
+          required: ['level', 'problem', 'suggestion'],
+        },
+      },
+    },
+    required: ['score', 'summary', 'items'],
+  },
+}
+
+export function parseCheck(raw: unknown): PromptCheckResult {
+  const o = obj(raw)
+  const summary = typeof o.summary === 'string' ? o.summary.trim().slice(0, 600) : ''
+  if (!summary) throw new Error("L'AI non ha restituito la valutazione: riprova.")
+  const n = typeof o.score === 'number' && Number.isFinite(o.score) ? Math.round(o.score) : 0
+  const items = (Array.isArray(o.items) ? o.items : [])
+    .map(obj)
+    .map((i) => ({
+      level: (PROMPT_CHECK_LEVELS as readonly unknown[]).includes(i.level)
+        ? (i.level as PromptCheckLevel)
+        : 'media',
+      problem: typeof i.problem === 'string' ? i.problem.trim().slice(0, 500) : '',
+      suggestion: typeof i.suggestion === 'string' ? i.suggestion.trim().slice(0, 800) : '',
+    }))
+    .filter((i) => i.problem && i.suggestion)
+    .slice(0, 8)
+  return { score: Math.min(10, Math.max(1, n || 1)), summary, items }
+}
+
+export function checkUserPrompt(input: { kind: PromptKind; text: string }): string {
+  return `Tipo di prompt: ${PROMPT_KIND_LABEL[input.kind]}\n\n<prompt_attuale>\n${input.text}\n</prompt_attuale>`
+}
+
+/** Per la rigenerazione: il prompt attuale e, se ci sono, i consigli del controllo da applicare. */
+export function regenerateUserPrompt(input: { kind: PromptKind; text: string; advice: string[] }): string {
+  const parts = [checkUserPrompt(input)]
+  if (input.advice.length > 0)
+    parts.push(
+      `<consigli_da_applicare>\n${input.advice.map((a) => `- ${a}`).join('\n')}\n</consigli_da_applicare>`,
+    )
+  return parts.join('\n\n')
+}

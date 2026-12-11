@@ -58,11 +58,11 @@ const api: DesktopApi = {
     usage: () => invoke(IPC.ai.usage),
     resetUsage: () => invoke(IPC.ai.usageReset),
     estimate: (input) => invoke(IPC.ai.estimate, input),
+    estimateTask: (input, engine) => invoke(IPC.ai.estimateTask, input, engine),
     refineEstimate: (input) => invoke(IPC.ai.refineEstimate, input),
     noteToTask: (input) => invoke(IPC.ai.noteToTask, input),
-    retrospective: (input) => invoke(IPC.ai.retrospective, input),
-    planWeek: (input) => invoke(IPC.ai.planWeek, input),
-    editWeek: (input) => invoke(IPC.ai.editWeek, input),
+    retrospective: (input, engine) => invoke(IPC.ai.retrospective, input, engine),
+    planWeek: (input, engine) => invoke(IPC.ai.planWeek, input, engine),
   },
   backup: {
     exportZip: () => invoke(IPC.backup.exportZip),
@@ -120,7 +120,7 @@ const api: DesktopApi = {
     list: () => invoke(IPC.diagrams.list),
     save: (diagram) => invoke(IPC.diagrams.save, diagram),
     remove: (id) => invoke(IPC.diagrams.remove, id),
-    ai: (input) => invoke(IPC.diagrams.ai, input),
+    ai: (input, engine) => invoke(IPC.diagrams.ai, input, engine),
   },
   timers: {
     list: () => invoke(IPC.timers.list),
@@ -429,7 +429,14 @@ const api: DesktopApi = {
     answer: (input) => invoke(IPC.prompts.answer, input),
     run: (input) => invoke(IPC.prompts.run, input),
     improve: (input) => invoke(IPC.prompts.improve, input),
+    check: (input) => invoke(IPC.prompts.check, input),
+    regenerate: (input) => invoke(IPC.prompts.regenerate, input),
     context: (input) => invoke(IPC.prompts.context, input),
+  },
+  retroReports: {
+    list: () => invoke(IPC.retroReports.list),
+    save: (report) => invoke(IPC.retroReports.save, report),
+    remove: (id) => invoke(IPC.retroReports.remove, id),
   },
   analyses: {
     list: () => invoke(IPC.analyses.list),
@@ -471,7 +478,7 @@ const api: DesktopApi = {
     remove: (id) => invoke(IPC.apiCollections.remove, id),
   },
   apiDocs: {
-    ai: (ops) => invoke(IPC.apiDocs.ai, ops),
+    ai: (ops, engine) => invoke(IPC.apiDocs.ai, ops, engine),
   },
   apiResponses: {
     list: () => invoke(IPC.apiResponses.list),

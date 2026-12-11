@@ -44,7 +44,7 @@ describe('statistiche dashboard', () => {
     expect(stats.overdue).toBe(1)
     expect(stats.completedTotal).toBe(1)
     expect(stats.completedLast7).toBe(1)
-    expect(stats.openMinutes).toBe(120 + 120)
+    expect(stats.openMinutes).toBe(120 + 30)
     expect(stats.completionRate).toBe(33)
     expect(stats.avgCompletionDays).toBeCloseTo(11, 0)
   })

@@ -1,14 +1,14 @@
 name: Release
 
-# Alla pubblicazione di una release su GitHub (o con un tag v*) compila l'app per Windows
-# e allega l'installer alla release.
+# On publishing a release on GitHub (or with a v* tag), build the app for Windows
+# and attach the installer to the release.
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag della release a cui allegare i file (es. v0.2.0)"
+        description: "Tag of the release to attach files to (e.g., v0.2.0)"
         required: true
 
 permissions:
@@ -20,31 +20,35 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6
         with:
           ref: ${{ env.RELEASE_TAG }}
 
-      - uses: pnpm/action-setup@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-      # La versione dell'app segue il tag della release (v1.2.3 → 1.2.3).
-      - name: Imposta la versione dal tag
+      # The app version follows the release tag (v1.2.3 → 1.2.3).
+      - name: Version from release tag
         shell: bash
         run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
 
       - name: Audit dependencies
         run: pnpm audit --audit-level=critical
 
-      - name: Build dell'installer
+      - name: Build installer
         run: pnpm exec electron-vite build && pnpm exec electron-builder --win nsis --publish never
 
-      - name: Allega i file alla release
+      - name: Attach files to release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

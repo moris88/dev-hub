@@ -57,13 +57,10 @@ function desktop() {
       },
       notes: { list: async () => [] },
       analyses: { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined },
-      // Gli altri metodi dell'AI restano finti (undefined) come per le aree non simulate.
-      ai: new Proxy(
-        { editWeek: async () => ({ ops: [], summary: 'Niente da cambiare.' }) } as Record<string, unknown>,
-        {
-          get: (t, k: string) => (k in t ? t[k] : async () => undefined),
-        },
-      ),
+      // I metodi dell'AI restano finti (undefined) come per le aree non simulate.
+      ai: new Proxy({} as Record<string, unknown>, {
+        get: (t, k: string) => (k in t ? t[k] : async () => undefined),
+      }),
       browser: {
         mediaPermissions: async () => [],
         removeMediaPermission: async () => [],
@@ -334,25 +331,19 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     expect(screen.getAllByText('Meeting futuro').length).toBe(1)
   })
 
-  it('«Modifica con AI» chiede la richiesta e mostra l’anteprima prima di applicare', async () => {
+  it('il calendario non ha «Modifica con AI» e la proposta ha l’interruttore API / Claude Code', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
     await setup(/^priorità progetti/i)
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^calendario$/i }).at(-1) as HTMLElement)
     })
+    expect(screen.queryByRole('button', { name: /modifica con ai/i })).toBeNull()
+    expect(screen.getByRole('button', { name: /proponi la settimana con ai/i })).toBeTruthy()
+    const toggle = screen.getByRole('switch', { name: /claude code invece dell'api per la proposta/i })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /modifica con ai/i }))
+      fireEvent.click(toggle)
     })
-    await act(async () => {
-      fireEvent.change(screen.getByLabelText('Richiesta di modifica della settimana'), {
-        target: { value: 'libera giovedì' },
-      })
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /chiedi all’ai/i }))
-    })
-    expect(screen.getByText('Niente da cambiare.')).toBeTruthy()
-    expect(screen.getByText('Nessuna modifica proposta.')).toBeTruthy()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
     vi.useRealTimers()
   })
 
@@ -415,8 +406,16 @@ describe('priorità progetti: scelta dei progetti', () => {
   it('qualsiasi progetto attivo è scegliibile in P1', async () => {
     // Il venerdì sera la settimana corrente si chiude (sola lettura): si fissa un mercoledì a metà mattina.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
-    const { newProject } = await import('../src/shared/factories')
-    snap = { ...snapshot, projects: [{ ...newProject({ name: 'Sito' }), status: 'active' }] }
+    const { newProject, newTask } = await import('../src/shared/factories')
+    const sito = { ...newProject({ name: 'Sito' }), status: 'active' as const }
+    snap = {
+      ...snapshot,
+      projects: [sito],
+      tasks: [
+        newTask({ title: 'Analisi', projectId: sito.id, estimateMinutes: 120, priority: 'low' }),
+        newTask({ title: 'Bugfix', projectId: sito.id, priority: 'urgent' }),
+      ],
+    }
     ;(window as unknown as { desktop: unknown }).desktop = desktop()
     window.matchMedia ??= (() => ({
       matches: false,
@@ -441,22 +440,22 @@ describe('priorità progetti: scelta dei progetti', () => {
     })
     expect(screen.getAllByText('Sito').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('Ore settimanali Sito')).toBeTruthy()
-    // Nuovo task del progetto, scelto subito per la settimana.
+    // Niente creazione né ore a mano: si scelgono i task del progetto, in ordine di priorità.
+    expect(screen.queryByLabelText('Titolo del nuovo task')).toBeNull()
+    const pick = screen.getByLabelText('Aggiungi un task del progetto') as HTMLSelectElement
+    expect(pick.options[1]?.textContent).toContain('[Urgente] Bugfix · 30min')
+    const analisi = [...pick.options].find((o) => o.textContent?.includes('Analisi'))?.value ?? ''
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Titolo del nuovo task'), { target: { value: 'Analisi' } })
-      fireEvent.change(screen.getByLabelText('Stima in ore del nuovo task'), { target: { value: '2' } })
+      fireEvent.change(pick, { target: { value: analisi } })
     })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Crea il task' }))
-    })
-    expect(screen.getByLabelText('Stima in ore di Analisi')).toBeTruthy()
+    expect(screen.getByText('Analisi')).toBeTruthy()
     // Budget di 1 h con 2 h di stime: avviso.
     await act(async () => {
       const budget = screen.getByLabelText('Ore settimanali Sito')
       fireEvent.change(budget, { target: { value: '1' } })
       fireEvent.blur(budget)
     })
-    expect(screen.getByRole('alert').textContent).toContain('superano il budget di 1 h')
+    expect(screen.getByRole('alert').textContent).toContain('superano il budget di 1h')
   })
 })
 

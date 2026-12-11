@@ -20,6 +20,7 @@ const NESTED = [
   { dir: 'mailmessages', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'contacts', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'analyses', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'retroreports', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'diagrams', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'requests', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'apicollections', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },

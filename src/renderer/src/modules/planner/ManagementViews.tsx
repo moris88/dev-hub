@@ -1,4 +1,6 @@
+import type { AiEngine } from '@shared/ai-engine'
 import { withItalianHolidays } from '@shared/planner/italian-holidays'
+import type { EstimateComparison } from '@shared/planner/retro-stats'
 import {
   type CalendarEvent,
   DAY_NAMES,
@@ -13,12 +15,15 @@ import {
   type Settings,
   TYPE_LABELS,
 } from '@shared/planner/scheduler'
-import { CalendarPlus, Copy, FileDown, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarPlus, Copy, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Switch } from '../../components/Switch'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { eventMinutes, formatDuration } from './duration'
 import { MeetingTitleField } from './MeetingTitleField'
 import type { Retrospective } from './plannerData'
+import { RetroEstimates } from './RetroEstimates'
 import { WeekSlots } from './WeekSlots'
 
 export const fieldClass = field
@@ -347,7 +352,7 @@ export function AbsencesView({
         title="Permessi e ferie"
         text="Inseriscili anche con largo anticipo: scegli la data (o il periodo per le ferie) e finiscono nella settimana giusta. Hanno priorità massima: se si sovrappongono a slot già presenti comparirà il pannello dei conflitti."
       />
-      <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[150px_1fr_auto]">
+      <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="block font-medium text-slate-400 text-xs">
           Tipo
           <select
@@ -359,7 +364,7 @@ export function AbsencesView({
             <option value="LEAVE">Permesso (orario)</option>
           </select>
         </label>
-        <label className="block font-medium text-slate-400 text-xs">
+        <label className="block font-medium text-slate-400 text-xs lg:col-span-3">
           Motivo (facoltativo)
           <input
             className={`${fieldClass} mt-1.5`}
@@ -368,13 +373,6 @@ export function AbsencesView({
             placeholder={type === 'VACATION' ? 'Es. Vacanze di Natale' : 'Es. Visita medica'}
           />
         </label>
-        <button
-          className={`${primaryButtonClass} sm:col-span-2 lg:col-span-1`}
-          type="submit"
-          disabled={!from}
-        >
-          <Plus size={16} /> Aggiungi
-        </button>
         <label className="block font-medium text-slate-400 text-xs">
           {type === 'VACATION' ? 'Dal' : 'Giorno'}
           <input
@@ -386,7 +384,7 @@ export function AbsencesView({
           />
         </label>
         {type === 'VACATION' ? (
-          <label className="block font-medium text-slate-400 text-xs">
+          <label className="block font-medium text-slate-400 text-xs lg:col-span-2">
             Al (facoltativo, per più giorni)
             <input
               className={`${fieldClass} mt-1.5`}
@@ -397,7 +395,7 @@ export function AbsencesView({
             />
           </label>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <>
             <label className="block font-medium text-slate-400 text-xs">
               Dalle
               <input
@@ -418,8 +416,15 @@ export function AbsencesView({
                 onChange={(event) => setEnd(event.target.value)}
               />
             </label>
-          </div>
+          </>
         )}
+        <button
+          className={`${primaryButtonClass} sm:col-span-2 lg:col-span-1`}
+          type="submit"
+          disabled={!from}
+        >
+          <Plus size={16} /> Aggiungi
+        </button>
       </form>
       <div>
         <h4 className="mb-2 font-semibold text-sm">Programmate</h4>
@@ -572,7 +577,7 @@ export function MeetingsView({
           />
         </label>
         <button
-          className={`${primaryButtonClass} sm:col-span-2 lg:col-span-4`}
+          className={`${primaryButtonClass} sm:col-span-2 lg:col-span-1`}
           type="submit"
           disabled={!date}
         >
@@ -1003,7 +1008,9 @@ export function RetrospectiveView({
   onAiSummary,
   aiEnabled = true,
   completed,
-  weekLabel,
+  comparison,
+  onSaveReport,
+  onCreateDoc,
 }: {
   value: Retrospective
   onChange: (value: Retrospective) => void
@@ -1012,39 +1019,19 @@ export function RetrospectiveView({
   showReport: boolean
   readOnly: boolean
   now: Date
-  onAiSummary?: () => Promise<string>
+  onAiSummary?: (engine: AiEngine) => Promise<string>
   /** false se manca la chiave API Anthropic: il pulsante AI resta visibile ma disabilitato. */
   aiEnabled?: boolean
   /** Task completati nella settimana mostrata. */
   completed: CompletedRow[]
-  weekLabel: string
+  /** Stima vs reale della settimana (dal tempo registrato sui task). */
+  comparison: EstimateComparison
+  onSaveReport: () => void
+  /** Crea un documento dell'app con task completati, stima vs reale e nota. */
+  onCreateDoc: () => void
 }) {
   const [copied, setCopied] = useState(false)
-  const printRef = useRef<HTMLDivElement>(null)
-  const [pdfBusy, setPdfBusy] = useState(false)
-  const [pdfError, setPdfError] = useState('')
-  const exportPdf = async () => {
-    if (!printRef.current) return
-    setPdfBusy(true)
-    setPdfError('')
-    try {
-      const { default: html2pdf } = await import('html2pdf.js')
-      await html2pdf()
-        .set({
-          filename: `task-completati-${weekLabel.replace(/[^\d]+/g, '-').replace(/^-|-$/g, '')}.pdf`,
-          margin: [10, 10, 10, 10],
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { backgroundColor: '#ffffff', scale: 2, windowWidth: 794 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        })
-        .from(printRef.current)
-        .save()
-    } catch (error) {
-      setPdfError(error instanceof Error ? error.message : 'Esportazione PDF non riuscita.')
-    } finally {
-      setPdfBusy(false)
-    }
-  }
+  const [engine, setEngine] = useAiEngineChoice('devhub.retro.aiEngine')
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState('')
   const generate = async () => {
@@ -1052,7 +1039,7 @@ export function RetrospectiveView({
     setAiBusy(true)
     setAiError('')
     try {
-      const text = await onAiSummary()
+      const text = await onAiSummary(engine)
       onChange({
         ...value,
         nextWeek: [value.nextWeek.trim(), text].filter(Boolean).join('\n\n'),
@@ -1076,6 +1063,13 @@ export function RetrospectiveView({
         'NOME | DATA | ORARIO | TIPOLOGIA | ORE',
         ...reported.map(reportLine),
         `TOTALE | | | | ${formatDuration(totalMinutes)}`,
+        '',
+        'TASK | PROGETTO | STIMA | REALE',
+        ...comparison.rows.map(
+          (row) =>
+            `${row.title} | ${row.project} | ${formatDuration(row.estimateMinutes)} | ${formatDuration(row.completed ? row.totalMinutes : row.actualMinutes)}`,
+        ),
+        `TOTALE | | ${formatDuration(comparison.estimateMinutes)} | ${formatDuration(comparison.actualMinutes)}`,
       ].join('\n'),
     )
     setCopied(true)
@@ -1103,12 +1097,24 @@ export function RetrospectiveView({
           <button
             type="button"
             onClick={() => void generate()}
-            disabled={readOnly || aiBusy || !aiEnabled}
-            title={aiEnabled ? undefined : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
+            disabled={readOnly || aiBusy || (engine === 'api' && !aiEnabled)}
+            title={
+              engine === 'api' && !aiEnabled
+                ? 'Inserisci la chiave API Anthropic nelle Impostazioni o usa Claude Code'
+                : undefined
+            }
             className={secondaryButtonClass}
           >
             {aiBusy ? 'Scrivo la retrospettiva…' : 'Riassumi la settimana con AI'}
           </button>
+          <span className="flex items-center gap-2 text-slate-400 text-xs">
+            <Switch
+              on={engine === 'claude-code'}
+              label="Usa Claude Code invece dell'API"
+              onChange={(on) => setEngine(on ? 'claude-code' : 'api')}
+            />
+            {engine === 'claude-code' ? 'Claude Code' : 'API Anthropic'}
+          </span>
           {aiError && <span className="text-red-300 text-xs">{aiError}</span>}
         </div>
       )}
@@ -1125,17 +1131,10 @@ export function RetrospectiveView({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void exportPdf()}
-          disabled={pdfBusy || completed.length === 0}
-          className={secondaryButtonClass}
-          title={completed.length === 0 ? 'Nessun task completato in questa settimana' : undefined}
-        >
-          <FileDown size={15} />
-          {pdfBusy ? 'Creo il PDF…' : 'PDF task completati'}
+        <button type="button" onClick={onCreateDoc} className={secondaryButtonClass}>
+          <FileText size={15} />
+          Crea documento
         </button>
-        {pdfError && <span className="text-red-300 text-xs">{pdfError}</span>}
       </section>
       {planAlerts.length > 0 && (
         <section className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3">
@@ -1149,6 +1148,7 @@ export function RetrospectiveView({
           </ul>
         </section>
       )}
+      <RetroEstimates comparison={comparison} onSaveReport={onSaveReport} />
       <WeekSlots slots={slots} />
       {showReport ? (
         <section aria-label="Report attività settimana" className="border-slate-800 border-y py-5">
@@ -1209,67 +1209,6 @@ export function RetrospectiveView({
           settimana successiva.
         </p>
       )}
-      <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, width: 794 }}>
-        <div
-          ref={printRef}
-          style={{
-            background: '#fff',
-            color: '#111827',
-            padding: 24,
-            fontFamily: 'Inter, Segoe UI, sans-serif',
-            fontSize: 12,
-          }}
-        >
-          <h1 style={{ fontSize: 20, margin: 0 }}>Task completati</h1>
-          <p style={{ margin: '4px 0 14px', color: '#475569' }}>
-            Settimana {weekLabel} · {completed.length} task ·{' '}
-            {formatDuration(completed.reduce((sum, row) => sum + (row.minutes ?? 0), 0))} stimate
-          </p>
-          {[...new Set(completed.map((row) => row.project))].sort().map((project) => {
-            const rows = completed.filter((row) => row.project === project)
-            return (
-              <div key={project} style={{ marginBottom: 14, breakInside: 'avoid' }}>
-                <h2
-                  style={{
-                    fontSize: 14,
-                    margin: '0 0 4px',
-                    borderBottom: '1px solid #cbd5e1',
-                    paddingBottom: 3,
-                  }}
-                >
-                  {project} <span style={{ fontWeight: 400, color: '#64748b' }}>({rows.length})</span>
-                </h2>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={{ background: '#f1f5f9', textAlign: 'left' }}>
-                      {['Task', 'Sprint', 'Priorità', 'Completato', 'Ore'].map((head) => (
-                        <th key={head} style={{ padding: '4px 6px', fontWeight: 600 }}>
-                          {head}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                        <td style={{ padding: '4px 6px' }}>{row.title}</td>
-                        <td style={{ padding: '4px 6px' }}>{row.sprint || '—'}</td>
-                        <td style={{ padding: '4px 6px' }}>{row.priority}</td>
-                        <td style={{ padding: '4px 6px' }}>
-                          {new Date(row.completedAt).toLocaleDateString('it-IT')}
-                        </td>
-                        <td style={{ padding: '4px 6px' }}>
-                          {row.minutes ? formatDuration(row.minutes) : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
-          })}
-        </div>
-      </div>
     </div>
   )
 }

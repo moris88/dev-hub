@@ -1,3 +1,4 @@
+import type { AiEngine } from '@shared/ai-engine'
 import { gcalEventsInWeek } from '@shared/google-calendar'
 import { eventsToIcs, parseIcs } from '@shared/ics'
 import type { PlanWeekResult } from '@shared/ipc'
@@ -11,7 +12,6 @@ import {
   regeneratePlan,
   vacationInterval,
   validateManual,
-  workWindow,
 } from '@shared/planner/scheduleEngine'
 import {
   addDays,
@@ -35,8 +35,13 @@ import {
   weekKey,
   weekLockTime,
 } from '@shared/planner/scheduler'
-import { checkWeekEdits, isProjectSlot, type WeekEditOp } from '@shared/planner/week-edit'
-import { type OverflowTask, openTasksOf, planTasks, remainingMinutes } from '@shared/taskSlots'
+import {
+  DEFAULT_TASK_MINUTES,
+  type OverflowTask,
+  openTasksOf,
+  planTasks,
+  remainingMinutes,
+} from '@shared/taskSlots'
 import type { Task } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
@@ -51,8 +56,10 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import { Switch } from '../../components/Switch'
 import { askConfirm, btnPrimary, btnSecondary, Modal, showAlert, Tabs } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import {
   notesAtom,
   plannerDataAtom,
@@ -63,8 +70,9 @@ import {
   viewAtom,
 } from '../../store/atoms'
 import { displayTitle } from '../../store/notes'
+import { useWork } from '../../store/work'
 import { CustomCalendarView } from './CustomCalendarView'
-import { EditWeekModal } from './EditWeekModal'
+import { DayLogBar } from './DayLogBar'
 import { GcalSyncButton } from './GcalSyncButton'
 import type { GoogleCopyType } from './GoogleEventBlock'
 import {
@@ -74,13 +82,13 @@ import {
   fieldClass,
   MeetingsView,
   ProjectSelect,
-  RetrospectiveView,
   type SlotRequest,
 } from './ManagementViews'
 import { MeetingTitleField } from './MeetingTitleField'
-import { type PlanSlotInfo, PlanWeekModal } from './PlanWeekModal'
+import { type PlanSlotInfo, PlanWeekPanel } from './PlanWeekPanel'
 import { PriorityBoard } from './PriorityBoard'
 import { EMPTY_WEEK_DATA, type WeekPlannerData } from './plannerData'
+import { RetroSection } from './RetroSection'
 import { useGcal } from './useGcal'
 
 const GCAL_VISIBLE_KEY = 'devhub.planner.showGoogle'
@@ -489,7 +497,7 @@ export function PlannerView() {
     isNew: boolean
   } | null>(null)
   const [notices, setNotices] = useState<string[]>([])
-  const [editingWeek, setEditingWeek] = useState(false)
+  const [planEngine, setPlanEngine] = useAiEngineChoice('devhub.planner.aiEngine')
   const [proposal, setProposal] = useState<{
     result: PlanWeekResult | null
     slots: PlanSlotInfo[]
@@ -499,6 +507,7 @@ export function PlannerView() {
   const settings = plannerData.settings
   const appProjects = useAtomValue(projectsAtom)
   const tasks = useAtomValue(tasksAtom)
+  const { logTasks } = useWork()
   const allNotes = useAtomValue(notesAtom)
   const setAppView = useSetAtom(viewAtom)
   /** Note adesive (non nel cestino) con scadenza, raggruppate per giorno. */
@@ -578,6 +587,22 @@ export function PlannerView() {
         },
       ),
     [week.events, week.projects, tasks, sprints, now],
+  )
+  /** Task negli slot di un giorno (per «Registra»), senza doppioni, in ordine di orario. */
+  const plannedOn = (dayKey: string): Task[] => {
+    const seen = new Map<string, Task>()
+    for (const event of [...week.events].sort((a, b) => a.start.localeCompare(b.start))) {
+      if (!event.start.startsWith(dayKey)) continue
+      for (const part of taskPlan.bySlot.get(event.id) ?? []) seen.set(part.task.id, part.task)
+    }
+    return [...seen.values()]
+  }
+  const openTasks = useMemo(
+    () =>
+      tasks
+        .filter((task) => !task.deletedAt && !task.completed && task.status !== 'archived')
+        .sort((a, b) => a.title.localeCompare(b.title)),
+    [tasks],
   )
   const taskTitles = useMemo(
     () =>
@@ -689,90 +714,37 @@ export function PlannerView() {
     }))
     setProposal({ result: null, slots: infos, tasks: candidates })
     try {
-      const result = await window.desktop.ai.planWeek({
-        today: now.toISOString().slice(0, 10),
-        slots: slots.map(({ event, projectId }) => ({
-          id: event.id,
-          label: event.title,
-          start: event.start,
-          end: event.end,
-          minutes: Math.round((new Date(event.end).getTime() - new Date(event.start).getTime()) / 60_000),
-          projectId,
-          projectName: projectNameOf(projectId),
-          priority: event.type.replace('PROJECT_', ''),
-        })),
-        tasks: candidates.map((task) => ({
-          id: task.id,
-          title: task.title,
-          projectId: task.projectId ?? '',
-          priority: task.priority,
-          status: task.status,
-          dueDate: task.dueDate,
-          estimateMinutes: task.estimateMinutes,
-          tags: task.tags,
-        })),
-      })
+      const result = await window.desktop.ai.planWeek(
+        {
+          today: now.toISOString().slice(0, 10),
+          slots: slots.map(({ event, projectId }) => ({
+            id: event.id,
+            label: event.title,
+            start: event.start,
+            end: event.end,
+            minutes: Math.round((new Date(event.end).getTime() - new Date(event.start).getTime()) / 60_000),
+            projectId,
+            projectName: projectNameOf(projectId),
+            priority: event.type.replace('PROJECT_', ''),
+          })),
+          tasks: candidates.map((task) => ({
+            id: task.id,
+            title: task.title,
+            projectId: task.projectId ?? '',
+            priority: task.priority,
+            status: task.status,
+            dueDate: task.dueDate,
+            estimateMinutes: task.estimateMinutes ?? DEFAULT_TASK_MINUTES,
+            tags: task.tags,
+          })),
+        },
+        planEngine,
+      )
       setProposal({ result, slots: infos, tasks: candidates })
     } catch (e) {
       setProposal(null)
       notify([e instanceof Error ? e.message : 'Pianificazione AI non riuscita.'])
     }
-  }
-
-  /** «Modifica con AI»: valida le modifiche sugli eventi attuali (solo regole fisse, nessun salvataggio). */
-  const checkEdits = (ops: WeekEditOp[]) =>
-    checkWeekEdits(
-      ops,
-      week.events,
-      frame,
-      week.projects,
-      settings,
-      now,
-      () => `manual-${crypto.randomUUID()}`,
-    )
-  const askWeekEdit = (request: string) =>
-    window.desktop.ai.editWeek({
-      request,
-      now: localDateTime(now).slice(0, 16),
-      days: weekDays(settings, weekStart).map((day) => ({
-        date: localDateTime(day.date).slice(0, 10),
-        windows: workWindow(settings, day.date).map(
-          (item) => `${localDateTime(item.start).slice(11, 16)}-${localDateTime(item.end).slice(11, 16)}`,
-        ),
-      })),
-      slots: week.events
-        .filter((event) => isProjectSlot(event) && !event.declined && new Date(event.end) > now)
-        .map((event) => ({
-          id: event.id,
-          project: event.title,
-          projectId: event.projectId ?? '',
-          priority: event.type.replace('PROJECT_', ''),
-          start: event.start.slice(0, 16),
-          end: event.end.slice(0, 16),
-          task: taskTitles[event.id] || undefined,
-        })),
-      busy: allEvents
-        .filter((event) => !isProjectSlot(event) && occupies(event))
-        .map((event) => ({
-          title: event.title,
-          type: event.type,
-          start: event.start.slice(0, 16),
-          end: event.end.slice(0, 16),
-        })),
-      projects: week.projects
-        .filter((item) => !isEmergencyCard(item))
-        .map((item) => ({ id: item.id, name: item.name, priority: item.priority })),
-    })
-  const applyWeekEdits = (ops: WeekEditOp[]) => {
-    const { checks, events } = checkEdits(ops)
-    updateWeek((current) => ({ ...current, events }))
-    const refused = checks.filter((item) => item.refusal)
-    notify(
-      refused.length
-        ? refused.map((item) => `Modifica non applicata: ${item.refusal}.`)
-        : [`Settimana aggiornata: ${checks.length} modifiche applicate.`],
-    )
-    setEditingWeek(false)
   }
 
   const applyProposal = (picked: { slotId: string; taskId: string }[]) => {
@@ -1299,21 +1271,24 @@ export function PlannerView() {
     ])
   }
 
-  const aiRetrospective = async (): Promise<string> =>
-    window.desktop.ai.retrospective({
-      weekLabel,
-      events: allEvents
-        .filter((event) => !event.display && !['BREAK', 'SETUP', 'HOLIDAY'].includes(event.type))
-        .map((event) => ({
-          title: event.title,
-          type: TYPE_LABELS[event.type],
-          start: event.start,
-          end: event.end,
-          declined: Boolean(event.declined),
-        })),
-      alerts: week.planAlerts,
-      notes: week.retrospective.nextWeek,
-    })
+  const aiRetrospective = async (engine: AiEngine): Promise<string> =>
+    window.desktop.ai.retrospective(
+      {
+        weekLabel,
+        events: allEvents
+          .filter((event) => !event.display && !['BREAK', 'SETUP', 'HOLIDAY'].includes(event.type))
+          .map((event) => ({
+            title: event.title,
+            type: TYPE_LABELS[event.type],
+            start: event.start,
+            end: event.end,
+            declined: Boolean(event.declined),
+          })),
+        alerts: week.planAlerts,
+        notes: week.retrospective.nextWeek,
+      },
+      engine,
+    )
 
   const openNew = (start: Date) => {
     const end = new Date(start.getTime() + 30 * 60_000)
@@ -1449,8 +1424,15 @@ export function PlannerView() {
             {activeView === 'calendar' && !readOnly && (
               <button
                 type="button"
-                disabled={!aiSettings.hasKey}
-                title={aiSettings.hasKey ? undefined : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
+                disabled={
+                  (planEngine === 'api' && !aiSettings.hasKey) ||
+                  (proposal !== null && proposal.result === null)
+                }
+                title={
+                  planEngine === 'api' && !aiSettings.hasKey
+                    ? 'Inserisci la chiave API Anthropic nelle Impostazioni o usa Claude Code'
+                    : undefined
+                }
                 className="inline-flex items-center gap-2 border border-emerald-400/50 px-3 py-2 text-emerald-300 text-sm hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 onClick={() => void proposeWeek()}
               >
@@ -1458,15 +1440,14 @@ export function PlannerView() {
               </button>
             )}
             {activeView === 'calendar' && !readOnly && (
-              <button
-                type="button"
-                disabled={!aiSettings.hasKey}
-                title={aiSettings.hasKey ? undefined : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
-                className="inline-flex items-center gap-2 border border-emerald-400/50 px-3 py-2 text-emerald-300 text-sm hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-                onClick={() => setEditingWeek(true)}
-              >
-                <Sparkles size={14} /> Modifica con AI
-              </button>
+              <span className="flex items-center gap-1.5 text-slate-400 text-xs">
+                <Switch
+                  on={planEngine === 'claude-code'}
+                  label="Usa Claude Code invece dell'API per la proposta"
+                  onChange={(on) => setPlanEngine(on ? 'claude-code' : 'api')}
+                />
+                {planEngine === 'claude-code' ? 'Claude Code' : 'API'}
+              </span>
             )}
             {activeView === 'calendar' && (
               <button
@@ -1601,18 +1582,8 @@ export function PlannerView() {
             </ul>
           </section>
         )}
-        {editingWeek && (
-          <EditWeekModal
-            slots={week.events.filter(isProjectSlot)}
-            projectName={(id) => week.projects.find((item) => item.id === id)?.name ?? 'Progetto'}
-            check={(ops) => checkEdits(ops).checks}
-            onAsk={askWeekEdit}
-            onApply={applyWeekEdits}
-            onClose={() => setEditingWeek(false)}
-          />
-        )}
-        {proposal && (
-          <PlanWeekModal
+        {activeView === 'calendar' && proposal && (
+          <PlanWeekPanel
             result={proposal.result}
             slots={proposal.slots}
             tasks={proposal.tasks}
@@ -1642,6 +1613,15 @@ export function PlannerView() {
             taskTitles={isPastWeek ? {} : taskTitles}
             dueNotes={dueNotes}
             onOpenNotes={() => setAppView('notes')}
+          />
+        )}
+        {activeView === 'calendar' && (
+          <DayLogBar
+            days={weekDays(settings, weekStart).filter((day) => !day.holiday)}
+            now={now}
+            plannedOn={plannedOn}
+            openTasks={openTasks}
+            onLog={logTasks}
           />
         )}
         {activeView === 'projects' && (
@@ -1683,7 +1663,11 @@ export function PlannerView() {
           />
         )}
         {activeView === 'retrospective' && (
-          <RetrospectiveView
+          <RetroSection
+            weekKey={currentKey}
+            weekStart={weekStart}
+            tasks={tasks}
+            projectName={(id) => (id ? projectNameOf(id) : 'Senza progetto')}
             value={week.retrospective}
             onChange={(retrospective) => updateWeek((current) => ({ ...current, retrospective }))}
             events={allEvents}

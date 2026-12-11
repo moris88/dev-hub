@@ -23,6 +23,7 @@ import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MODEL } from '@shared/models'
+import { normalizeRetroReport, type RetroReport } from '@shared/planner/retro-stats'
 import { DEFAULT_SETTINGS, normalizeTaskIds, normalizeWeekItems } from '@shared/planner/scheduler'
 import { normalizePrompt } from '@shared/prompts'
 import { normalizeSnippet } from '@shared/snippets'
@@ -140,6 +141,7 @@ export class DataStorage {
     await fs.mkdir(this.file('contacts'), { recursive: true })
     await fs.mkdir(this.file('diagrams'), { recursive: true })
     await fs.mkdir(this.file('analyses'), { recursive: true })
+    await fs.mkdir(this.file('retroreports'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -547,6 +549,10 @@ export class DataStorage {
   saveAnalysis = (a: ClientAnalysisRecord): Promise<ClientAnalysisRecord> =>
     this.saveInDir('analyses', a, normalizeAnalysis)
   removeAnalysis = (id: string): Promise<void> => this.removeFromDir('analyses', id)
+  listRetroReports = (): Promise<RetroReport[]> => this.listDir('retroreports', normalizeRetroReport)
+  saveRetroReport = (r: RetroReport): Promise<RetroReport> =>
+    this.saveInDir('retroreports', r, normalizeRetroReport)
+  removeRetroReport = (id: string): Promise<void> => this.removeFromDir('retroreports', id)
   listDiagrams = (): Promise<Diagram[]> => this.listDir('diagrams', normalizeDiagram)
   saveDiagram = (diagram: Diagram): Promise<Diagram> => this.saveInDir('diagrams', diagram, normalizeDiagram)
   removeDiagram = (id: string): Promise<void> => this.removeFromDir('diagrams', id)

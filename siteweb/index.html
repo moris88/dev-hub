@@ -566,7 +566,22 @@
         <p class="lead section-intro">Cosa è cambiato in ogni versione, dalla più recente. L’app installata ti avvisa quando ne esce una nuova.</p>
         <ol class="releases">
           <li class="current">
-            <div class="release-head"><h3>Versione 0.4.9</h3><span class="badge">Corrente</span></div>
+            <div class="release-head"><h3>Versione 0.4.10</h3><span class="badge">Corrente</span></div>
+            <ul class="changes">
+              <li>Calendario → Priorità progetti: nella card di un progetto scegli solo i suoi task aperti, in ordine di priorità e con il badge (Urgente, Alta, Media, Bassa). Le ore vengono dalla stima del task, 0,5 h se manca: non si scrivono più a mano e i task si creano in Progetti e task.</li>
+              <li>Calendario: sotto la settimana c’è «Registra» per ogni giorno. A fine giornata indichi le ore lavorate davvero su ogni task (con i decimali, es. 1,5) e quali hai terminato: il tempo si aggiunge al task e i terminati si chiudono.</li>
+              <li>Calendario: «Proponi la settimana con AI» mostra la proposta in un riquadro sopra il calendario, segue le priorità e le stime dei task e può usare l’API o Claude Code. Il pulsante «Modifica con AI» è stato tolto.</li>
+              <li>Retrospettiva: nuova tabella stima contro reale per ogni task e in totale, anche nel report copiato. «Salva report» conserva la settimana e la scheda «Report salvati» li elenca, li elimina e mostra le statistiche delle settimane. Il PDF lascia il posto a «Crea documento», e il riassunto con AI può usare l’API o Claude Code.</li>
+              <li>Calendario: i form di Meeting e di Permessi e ferie sono più ordinati, con «Aggiungi» accanto agli ultimi campi.</li>
+              <li>Task: «Stima AI» accanto alle ore stimate legge il task, il progetto e la stima da cui è nato e propone le ore, già ridotte del 50% perché lo sviluppo è affiancato dall’AI; si applicano solo se vuoi. Nel tempo registrato l’aggiunta a mano si scrive in ore con i decimali.</li>
+              <li>Analisi: scegli l’ambito del progetto (Frontend, Backend, Full-stack o Script) e compaiono i nuovi passi Frontend e Backend con domande su tecnologia, schermate, design, dispositivi, accessi, architettura e logica.</li>
+              <li>Analisi: mentre compili, sotto ogni risposta compaiono le domande dettagliate da fare al cliente. Il riepilogo le raccoglie tutte da copiare e finiscono nel documento come elenco da spuntare.</li>
+              <li>Prompt: «Controlla» valuta il prompt con un voto e consigli concreti, «Rigenera» lo riscrive applicandoli. Il cestino è solo nell’elenco e l’area del testo è più alta.</li>
+              <li>Interruttore API / Claude Code anche in Prompt, Diagrammi e Documentazione OpenAPI.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.4.9</h3><span class="mist">10 dicembre 2026</span></div>
             <ul class="changes">
               <li>La sezione Stime diventa «Stime e Analisi», con due schede. Nella scheda Analisi c’è un questionario a clic da compilare durante la call per capire che sviluppo serve (frontend o backend, webhook o polling, integrazione mono o bidirezionale, API, database, mappatura dei dati, interfaccia). Ogni domanda ha una spiegazione su cosa chiedere; l’analisi si salva da sola, la riprendi quando vuoi per correggerla e alla fine la salvi come documento o crei una stima già compilata.</li>
               <li>IDE: le righe lunghe vanno a capo a video, a destra c’è l’anteprima del file come in VS Code e in basso il conteggio di righe e caratteri. Un pulsante chiude tutte le schede insieme.</li>

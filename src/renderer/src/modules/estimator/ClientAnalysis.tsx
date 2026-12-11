@@ -11,6 +11,7 @@ import {
   toggleAnswer,
   UNKNOWN,
 } from '@shared/client-analysis'
+import { clientQuestionsMarkdown } from '@shared/client-questions'
 import { newDoc } from '@shared/factories'
 import type { EstimateInput } from '@shared/types'
 import { useSetAtom } from 'jotai'
@@ -21,6 +22,7 @@ import { useAutosave } from '../../lib/useAutosave'
 import { focusDocAtom, viewAtom } from '../../store/atoms'
 import { useDocs } from '../../store/documents'
 import { AnalysisStepper } from './AnalysisStepper'
+import { ClientAsk, ClientQuestionsSummary } from './ClientQuestions'
 
 const SUMMARY = ANALYSIS_STEPS.length
 
@@ -53,7 +55,7 @@ export function ClientAnalysis({
     const doc = await docs.save(
       newDoc({
         title,
-        content: analysisToMarkdown(title, answers, notes),
+        content: analysisToMarkdown(title, answers, notes, clientQuestionsMarkdown(answers)),
         tags: ['analisi-cliente'],
       }),
     )
@@ -133,6 +135,7 @@ export function ClientAnalysis({
                       )
                     })}
                   </div>
+                  <ClientAsk answers={answers} questionId={q.id} />
                 </fieldset>
               ))}
           </div>
@@ -150,6 +153,7 @@ export function ClientAnalysis({
             ) : (
               <p className="text-slate-400 text-sm">Nessun punto aperto.</p>
             )}
+            <ClientQuestionsSummary answers={answers} />
             <div className="flex flex-wrap gap-2">
               <button type="button" className={btnSecondary} onClick={() => void saveDoc()}>
                 <FileText size={14} /> Salva come documento

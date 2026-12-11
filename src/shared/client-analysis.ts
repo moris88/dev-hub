@@ -32,6 +32,8 @@ export type AnalysisAnswers = Record<string, string[]>
 export const UNKNOWN = 'unknown'
 
 const o = (id: string, label: string): AnalysisOption => ({ id, label })
+const FRONTEND = { question: 'layer', anyOf: ['frontend', 'fullstack'] }
+const BACKEND = { question: 'layer', anyOf: ['backend', 'fullstack', 'script'] }
 const INTEGRATED = {
   question: 'kind',
   anyOf: ['integration', 'sync', 'migration'],
@@ -97,12 +99,13 @@ export const ANALYSIS_STEPS: AnalysisStep[] = [
     questions: [
       {
         id: 'layer',
-        label: 'Dove sta il lavoro',
-        hint: "Frontend = ciò che l'utente vede e usa. Backend = logica, dati e integrazioni lato server. Script / serverless = funzioni piccole e isolate che girano su evento o a orario.",
-        kind: 'multi',
+        label: 'Ambito del progetto',
+        hint: "Frontend = ciò che l'utente vede e usa. Backend = logica, dati e integrazioni lato server. Full-stack = entrambi. Script / serverless = funzioni piccole e isolate che girano su evento o a orario. Dalla scelta dipendono i passi «Frontend» e «Backend».",
+        kind: 'single',
         options: [
           o('frontend', 'Frontend'),
           o('backend', 'Backend'),
+          o('fullstack', 'Full-stack (frontend + backend)'),
           o('script', 'Script / funzione serverless'),
         ],
       },
@@ -159,6 +162,185 @@ export const ANALYSIS_STEPS: AnalysisStep[] = [
           o('client-server', 'Server del cliente'),
           o('company-server', 'Server aziendale'),
           o('desktop', 'In locale / desktop'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'frontend',
+    title: 'Frontend',
+    description:
+      "Dettagli dell'interfaccia: tecnologia, quante schermate, design, dispositivi e funzioni che pesano sulla stima. Compare per progetti Frontend e Full-stack.",
+    questions: [
+      {
+        id: 'feTech',
+        label: 'Tecnologia',
+        hint: "Il framework da usare o già in uso. Dentro una piattaforma (Zoho, Freshworks, Zendesk) l'SDK impone vincoli su librerie, dimensioni e accesso ai dati. «Da decidere» va chiarito prima di stimare.",
+        kind: 'single',
+        when: FRONTEND,
+        options: [
+          o('react', 'React'),
+          o('next', 'Next.js'),
+          o('vue', 'Vue'),
+          o('angular', 'Angular'),
+          o('vanilla', 'HTML / JavaScript senza framework'),
+          o('platform-sdk', 'SDK della piattaforma (Zoho, Freshworks, Zendesk…)'),
+          o('tbd', 'Da decidere'),
+        ],
+      },
+      {
+        id: 'feScreens',
+        label: 'Quante schermate',
+        hint: 'Il numero di pagine o viste diverse (non le varianti di una stessa vista). È il primo fattore della stima del frontend: chiedi un elenco anche approssimativo.',
+        kind: 'single',
+        when: FRONTEND,
+        options: [o('xs', '1–3'), o('s', '4–10'), o('m', '11–25'), o('l', 'Più di 25')],
+      },
+      {
+        id: 'feDesign',
+        label: 'Design',
+        hint: 'Se esiste già la grafica. Con un Figma o un design system si sviluppa e basta; da progettare servono tempo di UX/UI e giri di approvazione con il cliente.',
+        kind: 'single',
+        when: FRONTEND,
+        options: [
+          o('figma', 'Mockup pronti (Figma o simili)'),
+          o('design-system', 'Design system / stile esistente da seguire'),
+          o('to-design', 'Da progettare noi'),
+          o('none', 'Nessun requisito grafico (interfaccia essenziale)'),
+        ],
+      },
+      {
+        id: 'feDevices',
+        label: 'Dispositivi',
+        hint: 'Su cosa deve funzionare. Ogni formato in più (tablet, smartphone) richiede layout responsive e test dedicati.',
+        kind: 'multi',
+        when: FRONTEND,
+        options: [o('desktop', 'Desktop'), o('tablet', 'Tablet'), o('mobile', 'Smartphone')],
+      },
+      {
+        id: 'feFeatures',
+        label: "Funzioni dell'interfaccia",
+        hint: 'Componenti che pesano più di una semplice pagina: chiedi esempi concreti per ognuno. Tabelle con filtri, grafici, upload ed editor richiedono ciascuno lavoro e test dedicati.',
+        kind: 'multi',
+        when: FRONTEND,
+        options: [
+          o('forms', 'Form complessi con validazione'),
+          o('tables', 'Tabelle con filtri, ordinamento e paginazione'),
+          o('charts', 'Grafici / dashboard'),
+          o('upload', 'Caricamento file'),
+          o('dnd', 'Trascinamento (drag and drop)'),
+          o('editor', 'Editor di testo ricco'),
+          o('search', 'Ricerca avanzata'),
+          o('maps', 'Mappe'),
+          o('export', 'Stampa / esportazione PDF o Excel'),
+          o('realtime', 'Aggiornamenti in tempo reale'),
+        ],
+      },
+      {
+        id: 'feAccess',
+        label: 'Accesso utenti',
+        hint: "Come entrano gli utenti. Dentro una piattaforma di solito l'accesso è già gestito; login, ruoli e SSO aggiungono schermate, controlli e test.",
+        kind: 'single',
+        when: FRONTEND,
+        options: [
+          o('inherited', 'Gestito dalla piattaforma / nessun login'),
+          o('login', 'Login con utente e password'),
+          o('roles', 'Login con ruoli e permessi'),
+          o('sso', 'Single sign-on (Google, Microsoft…)'),
+        ],
+      },
+      {
+        id: 'feData',
+        label: 'Interazione con i dati',
+        hint: "Cosa fa l'utente con i dati: solo consultare è il caso più semplice; modificare richiede validazioni e gestione degli errori; il lavoro offline richiede sincronizzazione.",
+        kind: 'multi',
+        when: FRONTEND,
+        options: [
+          o('read', 'Solo consultazione'),
+          o('crud', 'Inserimento e modifica'),
+          o('bulk', 'Operazioni massive (selezione multipla)'),
+          o('offline', 'Lavoro offline'),
+        ],
+      },
+      {
+        id: 'feLanguages',
+        label: 'Lingue',
+        hint: "Un'interfaccia multilingua richiede testi esterni al codice, traduzioni e formati di date e numeri per ogni lingua.",
+        kind: 'single',
+        when: FRONTEND,
+        options: [o('it', 'Solo italiano'), o('multi', 'Più lingue')],
+      },
+      {
+        id: 'feA11y',
+        label: 'Accessibilità',
+        hint: 'Requisiti di accessibilità (WCAG): obbligatori per la pubblica amministrazione e spesso per i siti rivolti al pubblico. Aumentano lavoro e test.',
+        kind: 'single',
+        when: FRONTEND,
+        options: [o('none', 'Nessun requisito specifico'), o('wcag', 'WCAG 2.1 AA (o superiore)')],
+      },
+    ],
+  },
+  {
+    id: 'backend',
+    title: 'Backend',
+    description:
+      'Dettagli della parte server: linguaggio, architettura, complessità della logica ed elaborazioni. Compare per progetti Backend, Full-stack e Script.',
+    questions: [
+      {
+        id: 'beLang',
+        label: 'Linguaggio / piattaforma',
+        hint: 'Il linguaggio da usare o già in uso. Gli script delle piattaforme (es. Deluge) hanno limiti di tempo, chiamate e librerie da considerare.',
+        kind: 'single',
+        when: BACKEND,
+        options: [
+          o('node', 'Node.js / TypeScript'),
+          o('python', 'Python'),
+          o('php', 'PHP'),
+          o('java', 'Java'),
+          o('dotnet', '.NET'),
+          o('platform-script', 'Script della piattaforma (Deluge, funzioni serverless…)'),
+          o('tbd', 'Da decidere'),
+        ],
+      },
+      {
+        id: 'beArch',
+        label: 'Architettura',
+        hint: 'Come è organizzato il servizio. Funzioni serverless e job schedulati sono rapidi da avviare; un servizio sempre attivo o più servizi richiedono infrastruttura, rilascio e monitoraggio.',
+        kind: 'multi',
+        when: BACKEND,
+        options: [
+          o('serverless', 'Funzioni serverless (es. AWS Lambda)'),
+          o('jobs', 'Job schedulati / batch'),
+          o('service', 'Servizio / API sempre attivo'),
+          o('microservices', 'Più servizi separati'),
+          o('queue', 'Code di messaggi / eventi'),
+        ],
+      },
+      {
+        id: 'beLogic',
+        label: 'Logica di business',
+        hint: 'Quanto è complessa la logica: regole con molte eccezioni, calcoli e flussi a stati richiedono analisi dettagliata con il cliente e molti casi di test.',
+        kind: 'single',
+        when: BACKEND,
+        options: [
+          o('simple', 'Semplice (lettura e scrittura dati)'),
+          o('rules', 'Regole di business con eccezioni'),
+          o('workflow', 'Flussi con stati e approvazioni'),
+          o('calc', 'Calcoli o elaborazioni complesse'),
+        ],
+      },
+      {
+        id: 'beOutputs',
+        label: 'Elaborazioni da produrre',
+        hint: 'Cosa deve generare o inviare il backend oltre ai dati: documenti, email, file. Ogni formato ha template, casi limite e test propri.',
+        kind: 'multi',
+        when: BACKEND,
+        options: [
+          o('pdf', 'Documenti PDF'),
+          o('excel', 'File Excel / CSV'),
+          o('email', 'Email automatiche'),
+          o('files', 'Elaborazione di file caricati'),
+          o('notifications', 'Notifiche (chat, push, SMS)'),
         ],
       },
     ],
@@ -393,6 +575,7 @@ export function openQuestions(answers: AnalysisAnswers): string[] {
 }
 
 export function analysisScope(a: AnalysisAnswers): Scope {
+  if (has(a, 'layer', 'fullstack')) return 'Full-stack'
   const front =
     has(a, 'layer', 'frontend') ||
     has(a, 'kind', 'ui-change') ||
@@ -437,7 +620,13 @@ function answerLines(a: AnalysisAnswers): string[] {
 }
 
 /** Documento Markdown dell'analisi. */
-export function analysisToMarkdown(title: string, a: AnalysisAnswers, notes: string): string {
+/** `extra` = sezioni aggiunte prima delle note (es. le domande per il cliente). */
+export function analysisToMarkdown(
+  title: string,
+  a: AnalysisAnswers,
+  notes: string,
+  extra: string[] = [],
+): string {
   const open = openQuestions(a)
   return [
     `# ${title}`,
@@ -448,6 +637,7 @@ export function analysisToMarkdown(title: string, a: AnalysisAnswers, notes: str
     '',
     ...answerLines(a),
     ...(open.length ? ['## Da chiarire', '', ...open.map((q) => `- [ ] ${q}`), ''] : []),
+    ...extra,
     ...(notes.trim() ? ['## Note', '', notes.trim(), ''] : []),
   ].join('\n')
 }
@@ -480,8 +670,12 @@ const MAX_NOTES = 20_000
 export function normalizeAnalysis(raw: Partial<ClientAnalysisRecord>): ClientAnalysisRecord {
   const now = new Date().toISOString()
   const source: Record<string, unknown> =
-    raw.answers && typeof raw.answers === 'object' ? (raw.answers as Record<string, unknown>) : {}
+    raw.answers && typeof raw.answers === 'object' ? { ...(raw.answers as Record<string, unknown>) } : {}
   const answers: AnalysisAnswers = {}
+  // Vecchie analisi: «Dove sta il lavoro» era a scelta multipla; frontend + backend = full-stack.
+  const legacy = Array.isArray(source.layer) ? source.layer : []
+  if (legacy.includes('frontend') && (legacy.includes('backend') || legacy.includes('script')))
+    source.layer = ['fullstack']
   for (const q of QUESTIONS) {
     const values = source[q.id]
     if (!Array.isArray(values)) continue

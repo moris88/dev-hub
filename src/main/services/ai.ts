@@ -7,7 +7,6 @@ import type {
   PlanWeekInput,
   PlanWeekResult,
   RefineEstimateInput,
-  RetrospectiveInput,
 } from '@shared/ipc'
 import { type ClaudeModel, modelsFromApi } from '@shared/models'
 import { mergeSystem } from '@shared/system-prompt'
@@ -277,42 +276,6 @@ ${projects}`
   }
 }
 
-export async function retrospective(input: RetrospectiveInput): Promise<string> {
-  const { anthropic, model, userSystem } = await client()
-  const lines = input.events
-    .map(
-      (e) =>
-        `- ${e.start.slice(0, 16).replace('T', ' ')}–${e.end.slice(11, 16)} · ${e.type} · ${e.title}${e.declined ? ' (rifiutato)' : ''}`,
-    )
-    .join('\n')
-  const prompt = `Scrivi una breve nota retrospettiva in italiano (massimo 10 righe, elenco puntato Markdown) sulla settimana ${input.weekLabel}.
-Evidenzia cosa è stato fatto, cosa è rimasto fuori dal calendario e cosa portare alla settimana successiva. Non inventare nulla oltre ai dati.
-
-Slot della settimana:
-${lines || '(nessuno)'}
-
-Avvisi del piano:
-${input.alerts.map((a) => `- ${a}`).join('\n') || '(nessuno)'}
-
-Note già scritte dall'utente:
-${input.notes || '(nessuna)'}`
-  try {
-    const message = await anthropic.messages.create({
-      model,
-      max_tokens: 1_200,
-      ...(userSystem ? { system: userSystem } : {}),
-      messages: [{ role: 'user', content: prompt }],
-    })
-    recordUsage('retrospective', model, message.usage)
-    return message.content
-      .flatMap((b) => (b.type === 'text' ? [b.text] : []))
-      .join('\n')
-      .trim()
-  } catch (error) {
-    throw explain(error)
-  }
-}
-
 export async function testKey(): Promise<{ ok: boolean; message: string }> {
   try {
     const { anthropic, model } = await client()
@@ -364,7 +327,7 @@ const PLAN_WEEK_TOOL = {
 }
 
 /** L'AI propone i task da fissare sugli slot; ogni proposta viene validata (slot e task esistono, stesso progetto, nessun doppione). */
-export async function planWeek(input: PlanWeekInput): Promise<PlanWeekResult> {
+export async function planWeek(input: PlanWeekInput, engine?: unknown): Promise<PlanWeekResult> {
   if (!input.slots.length) throw new Error('Non ci sono slot di progetto da pianificare in questa settimana.')
   if (!input.tasks.length) throw new Error('Non ci sono task aperti nei progetti di questa settimana.')
   const prompt = `Sei un assistente di pianificazione per uno sviluppatore. Oggi è ${input.today}.
@@ -375,6 +338,8 @@ Regole:
 - Un task si può fissare solo su uno slot dello STESSO progetto (projectId uguale).
 - Fissa un task solo se ha senso: stima compatibile con la durata dello slot (o poco più corta), oppure scadenza vicina/priorità alta. Se non sei sicuro lascia lo slot libero: sarà distribuito dal piano automatico.
 - Ordine di importanza: scadenze imminenti o scadute e priorità urgent/high prima di medium/low; i task già in corso (progress) prima di quelli da iniziare.
+- Gli slot hanno una priorità di progetto (P1 > P2 > P3): i task più importanti vanno negli slot più prioritari e prima nella settimana.
+- Usa la stima del task (estimateMinutes, in minuti) per scegliere uno slot di durata adatta.
 - Non inventare id: usa solo quelli forniti.
 
 Slot (JSON):
@@ -382,7 +347,10 @@ ${JSON.stringify(input.slots)}
 
 Task aperti (JSON):
 ${JSON.stringify(input.tasks)}`
-  const { input: raw } = await callTool(undefined, prompt, PLAN_WEEK_TOOL, 4_000)
+  // Import dinamico: ai-engine-call importa questo modulo.
+  const { callToolWith } = await import('./ai-engine-call')
+  const { parseAiEngine } = await import('@shared/ai-engine')
+  const { input: raw } = await callToolWith(parseAiEngine(engine), undefined, prompt, PLAN_WEEK_TOOL, 4_000)
   const r = (raw ?? {}) as Record<string, unknown>
   const slotById = new Map(input.slots.map((s) => [s.id, s]))
   const taskById = new Map(input.tasks.map((t) => [t.id, t]))

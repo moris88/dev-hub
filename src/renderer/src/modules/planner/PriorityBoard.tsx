@@ -8,6 +8,7 @@ import {
   type Settings,
   WEEKLY_MAX,
 } from '@shared/planner/scheduler'
+import { DEFAULT_TASK_MINUTES } from '@shared/taskSlots'
 import type { Project as AppProject, Task } from '@shared/types'
 import { MoveButtons } from './MoveButtons'
 import { DRAG_TYPE, PriorityCard } from './PriorityCard'
@@ -119,7 +120,7 @@ export function PriorityBoard({
     } else if (kind === 'task' && target === 'P3') {
       const task = poolTasks.find((t) => t.id === id)
       if (!task) return
-      const estimate = task.estimateMinutes ? Math.ceil(task.estimateMinutes / 15) * 15 : 60
+      const estimate = Math.ceil((task.estimateMinutes ?? DEFAULT_TASK_MINUTES) / 15) * 15
       onSave({
         id: crypto.randomUUID(),
         linkedTaskId: task.id,

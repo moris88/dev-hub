@@ -68,6 +68,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import {
   btnDanger,
   btnPrimary,
@@ -82,6 +83,7 @@ import {
   Modal,
   showAlert,
 } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { docsAtom, notesAtom, tasksAtom } from '../../store/atoms'
 import { diagramsAtom, persistDiagram, setDiagramTrashed } from '../../store/diagrams'
 
@@ -177,6 +179,7 @@ export function DiagramsView() {
   const [attachError, setAttachError] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
+  const [aiEngine, setAiEngine] = useAiEngineChoice('devhub.diagrams.aiEngine')
   const [aiError, setAiError] = useState<string | null>(null)
   const [aiText, setAiText] = useState('')
   const [aiType, setAiType] = useState<DiagramAiType | ''>('')
@@ -396,11 +399,14 @@ export function DiagramsView() {
     setAiBusy(true)
     setAiError(null)
     try {
-      const draft = await window.desktop.diagrams.ai({
-        request,
-        diagram: mode === 'edit' ? from : null,
-        type: aiType,
-      })
+      const draft = await window.desktop.diagrams.ai(
+        {
+          request,
+          diagram: mode === 'edit' ? from : null,
+          type: aiType,
+        },
+        aiEngine,
+      )
       if (mode === 'edit') {
         if (!from || docRef.current?.id !== from.id)
           throw new Error('Il diagramma aperto è cambiato durante la richiesta: riprova.')
@@ -1014,6 +1020,9 @@ export function DiagramsView() {
           }
         >
           <div className="space-y-3">
+            <div className="flex justify-end">
+              <AiEngineSwitch engine={aiEngine} onChange={setAiEngine} />
+            </div>
             <p className="text-slate-400 text-sm">
               Descrivi il diagramma da creare, oppure la modifica da fare a quello aperto. Il risultato si può
               annullare con Annulla.
