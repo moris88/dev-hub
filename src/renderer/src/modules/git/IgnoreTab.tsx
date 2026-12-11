@@ -9,7 +9,7 @@ import {
   pathPattern,
   removeIgnoreLine,
 } from '@shared/git-ignore'
-import { Plus, RefreshCw, Save, Search } from 'lucide-react'
+import { FileText, ListChecks, Plus, RefreshCw, Save, Search } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -158,8 +158,8 @@ export function IgnoreTab({ repoId, onChanged }: { repoId: string; onChanged: ()
           value={view}
           onChange={setView}
           tabs={[
-            { id: 'rules', label: `Regole (${rules.length})` },
-            { id: 'text', label: dirty ? 'Testo •' : 'Testo' },
+            { id: 'rules', icon: ListChecks, label: `Regole (${rules.length})` },
+            { id: 'text', icon: FileText, label: dirty ? 'Testo •' : 'Testo' },
           ]}
         />
         <button type="button" className={`${btnSecondary} ml-auto`} onClick={() => void reload()}>

@@ -1,4 +1,5 @@
 import { useAtom } from 'jotai'
+import { Contact, Inbox, PenLine } from 'lucide-react'
 import { Tabs } from '../../components/ui'
 import { emailTabAtom } from '../../store/atoms'
 import { ContactsView } from '../contacts/ContactsView'
@@ -14,9 +15,9 @@ export function EmailHub() {
         <Tabs
           label="Sezione email"
           tabs={[
-            { id: 'posta', label: 'Posta' },
-            { id: 'bozze', label: 'Bozze AI' },
-            { id: 'rubrica', label: 'Rubrica' },
+            { id: 'posta', icon: Inbox, label: 'Posta' },
+            { id: 'bozze', icon: PenLine, label: 'Bozze AI' },
+            { id: 'rubrica', icon: Contact, label: 'Rubrica' },
           ]}
           value={tab}
           onChange={setTab}

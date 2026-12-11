@@ -7,6 +7,7 @@ export interface DocAiRequest {
   text: string
   /** Indicazioni facoltative dell'utente (es. «più formale», «max 5 punti»). */
   hint?: string
+  engine?: import('./ai-engine').AiEngine
 }
 
 export interface DocAiResult {

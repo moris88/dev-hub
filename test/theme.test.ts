@@ -11,6 +11,8 @@ describe('tema', () => {
     expect(resolveDark('system', false)).toBe(false)
     expect(resolveDark('system', true)).toBe(true)
     expect(resolveDark('dark', false)).toBe(true)
+    expect(resolveDark('night', false)).toBe(true)
+    expect(normalizeTheme({ mode: 'night', accent: '#aabbcc' }).mode).toBe('night')
     expect(resolveDark('light', true)).toBe(false)
   })
   it('genera una scala valida per ogni accent, scura e chiara', () => {

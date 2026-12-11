@@ -20,6 +20,9 @@ export const USAGE_KEEP_DAYS = 400
 
 export const FEATURE_LABEL: Record<string, string> = {
   planning: 'Planning',
+  docker: 'Docker (Dockerfile e compose)',
+  sql: 'SQL da testo',
+  code: 'Codice da testo',
   tools: 'Strumenti (AWS, regex)',
   diagram: 'Diagrammi',
   mail: 'Posta: risposte e riassunti',
@@ -55,6 +58,10 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_ide_edit: 'ide',
   submit_translation: 'assist',
   submit_answer: 'assist',
+  submit_docker_file: 'docker',
+  submit_sql: 'sql',
+  submit_code: 'code',
+  submit_chat_answer: 'chat',
   submit_task: 'task',
   submit_task_estimate: 'task-estimate',
   submit_analysis_summary: 'client-analysis',

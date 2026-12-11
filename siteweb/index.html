@@ -566,7 +566,41 @@
         <p class="lead section-intro">Cosa è cambiato in ogni versione, dalla più recente. L’app installata ti avvisa quando ne esce una nuova.</p>
         <ol class="releases">
           <li class="current">
-            <div class="release-head"><h3>Versione 0.4.11</h3><span class="badge">Corrente</span></div>
+            <div class="release-head"><h3>Versione 0.4.12</h3><span class="badge">Corrente</span></div>
+            <ul class="changes">
+              <li>Git: la prima riga del messaggio di commit può arrivare a 100 caratteri (prima 72).</li>
+              <li>Git: accanto al contatore c’è un pulsante con le emoji più usate nei commit; quella scelta si inserisce dove si trova il cursore.</li>
+              <li>Il menu del tasto destro ha ora lo stesso aspetto del menu «Altro»: icone, colori del tema, chiusura con Esc o cliccando altrove.</li>
+            <li>Codice: il limite di tempo di un’esecuzione si sceglie accanto a «Esegui», fino a nessun limite.</li>
+            <li>Docker: nella scheda «Crea Dockerfile e compose» l’editor ora mostra il file.</li>
+              <li>SQL e Codice: descrivi cosa ti serve e l’AI scrive la query o lo script (API o Claude Code); in Codice arriva una notifica a fine esecuzione.</li>
+              <li>Docker: immagini (scarica, avvia, elimina, pulisci), terminale dentro il container, «Apri Docker Hub» e creazione di Dockerfile e compose con l’aiuto dell’AI.</li>
+              <li>Documenti: «Esporta PDF» salva il documento scelto come PDF, nella cartella che scegli.</li>
+              <li>Interfaccia più uniforme: icone in tutte le schede, sezione Backup a tutta larghezza come le altre, schede delle release con angoli squadrati.</li>
+              <li>Interruttore API / Claude Code anche in Email, Documenti, AI sul Browser, Posta, Stime, Note, Strumenti, «Esegui» dei Prompt e Planning.</li>
+              <li>Impostazioni → Intelligenza artificiale: scegli il motore predefinito (API o Claude Code) per le funzioni AI; con Claude Code vedi la versione installata o il link per scaricarlo, e i pulsanti Accedi ed Esci.</li>
+              <li>Assistente AI: puoi usare anche Claude Code (anche per /compact e dalla cattura rapida), con l’interruttore accanto alla barra del contesto. In Git l’interruttore è anche nell’intestazione.</li>
+              <li>Aspetto: il tema Scuro ora tende al blu scuro e c’è il nuovo tema Notte, che va verso il nero.</li>
+              <li>Impostazioni → Generale: sotto la versione c’è l’elenco delle novità di ogni versione, come qui sul sito.</li>
+              <li>Impostazioni → Generale: «Elimina dati» cancella per sempre tutta la cartella dati, dopo una conferma.</li>
+              <li>Strumenti: stessa impaginazione delle Impostazioni, con l’elenco degli strumenti a sinistra e lo strumento a tutta larghezza.</li>
+              <li>Claude: nelle impostazioni (generali e della repo) oltre 120 regole pronte divise per categoria, con ricerca; per ognuna scegli Consenti, Chiedi o Vieta, con la scelta consigliata segnata.</li>
+              <li>Claude: l’AI propone i permessi a partire da una tua descrizione o, nella repo, dagli script del progetto; scegli API o Claude Code e applichi la proposta solo se ti convince.</li>
+              <li>Claude: ogni tipo di file ha una guida con spiegazione, passi, esempio e consigli, e ogni campo delle impostazioni la sua descrizione.</li>
+              <li>Claude: «Scrivi con Claude» ha l’interruttore API / Claude Code e funziona anche nella configurazione generale.</li>
+              <li>Claude: gli hook si gestiscono in un elenco (quando, su cosa, comando) e i tuoi script delle cartelle hooks si scelgono con un clic.</li>
+              <li>Claude: nuova sezione per i server MCP della repo, con server pronti (GitHub, Playwright, Context7…), descrizione di ogni campo e proposta con l’AI.</li>
+              <li>Claude: sotto l’elenco dei file un collegamento apre la tua cartella ~/.claude o quella della repo.</li>
+              <li>Claude: le caselle delle regole personalizzate sono più alte.</li>
+              <li>Claude: «Impostazioni repo» è sempre disponibile e usa la repo della cartella scelta in Claude Code, senza doverla riscegliere.</li>
+              <li>Claude: la pianificazione è stata tolta dalle impostazioni della repo, perché c’è la sezione Planning.</li>
+              <li>Corretta la barra delle schede che, in alcune pagine, si schiacciava tagliando i titoli.</li>
+              <li>Claude: nella configurazione generale, «Memoria e sessioni» mostra per ogni progetto la memoria di Claude e le conversazioni fatte con Claude Code (terminale, app desktop, VS Code), in sola lettura; le sessioni che non ti servono si possono eliminare per sempre, dopo una conferma.</li>
+              <li>Prompt: creando un nuovo prompt scegli se usare l’API o Claude Code.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head"><h3>Versione 0.4.11</h3><span class="mist">11 dicembre 2026</span></div>
             <ul class="changes">
               <li>Analisi: le note sono in una colonna a destra e, come il nome del cliente e i passi a sinistra, restano visibili mentre scorri la pagina. La casella è più alta.</li>
               <li>Analisi: accanto a ogni domanda da fare al cliente, anche nel riepilogo, c’è una freccia che la copia nelle note: scrivi subito la risposta del cliente, che finisce nel riepilogo, nel documento e nella stima.</li>

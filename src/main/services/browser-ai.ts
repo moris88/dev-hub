@@ -1,4 +1,4 @@
-import type Anthropic from '@anthropic-ai/sdk'
+import { parseAiEngine } from '@shared/ai-engine'
 import {
   type BrowserAiResult,
   type BrowserPagePreview,
@@ -7,20 +7,11 @@ import {
   parseBrowserAiRequest,
 } from '@shared/browser-ai'
 import { createPrivacySession } from '@shared/email/redact'
-import { mergeSystem } from '@shared/system-prompt'
 import type { BrowserWindow } from 'electron'
-import { client, explain } from './ai'
-import { recordUsage } from './ai-usage'
+import { textWith } from './ai-engine-call'
 import { tabPageText } from './browser'
 
 const MAX_TOKENS = 4_096
-
-const textOf = (blocks: Anthropic.ContentBlock[]): string =>
-  blocks
-    .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n')
-    .trim()
 
 async function readPage(win: BrowserWindow | undefined, tabId: string) {
   const page = await tabPageText(win, tabId)
@@ -63,27 +54,14 @@ export async function runBrowserAi(win: BrowserWindow | undefined, input: unknow
     question: session.redact(request.question),
     history: request.history.map((t) => ({ ...t, text: session.redact(t.text) })),
   })
-  const { anthropic, model, userSystem } = await client()
-  try {
-    const response = await anthropic.messages
-      .stream({
-        model,
-        max_tokens: MAX_TOKENS,
-        system: mergeSystem(userSystem, system),
-        messages: messages.map((m) => ({ role: m.role, content: m.text })),
-      })
-      .finalMessage()
-    recordUsage('browser', model, response.usage)
-    const text = session.restore(textOf(response.content))
-    if (!text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
-    return {
-      text,
-      title: page.title,
-      url: page.url,
-      truncated: page.truncated,
-      redactions: session.summary(),
-    }
-  } catch (error) {
-    throw explain(error)
-  }
+  const out = await textWith(
+    parseAiEngine(request.engine),
+    'browser',
+    system,
+    messages.map((m) => ({ role: m.role, content: m.text })),
+    MAX_TOKENS,
+  )
+  const text = session.restore(out.text)
+  if (!text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
+  return { text, title: page.title, url: page.url, truncated: page.truncated, redactions: session.summary() }
 }

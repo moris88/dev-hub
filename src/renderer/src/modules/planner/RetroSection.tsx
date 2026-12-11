@@ -2,6 +2,7 @@ import { newDoc } from '@shared/factories'
 import { compareEstimates, groupHours, newRetroReport, retroMarkdown } from '@shared/planner/retro-stats'
 import { type CalendarEvent, isAbsence, TYPE_LABELS } from '@shared/planner/scheduler'
 import type { Task } from '@shared/types'
+import { BarChart3, CalendarDays } from 'lucide-react'
 import { type ComponentProps, useMemo, useState } from 'react'
 import { askConfirm, Tabs, useToast } from '../../components/ui'
 import { eventMinutes, formatDuration } from './duration'
@@ -88,8 +89,8 @@ export function RetroSection({
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'week', label: 'Settimana' },
-          { id: 'reports', label: 'Report salvati' },
+          { id: 'week', icon: CalendarDays, label: 'Settimana' },
+          { id: 'reports', icon: BarChart3, label: 'Report salvati' },
         ]}
       />
       {tab === 'week' ? (

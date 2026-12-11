@@ -18,6 +18,14 @@ import type { MediaPermission } from './browser-permissions'
 import type { CaptureMode, CaptureRect, CaptureScreen } from './capture'
 import type { ChatPicks, ChatSources, ChatState, ChatSummary } from './chat'
 import type { ClaudeCodeState } from './claude-code'
+import type {
+  ClaudeMemoryFile,
+  ClaudeProjectInfo,
+  ClaudeSessionInfo,
+  ClaudeSessionView,
+} from './claude-history'
+import type { McpAiResult } from './claude-mcp'
+import type { PermissionsAiResult } from './claude-permissions-ai'
 import type { ClientAnalysisRecord } from './client-analysis'
 import type { ContactBulkInput, ContactImportResult, ContactSaveInput } from './contacts'
 import type { Diagram } from './diagram'
@@ -84,6 +92,7 @@ import type {
   ClaudeGenerated,
   ClaudeKind,
   ClaudeSaveResult,
+  HookScript,
   PlanQA,
   PlanStep,
 } from './git-claude'
@@ -228,6 +237,7 @@ export const IPC = {
     pickDirectory: 'app:pick-directory',
     setDataDir: 'app:set-data-dir',
     openDataDir: 'app:open-data-dir',
+    deleteDataDir: 'app:delete-data-dir',
     setTitleBar: 'app:set-title-bar',
   },
   data: {
@@ -377,6 +387,10 @@ export const IPC = {
     claudePreview: 'git:claude-preview',
     claudeGenerate: 'git:claude-generate',
     claudePlan: 'git:claude-plan',
+    claudePermissionsAi: 'git:claude-permissions-ai',
+    claudeHookScripts: 'git:claude-hook-scripts',
+    claudeRevealUser: 'git:claude-reveal-user',
+    claudeMcpAi: 'git:claude-mcp-ai',
     tagList: 'git:tag-list',
     tagCreate: 'git:tag-create',
     tagDelete: 'git:tag-delete',
@@ -564,6 +578,7 @@ export const IPC = {
     remove: 'documents:remove',
     pickFiles: 'documents:pick-files',
     exportToFolder: 'documents:export-to-folder',
+    exportPdf: 'documents:export-pdf',
     ai: 'documents:ai',
   },
   chat: {
@@ -602,6 +617,12 @@ export const IPC = {
     logs: 'docker:logs',
     composeFile: 'docker:compose-file',
     compose: 'docker:compose',
+    image: 'docker:image',
+    runImage: 'docker:run-image',
+    exec: 'docker:exec',
+    fileRead: 'docker:file-read',
+    fileSave: 'docker:file-save',
+    fileAi: 'docker:file-ai',
   },
   nodeVersions: {
     state: 'node-versions:state',
@@ -619,6 +640,7 @@ export const IPC = {
   planning: {
     pickFolder: 'planning:pick-folder',
     inspect: 'planning:inspect',
+    aiEngine: 'planning:ai-engine',
     overview: 'planning:overview',
     archived: 'planning:archived',
     deleteArchived: 'planning:delete-archived',
@@ -678,8 +700,15 @@ export const IPC = {
   claudeCode: {
     state: 'claude-code:state',
     pickFolder: 'claude-code:pick-folder',
+    projects: 'claude-code:projects',
+    memory: 'claude-code:memory',
+    sessions: 'claude-code:sessions',
+    session: 'claude-code:session',
+    deleteSession: 'claude-code:delete-session',
   },
   assist: { init: 'assist:init', run: 'assist:run' },
+  textToCode: { sql: 'text-to-code:sql', code: 'text-to-code:code' },
+  contextMenu: { items: 'context-menu:items', pick: 'context-menu:pick', close: 'context-menu:close' },
   nodePackages: {
     install: 'node-packages:install',
     modulesList: 'node-packages:modules-list',
@@ -700,6 +729,7 @@ export const IPC = {
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
+    contextMenu: 'events:context-menu',
     gcalChanged: 'events:gcal-changed',
     remoteChanged: 'events:remote-changed',
     browserTab: 'events:browser-tab',
@@ -835,12 +865,13 @@ export interface BackupResult {
   message: string
 }
 
-export type EmailAiRequest =
+export type EmailAiRequest = (
   | { kind: 'generate'; input: GenerateInput }
   | { kind: 'revise'; input: ReviseInput }
   | { kind: 'subject'; input: SubjectInput }
   | { kind: 'title'; input: TitleInput }
   | { kind: 'review'; input: ReviewInput }
+) & { engine?: import('./ai-engine').AiEngine }
 
 export interface EmailAiResult {
   text: string
@@ -874,6 +905,8 @@ export interface DesktopApi {
     pickDirectory(): Promise<string | null>
     setDataDir(dir: string): Promise<AppState>
     openDataDir(): Promise<void>
+    /** Elimina per sempre la cartella dati e torna alla scelta della cartella. */
+    deleteDataDir(): Promise<AppState>
     /** Colori della barra del titolo (tema chiaro/scuro). */
     setTitleBar(color: string, symbols: string): Promise<void>
   }
@@ -892,21 +925,27 @@ export interface DesktopApi {
   ai: {
     status(): Promise<{ hasKey: boolean; model: string }>
     /** Strumenti → AWS/Regex: genera l'espressione da una descrizione. */
-    tools(kind: ToolsAiKind, prompt: string): Promise<ToolsAiResult>
+    tools(kind: ToolsAiKind, prompt: string, engine?: import('./ai-engine').AiEngine): Promise<ToolsAiResult>
     testKey(): Promise<{ ok: boolean; message: string }>
     /** Modelli disponibili per la chiave (API `GET /v1/models`): errore se manca la chiave o non c'è rete. */
     models(): Promise<ClaudeModel[]>
     /** Token consumati dalle chiamate AI, per giorno, modello e funzione. */
     usage(): Promise<UsageData>
     resetUsage(): Promise<void>
-    estimate(input: EstimateInput): Promise<{ result: EstimateResult; model: string }>
+    estimate(
+      input: EstimateInput,
+      engine?: import('./ai-engine').AiEngine,
+    ): Promise<{ result: EstimateResult; model: string }>
     /** Stima di un singolo task (dal modulo, anche non salvato) con progetto e stima collegata. */
     estimateTask(input: TaskEstimateInput, engine: AiEngine): Promise<TaskEstimateResult>
     /** Riscrive l'analisi con il cliente (Markdown) in requisiti leggibili per la stima. */
     summarizeAnalysis(markdown: string, engine: AiEngine): Promise<string>
     /** Modifica una stima già generata seguendo un'istruzione; restituisce la stima intera aggiornata. */
-    refineEstimate(input: RefineEstimateInput): Promise<{ result: EstimateResult; model: string }>
-    noteToTask(input: NoteToTaskInput): Promise<NoteToTaskResult>
+    refineEstimate(
+      input: RefineEstimateInput,
+      engine?: import('./ai-engine').AiEngine,
+    ): Promise<{ result: EstimateResult; model: string }>
+    noteToTask(input: NoteToTaskInput, engine?: import('./ai-engine').AiEngine): Promise<NoteToTaskResult>
     retrospective(input: RetrospectiveInput, engine?: AiEngine): Promise<string>
     /** Propone quale task fissare su quali slot della settimana. */
     planWeek(input: PlanWeekInput, engine?: AiEngine): Promise<PlanWeekResult>
@@ -966,9 +1005,12 @@ export interface DesktopApi {
     /** Cosa partirebbe verso l'AI per una risposta (con o senza oscuramento), prima di inviare. */
     replyContext(input: MailReplyInput): Promise<MailReplyContext>
     /** Bozza di risposta dall'AI: non invia nulla. */
-    replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
+    replyDraft(input: MailReplyInput, engine?: import('./ai-engine').AiEngine): Promise<MailReplyDraft>
     /** Riassume con l'AI la conversazione dell'email (dati personali oscurati) e crea un documento. */
-    summarize(messageId: string): Promise<{ id: string; count: number }>
+    summarize(
+      messageId: string,
+      engine?: import('./ai-engine').AiEngine,
+    ): Promise<{ id: string; count: number }>
     /** Elimina per sempre un'email già nel cestino dell'app. */
     purge(messageId: string): Promise<void>
     /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */
@@ -983,16 +1025,17 @@ export interface DesktopApi {
     save(prompt: Prompt): Promise<Prompt>
     remove(id: string): Promise<void>
     /** Primo passo del generatore: domande di chiarimento oppure il prompt. */
-    generate(input: { kind: PromptKind; goal: string }): Promise<PromptStep>
+    generate(input: { kind: PromptKind; goal: string; engine?: AiEngine }): Promise<PromptStep>
     /** Con le risposte alle domande, il prompt finale. */
     answer(input: {
       kind: PromptKind
       goal: string
       questions: string[]
       answers: string[]
+      engine?: AiEngine
     }): Promise<PromptStep>
     /** Prova sul posto con il modello delle impostazioni: non salva nulla. */
-    run(input: { text: string }): Promise<PromptRunResult>
+    run(input: { text: string; engine?: import('./ai-engine').AiEngine }): Promise<PromptRunResult>
     improve(input: {
       text: string
       feedback: string
@@ -1020,7 +1063,8 @@ export interface DesktopApi {
     /** Eliminazione definitiva (dal cestino). */
     remove(id: string): Promise<void>
     /** Esegue il codice con Node; l'output arriva in diretta da `onOutput`, il risultato alla fine. */
-    run(runId: string, code: string): Promise<SnippetRunResult>
+    /** `timeoutSec`: uno di `SNIPPET_TIMEOUTS` (0 = nessun limite); altrimenti 30 s. */
+    run(runId: string, code: string, timeoutSec?: number): Promise<SnippetRunResult>
     stop(runId: string): Promise<void>
     onOutput(listener: (event: SnippetOutputEvent) => void): () => void
   }
@@ -1244,12 +1288,23 @@ export interface DesktopApi {
       preview(id: string): Promise<ClaudeContextPreview>
       generate(
         id: string,
-        input: { kind: ClaudeKind; name: string; request: string },
+        input: { kind: ClaudeKind; name: string; request: string; engine?: AiEngine },
       ): Promise<ClaudeGenerated>
+      /** Script in ~/.claude/hooks e .claude/hooks della repo (id «user» = solo i generali). */
+      hookScripts(id: string): Promise<HookScript[]>
+      /** Server MCP proposti dall'AI (solo repo). */
+      mcpAi(id: string, input: { request: string; current: string; engine: AiEngine }): Promise<McpAiResult>
+      /** Apre ~/.claude in Esplora file. */
+      revealUser(): Promise<string>
+      /** Regole di permesso proposte dall'AI (id «user» = configurazione generale). */
+      permissionsAi(
+        id: string,
+        input: { request: string; current: string; engine: AiEngine },
+      ): Promise<PermissionsAiResult>
       /** Un giro di pianificazione: domande oppure documento finito. */
       plan(
         id: string,
-        input: { kind: ClaudeKind; requirements: string; qa: PlanQA[]; round: number },
+        input: { kind: ClaudeKind; requirements: string; qa: PlanQA[]; round: number; engine?: AiEngine },
       ): Promise<PlanStep>
     }
     release: {
@@ -1485,6 +1540,8 @@ export interface DesktopApi {
     pickFiles(): Promise<ImportedFile[]>
     /** Chiede una cartella e vi scrive tutti i documenti (non cestinati) come file .md; null se annullato. */
     exportToFolder(): Promise<DocumentsExportResult | null>
+    /** Chiede dove salvare e scrive il PDF dell'HTML del documento; percorso scelto o null se annullato. */
+    exportPdf(html: string, title: string): Promise<string | null>
   }
   chat: {
     /** Elenco delle conversazioni, dalla più recente. */
@@ -1494,7 +1551,7 @@ export interface DesktopApi {
     /** Nuova conversazione; se l'ultima è ancora vuota viene riusata. */
     create(): Promise<ChatState>
     /** Invia una domanda (o un comando /clear, /compact, /help) nella conversazione e la restituisce aggiornata. */
-    send(id: string, text: string): Promise<ChatState>
+    send(id: string, text: string, engine?: import('./ai-engine').AiEngine): Promise<ChatState>
     /** Quali dati dell'app entrano nel contesto di questa conversazione. */
     setSources(id: string, sources: ChatSources, picks: ChatPicks): Promise<ChatState>
     /** Sceglie uno o più PDF/Markdown da allegare; null se l'utente annulla la scelta. */
@@ -1555,6 +1612,30 @@ export interface DesktopApi {
     /** Nome del file compose della repo, null se manca. */
     composeFile(repoId: string): Promise<string | null>
     compose(repoId: string, action: ComposeAction): Promise<string>
+    /** Elimina (ref = nome:tag o id), scarica o ripulisce le immagini inutilizzate. */
+    image(action: 'remove' | 'pull' | 'prune', ref: string): Promise<string>
+    /** Avvia un container in background da un'immagine; restituisce l'id breve. */
+    runImage(input: import('./docker').RunImageInput): Promise<string>
+    /** Shell (sh) dentro il container, nel terminale integrato. */
+    exec(ref: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
+    /** Dockerfile o compose.yaml nella radice della repo; null se manca. */
+    fileRead(repoId: string, kind: import('./docker-ai').DockerFileKind): Promise<string | null>
+    /** Salva solo se su disco c'è ancora `expected` (null = il file non c'era). */
+    fileSave(
+      repoId: string,
+      kind: import('./docker-ai').DockerFileKind,
+      content: string,
+      expected: string | null,
+    ): Promise<void>
+    fileAi(
+      repoId: string,
+      request: {
+        kind: import('./docker-ai').DockerFileKind
+        request: string
+        current: string
+        engine: import('./ai-engine').AiEngine
+      },
+    ): Promise<import('./docker-ai').DockerAiResult>
   }
   nodeVersions: {
     /** Gestori di versioni di Node trovati (nvm, fnm) con le versioni installate. */
@@ -1575,6 +1656,8 @@ export interface DesktopApi {
   planning: {
     pickFolder(): Promise<string | null>
     inspect(folder: string): Promise<PlanningFolderInfo>
+    /** Motore delle funzioni AI del Planning (requisiti, recap, documenti); non dell'esecuzione. */
+    setAiEngine(engine: import('./ai-engine').AiEngine): Promise<void>
     /** I planning (attivo e in archivio) di ogni cartella dell'elenco. */
     overview(folders: string[]): Promise<PlanningFolderOverview[]>
     /** Un planning in archivio, in sola lettura. */
@@ -1680,8 +1763,39 @@ export interface DesktopApi {
   claudeCode: {
     state(): Promise<ClaudeCodeState>
     pickFolder(): Promise<string | null>
+    /** Progetti di ~/.claude/projects (sola lettura). */
+    projects(): Promise<ClaudeProjectInfo[]>
+    /** File di memoria di un progetto. */
+    memory(projectId: string): Promise<ClaudeMemoryFile[]>
+    /** Sessioni di un progetto, dalla più recente. */
+    sessions(projectId: string): Promise<ClaudeSessionInfo[]>
+    /** Trascrizione leggibile di una sessione. */
+    session(projectId: string, sessionId: string): Promise<ClaudeSessionView>
+    /** Elimina per sempre una sessione (file e cartella di supporto). */
+    deleteSession(projectId: string, sessionId: string): Promise<void>
   }
   /** Finestra Traduci / Chiedi all'AI del tasto destro (niente viene salvato). */
+  /** Da una richiesta a testo: SQL (sezione SQL) o JavaScript (sezione Codice). */
+  textToCode: {
+    sql(input: {
+      prompt: string
+      dialect: import('./text-to-code').SqlDialect
+      schema: { name: string; columns: { name: string; type: string }[] }[]
+      engine: import('./ai-engine').AiEngine
+    }): Promise<import('./text-to-code').GeneratedCode>
+    code(input: {
+      prompt: string
+      current: string
+      engine: import('./ai-engine').AiEngine
+    }): Promise<import('./text-to-code').GeneratedCode>
+  }
+  /** Finestra del menu del tasto destro. */
+  contextMenu: {
+    items(): Promise<import('./context-menu').ContextItem[]>
+    pick(action: import('./context-menu').ContextAction): Promise<void>
+    close(): Promise<void>
+    onShow(listener: () => void): () => void
+  }
   assist: {
     init(): Promise<{ kind: import('./assist').AssistKind; text: string }>
     run(req: Omit<import('./assist').AssistRequest, 'language'> & { language?: string }): Promise<string>

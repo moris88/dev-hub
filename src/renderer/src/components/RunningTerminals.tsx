@@ -14,7 +14,7 @@ export function RunningTerminals({ compact = false }: { compact?: boolean }) {
   if (terminals.length === 0) return null
 
   const go = (t: RunningTerminal) => {
-    if (t.place.view === 'tools') setTool('terminal')
+    if (t.place.view === 'tools') setTool(t.place.tool ?? 'terminal')
     if (t.place.view === 'git') setScripts(t.place.repoId)
     setView(t.place.view)
   }

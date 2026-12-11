@@ -5,12 +5,14 @@ import { useAtomValue } from 'jotai'
 import { Check, Loader2, Sparkles, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { btnPrimary, btnSecondary, chip, diffTone, field, Modal } from '../../components/ui'
+import { readDefaultEngine } from '../../lib/aiEngineDefault'
 import { settingsAtom } from '../../store/atoms'
 
 const ENGINE_KEY = 'devhub.ide.aiEngine'
 const readEngine = (): IdeAiEngine => {
   try {
-    return localStorage.getItem(ENGINE_KEY) === 'claude-code' ? 'claude-code' : 'api'
+    const own = localStorage.getItem(ENGINE_KEY)
+    return (own ?? readDefaultEngine()) === 'claude-code' ? 'claude-code' : 'api'
   } catch {
     return 'api'
   }

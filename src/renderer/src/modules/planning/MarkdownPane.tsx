@@ -1,5 +1,6 @@
 import { parseTodo } from '@shared/planning/docs'
 import type { TaskStatus } from '@shared/planning/types'
+import { Eye, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Tabs } from '../../components/ui'
 import { MarkdownView } from './MarkdownView'
@@ -47,8 +48,8 @@ export function MarkdownPane({
         inline
         label={`Vista di ${file}`}
         tabs={[
-          { id: 'preview', label: 'Anteprima' },
-          { id: 'edit', label: 'Modifica' },
+          { id: 'preview', icon: Eye, label: 'Anteprima' },
+          { id: 'edit', icon: Pencil, label: 'Modifica' },
         ]}
         value={view}
         onChange={setView}

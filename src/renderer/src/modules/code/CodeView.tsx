@@ -2,13 +2,14 @@ import { stripAnsi } from '@shared/ansi'
 import { formatDuration } from '@shared/api'
 import { newSnippet } from '@shared/factories'
 import type { SnippetRunResult } from '@shared/ipc'
-import { snippetTitle } from '@shared/snippets'
+import { SNIPPET_TIMEOUTS, snippetTimeoutMs, snippetTitle, timeoutLabel } from '@shared/snippets'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { Snippet } from '@shared/types'
 import { useAtom } from 'jotai'
 import { AlignLeft, ChevronDown, ChevronRight, Copy, Eraser, Play, Plus, Square, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
+import { PromptToCode } from '../../components/PromptToCode'
 import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
@@ -16,6 +17,7 @@ import {
   confirmTrash,
   Empty,
   field,
+  fieldFixed,
   iconBtn,
   ListRow,
   listBox,
@@ -47,6 +49,16 @@ interface RunState {
   result: SnippetRunResult | null
 }
 
+/** Limite di tempo scelto, per questo computer. */
+const TIMEOUT_KEY = 'devhub.code.timeout'
+const readTimeout = (): number => {
+  try {
+    return snippetTimeoutMs(localStorage.getItem(TIMEOUT_KEY) ?? 30) / 1000
+  } catch {
+    return 30
+  }
+}
+
 function statusText(run: RunState): string {
   if (run.running) return 'In esecuzione…'
   const r = run.result
@@ -75,6 +87,7 @@ function SnippetEditor({
   )
   const [run, setRun] = useState<RunState | null>(null)
   const [outOpen, setOutOpen] = useState(true)
+  const [timeout, setTimeoutSec] = useState<number>(readTimeout)
   const runId = useRef('')
   const area = useRef<HTMLTextAreaElement>(null)
   const out = useRef<HTMLPreElement>(null)
@@ -123,8 +136,9 @@ function SnippetEditor({
     runId.current = id
     setRun({ runId: id, running: true, segments: [], result: null })
     try {
-      const result = await window.desktop.snippets.run(id, local.code)
+      const result = await window.desktop.snippets.run(id, local.code, timeout)
       setRun((r) => (r && r.runId === id ? { ...r, running: false, result } : r))
+      notifyEnd(local.title, result)
     } catch (e) {
       const message = (e instanceof Error ? e.message : String(e)).replace(
         /^Error invoking remote method '[^']+': (Error: )?/,
@@ -218,6 +232,28 @@ function SnippetEditor({
             <Play size={14} /> Esegui
           </button>
         )}
+        <select
+          aria-label="Limite di tempo"
+          title="Dopo questo tempo l'esecuzione viene fermata"
+          className={`${fieldFixed} w-36`}
+          value={timeout}
+          disabled={run?.running}
+          onChange={(e) => {
+            const sec = Number(e.target.value)
+            setTimeoutSec(sec)
+            try {
+              localStorage.setItem(TIMEOUT_KEY, String(sec))
+            } catch {
+              // vale solo per questa sessione
+            }
+          }}
+        >
+          {SNIPPET_TIMEOUTS.map((s) => (
+            <option key={s} value={s}>
+              {timeoutLabel(s)}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           className={btnSecondary}
@@ -231,6 +267,13 @@ function SnippetEditor({
           <Trash2 size={14} /> Elimina
         </button>
       </div>
+      <PromptToCode
+        engineKey="devhub.code.aiEngine"
+        placeholder="Descrivi cosa deve fare lo script, es. leggi un CSV e somma la colonna importo"
+        current={local.code}
+        onApply={(code) => update({ code })}
+        generate={(prompt, engine) => window.desktop.textToCode.code({ prompt, engine, current: local.code })}
+      />
       <CodeEditor
         textareaRef={area}
         value={local.code}
@@ -296,6 +339,23 @@ function SnippetEditor({
 }
 
 /** Sezione Codice: snippet JavaScript che si incollano ed eseguono con Node, come da terminale. */
+/** Notifica di sistema a fine esecuzione (anche con l'app in secondo piano). */
+function notifyEnd(title: string, r: SnippetRunResult): void {
+  const name = title.trim() || 'Snippet'
+  const body = r.stopped
+    ? 'Interrotto.'
+    : r.timedOut
+      ? 'Fermato: superato il limite di tempo.'
+      : r.exitCode === 0
+        ? `Terminato in ${formatDuration(r.durationMs)}.`
+        : `Terminato con errore (codice ${r.exitCode ?? '—'}).`
+  try {
+    new Notification(`Codice: ${name}`, { body, silent: false })
+  } catch {
+    // notifiche non disponibili: resta l'esito nel riquadro Risultato
+  }
+}
+
 export function CodeView() {
   const { snippets, save, trash } = useSnippets()
   const toast = useToast()
@@ -347,7 +407,7 @@ export function CodeView() {
     <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
       <PageHeader
         title="Codice"
-        text="Scrivi o incolla JavaScript ed eseguilo con Node, come da terminale: require, async/await e import funzionano. Il codice gira sul tuo computer, con un limite di 30 secondi."
+        text="Scrivi o incolla JavaScript ed eseguilo con Node, come da terminale: require, async/await e import funzionano. Il codice gira sul tuo computer, con il limite di tempo scelto accanto a Esegui (30 secondi se non lo cambi)."
       >
         <button type="button" className={btnPrimary} onClick={() => void create()}>
           <Plus size={14} /> Nuovo snippet

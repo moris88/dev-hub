@@ -191,7 +191,7 @@ export function TagsAndReleases({
       {!rows && <p className="text-slate-500 text-sm">Carico i tag…</p>}
       <ul aria-label="Tag e release" className="flex flex-col gap-2">
         {rows?.map(({ name, tag: t, release: r }) => (
-          <li key={name} className="flex flex-col gap-2 rounded-lg border border-slate-800 p-3 text-sm">
+          <li key={name} className="flex flex-col gap-2 border border-slate-800 p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium font-mono">{name}</span>
               {t && <Badge>{t.kind === 'annotated' ? 'annotato' : 'leggero'}</Badge>}

@@ -29,6 +29,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                                                                                             |
 
 Il comportamento di ogni sezione, limiti compresi, è raccontato in **[FUNZIONALITA.md](FUNZIONALITA.md)**.
+Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[STYLE.md](STYLE.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
 
 ## 🚀 Avvio rapido
 

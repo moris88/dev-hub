@@ -3,9 +3,11 @@ import type { Note, Priority } from '@shared/types'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Eye, Loader2, Pencil, Sparkles } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { MarkdownToolbar } from '../../components/MarkdownToolbar'
 import { btnPrimary, btnSecondary, field, Label, Markdown, Modal, useToast } from '../../components/ui'
 import { PRIORITIES, PRIORITY_LABEL } from '../../lib/labels'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { focusTaskAtom, projectsAtom, settingsAtom, sprintsAtom, viewAtom } from '../../store/atoms'
 import { displayTitle, useNotes } from '../../store/notes'
 import { useWork } from '../../store/work'
@@ -19,7 +21,8 @@ export function ConvertToTask({ note, onClose }: { note: Note; onClose: () => vo
   const toast = useToast()
   const setView = useSetAtom(viewAtom)
   const setFocusTask = useSetAtom(focusTaskAtom)
-  const hasKey = useAtomValue(settingsAtom).ai.hasKey
+  const [engine, setEngine] = useAiEngineChoice('devhub.notes.aiEngine')
+  const hasKey = useAtomValue(settingsAtom).ai.hasKey || engine === 'claude-code'
   const projects = useAtomValue(projectsAtom).filter((p) => !p.deletedAt && p.status !== 'archived')
   const allSprints = useAtomValue(sprintsAtom)
 
@@ -43,11 +46,14 @@ export function ConvertToTask({ note, onClose }: { note: Note; onClose: () => vo
     setBusy(true)
     setError('')
     try {
-      const r = await window.desktop.ai.noteToTask({
-        title: note.title,
-        content: note.content,
-        projects: projects.map((p) => ({ id: p.id, name: p.name })),
-      })
+      const r = await window.desktop.ai.noteToTask(
+        {
+          title: note.title,
+          content: note.content,
+          projects: projects.map((p) => ({ id: p.id, name: p.name })),
+        },
+        engine,
+      )
       setTitle(r.title)
       setDescription(r.description)
       setPriority(r.priority)
@@ -136,6 +142,7 @@ export function ConvertToTask({ note, onClose }: { note: Note; onClose: () => vo
               ? 'Facoltativo: puoi sempre modificare il risultato.'
               : 'AI non disponibile: manca la chiave API nelle Impostazioni.'}
           </span>
+          <AiEngineSwitch engine={engine} onChange={setEngine} />
         </div>
         {error && (
           <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">

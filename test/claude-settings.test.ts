@@ -24,11 +24,11 @@ describe('modulo settings.json', () => {
         {
           ...EMPTY_FORM,
           defaultMode: 'acceptEdits',
-          presets: ['npm-test', 'deny-env', 'git-push'],
+          presets: { 'npm-test': 'allow', 'deny-env': 'deny', 'git-push': 'ask' },
           allow: ['Bash(npm run typecheck *)', ' Bash(npm run typecheck *) ', ''],
           deny: ['Read(./config/prod.json)'],
           env: [{ key: 'NODE_ENV', value: 'development' }],
-          formatHook: 'npx biome check --write',
+          hooks: [{ event: 'PostToolUse', matcher: 'Edit|Write', command: 'npx biome check --write' }],
           autoMemory: 'off',
         },
         '',
@@ -54,7 +54,7 @@ describe('modulo settings.json', () => {
     const base = JSON.stringify({
       model: 'claude-sonnet-5',
       permissions: {
-        allow: ['Bash(npm run test *)', 'Bash(make *)'],
+        allow: ['Bash(npm run test *)', 'Bash(cargo build *)'],
         deny: ['Read(./.env)'],
         defaultMode: 'bypassPermissions',
         additionalDirectories: ['../shared'],
@@ -68,9 +68,13 @@ describe('modulo settings.json', () => {
       },
     })
     const form = settingsToForm(base)
-    expect(form.presets.sort()).toEqual(['deny-env', 'npm-test'])
-    expect(form.allow).toEqual(['Bash(make *)'])
-    expect(form.formatHook).toBe('prettier -w .')
+    expect(form.presets).toEqual({ 'npm-test': 'allow', 'deny-env': 'deny' })
+    expect(form.allow).toEqual(['Bash(cargo build *)'])
+    expect(form.hooks).toEqual([
+      { event: 'PreToolUse', matcher: 'Bash', command: './check.sh' },
+      { event: 'PostToolUse', matcher: 'Bash', command: 'echo altro' },
+      { event: 'PostToolUse', matcher: 'Edit|Write', command: 'prettier -w .' },
+    ])
     expect(form.defaultMode).toBe('')
     const same = parse(formToSettings(form, base))
     expect(same.model).toBe('claude-sonnet-5')
@@ -80,7 +84,8 @@ describe('modulo settings.json', () => {
     expect(hooks.PreToolUse).toHaveLength(1)
     expect(hooks.PostToolUse).toHaveLength(2)
     // togliere il comando rimuove solo il gruppo gestito
-    const removed = parse(formToSettings({ ...form, formatHook: '' }, base))
+    expect(same.hooks).toEqual(parse(base).hooks)
+    const removed = parse(formToSettings({ ...form, hooks: form.hooks.slice(0, 2) }, base))
     expect((removed.hooks as Record<string, unknown[]>).PostToolUse).toEqual([
       { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo altro' }] },
     ])
@@ -88,7 +93,7 @@ describe('modulo settings.json', () => {
 
   it('togliendo tutto spariscono le chiavi vuote', () => {
     const base = JSON.stringify({ permissions: { allow: ['Bash(git status *)'] }, env: { A: 'b' } })
-    const out = parse(formToSettings({ ...settingsToForm(base), presets: [], env: [] }, base))
+    const out = parse(formToSettings({ ...settingsToForm(base), presets: {}, env: [] }, base))
     expect(out.permissions).toBeUndefined()
     expect(out.env).toBeUndefined()
   })
@@ -115,5 +120,60 @@ describe('modulo settings.json', () => {
     expect(looksSecret({ key: 'API_TOKEN', value: 'abc' })).toBe(true)
     expect(looksSecret({ key: 'API_TOKEN', value: '' })).toBe(false)
     expect(looksSecret({ key: 'NODE_ENV', value: 'x' })).toBe(false)
+  })
+
+  it("un preset si può spostare in un'altra lista", () => {
+    const base = JSON.stringify({ permissions: { deny: ['Bash(git push *)'] } })
+    const form = settingsToForm(base)
+    expect(form.presets['git-push']).toBe('deny')
+    const out = parse(formToSettings({ ...form, presets: { 'git-push': 'allow' } }, base))
+    expect(out.permissions).toEqual({ allow: ['Bash(git push *)'] })
+  })
+
+  it('hook con opzioni o non command restano intatti; quelli nuovi si uniscono al gruppo con lo stesso matcher', () => {
+    const base = JSON.stringify({
+      hooks: {
+        PostToolUse: [
+          {
+            matcher: 'Edit|Write|MultiEdit',
+            hooks: [
+              { type: 'command', command: 'node a.mjs', timeout: 30 },
+              { type: 'command', command: 'node b.mjs' },
+            ],
+          },
+        ],
+      },
+    })
+    const form = settingsToForm(base)
+    expect(form.hooks).toEqual([
+      { event: 'PostToolUse', matcher: 'Edit|Write|MultiEdit', command: 'node b.mjs' },
+    ])
+    const out = parse(
+      formToSettings(
+        {
+          ...form,
+          hooks: [
+            ...form.hooks,
+            { event: 'PostToolUse', matcher: 'Edit|Write|MultiEdit', command: 'node c.mjs' },
+            { event: 'Stop', matcher: '', command: 'node fine.mjs' },
+            { event: 'Stop', matcher: '', command: '  ' },
+          ],
+        },
+        base,
+      ),
+    )
+    expect(out.hooks).toEqual({
+      PostToolUse: [
+        {
+          matcher: 'Edit|Write|MultiEdit',
+          hooks: [
+            { type: 'command', command: 'node a.mjs', timeout: 30 },
+            { type: 'command', command: 'node b.mjs' },
+            { type: 'command', command: 'node c.mjs' },
+          ],
+        },
+      ],
+      Stop: [{ hooks: [{ type: 'command', command: 'node fine.mjs' }] }],
+    })
   })
 })

@@ -10,7 +10,17 @@ import {
   parsePackageList,
 } from '@shared/git-packages'
 import { useAtom } from 'jotai'
-import { Download, ExternalLink, Plus, RefreshCw, Square, Trash2 } from 'lucide-react'
+import {
+  Download,
+  ExternalLink,
+  FileJson,
+  Package,
+  Play,
+  Plus,
+  RefreshCw,
+  Square,
+  Trash2,
+} from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
 import {
@@ -194,9 +204,9 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
         value={view}
         onChange={setView}
         tabs={[
-          { id: 'list', label: `Dipendenze (${info.packages.length})` },
-          { id: 'scripts', label: `Script (${info.scripts.length})` },
-          { id: 'json', label: dirty ? 'package.json •' : 'package.json' },
+          { id: 'list', icon: Package, label: `Dipendenze (${info.packages.length})` },
+          { id: 'scripts', icon: Play, label: `Script (${info.scripts.length})` },
+          { id: 'json', icon: FileJson, label: dirty ? 'package.json •' : 'package.json' },
         ]}
       />
 

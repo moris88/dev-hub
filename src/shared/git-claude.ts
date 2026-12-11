@@ -1,9 +1,11 @@
 // Logica pura per la scheda «Claude» (file in .claude/ e CLAUDE.md) e per i file di pianificazione.
+import { validateMcp } from './claude-mcp'
 
 export type ClaudeKind =
   | 'claude-md'
   | 'settings'
   | 'settings-local'
+  | 'mcp'
   | 'skill'
   | 'rule'
   | 'agent'
@@ -40,6 +42,12 @@ export const CLAUDE_KINDS: Record<ClaudeKind, ClaudeKindInfo> = {
     named: false,
     group: 'claude',
     help: 'Impostazioni personali per questa repo (non va committato).',
+  },
+  mcp: {
+    label: '.mcp.json',
+    named: false,
+    group: 'claude',
+    help: 'Server MCP del progetto: strumenti esterni che Claude può usare (va nel repository).',
   },
   skill: {
     label: 'Skill',
@@ -82,7 +90,7 @@ export type ClaudeLayout = 'repo' | 'user'
 /** Tipi disponibili: nella repo tutti; nella configurazione generale solo quelli di Claude Code (niente locale). */
 export function kindsFor(layout: ClaudeLayout): ClaudeKind[] {
   return CLAUDE_KIND_LIST.filter(
-    (k) => layout === 'repo' || (CLAUDE_KINDS[k].group === 'claude' && k !== 'settings-local'),
+    (k) => layout === 'repo' || (CLAUDE_KINDS[k].group === 'claude' && k !== 'settings-local' && k !== 'mcp'),
   )
 }
 
@@ -97,6 +105,7 @@ const FIXED_PATH: Partial<Record<ClaudeKind, string>> = {
   'claude-md': 'CLAUDE.md',
   settings: '.claude/settings.json',
   'settings-local': '.claude/settings.local.json',
+  mcp: '.mcp.json',
   plan: 'PLAN.md',
   todo: 'TODO.md',
   bugs: 'BUGS.md',
@@ -180,6 +189,13 @@ export interface ClaudeSaveResult {
   warning: string
 }
 
+/** Script trovato in una cartella hooks, con il comando da usare nell'hook. */
+export interface HookScript {
+  name: string
+  place: 'user' | 'repo'
+  command: string
+}
+
 export interface ClaudeGenerated {
   content: string
   notes: string
@@ -261,6 +277,7 @@ export function validateClaudeContent(kind: ClaudeKind, name: string, content: s
   if (new TextEncoder().encode(content).length > MAX_CLAUDE_FILE_BYTES)
     return 'Il file è troppo grande (massimo 200 KB).'
   if (kind === 'settings' || kind === 'settings-local') return validateSettings(content)
+  if (kind === 'mcp') return validateMcp(content)
   if (kind === 'rule' || kind === 'command') {
     const text = content.replace(/^﻿/, '')
     return text.startsWith('---') && !splitFrontmatter(text)
@@ -298,6 +315,8 @@ export function claudeTemplate(kind: ClaudeKind, name = ''): string {
         null,
         2,
       )}\n`
+    case 'mcp':
+      return `${JSON.stringify({ mcpServers: {} }, null, 2)}\n`
     case 'skill':
       return `---\nname: ${name}\ndescription: Cosa fa e quando usarla.\n---\n\nIstruzioni per Claude.\n`
     case 'rule':
@@ -392,6 +411,8 @@ const KIND_RULES: Record<ClaudeKind, string> = {
     'settings.json: JSON rigoroso (niente commenti né virgole finali), con «$schema». Regole in `permissions.allow/ask/deny` nel formato Tool(argomento), per esempio `Bash(npm run test *)` e `Read(./.env)`. Hook: `{"hooks":{"PostToolUse":[{"matcher":"Edit|Write","hooks":[{"type":"command","command":"..."}]}]}}`. Non mettere segreti.',
   'settings-local':
     'settings.local.json: come settings.json ma solo per preferenze personali di questa repo; JSON rigoroso, niente segreti.',
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: ${VARIABILE} è la sintassi letterale di Claude Code
+  mcp: '.mcp.json: JSON rigoroso con «mcpServers»; ogni server `{"type":"stdio","command":"npx","args":[...]}` oppure `{"type":"http","url":"https://..."}`. Solo server reali e noti; segreti sempre come ${VARIABILE}, mai in chiaro.',
   skill:
     'SKILL.md: frontmatter YAML con `name` (uguale alla cartella) e `description` (cosa fa e quando usarla, prima il caso d’uso principale, sotto 1.500 caratteri), poi le istruzioni in passi. Campi opzionali solo se servono: `allowed-tools`, `disable-model-invocation`.',
   rule: 'Regola in .claude/rules: un solo tema, punti concreti; se vale solo per certi file, frontmatter con `paths:` (elenco di glob).',

@@ -1,5 +1,6 @@
 /** Tema dell'interfaccia: modalità scura/chiara e colore primario (accent). Funzioni pure, testabili. */
-export type ThemeMode = 'dark' | 'light' | 'system'
+/** `dark` = scuro tendente al blu, `night` = Notte, quasi nero. */
+export type ThemeMode = 'dark' | 'night' | 'light' | 'system'
 
 export interface ThemePrefs {
   mode: ThemeMode
@@ -23,7 +24,8 @@ export const ACCENT_PRESETS: { id: string; label: string; hex: string }[] = [
 
 /** Colori della barra del titolo di Windows (sfondo e simboli) per ciascun tema. */
 export const TITLE_BAR = {
-  dark: { color: '#080d12', symbols: '#e2e8f0' },
+  dark: { color: '#070b18', symbols: '#e2e8f0' },
+  night: { color: '#000000', symbols: '#e5e5e5' },
   light: { color: '#f1f5f9', symbols: '#1e293b' },
 } as const
 
@@ -32,13 +34,16 @@ export const isHexColor = (v: unknown): v is string => typeof v === 'string' && 
 export function normalizeTheme(raw: unknown): ThemePrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ThemePrefs>
   return {
-    mode: r.mode === 'dark' || r.mode === 'light' || r.mode === 'system' ? r.mode : DEFAULT_THEME.mode,
+    mode:
+      r.mode === 'dark' || r.mode === 'night' || r.mode === 'light' || r.mode === 'system'
+        ? r.mode
+        : DEFAULT_THEME.mode,
     accent: isHexColor(r.accent) ? r.accent.toLowerCase() : DEFAULT_ACCENT,
   }
 }
 
 export const resolveDark = (mode: ThemeMode, systemDark: boolean): boolean =>
-  mode === 'system' ? systemDark : mode === 'dark'
+  mode === 'system' ? systemDark : mode === 'dark' || mode === 'night'
 
 function hexToHsl(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16)

@@ -1,4 +1,4 @@
-import { parseAiEngine } from '@shared/ai-engine'
+import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
 import { createPrivacySession, type RedactionSummary } from '@shared/email/redact'
 import { excludeReason, scanSecrets, splitDiff } from '@shared/git-diff'
 import {
@@ -29,8 +29,8 @@ import {
 import { isPromptKind, PROMPT_TEXT_MAX } from '@shared/prompts'
 import { mergeSystem } from '@shared/system-prompt'
 import type { PromptKind } from '@shared/types'
-import { callTool, client, explain } from './ai'
-import { callToolWith } from './ai-engine-call'
+import { client, explain } from './ai'
+import { callToolWith, textWith } from './ai-engine-call'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { runGitOk } from './git-run'
@@ -66,7 +66,9 @@ function textOf(raw: unknown, label: string, max: number): string {
 export async function promptGenerate(raw: unknown): Promise<PromptStep> {
   const kind = kindOf(obj(raw).kind)
   const goal = goalOf(obj(raw).goal)
-  const { input } = await callTool(
+  const engine = parseAiEngine(obj(raw).engine)
+  const { input } = await callToolWith(
+    engine,
     PROMPT_QUESTIONS_SYSTEM,
     generateUserPrompt({ kind, goal }),
     QUESTIONS_TOOL,
@@ -74,7 +76,7 @@ export async function promptGenerate(raw: unknown): Promise<PromptStep> {
   )
   const questions = parseQuestions(input)
   if (questions.length > 0) return { kind: 'questions', questions }
-  return draft(kind, goal, [])
+  return draft(kind, goal, [], engine)
 }
 
 /** Con le risposte alle domande, il prompt finale. */
@@ -97,6 +99,7 @@ export async function promptAnswer(raw: unknown): Promise<PromptStep> {
     kind,
     goal,
     pairs.filter((p) => p.answer),
+    parseAiEngine(o.engine),
   )
 }
 
@@ -104,8 +107,10 @@ async function draft(
   kind: PromptKind,
   goal: string,
   answers: { question: string; answer: string }[],
+  engine: AiEngine,
 ): Promise<PromptStep> {
-  const { input } = await callTool(
+  const { input } = await callToolWith(
+    engine,
     PROMPT_GEN_SYSTEM,
     generateUserPrompt({ kind, goal, answers }),
     DRAFT_TOOL,
@@ -167,6 +172,12 @@ export async function promptRegenerate(raw: unknown): Promise<{ text: string; va
 /** Prova sul posto: il prompt compilato va al modello scelto nelle impostazioni (non si salva nulla). */
 export async function promptRun(raw: unknown): Promise<PromptRunResult> {
   const text = textOf(obj(raw).text, 'Il prompt compilato', PROMPT_TEXT_MAX)
+  const engine = parseAiEngine(obj(raw).engine)
+  if (engine === 'claude-code') {
+    const out = await textWith(engine, 'prompt', '', text, PROMPT_RUN_MAX_TOKENS)
+    if (!out.text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
+    return { text: out.text, model: 'Claude Code', inputTokens: 0, outputTokens: 0 }
+  }
   const { anthropic, model, userSystem } = await client()
   const system = mergeSystem(userSystem, undefined)
   try {

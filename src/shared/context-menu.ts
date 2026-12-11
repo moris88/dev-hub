@@ -31,3 +31,14 @@ export function contextItems(s: ContextState): ContextItem[] {
   items.push({ action: 'inspect', label: 'Ispeziona', enabled: true, separator: true })
   return items
 }
+
+/** Altezza di una voce e di un separatore nel menu (px), uguali al componente del renderer. */
+export const MENU_ITEM_HEIGHT = 34
+export const MENU_SEPARATOR_HEIGHT = 9
+export const MENU_WIDTH = 240
+
+/** Dimensioni della finestra del menu: voci + separatori + bordo e padding (10 px). */
+export function menuSize(items: ContextItem[]): { width: number; height: number } {
+  const seps = items.filter((i) => i.separator).length
+  return { width: MENU_WIDTH, height: items.length * MENU_ITEM_HEIGHT + seps * MENU_SEPARATOR_HEIGHT + 10 }
+}

@@ -86,10 +86,14 @@ export async function runSnippet(
     let spawnError: string | undefined
     let done = false
 
-    const timer = setTimeout(() => {
-      timedOut = true
-      killTree(child)
-    }, timeoutMs)
+    // 0 = nessun limite: si ferma solo con «Ferma» o alla chiusura dell'app
+    const timer =
+      timeoutMs > 0
+        ? setTimeout(() => {
+            timedOut = true
+            killTree(child)
+          }, timeoutMs)
+        : undefined
 
     const onData = (stream: 'stdout' | 'stderr') => (chunk: string) => {
       if (truncated) return

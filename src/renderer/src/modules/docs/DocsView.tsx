@@ -1,3 +1,4 @@
+import type { AiEngine } from '@shared/ai-engine'
 import { DOC_AI_LABELS, type DocAiKind } from '@shared/doc-ai'
 import { docTitle, parseTags, titleFromMarkdown } from '@shared/documents'
 import { REDACTION_LABELS } from '@shared/email/redact'
@@ -7,6 +8,7 @@ import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
 import {
   Copy,
+  FileDown,
   FilePlus2,
   FileUp,
   ImagePlus,
@@ -19,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { TagFilter, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
@@ -34,8 +37,10 @@ import {
   Tag,
   useToast,
 } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { focusDocAtom } from '../../store/atoms'
 import { useDocs } from '../../store/documents'
+import { docToHtml } from './docPdf'
 import { type DocImagesDraft, useDocImages } from './useDocImages'
 
 interface Draft extends DocImagesDraft {
@@ -70,17 +75,22 @@ function AiBar({
   hasKey,
   busy,
   onRun,
+  engine,
+  onEngine,
 }: {
   hasKey: boolean
   busy: DocAiKind | null
   onRun: (kind: DocAiKind) => void
+  engine: AiEngine
+  onEngine: (e: AiEngine) => void
 }) {
+  const canAi = hasKey || engine === 'claude-code'
   return (
     <div className="flex flex-wrap items-center gap-2 border-slate-800 border-b px-3 py-2">
       <button
         type="button"
         className={btnSecondary}
-        disabled={!hasKey || busy !== null}
+        disabled={!canAi || busy !== null}
         onClick={() => onRun('rewrite')}
       >
         {busy === 'rewrite' ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}{' '}
@@ -89,14 +99,17 @@ function AiBar({
       <button
         type="button"
         className={btnSecondary}
-        disabled={!hasKey || busy !== null}
+        disabled={!canAi || busy !== null}
         onClick={() => onRun('summarize')}
       >
         {busy === 'summarize' ? <Loader2 size={14} className="animate-spin" /> : <ListChecks size={14} />}{' '}
         {DOC_AI_LABELS.summarize}
       </button>
       <span className="text-slate-500 text-xs">
-        {hasKey ? 'Lavora sul testo selezionato, se c’è.' : 'Serve la chiave API (Impostazioni).'}
+        {canAi ? 'Lavora sul testo selezionato, se c’è.' : 'Serve la chiave API (Impostazioni).'}
+      </span>
+      <span className="ml-auto">
+        <AiEngineSwitch engine={engine} onChange={onEngine} />
       </span>
     </div>
   )
@@ -113,6 +126,7 @@ export function DocsView() {
   const [busy, setBusy] = useState(false)
   const [hasKey, setHasKey] = useState(true)
   const [aiBusy, setAiBusy] = useState<DocAiKind | null>(null)
+  const [docEngine, setDocEngine] = useAiEngineChoice('devhub.docs.aiEngine')
   const [outcome, setOutcome] = useState<AiOutcome | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const aiRun = useRef(0)
@@ -172,7 +186,7 @@ export function DocsView() {
     const run = ++aiRun.current
     setAiBusy(kind)
     try {
-      const r = await window.desktop.documents.ai({ kind, text, hint: '' })
+      const r = await window.desktop.documents.ai({ kind, text, hint: '', engine: docEngine })
       if (run !== aiRun.current) return
       const content = range
         ? source.content.slice(0, range[0]) + r.text + source.content.slice(range[1])
@@ -343,6 +357,17 @@ export function DocsView() {
     )
   }
 
+  const exportPdf = async () => {
+    if (!current) return
+    try {
+      const title = current.title.trim() || 'Senza titolo'
+      const path = await window.desktop.documents.exportPdf(docToHtml(title, current.content), title)
+      if (path) toast('success', `PDF salvato in ${path}`)
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Esportazione non riuscita.')
+    }
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
       <PageHeader
@@ -351,6 +376,15 @@ export function DocsView() {
       >
         <button type="button" className={btnSecondary} disabled={editing} onClick={() => void importFiles()}>
           <FileUp size={14} /> Importa .md
+        </button>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={editing || !current}
+          title={current ? `Esporta «${current.title || 'Senza titolo'}» in PDF` : 'Scegli un documento'}
+          onClick={() => void exportPdf()}
+        >
+          <FileDown size={14} /> Esporta PDF
         </button>
         <button type="button" className={btnPrimary} disabled={editing} onClick={startNew}>
           <FilePlus2 size={14} /> Nuovo documento
@@ -439,7 +473,13 @@ export function DocsView() {
                   <Save size={14} /> Salva
                 </button>
               </div>
-              <AiBar hasKey={hasKey} busy={aiBusy} onRun={(k) => void runAi(k)} />
+              <AiBar
+                hasKey={hasKey}
+                busy={aiBusy}
+                onRun={(k) => void runAi(k)}
+                engine={docEngine}
+                onEngine={setDocEngine}
+              />
               {outcome && renderOutcome(true)}
               <div className="flex min-h-0 flex-1">
                 <textarea

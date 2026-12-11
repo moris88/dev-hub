@@ -1,109 +1,10 @@
 // Modulo guidato per settings.json di Claude Code: da JSON a campi e ritorno, senza perdere le chiavi che il modulo non conosce.
+
+import { PERMISSION_PRESETS, type PermissionList } from './claude-presets'
 import { validateSettings } from './git-claude'
 
-export type PermissionList = 'allow' | 'ask' | 'deny'
-
-export interface PermissionPreset {
-  id: string
-  list: PermissionList
-  rule: string
-  label: string
-  help: string
-}
-
-export const PERMISSION_PRESETS: PermissionPreset[] = [
-  {
-    id: 'git-read',
-    list: 'allow',
-    rule: 'Bash(git status *)',
-    label: 'Leggere lo stato di git',
-    help: 'git status, senza chiedere.',
-  },
-  {
-    id: 'git-diff',
-    list: 'allow',
-    rule: 'Bash(git diff *)',
-    label: 'Vedere le differenze',
-    help: 'git diff, senza chiedere.',
-  },
-  {
-    id: 'git-log',
-    list: 'allow',
-    rule: 'Bash(git log *)',
-    label: 'Leggere la cronologia',
-    help: 'git log, senza chiedere.',
-  },
-  {
-    id: 'npm-test',
-    list: 'allow',
-    rule: 'Bash(npm run test *)',
-    label: 'Eseguire i test',
-    help: 'npm run test, senza chiedere.',
-  },
-  {
-    id: 'npm-lint',
-    list: 'allow',
-    rule: 'Bash(npm run lint *)',
-    label: 'Eseguire il lint',
-    help: 'npm run lint, senza chiedere.',
-  },
-  {
-    id: 'npm-build',
-    list: 'allow',
-    rule: 'Bash(npm run build *)',
-    label: 'Eseguire la build',
-    help: 'npm run build, senza chiedere.',
-  },
-  {
-    id: 'git-commit',
-    list: 'ask',
-    rule: 'Bash(git commit *)',
-    label: 'Chiedere prima di committare',
-    help: 'Conferma a ogni git commit.',
-  },
-  {
-    id: 'git-push',
-    list: 'ask',
-    rule: 'Bash(git push *)',
-    label: 'Chiedere prima di pubblicare',
-    help: 'Conferma a ogni git push.',
-  },
-  {
-    id: 'deny-env',
-    list: 'deny',
-    rule: 'Read(./.env)',
-    label: 'Non leggere .env',
-    help: 'Blocca la lettura di .env.',
-  },
-  {
-    id: 'deny-env-all',
-    list: 'deny',
-    rule: 'Read(./.env.*)',
-    label: 'Non leggere .env.*',
-    help: 'Blocca .env.local, .env.production…',
-  },
-  {
-    id: 'deny-secrets',
-    list: 'deny',
-    rule: 'Read(./secrets/**)',
-    label: 'Non leggere ./secrets',
-    help: 'Blocca la cartella secrets.',
-  },
-  {
-    id: 'deny-rm',
-    list: 'deny',
-    rule: 'Bash(rm -rf *)',
-    label: 'Vietare rm -rf',
-    help: 'Blocca le cancellazioni ricorsive.',
-  },
-  {
-    id: 'deny-force',
-    list: 'deny',
-    rule: 'Bash(git push --force *)',
-    label: 'Vietare il push forzato',
-    help: 'Blocca git push --force.',
-  },
-]
+export type { PermissionList } from './claude-presets'
+export { PERMISSION_PRESETS } from './claude-presets'
 
 /** Solo le modalità che hanno effetto nei file di progetto (auto e bypassPermissions no). */
 export const DEFAULT_MODES = [
@@ -112,6 +13,36 @@ export const DEFAULT_MODES = [
   { value: 'plan', label: 'Solo piano (non modifica nulla)' },
 ] as const
 
+/** Eventi degli hook di Claude Code; il matcher serve a quelli sugli strumenti e all'avvio. */
+export const HOOK_EVENTS = [
+  { id: 'PreToolUse', label: 'Prima di usare uno strumento', help: 'Può bloccare l’azione (uscita 2).' },
+  {
+    id: 'PostToolUse',
+    label: 'Dopo aver usato uno strumento',
+    help: 'Es. formattare il file appena modificato.',
+  },
+  { id: 'UserPromptSubmit', label: 'Quando invii un messaggio', help: 'Può aggiungere contesto o bloccare.' },
+  { id: 'Stop', label: 'Quando Claude finisce di rispondere', help: 'Es. lanciare i test o una notifica.' },
+  { id: 'SubagentStop', label: 'Quando un subagent finisce', help: '' },
+  {
+    id: 'SessionStart',
+    label: 'All’avvio della sessione',
+    help: 'Matcher: startup, resume, clear, compact.',
+  },
+  { id: 'SessionEnd', label: 'Alla fine della sessione', help: '' },
+  { id: 'Notification', label: 'Quando Claude ti avvisa', help: 'Es. permesso richiesto o attesa.' },
+  { id: 'PreCompact', label: 'Prima di compattare il contesto', help: 'Matcher: manual, auto.' },
+] as const
+
+export const HOOK_MATCHERS = ['Edit|Write|MultiEdit', 'Edit|Write', 'Bash', 'Read', 'mcp__.*', '*']
+
+export interface HookEntry {
+  event: string
+  /** Vuoto = tutti. */
+  matcher: string
+  command: string
+}
+
 export interface EnvEntry {
   key: string
   value: string
@@ -119,32 +50,31 @@ export interface EnvEntry {
 
 export interface SettingsForm {
   defaultMode: string
-  /** Id dei preset di `PERMISSION_PRESETS` attivi. */
-  presets: string[]
+  /** Preset di `PERMISSION_PRESETS` attivi, con la lista in cui stanno. */
+  presets: Record<string, PermissionList>
   /** Regole aggiuntive, una per voce, che non corrispondono a un preset. */
   allow: string[]
   ask: string[]
   deny: string[]
   env: EnvEntry[]
-  /** Comando eseguito dopo ogni modifica di file (formattatore/lint); vuoto = nessuno. */
-  formatHook: string
+  /** Hook di tipo command (solo `type` e `command`); gli altri restano nel JSON come sono. */
+  hooks: HookEntry[]
   /** `''` = non impostato. */
   autoMemory: '' | 'on' | 'off'
 }
 
 export const EMPTY_FORM: SettingsForm = {
   defaultMode: '',
-  presets: [],
+  presets: {},
   allow: [],
   ask: [],
   deny: [],
   env: [],
-  formatHook: '',
+  hooks: [],
   autoMemory: '',
 }
 
 const SCHEMA = 'https://json.schemastore.org/claude-code-settings.json'
-const HOOK_MATCHER = 'Edit|Write'
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 type Obj = Record<string, unknown>
@@ -152,19 +82,60 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.i
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 
-/** Il gruppo di hook gestito dal modulo: PostToolUse con matcher `Edit|Write` e un solo hook di tipo command. */
-function managedGroupIndex(groups: unknown): number {
-  if (!Array.isArray(groups)) return -1
-  return groups.findIndex(
-    (g) =>
-      isObj(g) &&
-      g.matcher === HOOK_MATCHER &&
-      Array.isArray(g.hooks) &&
-      g.hooks.length === 1 &&
-      isObj(g.hooks[0]) &&
-      g.hooks[0].type === 'command' &&
-      typeof g.hooks[0].command === 'string',
-  )
+/** Un hook semplice: comando senza altre opzioni (timeout ecc.), che il modulo può gestire. */
+const isSimpleHook = (h: unknown): boolean =>
+  isObj(h) &&
+  h.type === 'command' &&
+  typeof h.command === 'string' &&
+  Object.keys(h).every((k) => k === 'type' || k === 'command')
+
+/** Tutti gli hook semplici del file, in ordine, con evento e matcher. */
+function readHooks(hooks: Obj): HookEntry[] {
+  const out: HookEntry[] = []
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) continue
+    for (const g of groups) {
+      if (!isObj(g) || !Array.isArray(g.hooks)) continue
+      const matcher = typeof g.matcher === 'string' ? g.matcher : ''
+      for (const h of g.hooks)
+        if (isSimpleHook(h)) out.push({ event, matcher, command: String((h as Obj).command) })
+    }
+  }
+  return out
+}
+
+/** Riscrive gli hook: toglie quelli semplici dal file di partenza e rimette quelli del modulo. */
+function writeHooks(base: Obj, entries: HookEntry[]): Obj {
+  const out: Record<string, unknown[]> = {}
+  const other: Obj = {}
+  for (const [event, groups] of Object.entries(base)) {
+    if (!Array.isArray(groups)) {
+      other[event] = groups
+      continue
+    }
+    const kept = groups
+      .map((g) =>
+        isObj(g) && Array.isArray(g.hooks) ? { ...g, hooks: g.hooks.filter((h) => !isSimpleHook(h)) } : g,
+      )
+      .filter((g) => !isObj(g) || !Array.isArray(g.hooks) || g.hooks.length > 0)
+    if (kept.length > 0) out[event] = kept
+  }
+  for (const e of entries) {
+    const event = e.event.trim()
+    const command = e.command.trim()
+    if (!event || !command) continue
+    const groups = out[event] ?? []
+    const matcher = e.matcher.trim()
+    const hook = { type: 'command', command }
+    const same = groups.find(
+      (g) =>
+        isObj(g) && Array.isArray(g.hooks) && (typeof g.matcher === 'string' ? g.matcher : '') === matcher,
+    ) as Obj | undefined
+    if (same) same.hooks = [...(same.hooks as unknown[]), hook]
+    else groups.push(matcher ? { matcher, hooks: [hook] } : { hooks: [hook] })
+    out[event] = groups
+  }
+  return { ...other, ...out }
 }
 
 /** Legge il JSON e lo porta nei campi del modulo; lancia se il JSON non è valido. */
@@ -173,27 +144,23 @@ export function settingsToForm(text: string): SettingsForm {
   if (problem) throw new Error(problem)
   const o = JSON.parse(text) as Obj
   const perms = isObj(o.permissions) ? o.permissions : {}
-  const presets: string[] = []
+  const presets: Record<string, PermissionList> = {}
   const rest: Record<PermissionList, string[]> = { allow: [], ask: [], deny: [] }
   for (const list of ['allow', 'ask', 'deny'] as const) {
     for (const rule of strings(perms[list])) {
-      const preset = PERMISSION_PRESETS.find((p) => p.list === list && p.rule === rule)
-      if (preset) {
-        if (!presets.includes(preset.id)) presets.push(preset.id)
-      } else rest[list].push(rule)
+      const preset = PERMISSION_PRESETS.find((p) => p.rule === rule)
+      if (preset && !presets[preset.id]) presets[preset.id] = list
+      else if (!preset) rest[list].push(rule)
     }
   }
   const mode = typeof perms.defaultMode === 'string' ? perms.defaultMode : ''
   const hooks = isObj(o.hooks) ? o.hooks : {}
-  const idx = managedGroupIndex(hooks.PostToolUse)
-  const group = idx >= 0 ? (hooks.PostToolUse as Obj[])[idx] : undefined
-  const hook = group && Array.isArray(group.hooks) && isObj(group.hooks[0]) ? group.hooks[0] : undefined
   return {
     defaultMode: DEFAULT_MODES.some((m) => m.value === mode) ? mode : '',
     presets,
     ...rest,
     env: isObj(o.env) ? Object.entries(o.env).map(([key, value]) => ({ key, value: String(value) })) : [],
-    formatHook: typeof hook?.command === 'string' ? hook.command : '',
+    hooks: readHooks(hooks),
     autoMemory: o.autoMemoryEnabled === true ? 'on' : o.autoMemoryEnabled === false ? 'off' : '',
   }
 }
@@ -216,9 +183,7 @@ export function formToSettings(form: SettingsForm, baseText: string): string {
   if (typeof o.$schema !== 'string') o.$schema = SCHEMA
   const perms: Obj = isObj(o.permissions) ? { ...o.permissions } : {}
   for (const list of ['allow', 'ask', 'deny'] as const) {
-    const fromPresets = PERMISSION_PRESETS.filter((p) => p.list === list && form.presets.includes(p.id)).map(
-      (p) => p.rule,
-    )
+    const fromPresets = PERMISSION_PRESETS.filter((p) => form.presets[p.id] === list).map((p) => p.rule)
     const all = unique([...fromPresets, ...form[list]])
     if (all.length > 0) perms[list] = all
     else delete perms[list]
@@ -234,17 +199,7 @@ export function formToSettings(form: SettingsForm, baseText: string): string {
   if (Object.keys(env).length > 0) o.env = env
   else delete o.env
 
-  const hooks: Obj = isObj(o.hooks) ? { ...o.hooks } : {}
-  const groups = Array.isArray(hooks.PostToolUse) ? [...(hooks.PostToolUse as unknown[])] : []
-  const idx = managedGroupIndex(groups)
-  const command = form.formatHook.trim()
-  if (command) {
-    const group = { matcher: HOOK_MATCHER, hooks: [{ type: 'command', command }] }
-    if (idx >= 0) groups[idx] = group
-    else groups.push(group)
-  } else if (idx >= 0) groups.splice(idx, 1)
-  if (groups.length > 0) hooks.PostToolUse = groups
-  else delete hooks.PostToolUse
+  const hooks = writeHooks(isObj(o.hooks) ? o.hooks : {}, form.hooks)
   if (Object.keys(hooks).length > 0) o.hooks = hooks
   else delete o.hooks
 

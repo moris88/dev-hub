@@ -1,6 +1,6 @@
 import { newApiCollection, newApiEnvironment } from '@shared/factories'
 import type { ApiCollection, ApiEnvironment } from '@shared/types'
-import { Plus } from 'lucide-react'
+import { FolderTree, Plus, Variable } from 'lucide-react'
 import { useState } from 'react'
 import {
   askConfirm,
@@ -140,8 +140,8 @@ export function ApiManageModal({
           value={tab}
           onChange={switchTab}
           tabs={[
-            { id: 'collections', label: `Collezioni (${collections.length})` },
-            { id: 'environments', label: `Environment (${environments.length})` },
+            { id: 'collections', icon: FolderTree, label: `Collezioni (${collections.length})` },
+            { id: 'environments', icon: Variable, label: `Environment (${environments.length})` },
           ]}
         />
         <div className="grid min-w-0 gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">

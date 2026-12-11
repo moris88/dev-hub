@@ -1,34 +1,19 @@
-import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
+import type { AiEngine } from '@shared/ai-engine'
 import type { PromptCheckResult } from '@shared/prompt-ai'
 import type { Prompt } from '@shared/types'
 import { RefreshCw, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Switch } from '../../components/Switch'
 import { Badge, btnSecondary, useToast } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 
 const ENGINE_KEY = 'devhub.prompts.aiEngine'
 
 const errorText = (e: unknown, fallback: string) =>
   (e instanceof Error ? e.message : fallback).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
-/** API o Claude Code per le funzioni AI della sezione Prompt (non per «Esegui»), ricordato su questo computer. */
-export function usePromptAiEngine(): [AiEngine, (engine: AiEngine) => void] {
-  const [engine, setEngine] = useState<AiEngine>(() => {
-    try {
-      return parseAiEngine(localStorage.getItem(ENGINE_KEY))
-    } catch {
-      return 'api'
-    }
-  })
-  useEffect(() => {
-    try {
-      localStorage.setItem(ENGINE_KEY, engine)
-    } catch {
-      // senza localStorage la scelta vale solo per questa sessione
-    }
-  }, [engine])
-  return [engine, setEngine]
-}
+/** API o Claude Code per le funzioni AI della sezione Prompt, ricordato su questo computer. */
+export const usePromptAiEngine = (): [AiEngine, (engine: AiEngine) => void] => useAiEngineChoice(ENGINE_KEY)
 
 /** Controllo del prompt con consigli, oppure riscrittura da capo (proposta gestita dal pannello). */
 export function PromptAiCheck({

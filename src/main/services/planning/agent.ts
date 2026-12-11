@@ -1,3 +1,5 @@
+import { textWith } from '../ai-engine-call'
+import { planningCallTool, planningEngine } from './engine'
 /** Le chiamate a Claude del Planning: scelta dei file, sopralluogo e scrittura dei documenti. */
 
 import { applyEdits } from '@shared/planning/changes'
@@ -24,7 +26,7 @@ import type {
   Survey,
 } from '@shared/planning/types'
 import { mergeSystem } from '@shared/system-prompt'
-import { callTool, client, explain } from '../ai'
+import { client, explain } from '../ai'
 import { recordUsage } from '../ai-usage'
 import { fingerprint, readRootDoc, withDraft } from './documents'
 import { changedFiles } from './files'
@@ -141,7 +143,7 @@ async function proposeUpdate(
   let error = ''
   for (let attempt = 0; attempt < 2; attempt++) {
     const { input: raw } = await unlessAborted(
-      callTool(UPDATE_SYSTEM, updatePrompt({ ...input, error }), UPDATE_TOOL, DOC_TOKENS),
+      planningCallTool(UPDATE_SYSTEM, updatePrompt({ ...input, error }), UPDATE_TOOL, DOC_TOKENS),
       signal,
     )
     const o = (raw ?? {}) as { edits?: unknown; append?: unknown }
@@ -170,6 +172,13 @@ async function streamDoc(
   signal: AbortSignal,
   onText: (delta: string) => void,
 ): Promise<{ text: string; truncated: boolean }> {
+  if (planningEngine() === 'claude-code') {
+    // Claude Code non trasmette il testo a pezzi: arriva tutto alla fine.
+    const out = await unlessAborted(textWith('claude-code', 'planning', system, prompt, DOC_TOKENS), signal)
+    if (!out.text.trim()) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
+    onText(out.text)
+    return { text: cleanDoc(out.text), truncated: false }
+  }
   const { anthropic, model, userSystem } = await client()
   try {
     const stream = anthropic.messages.stream(
@@ -272,7 +281,7 @@ export async function generate(
     if (!closing && kind !== 'TODO' && fresh && tree.length) {
       status('Scelgo i file da leggere…')
       const { input: chosen } = await unlessAborted(
-        callTool(SELECT_SYSTEM, selectPrompt(session, tree, docs.files), SELECT_TOOL, 2000),
+        planningCallTool(SELECT_SYSTEM, selectPrompt(session, tree, docs.files), SELECT_TOOL, 2000),
         abort.signal,
       )
       paths = strings((chosen as { paths?: unknown })?.paths).slice(0, MAX_SELECTED)
@@ -319,7 +328,10 @@ export async function generate(
     } else if (kind === 'survey') {
       status(session.scenario === 'bugfix' ? 'Cerco le cause…' : 'Valuto fattibilità e rischi…')
       const system = session.scenario === 'bugfix' ? BUGFIX_SURVEY_SYSTEM : SURVEY_SYSTEM
-      const { input: result } = await unlessAborted(callTool(system, prompt, SURVEY_TOOL, 4000), abort.signal)
+      const { input: result } = await unlessAborted(
+        planningCallTool(system, prompt, SURVEY_TOOL, 4000),
+        abort.signal,
+      )
       const survey = parseSurvey(result)
       edit = (s) => ({ ...s, survey, context })
     } else {

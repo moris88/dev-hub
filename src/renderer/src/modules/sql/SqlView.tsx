@@ -11,8 +11,10 @@ import {
   sqlQueryTitle,
   statementKind,
 } from '@shared/sql'
+import type { SqlDialect } from '@shared/text-to-code'
 import { ChevronDown, ChevronRight, Copy, Play, Plus, Settings2, Table2, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PromptToCode } from '../../components/PromptToCode'
 import {
   askConfirm,
   btnPrimary,
@@ -232,6 +234,10 @@ function QueryEditor({
 
   const sourceOk = local.source === CSV_SOURCE_ID || connections.some((c) => c.id === local.source)
   const source = sourceOk ? local.source : CSV_SOURCE_ID
+  const dialectOf = (id: string): SqlDialect => {
+    const engine = connections.find((c) => c.id === id)?.engine
+    return engine === 'postgres' || engine === 'mysql' || engine === 'mssql' ? engine : 'sqlite'
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: lo schema si rilegge se cambia sorgente, file o dopo una modifica
   useEffect(() => {
@@ -355,6 +361,20 @@ function QueryEditor({
             </button>
             <span>· se selezioni del testo, esegue solo quello</span>
           </div>
+          <PromptToCode
+            engineKey="devhub.sql.aiEngine"
+            placeholder="Descrivi la query, es. i 10 clienti con più ordini nel 2026"
+            current={local.sql}
+            onApply={(sql) => update({ sql })}
+            generate={(prompt, engine) =>
+              window.desktop.textToCode.sql({
+                prompt,
+                engine,
+                schema: schema ?? [],
+                dialect: dialectOf(source),
+              })
+            }
+          />
           <textarea
             ref={area}
             aria-label="Query SQL"

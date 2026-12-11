@@ -2,7 +2,7 @@ import { newEmail } from '@shared/factories'
 import { emailForReply, messageSubject, type ReportKind, reportBody, reportTitle } from '@shared/mail'
 import type { MailAccount, MailDirection, MailMessage } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { RefreshCw } from 'lucide-react'
+import { Inbox, RefreshCw, Send } from 'lucide-react'
 import { useState } from 'react'
 import {
   askConfirm,
@@ -182,8 +182,8 @@ export function MailView() {
             inline
             label="Cartella"
             tabs={[
-              { id: 'in', label: 'Ricevute' },
-              { id: 'out', label: 'Inviate' },
+              { id: 'in', icon: Inbox, label: 'Ricevute' },
+              { id: 'out', icon: Send, label: 'Inviate' },
             ]}
             value={box}
             onChange={setBox}

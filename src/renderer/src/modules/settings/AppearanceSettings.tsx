@@ -1,11 +1,12 @@
 import { ACCENT_PRESETS, DEFAULT_ACCENT, isHexColor, type ThemeMode, type ThemePrefs } from '@shared/theme'
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { Monitor, Moon, MoonStar, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, btnPrimary, btnSecondary, chip, SectionTitle } from '../../components/ui'
 import { applyTheme, loadTheme, saveTheme } from '../../lib/theme'
 
 const MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
   { id: 'dark', label: 'Scuro', icon: Moon },
+  { id: 'night', label: 'Notte', icon: MoonStar },
   { id: 'light', label: 'Chiaro', icon: Sun },
   { id: 'system', label: 'Sistema', icon: Monitor },
 ]
@@ -26,7 +27,8 @@ export function AppearanceSettings() {
       <section className="space-y-3" aria-label="Tema">
         <SectionTitle>Tema</SectionTitle>
         <p className="text-slate-400 text-sm">
-          Con «Sistema» l'app segue la modalità chiara o scura di Windows. La scelta vale per questo computer.
+          «Scuro» tende al blu, «Notte» va verso il nero. Con «Sistema» l'app segue la modalità chiara o scura
+          di Windows (scura = «Scuro»). La scelta vale per questo computer.
         </p>
         <div role="group" aria-label="Modalità del tema" className="flex flex-wrap gap-2">
           {MODES.map(({ id, label, icon: Icon }) => (

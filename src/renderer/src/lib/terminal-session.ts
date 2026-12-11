@@ -12,7 +12,7 @@ export interface TerminalState {
 
 /** Dove si ritrova un terminale aperto. */
 export type TerminalPlace =
-  | { view: 'tools' }
+  | { view: 'tools'; tool?: string }
   | { view: 'claude' }
   | { view: 'ide' }
   | { view: 'git'; repoId: string }

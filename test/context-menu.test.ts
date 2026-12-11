@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { contextItems } from '../src/shared/context-menu'
+import {
+  contextItems,
+  MENU_ITEM_HEIGHT,
+  MENU_SEPARATOR_HEIGHT,
+  MENU_WIDTH,
+  menuSize,
+} from '../src/shared/context-menu'
 
 const base = {
   isEditable: false,
@@ -30,5 +36,18 @@ describe('context-menu', () => {
       ['ask', true],
       ['inspect', true],
     ])
+  })
+})
+
+describe('menuSize', () => {
+  it('conta voci, separatori e bordo', () => {
+    const items = [
+      { action: 'copy' as const, label: 'Copia', enabled: true },
+      { action: 'inspect' as const, label: 'Ispeziona', enabled: true, separator: true },
+    ]
+    expect(menuSize(items)).toEqual({
+      width: MENU_WIDTH,
+      height: 2 * MENU_ITEM_HEIGHT + MENU_SEPARATOR_HEIGHT + 10,
+    })
   })
 })
