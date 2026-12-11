@@ -1,4 +1,5 @@
 import { newId, nowIso } from '@shared/factories'
+import { hoursToMinutes, minutesToHours } from '@shared/time'
 import type { Attachment, Priority, Status, Task } from '@shared/types'
 import { useAtomValue } from 'jotai'
 import { Eye, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react'
@@ -18,6 +19,7 @@ import {
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, STATUSES } from '../../lib/labels'
 import { projectsAtom, sprintsAtom, tasksAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
+import { TaskHoursFields } from './TaskHoursFields'
 import { TimeSection } from './TimeSection'
 import { useTaskToNote } from './useTaskToNote'
 
@@ -46,7 +48,7 @@ export function TaskEditor({
   const [preview, setPreview] = useState(false)
   const [subtask, setSubtask] = useState('')
   const [comment, setComment] = useState('')
-  const [hours, setHours] = useState(task.estimateMinutes === null ? '' : String(task.estimateMinutes / 60))
+  const [hours, setHours] = useState(minutesToHours(task.estimateMinutes))
   const [tags, setTags] = useState(task.tags.join(', '))
 
   const sprints = useMemo(
@@ -76,12 +78,11 @@ export function TaskEditor({
 
   /** Il task com'è ora nel modulo, modifiche non ancora salvate comprese. */
   const current = (): Task => {
-    const minutes = hours.trim() === '' ? null : Math.max(0, Math.round(Number(hours.replace(',', '.')) * 60))
     return {
       ...draft,
       timeEntries: stored?.timeEntries ?? draft.timeEntries,
       title: draft.title.trim(),
-      estimateMinutes: minutes !== null && Number.isFinite(minutes) ? minutes : null,
+      estimateMinutes: hoursToMinutes(hours),
       tags: [
         ...new Set(
           tags
@@ -242,15 +243,17 @@ export function TaskEditor({
               onChange={(e) => set('dueDate', e.target.value || null)}
             />
           </Label>
-          <Label text="Ore stimate (alimentano il piano settimanale)">
-            <input
-              className={field}
-              inputMode="decimal"
-              placeholder="es. 3,5"
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-            />
-          </Label>
+          <TaskHoursFields
+            hours={hours}
+            onHours={setHours}
+            aiInput={() => ({
+              title: draft.title.trim(),
+              description: draft.description,
+              subtasks: draft.subtasks.map((x) => x.title),
+              projectId: draft.projectId,
+              estimateId: draft.estimateId,
+            })}
+          />
         </div>
         <Label text="Tag (separati da virgola)">
           <input className={field} value={tags} onChange={(e) => setTags(e.target.value)} />

@@ -28,6 +28,7 @@ import {
 import { useAutosave } from '../../lib/useAutosave'
 import { docsAtom, focusPromptAtom, notesAtom, tasksAtom } from '../../store/atoms'
 import { usePrompts } from '../../store/codeApi'
+import { PromptAiCheck, usePromptAiEngine } from './PromptAiCheck'
 
 const pickPlaceholder = 'Scegli un prompt o creane uno nuovo.'
 
@@ -92,7 +93,7 @@ export function PromptsView() {
 
       <section className="min-h-0 overflow-y-auto">
         {selected ? (
-          <PromptEditor key={selected.id} prompt={selected} onDelete={() => setSelectedId(null)} />
+          <PromptEditor key={selected.id} prompt={selected} />
         ) : (
           <p className="text-slate-500 text-sm">{pickPlaceholder}</p>
         )}
@@ -124,8 +125,8 @@ export function PromptsView() {
 }
 
 /** Editor del testo: titolo, tipo, tag, testo con avvisi sulle variabili. Salvataggio automatico. */
-function PromptEditor({ prompt, onDelete }: { prompt: Prompt; onDelete: () => void }) {
-  const { save, trash } = usePrompts()
+function PromptEditor({ prompt }: { prompt: Prompt }) {
+  const { save } = usePrompts()
   const toast = useToast()
   const { local, update } = useAutosave(
     prompt,
@@ -143,31 +144,20 @@ function PromptEditor({ prompt, onDelete }: { prompt: Prompt; onDelete: () => vo
         value={local.title}
         onChange={(e) => update({ title: e.target.value })}
       />
-      <div className="flex items-center gap-2">
-        <select
-          className={field}
-          value={local.kind}
-          onChange={(e) => update({ kind: e.target.value as PromptKind })}
-        >
-          {PROMPT_KIND_LIST.map((k) => (
-            <option key={k} value={k}>
-              {PROMPT_KIND_LABEL[k]}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() => {
-            void trash(local).then(onDelete)
-          }}
-        >
-          Cestino
-        </button>
-      </div>
-      <TagInput tags={local.tags} onChange={(tags) => update({ tags })} label="Tag" />
+      <select
+        className={field}
+        value={local.kind}
+        onChange={(e) => update({ kind: e.target.value as PromptKind })}
+      >
+        {PROMPT_KIND_LIST.map((k) => (
+          <option key={k} value={k}>
+            {PROMPT_KIND_LABEL[k]}
+          </option>
+        ))}
+      </select>
+      <TagInput tags={local.tags} onChange={(tags) => update({ tags })} label="Tag" className="w-full" />
       <textarea
-        className={`${field} min-h-72 w-full font-mono text-sm`}
+        className={`${field} min-h-[32rem] w-full font-mono text-sm`}
         placeholder="Scrivi il prompt. Usa {{nome}} per le parti variabili."
         maxLength={PROMPT_TEXT_MAX}
         value={local.text}
@@ -186,22 +176,6 @@ function PromptEditor({ prompt, onDelete }: { prompt: Prompt; onDelete: () => vo
           ))}
         </ul>
       )}
-      <button
-        type="button"
-        className={btnSecondary}
-        onClick={() => {
-          void askConfirm({
-            title: 'Eliminare il prompt?',
-            text: 'Il prompt va nel cestino e puoi ripristinarlo da lì.',
-            confirmLabel: 'Sposta nel cestino',
-            danger: true,
-          }).then((ok) => {
-            if (ok) void trash(local).then(onDelete)
-          })
-        }}
-      >
-        Sposta nel cestino
-      </button>
     </div>
   )
 }
@@ -219,6 +193,7 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
   const [proposal, setProposal] = useState<{ text: string; variables: string[] } | null>(null)
   const [previous, setPrevious] = useState<{ text: string; variables: string[] } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [engine, setEngine] = usePromptAiEngine()
 
   const filled = fillVariables(prompt.text, values)
   const missing = filled.missing
@@ -247,7 +222,7 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
   const improve = async () => {
     setBusy(true)
     try {
-      setProposal(await window.desktop.prompts.improve({ text: prompt.text, feedback }))
+      setProposal(await window.desktop.prompts.improve({ text: prompt.text, feedback, engine }))
     } catch (error) {
       toast('error', error instanceof Error ? error.message : 'Miglioramento non riuscito.')
     } finally {
@@ -348,6 +323,8 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
           </div>
         )}
       </div>
+
+      <PromptAiCheck prompt={prompt} engine={engine} onEngine={setEngine} onProposal={setProposal} />
 
       <div className="space-y-2">
         <h2 className="font-medium text-slate-200 text-sm">Migliora</h2>

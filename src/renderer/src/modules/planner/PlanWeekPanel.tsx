@@ -1,8 +1,8 @@
 import type { PlanWeekResult } from '@shared/ipc'
 import type { Task } from '@shared/types'
-import { Loader2, Sparkles } from 'lucide-react'
+import { Loader2, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
-import { btnPrimary, btnSecondary, Modal } from '../../components/ui'
+import { btnPrimary, btnSecondary, iconBtn } from '../../components/ui'
 
 export interface PlanSlotInfo {
   id: string
@@ -10,8 +10,8 @@ export interface PlanSlotInfo {
   when: string
 }
 
-/** Anteprima della proposta dell'AI: ogni abbinamento si può escludere prima di applicarlo. */
-export function PlanWeekModal({
+/** Riquadro sopra il calendario con la proposta dell'AI: ogni abbinamento si può escludere prima di applicarlo. */
+export function PlanWeekPanel({
   result,
   slots,
   tasks,
@@ -30,26 +30,18 @@ export function PlanWeekModal({
   const picked = result?.assignments.filter((a) => !skipped.has(a.slotId)) ?? []
 
   return (
-    <Modal
-      title="Proposta dell'AI per la settimana"
-      onClose={onClose}
-      wide
-      footer={
-        <>
-          <button type="button" className={btnSecondary} onClick={onClose}>
-            Annulla
-          </button>
-          <button
-            type="button"
-            className={btnPrimary}
-            disabled={!picked.length}
-            onClick={() => onApply(picked.map(({ slotId, taskId }) => ({ slotId, taskId })))}
-          >
-            <Sparkles size={14} /> Applica {picked.length}
-          </button>
-        </>
-      }
+    <section
+      aria-label="Proposta dell'AI per la settimana"
+      className="space-y-3 border border-emerald-400/40 bg-panel p-4"
     >
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-semibold text-sm">
+          <Sparkles size={15} className="text-emerald-300" /> Proposta dell'AI per la settimana
+        </h3>
+        <button type="button" className={iconBtn} aria-label="Chiudi la proposta" onClick={onClose}>
+          <X size={15} />
+        </button>
+      </header>
       {!result ? (
         <p className="flex items-center gap-2 text-slate-400 text-sm">
           <Loader2 size={16} className="animate-spin" /> Sto pianificando la settimana…
@@ -102,6 +94,21 @@ export function PlanWeekModal({
           </p>
         </div>
       )}
-    </Modal>
+      {result && (
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Scarta
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={!picked.length}
+            onClick={() => onApply(picked.map(({ slotId, taskId }) => ({ slotId, taskId })))}
+          >
+            <Sparkles size={14} /> Applica {picked.length}
+          </button>
+        </div>
+      )}
+    </section>
   )
 }

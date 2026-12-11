@@ -41,6 +41,7 @@ import {
 } from '@shared/ipc'
 import type { MailAccountInput, MailReplyInput, MailSendInput, ReportKind } from '@shared/mail'
 import type { NodeVersionAction } from '@shared/node-versions'
+import { normalizeRetroReport } from '@shared/planner/retro-stats'
 import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
 import type { RemoteStartInput } from '@shared/remote'
@@ -188,7 +189,15 @@ import * as planningExec from '../services/planning/execute'
 import { checkRequirements } from '../services/planning/requirements-check'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
-import { promptAnswer, promptContext, promptGenerate, promptImprove, promptRun } from '../services/prompt-ai'
+import {
+  promptAnswer,
+  promptCheck,
+  promptContext,
+  promptGenerate,
+  promptImprove,
+  promptRegenerate,
+  promptRun,
+} from '../services/prompt-ai'
 import { applyQuickShortcut, closeQuickWindow, openQuickWindow } from '../services/quick-capture'
 import {
   copyToInbox,
@@ -201,11 +210,13 @@ import {
   startRemote,
   stopRemote,
 } from '../services/remote-server'
+import { retrospective } from '../services/retrospective-ai'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
+import { estimateTask } from '../services/task-estimate'
 import {
   resizeTerminal,
   startCommandTerminal,
@@ -219,7 +230,6 @@ import { refreshTimers } from '../services/timers'
 import { runToolsAi } from '../services/tools-ai'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
-import { editWeek } from '../services/week-edit-ai'
 import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -304,6 +314,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return true
   })
   ipcMain.handle(IPC.mail.notify, (_event, body: string) => mailNotify(String(body ?? '')))
+  ipcMain.handle(IPC.retroReports.list, () => getStorage().listRetroReports())
+  ipcMain.handle(IPC.retroReports.save, (_event, r: unknown) =>
+    getStorage().saveRetroReport(normalizeRetroReport(r)),
+  )
+  ipcMain.handle(IPC.retroReports.remove, (_event, id: string) =>
+    getStorage().removeRetroReport(String(id ?? '')),
+  )
   ipcMain.handle(IPC.analyses.list, () => getStorage().listAnalyses())
   ipcMain.handle(IPC.analyses.save, (_event, a: unknown) =>
     getStorage().saveAnalysis(normalizeAnalysis(a && typeof a === 'object' ? a : {})),
@@ -318,6 +335,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.prompts.answer, (_event, input: unknown) => promptAnswer(input))
   ipcMain.handle(IPC.prompts.run, (_event, input: unknown) => promptRun(input))
   ipcMain.handle(IPC.prompts.improve, (_event, input: unknown) => promptImprove(input))
+  ipcMain.handle(IPC.prompts.check, (_event, input: unknown) => promptCheck(input))
+  ipcMain.handle(IPC.prompts.regenerate, (_event, input: unknown) => promptRegenerate(input))
   ipcMain.handle(IPC.prompts.context, (_event, input: unknown) => promptContext(input))
   ipcMain.handle(IPC.snippets.list, () => getStorage().listSnippets())
   ipcMain.handle(IPC.snippets.save, (_event, snippet: Snippet) => getStorage().saveSnippet(snippet))
@@ -1366,11 +1385,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.usage, () => aiUsage.readUsage())
   ipcMain.handle(IPC.ai.usageReset, () => aiUsage.resetUsage())
   ipcMain.handle(IPC.ai.estimate, (_event, input) => ai.estimateProject(input))
+  ipcMain.handle(IPC.ai.estimateTask, (_event, input: unknown, engine: unknown) =>
+    estimateTask(input, engine),
+  )
   ipcMain.handle(IPC.ai.refineEstimate, (_event, input) => ai.refineEstimate(input))
   ipcMain.handle(IPC.ai.noteToTask, (_event, input) => ai.noteToTask(input))
-  ipcMain.handle(IPC.ai.retrospective, (_event, input) => ai.retrospective(input))
-  ipcMain.handle(IPC.ai.planWeek, (_event, input) => ai.planWeek(input))
-  ipcMain.handle(IPC.ai.editWeek, (_event, input) => editWeek(input))
+  ipcMain.handle(IPC.ai.retrospective, (_event, input, engine: unknown) => retrospective(input, engine))
+  ipcMain.handle(IPC.ai.planWeek, (_event, input, engine: unknown) => ai.planWeek(input, engine))
 
   // ───── Allegati dei task ─────
   ipcMain.handle(IPC.attachments.pick, async (event, taskId: string) => {

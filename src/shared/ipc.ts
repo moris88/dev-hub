@@ -1,3 +1,4 @@
+import type { AiEngine } from './ai-engine'
 import type { UsageData } from './ai-usage'
 import type { Alarm } from './alarms'
 import type { ApiResponse } from './api'
@@ -151,8 +152,8 @@ import type { ClaudeModel } from './models'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
+import type { RetroReport } from './planner/retro-stats'
 import type { CalendarEvent } from './planner/scheduler'
-import type { WeekEditOp } from './planner/week-edit'
 import type { RequirementsCheck } from './planning/requirements-check'
 import type {
   ApprovedScript,
@@ -179,10 +180,17 @@ import type {
   TaskOutcome,
 } from './planning/types'
 import type { PrReviewComment, PrReviewDetail, ReviewSubmitInput } from './pr-review'
-import type { PromptContextResult, PromptContextSource, PromptRunResult, PromptStep } from './prompt-ai'
+import type {
+  PromptCheckResult,
+  PromptContextResult,
+  PromptContextSource,
+  PromptRunResult,
+  PromptStep,
+} from './prompt-ai'
 import type { RemoteFile, RemoteStartInput, RemoteState } from './remote'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
+import type { TaskEstimateInput, TaskEstimateResult } from './task-estimate'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type { ToolsAiKind, ToolsAiResult } from './tools-ai'
@@ -236,13 +244,13 @@ export const IPC = {
     refineEstimate: 'ai:refine-estimate',
     noteToTask: 'ai:note-to-task',
     planWeek: 'ai:plan-week',
-    editWeek: 'ai:edit-week',
     retrospective: 'ai:retrospective',
     testKey: 'ai:test-key',
     models: 'ai:models',
     usage: 'ai:usage',
     usageReset: 'ai:usage-reset',
     tools: 'ai:tools',
+    estimateTask: 'ai:estimate-task',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -287,6 +295,8 @@ export const IPC = {
     answer: 'prompts:answer',
     run: 'prompts:run',
     improve: 'prompts:improve',
+    check: 'prompts:check',
+    regenerate: 'prompts:regenerate',
     context: 'prompts:context',
   },
   snippets: {
@@ -544,6 +554,7 @@ export const IPC = {
   },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
   analyses: { list: 'analyses:list', save: 'analyses:save', remove: 'analyses:remove' },
+  retroReports: { list: 'retroReports:list', save: 'retroReports:save', remove: 'retroReports:remove' },
   diagrams: { list: 'diagrams:list', save: 'diagrams:save', remove: 'diagrams:remove', ai: 'diagrams:ai' },
   emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
   documents: {
@@ -807,34 +818,6 @@ export interface PlanWeekInput {
   }[]
 }
 
-export interface EditWeekInput {
-  /** Richiesta dell'utente. */
-  request: string
-  /** Adesso, ora locale AAAA-MM-GGTHH:MM. */
-  now: string
-  /** Fasce di lavoro di ogni giorno (pausa pranzo e preparazione già escluse). */
-  days: { date: string; windows: string[] }[]
-  /** Slot di progetto modificabili. */
-  slots: {
-    id: string
-    project: string
-    projectId: string
-    priority: string
-    start: string
-    end: string
-    task?: string
-  }[]
-  /** Altri eventi che occupano tempo (meeting, ferie, obbligatori…): non si toccano. */
-  busy: { title: string; type: string; start: string; end: string }[]
-  /** Progetti in priorità questa settimana, per i nuovi slot. */
-  projects: { id: string; name: string; priority: string }[]
-}
-
-export interface EditWeekResult {
-  ops: WeekEditOp[]
-  summary: string
-}
-
 export interface PlanWeekResult {
   assignments: { slotId: string; taskId: string; reason: string }[]
   summary: string
@@ -916,14 +899,15 @@ export interface DesktopApi {
     usage(): Promise<UsageData>
     resetUsage(): Promise<void>
     estimate(input: EstimateInput): Promise<{ result: EstimateResult; model: string }>
+    /** Stima di un singolo task (dal modulo, anche non salvato) con progetto e stima collegata. */
+    estimateTask(input: TaskEstimateInput, engine: AiEngine): Promise<TaskEstimateResult>
     /** Modifica una stima già generata seguendo un'istruzione; restituisce la stima intera aggiornata. */
     refineEstimate(input: RefineEstimateInput): Promise<{ result: EstimateResult; model: string }>
     noteToTask(input: NoteToTaskInput): Promise<NoteToTaskResult>
-    retrospective(input: RetrospectiveInput): Promise<string>
+    retrospective(input: RetrospectiveInput, engine?: AiEngine): Promise<string>
     /** Propone quale task fissare su quali slot della settimana. */
-    planWeek(input: PlanWeekInput): Promise<PlanWeekResult>
+    planWeek(input: PlanWeekInput, engine?: AiEngine): Promise<PlanWeekResult>
     /** Propone modifiche agli slot di progetto della settimana a partire da una richiesta scritta. */
-    editWeek(input: EditWeekInput): Promise<EditWeekResult>
   }
   backup: {
     /** Chiede dove salvare e crea uno ZIP con tutti i JSON dell'app. */
@@ -1006,7 +990,20 @@ export interface DesktopApi {
     }): Promise<PromptStep>
     /** Prova sul posto con il modello delle impostazioni: non salva nulla. */
     run(input: { text: string }): Promise<PromptRunResult>
-    improve(input: { text: string; feedback: string }): Promise<{ text: string; variables: string[] }>
+    improve(input: {
+      text: string
+      feedback: string
+      engine?: AiEngine
+    }): Promise<{ text: string; variables: string[] }>
+    /** Controllo con AI: voto e consigli, non cambia nulla. */
+    check(input: { kind: PromptKind; text: string; engine?: AiEngine }): Promise<PromptCheckResult>
+    /** Riscrittura da capo, con i consigli del controllo se ci sono: proposta da applicare. */
+    regenerate(input: {
+      kind: PromptKind
+      text: string
+      advice: string[]
+      engine?: AiEngine
+    }): Promise<{ text: string; variables: string[] }>
     /** Testo di un proprio dato (oscurato) o diff di una repo, da inserire in una variabile. */
     context(input: {
       source: PromptContextSource
@@ -1337,6 +1334,12 @@ export interface DesktopApi {
     remove(id: string): Promise<void>
   }
   /** Analisi con il cliente (sezione Stime). */
+  /** Report salvati della retrospettiva (istantanee, eliminazione definitiva). */
+  retroReports: {
+    list(): Promise<RetroReport[]>
+    save(report: RetroReport): Promise<RetroReport>
+    remove(id: string): Promise<void>
+  }
   analyses: {
     list(): Promise<ClientAnalysisRecord[]>
     save(analysis: ClientAnalysisRecord): Promise<ClientAnalysisRecord>

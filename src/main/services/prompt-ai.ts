@@ -1,27 +1,36 @@
+import { parseAiEngine } from '@shared/ai-engine'
 import { createPrivacySession, type RedactionSummary } from '@shared/email/redact'
 import { excludeReason, scanSecrets, splitDiff } from '@shared/git-diff'
 import {
+  CHECK_TOOL,
+  checkUserPrompt,
   DRAFT_TOOL,
   generateUserPrompt,
   IMPROVE_TOOL,
   improveUserPrompt,
+  PROMPT_CHECK_SYSTEM,
   PROMPT_GEN_SYSTEM,
   PROMPT_IMPROVE_SYSTEM,
   PROMPT_QUESTIONS_SYSTEM,
+  PROMPT_REGENERATE_SYSTEM,
   PROMPT_RUN_MAX_TOKENS,
+  type PromptCheckResult,
   type PromptContextResult,
   type PromptContextSource,
   type PromptRunResult,
   type PromptStep,
+  parseCheck,
   parseDraft,
   parseImproved,
   parseQuestions,
   QUESTIONS_TOOL,
+  regenerateUserPrompt,
 } from '@shared/prompt-ai'
 import { isPromptKind, PROMPT_TEXT_MAX } from '@shared/prompts'
 import { mergeSystem } from '@shared/system-prompt'
 import type { PromptKind } from '@shared/types'
 import { callTool, client, explain } from './ai'
+import { callToolWith } from './ai-engine-call'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { runGitOk } from './git-run'
@@ -113,9 +122,42 @@ export async function promptImprove(raw: unknown): Promise<{ text: string; varia
   if (!feedback) throw new Error('Scrivi cosa cambiare nel prompt.')
   if (feedback.length > ANSWER_MAX)
     throw new Error(`Indicazione troppo lunga (massimo ${ANSWER_MAX} caratteri).`)
-  const { input } = await callTool(
+  const { input } = await callToolWith(
+    parseAiEngine(o.engine),
     PROMPT_IMPROVE_SYSTEM,
     improveUserPrompt({ text, feedback }),
+    IMPROVE_TOOL,
+    PROMPT_RUN_MAX_TOKENS,
+  )
+  return parseImproved(input)
+}
+
+/** Controllo con AI: voto, giudizio e consigli; non cambia il prompt. */
+export async function promptCheck(raw: unknown): Promise<PromptCheckResult> {
+  const o = obj(raw)
+  const text = textOf(o.text, 'Il prompt', PROMPT_TEXT_MAX)
+  const { input } = await callToolWith(
+    parseAiEngine(o.engine),
+    PROMPT_CHECK_SYSTEM,
+    checkUserPrompt({ kind: kindOf(o.kind), text }),
+    CHECK_TOOL,
+    2048,
+  )
+  return parseCheck(input)
+}
+
+/** Riscrive il prompt da capo (applicando gli eventuali consigli del controllo): proposta da applicare o scartare. */
+export async function promptRegenerate(raw: unknown): Promise<{ text: string; variables: string[] }> {
+  const o = obj(raw)
+  const text = textOf(o.text, 'Il prompt', PROMPT_TEXT_MAX)
+  const advice = (Array.isArray(o.advice) ? o.advice : [])
+    .filter((a): a is string => typeof a === 'string' && a.trim() !== '')
+    .map((a) => a.trim().slice(0, 800))
+    .slice(0, 8)
+  const { input } = await callToolWith(
+    parseAiEngine(o.engine),
+    PROMPT_REGENERATE_SYSTEM,
+    regenerateUserPrompt({ kind: kindOf(o.kind), text, advice }),
     IMPROVE_TOOL,
     PROMPT_RUN_MAX_TOKENS,
   )

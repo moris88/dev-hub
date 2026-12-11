@@ -44,6 +44,7 @@ export const FEATURE_LABEL: Record<string, string> = {
   claude: 'Git: file di Claude',
   migration: 'Git: guida alla migrazione',
   ide: 'IDE: modifica con AI',
+  'task-estimate': 'Task: stima con AI',
   assist: 'Tasto destro: traduci e chiedi all’AI',
   other: 'Altro',
 }
@@ -54,9 +55,10 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_translation: 'assist',
   submit_answer: 'assist',
   submit_task: 'task',
+  submit_task_estimate: 'task-estimate',
+  submit_retrospective: 'retrospective',
   submit_diagram: 'diagram',
   submit_week_plan: 'week-plan',
-  submit_week_edit: 'week-plan',
   submit_summary: 'chat',
   submit_commit_message: 'commit',
   submit_review: 'review',
@@ -82,6 +84,7 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_mail_reply: 'mail',
   submit_mail_summary: 'mail',
   submit_prompt_improve: 'prompt',
+  submit_prompt_check: 'prompt',
   submit_aws_schedule: 'tools',
   submit_regex: 'tools',
 }

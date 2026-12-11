@@ -1,4 +1,5 @@
 import { newTask, nowIso } from '@shared/factories'
+import { cleanLogItems, logTask, type TaskLogItem } from '@shared/planner/retro-stats'
 import { closeEntries, isRunning, nextOccurrence, startEntry } from '@shared/time'
 import type { Estimate, Project, Sprint, Task, TimeEntry } from '@shared/types'
 import { useAtom } from 'jotai'
@@ -58,6 +59,21 @@ export function useWork() {
         const saved = all.map((x) => (x.id === id ? next : x))
         return done ? finish(next, saved) : saved
       }),
+    [setTasks],
+  )
+
+  /** «Registra» del Planner: tempo reale del giorno e, con «terminato», chiusura (con l'eventuale ricorrenza). */
+  const logTasks = useCallback(
+    (day: string, items: TaskLogItem[]) =>
+      setTasks((all) =>
+        cleanLogItems(items).reduce((list, item) => {
+          const current = list.find((t) => t.id === item.taskId)
+          if (!current) return list
+          const next = logTask(current, day, item)
+          const saved = list.map((t) => (t.id === next.id ? next : t))
+          return item.done && !current.completed ? finish(next, saved) : saved
+        }, all),
+      ),
     [setTasks],
   )
 
@@ -196,6 +212,7 @@ export function useWork() {
     saveTask,
     addTasks,
     toggleTask,
+    logTasks,
     startTimer,
     stopTimer,
     setTimeEntries,

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   listGitRepos: vi.fn(),
   runGitOk: vi.fn(),
   model: 'claude-test-settings',
+  engine: '',
 }))
 
 vi.mock('../src/main/services/ai', () => ({
@@ -18,6 +19,12 @@ vi.mock('../src/main/services/ai', () => ({
   }),
   explain: (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
 }))
+vi.mock('../src/main/services/ai-engine-call', () => ({
+  callToolWith: (engine: string, ...rest: unknown[]) => {
+    h.engine = engine
+    return h.callTool(...rest)
+  },
+}))
 vi.mock('../src/main/services/ai-usage', () => ({ recordUsage: h.recordUsage }))
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({ listGitRepos: h.listGitRepos }),
@@ -26,9 +33,11 @@ vi.mock('../src/main/services/git-run', () => ({ runGitOk: h.runGitOk }))
 
 import {
   promptAnswer,
+  promptCheck,
   promptContext,
   promptGenerate,
   promptImprove,
+  promptRegenerate,
   promptRun,
 } from '../src/main/services/prompt-ai'
 
@@ -140,5 +149,49 @@ describe('contesto da repo', () => {
     })
     expect(out.text).not.toContain('mario.rossi@example.com')
     expect(out.excluded).toEqual([])
+  })
+})
+
+describe('controllo e rigenerazione', () => {
+  it('il controllo usa il motore scelto e normalizza la risposta', async () => {
+    h.callTool.mockResolvedValue({
+      input: {
+        score: 14,
+        summary: 'Manca il formato.',
+        items: [
+          { level: 'alta', problem: 'Nessun formato', suggestion: 'Aggiungi <formato_uscita>' },
+          { level: 'boh', problem: 'x', suggestion: 'y' },
+          { level: 'bassa', problem: '', suggestion: 'vuoto' },
+        ],
+      },
+      model: h.model,
+    })
+    const out = await promptCheck({ kind: 'review', text: 'Rivedi {{file}}', engine: 'claude-code' })
+    expect(h.engine).toBe('claude-code')
+    expect(h.callTool.mock.calls[0][2].name).toBe('submit_prompt_check')
+    expect(out.score).toBe(10)
+    expect(out.items).toHaveLength(2)
+    expect(out.items[1].level).toBe('media')
+  })
+
+  it('motore sconosciuto = API; prompt vuoto rifiutato', async () => {
+    await expect(promptCheck({ kind: 'review', text: '  ' })).rejects.toThrow('vuoto')
+    h.callTool.mockResolvedValue({ input: { score: 7, summary: 'Ok', items: [] }, model: h.model })
+    await promptCheck({ kind: 'review', text: 'x', engine: 'altro' })
+    expect(h.engine).toBe('api')
+  })
+
+  it('la rigenerazione passa i consigli e restituisce la proposta', async () => {
+    h.callTool.mockResolvedValue({
+      input: { text: '<compito>{{file}}</compito>', variables: ['file'] },
+      model: h.model,
+    })
+    const out = await promptRegenerate({
+      kind: 'review',
+      text: 'Rivedi {{file}}',
+      advice: ['Aggiungi il formato'],
+    })
+    expect(out.variables).toEqual(['file'])
+    expect(h.callTool.mock.calls[0][1]).toContain('Aggiungi il formato')
   })
 })
