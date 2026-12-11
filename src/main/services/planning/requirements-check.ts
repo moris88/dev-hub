@@ -6,7 +6,8 @@ import {
   parseCheck,
   type RequirementsCheck,
 } from '@shared/planning/requirements-check'
-import { callTool, explain } from '../ai'
+import { explain } from '../ai'
+import { planningCallTool } from './engine'
 import { readSession, touchesBlockedRepo, workFolder } from './session'
 
 export async function checkRequirements(input: unknown, id: unknown): Promise<RequirementsCheck> {
@@ -19,7 +20,12 @@ export async function checkRequirements(input: unknown, id: unknown): Promise<Re
   if (!session || session.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
   if (session.step !== 'requirements') throw new Error('Il controllo si fa nel passo dei requisiti.')
   try {
-    const { input: raw } = await callTool(CHECK_SYSTEM, checkPrompt(session.requirements), CHECK_TOOL, 3000)
+    const { input: raw } = await planningCallTool(
+      CHECK_SYSTEM,
+      checkPrompt(session.requirements),
+      CHECK_TOOL,
+      3000,
+    )
     return parseCheck(raw)
   } catch (e) {
     throw explain(e)

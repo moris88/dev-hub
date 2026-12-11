@@ -1,8 +1,9 @@
-import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
+import type { AiEngine } from '@shared/ai-engine'
 import { ASSIST_LANGUAGES, ASSIST_MAX_PROMPT, ASSIST_MAX_TEXT, type AssistKind } from '@shared/assist'
 import { Copy, Languages, Loader2, Sparkles } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, chip, field, Markdown } from '../../components/ui'
+import { readEngine } from '../../lib/aiEngineDefault'
 
 const ENGINE_KEY = 'devhub.assist.engine'
 const LANG_KEY = 'devhub.assist.language'
@@ -33,7 +34,7 @@ export function AssistWindow() {
   const [kind, setKind] = useState<AssistKind>('ask')
   const [text, setText] = useState('')
   const [ready, setReady] = useState(false)
-  const [engine, setEngine] = useState<AiEngine>(() => parseAiEngine(stored(ENGINE_KEY)))
+  const [engine, setEngine] = useState<AiEngine>(() => readEngine(ENGINE_KEY))
   const [language, setLanguage] = useState(() => {
     const l = stored(LANG_KEY)
     return l && (ASSIST_LANGUAGES as readonly string[]).includes(l) ? l : 'Italiano'

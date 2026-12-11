@@ -1,6 +1,8 @@
 import { METHODS } from '@shared/api'
 import { Code2, FileText, Globe, ListTodo, Mail, Sparkles, StickyNote } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 
 type Kind = 'note' | 'task' | 'doc' | 'code' | 'api' | 'email' | 'ask'
 
@@ -47,6 +49,8 @@ const KINDS: { id: Kind; label: string; icon: typeof StickyNote; placeholder: st
 /** Mini finestra aperta dalla scorciatoia globale, dal «+» o dal menu: Invio salva, Esc chiude, Tab cambia tipo. */
 export function QuickCapture() {
   const [kind, setKind] = useState<Kind>('note')
+  // stesso motore dell'Assistente AI, dove la domanda viene inviata
+  const [engine, setEngine] = useAiEngineChoice('devhub.chat.aiEngine')
   const [method, setMethod] = useState('GET')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -92,7 +96,10 @@ export function QuickCapture() {
             <Icon size={14} /> {label}
           </button>
         ))}
-        <span className="ml-auto text-slate-500 text-xs">Tab cambia tipo · Esc chiude</span>
+        <span className="ml-auto flex items-center gap-3 text-slate-500 text-xs">
+          {kind === 'ask' && <AiEngineSwitch engine={engine} onChange={setEngine} />}
+          Tab cambia tipo · Esc chiude
+        </span>
       </div>
       <div className="flex min-h-0 flex-1 gap-2">
         {kind === 'api' && (

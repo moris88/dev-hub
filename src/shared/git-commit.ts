@@ -14,7 +14,7 @@ export const COMMIT_TYPES = [
   'build',
 ] as const
 
-export const MAX_SUBJECT_LENGTH = 72
+export const MAX_SUBJECT_LENGTH = 100
 
 export interface MessageCheck {
   ok: boolean

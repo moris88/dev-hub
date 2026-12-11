@@ -1,18 +1,9 @@
-import type Anthropic from '@anthropic-ai/sdk'
+import { parseAiEngine } from '@shared/ai-engine'
 import { DOC_AI_MAX_CHARS, type DocAiRequest, type DocAiResult, docAiPrompt } from '@shared/doc-ai'
 import { createPrivacySession } from '@shared/email/redact'
-import { mergeSystem } from '@shared/system-prompt'
-import { client, explain } from './ai'
-import { recordUsage } from './ai-usage'
+import { textWith } from './ai-engine-call'
 
 const MAX_TOKENS = 8_192
-
-const textOf = (blocks: Anthropic.ContentBlock[]): string =>
-  blocks
-    .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n')
-    .trim()
 
 /**
  * Riscrive o riassume il testo di un documento con l'API Anthropic dell'app. Come per le email,
@@ -35,24 +26,11 @@ export async function runDocAi(request: DocAiRequest): Promise<DocAiResult> {
     text: session.redact(text),
     hint: request.hint ? session.redact(String(request.hint).slice(0, 500)) : undefined,
   })
-  const { anthropic, model, userSystem } = await client()
-  try {
-    const response = await anthropic.messages
-      .stream({
-        model,
-        max_tokens: MAX_TOKENS,
-        system: mergeSystem(userSystem, system),
-        messages: [{ role: 'user', content: prompt }],
-      })
-      .finalMessage()
-    recordUsage('documents', model, response.usage)
-    const answer = session.restore(textOf(response.content))
-    if (!answer) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
-    // Una riscrittura troncata sostituirebbe il testo con un pezzo: meglio fermarsi.
-    if (response.stop_reason === 'max_tokens' && kind === 'rewrite')
-      throw new Error('La riscrittura è stata troncata: seleziona una parte più corta e riprova.')
-    return { text: answer, redactions: session.summary() }
-  } catch (error) {
-    throw explain(error)
-  }
+  const out = await textWith(parseAiEngine(request.engine), 'documents', system, prompt, MAX_TOKENS)
+  const answer = session.restore(out.text)
+  if (!answer) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
+  // Una riscrittura troncata sostituirebbe il testo con un pezzo: meglio fermarsi.
+  if (out.truncated && kind === 'rewrite')
+    throw new Error('La riscrittura è stata troncata: seleziona una parte più corta e riprova.')
+  return { text: answer, redactions: session.summary() }
 }

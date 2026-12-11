@@ -3,6 +3,18 @@ import type { Snippet } from './types'
 
 /** Tempo massimo di esecuzione di uno snippet. */
 export const SNIPPET_TIMEOUT_MS = 30_000
+
+/** Limiti di tempo selezionabili in Codice (secondi); 0 = nessun limite. */
+export const SNIPPET_TIMEOUTS = [30, 60, 300, 900, 3600, 0] as const
+
+/** Limite valido in millisecondi: solo i valori dell'elenco, altrimenti 30 s. 0 = nessun limite. */
+export function snippetTimeoutMs(sec: unknown): number {
+  const n = Number(sec)
+  return (SNIPPET_TIMEOUTS as readonly number[]).includes(n) ? n * 1000 : SNIPPET_TIMEOUT_MS
+}
+
+export const timeoutLabel = (sec: number): string =>
+  sec === 0 ? 'Nessun limite' : sec < 60 ? `${sec} secondi` : sec < 3600 ? `${sec / 60} min` : '1 ora'
 /** Output massimo (caratteri) prima di interrompere lo snippet. */
 export const SNIPPET_MAX_OUTPUT = 1_000_000
 export const SNIPPET_MAX_CODE = 500_000

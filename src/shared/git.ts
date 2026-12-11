@@ -381,6 +381,18 @@ export function baseName(path: string): string {
 }
 
 /** Chiave per riconoscere la stessa cartella scritta in modi diversi (maiuscole, `\` e `/`). */
+/** La repo che contiene la cartella (la stessa o una sua sottocartella); con più candidate la più interna. */
+export function repoForFolder<T extends { path: string }>(repos: T[], folder: string): T | null {
+  const key = pathKey(folder)
+  if (!key) return null
+  let best: T | null = null
+  for (const r of repos) {
+    const p = pathKey(r.path)
+    if ((key === p || key.startsWith(`${p}/`)) && (!best || p.length > pathKey(best.path).length)) best = r
+  }
+  return best
+}
+
 export function pathKey(path: string): string {
   return path
     .replace(/[\\/]+/g, '/')

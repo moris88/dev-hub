@@ -1,7 +1,8 @@
 import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } from '@shared/chat'
 import { useAtom, useSetAtom } from 'jotai'
 import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, X } from 'lucide-react'
-import { type KeyboardEvent, useCallback, useEffect, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import {
   askConfirm,
   btnSecondary,
@@ -12,6 +13,7 @@ import {
   Markdown,
   PageHeader,
 } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { pendingAskAtom, viewAtom } from '../../store/atoms'
 import { type SourcesChange, SourcesPicker } from './SourcesPicker'
 
@@ -29,10 +31,13 @@ function ContextMeter({
   state,
   onCompact,
   disabled,
+  extra,
 }: {
   state: ChatState
   onCompact: () => void
   disabled: boolean
+  /** Contenuto a destra della riga (interruttore del motore). */
+  extra?: ReactNode
 }) {
   const { usage } = state
   const percent = Math.min(100, Math.round(usage.ratio * 100))
@@ -56,6 +61,7 @@ function ContextMeter({
           <div className={`h-full ${color}`} style={{ width: `${percent}%` }} />
         </div>
         <span>{percent}%</span>
+        {extra && <span className="ml-auto">{extra}</span>}
       </div>
       {usage.level !== 'ok' && (
         <div
@@ -126,6 +132,8 @@ export function ChatView() {
   const [hasKey, setHasKey] = useState(true)
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<string | null>(null)
+  const [engine, setEngine] = useAiEngineChoice('devhub.chat.aiEngine')
+  const canAsk = hasKey || engine === 'claude-code'
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -158,7 +166,7 @@ export function ChatView() {
         setInput('')
         setError('')
         setPending(question)
-        setState(await window.desktop.chat.send(fresh.id, question))
+        setState(await window.desktop.chat.send(fresh.id, question, engine))
         setChats(await window.desktop.chat.list())
       } catch (e) {
         setInput(question)
@@ -167,7 +175,7 @@ export function ChatView() {
         setPending(null)
       }
     })()
-  }, [pendingAsk, state, pending, setPendingAsk])
+  }, [pendingAsk, state, pending, setPendingAsk, engine])
 
   const refreshList = useCallback(async () => {
     try {
@@ -263,7 +271,7 @@ export function ChatView() {
       setInput('')
       setPending(text)
       try {
-        setState(await window.desktop.chat.send(state.id, text))
+        setState(await window.desktop.chat.send(state.id, text, engine))
         void refreshList()
       } catch (e) {
         // La domanda non è stata salvata: la rimetto nel campo per riprovare.
@@ -273,7 +281,7 @@ export function ChatView() {
         setPending(null)
       }
     },
-    [pending, state, refreshList],
+    [pending, state, refreshList, engine],
   )
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -303,7 +311,7 @@ export function ChatView() {
         </button>
       </PageHeader>
 
-      {!hasKey && (
+      {!canAsk && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-amber-800 bg-amber-950/30 px-3 py-2 text-amber-200 text-sm">
           <span>Manca la chiave API Anthropic: serve per usare l’assistente.</span>
           <button type="button" className={btnSecondary} onClick={() => setView('settings')}>
@@ -353,7 +361,7 @@ export function ChatView() {
                       type="button"
                       className={btnSecondary}
                       onClick={() => void send(s)}
-                      disabled={!hasKey}
+                      disabled={!canAsk}
                     >
                       {s}
                     </button>
@@ -400,7 +408,12 @@ export function ChatView() {
           )}
 
           {state && (
-            <ContextMeter state={state} disabled={pending !== null} onCompact={() => void send('/compact')} />
+            <ContextMeter
+              state={state}
+              disabled={pending !== null}
+              onCompact={() => void send('/compact')}
+              extra={<AiEngineSwitch engine={engine} onChange={setEngine} />}
+            />
           )}
 
           <div className="relative">
@@ -466,7 +479,7 @@ export function ChatView() {
                 rows={2}
                 placeholder="Chiedi qualcosa su task, progetti, sprint, note… (/ per i comandi, Invio per inviare)"
                 value={input}
-                disabled={!hasKey && !typingCommand}
+                disabled={!canAsk && !typingCommand}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={onKey}
               />
@@ -474,7 +487,7 @@ export function ChatView() {
                 type="button"
                 className={btnSecondary}
                 aria-label="Invia"
-                disabled={!input.trim() || pending !== null || (!hasKey && !typingCommand)}
+                disabled={!input.trim() || pending !== null || (!canAsk && !typingCommand)}
                 onClick={() => void send(input)}
               >
                 <Send size={14} /> Invia

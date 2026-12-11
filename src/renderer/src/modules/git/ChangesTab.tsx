@@ -8,10 +8,10 @@ import type {
   HookResult,
 } from '@shared/git'
 import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
-import { splitMessage, validateConventional } from '@shared/git-commit'
+import { MAX_SUBJECT_LENGTH, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   askConfirm,
   btnPrimary,
@@ -24,6 +24,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
+import { EmojiPicker } from './EmojiPicker'
 import { HookLive, HookResults, useHookOutput } from './HookOutput'
 import { PatchView } from './PatchView'
 
@@ -310,6 +311,19 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
   }
 
   const subject = splitMessage(message).subject
+  const textRef = useRef<HTMLTextAreaElement>(null)
+
+  /** Inserisce l'emoji dove si trova il cursore (in fondo se la casella non è mai stata usata). */
+  function insertEmoji(emoji: string) {
+    const el = textRef.current
+    const start = el?.selectionStart ?? message.length
+    const end = el?.selectionEnd ?? message.length
+    onMessage(`${message.slice(0, start)}${emoji} ${message.slice(end)}`)
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start + emoji.length + 1, start + emoji.length + 1)
+    })
+  }
   const check = settings.verifyConventional && message.trim() ? validateConventional(message) : null
   const running = repo.hooks.preCommit.concat(repo.hooks.commitMsg).filter((h) => h.enabled && !skip)
   const canCommit = !busy && stagedCount > 0 && message.trim() !== '' && (!check || check.ok)
@@ -403,6 +417,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       <label className="block font-medium text-slate-300 text-sm">
         <span className="sr-only">Messaggio del commit</span>
         <textarea
+          ref={textRef}
           rows={4}
           className={`${field} font-mono`}
           placeholder={'feat(ambito): descrizione breve\n\nCorpo facoltativo, dopo una riga vuota'}
@@ -411,8 +426,11 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         />
       </label>
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className={subject.length > 72 ? 'text-red-300' : 'text-slate-500'}>
-          Prima riga: {subject.length}/72
+        <span className="flex items-center gap-2">
+          <span className={subject.length > MAX_SUBJECT_LENGTH ? 'text-red-300' : 'text-slate-500'}>
+            Prima riga: {subject.length}/{MAX_SUBJECT_LENGTH}
+          </span>
+          <EmojiPicker onPick={insertEmoji} disabled={busy} />
         </span>
         {settings.verifyConventional ? (
           <span className="text-slate-500">Conventional Commits verificate</span>

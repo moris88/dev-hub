@@ -2,7 +2,9 @@ import { TOOLS_AI_PROMPT_MAX, type ToolsAiKind, type ToolsAiResult } from '@shar
 import { useAtomValue } from 'jotai'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnSecondary, field } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { settingsAtom } from '../../store/atoms'
 
 /** Guida a scomparsa: simbolo → significato. */
@@ -40,13 +42,14 @@ export function AiAssist({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [explanation, setExplanation] = useState('')
-  const hasKey = useAtomValue(settingsAtom).ai.hasKey
+  const [engine, setEngine] = useAiEngineChoice('devhub.tools.aiEngine')
+  const hasKey = useAtomValue(settingsAtom).ai.hasKey || engine === 'claude-code'
 
   const run = async () => {
     setBusy(true)
     setError(null)
     try {
-      const r = await window.desktop.ai.tools(kind, prompt)
+      const r = await window.desktop.ai.tools(kind, prompt, engine)
       setExplanation(r.explanation)
       onResult(r)
     } catch (e) {
@@ -78,9 +81,16 @@ export function AiAssist({
           onChange={(e) => setPrompt(e.target.value)}
           disabled={!hasKey}
         />
-        <button type="submit" className={btnSecondary} disabled={!hasKey || busy || !prompt.trim()}>
+        <button
+          type="submit"
+          className={`${btnSecondary} shrink-0 whitespace-nowrap`}
+          disabled={!hasKey || busy || !prompt.trim()}
+        >
           <Sparkles size={14} /> {busy ? 'Genero…' : 'Crea con AI'}
         </button>
+        <span className="flex shrink-0 items-center">
+          <AiEngineSwitch engine={engine} onChange={setEngine} />
+        </span>
       </form>
       {!hasKey && (
         <p className="text-slate-500 text-xs">

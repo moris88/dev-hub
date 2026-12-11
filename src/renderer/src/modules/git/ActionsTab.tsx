@@ -6,7 +6,7 @@ import {
   WORKFLOW_TEMPLATES,
 } from '@shared/git-actions'
 import { MAX_AI_REQUEST } from '@shared/git-actions-ai'
-import { FilePlus, Loader2, RefreshCw, Save, Sparkles, Undo2 } from 'lucide-react'
+import { FilePlus, Loader2, PlayCircle, RefreshCw, Save, Sparkles, Undo2, Workflow } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
 import {
@@ -62,8 +62,8 @@ export function ActionsTab({
         value={view}
         onChange={(v) => void change(v)}
         tabs={[
-          { id: 'files', label: 'Workflow' },
-          { id: 'runs', label: 'Esecuzioni' },
+          { id: 'files', icon: Workflow, label: 'Workflow' },
+          { id: 'runs', icon: PlayCircle, label: 'Esecuzioni' },
         ]}
       />
       {view === 'files' ? (

@@ -36,7 +36,7 @@ describe('conventional commits', () => {
     ['feat(): vuoto', /tipo\(ambito\)/],
     ['unknown: tipo non previsto', /tipo\(ambito\)/],
     ['feat: finisce con un punto.', /punto/],
-    [`feat: ${'a'.repeat(80)}`, /massimo è 72/],
+    [`feat: ${'a'.repeat(110)}`, /massimo è 100/],
     ['feat: uno\ndue senza riga vuota', /riga vuota/],
   ])('rifiuta «%s»', (message, problem) => {
     const check = validateConventional(message)

@@ -24,6 +24,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { TagInput } from '../../components/tags'
 import {
   btnPrimary,
@@ -38,6 +39,7 @@ import {
 } from '../../components/ui'
 import { copyEmail } from '../../lib/emailCopy'
 import { loadEmailPrefs, parseTerms } from '../../lib/emailPrefs'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { mailAccountsAtom } from '../../store/atoms'
 import { markdownToPlain, ReplyModal } from '../mail/ReplyModal'
 
@@ -126,6 +128,8 @@ export function EmailEditor({
   hasKey: boolean
 }) {
   const toast = useToast()
+  const [engine, setEngine] = useAiEngineChoice('devhub.email.aiEngine')
+  const canAi = hasKey || engine === 'claude-code'
   const [local, setLocal] = useState(email)
   const latest = useRef(email)
   const dirty = useRef(false)
@@ -177,7 +181,7 @@ export function EmailEditor({
   const ai = async (name: string, request: EmailAiRequest): Promise<EmailAiResult | null> => {
     setBusy(name)
     try {
-      const r = await window.desktop.emails.ai(request)
+      const r = await window.desktop.emails.ai({ ...request, engine })
       // Genera e oggetto sono due chiamate: il riepilogo tiene il massimo per tipo, così la seconda non cancella la prima.
       setRedactions((prev) => {
         const next = { ...prev }
@@ -310,7 +314,7 @@ export function EmailEditor({
         <button
           type="button"
           className={btnSecondary}
-          disabled={working || !hasKey}
+          disabled={working || !canAi}
           onClick={() => void makeTitle()}
         >
           {busy === 'title' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Titolo
@@ -430,25 +434,26 @@ export function EmailEditor({
           <button
             type="button"
             className={btnPrimary}
-            disabled={working || !hasKey || !canGenerate}
+            disabled={working || !canAi || !canGenerate}
             onClick={() => void generate()}
           >
             {busy === 'generate' ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}{' '}
             {local.result ? 'Rigenera email' : 'Genera email'}
           </button>
+          <AiEngineSwitch engine={engine} onChange={setEngine} />
           <button type="button" className={btnSecondary} onClick={runChecks}>
             <ShieldCheck size={14} /> Controlla
           </button>
           <button
             type="button"
             className={btnSecondary}
-            disabled={working || !hasKey || !(local.result || local.draft).trim()}
+            disabled={working || !canAi || !(local.result || local.draft).trim()}
             onClick={() => void askReview()}
           >
             {busy === 'review' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}{' '}
             Suggerimenti AI
           </button>
-          {!hasKey && (
+          {!canAi && (
             <span className="text-amber-300 text-sm">
               Manca la chiave API: Impostazioni → Intelligenza artificiale.
             </span>
@@ -551,7 +556,7 @@ export function EmailEditor({
             <button
               type="button"
               className={btnSecondary}
-              disabled={working || !hasKey}
+              disabled={working || !canAi}
               onClick={() => void subjectFor(local.result)}
             >
               {busy === 'subject' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{' '}
@@ -593,7 +598,7 @@ export function EmailEditor({
             <button
               type="button"
               className={btnSecondary}
-              disabled={working || !hasKey || !reviseText.trim()}
+              disabled={working || !canAi || !reviseText.trim()}
               onClick={() => void revise()}
             >
               {busy === 'revise' ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}{' '}

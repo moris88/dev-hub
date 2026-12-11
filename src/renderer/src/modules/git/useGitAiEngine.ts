@@ -1,27 +1,19 @@
-import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
+import type { AiEngine } from '@shared/ai-engine'
 import { useEffect, useState } from 'react'
+import { readEngine, storeEngine } from '../../lib/aiEngineDefault'
 
 /** Il motore vale per questo computer, come l'installazione di Claude Code. */
 const KEY = 'devhub.git.aiEngine'
 
-const read = (): AiEngine => {
-  try {
-    return parseAiEngine(localStorage.getItem(KEY))
-  } catch {
-    return 'api'
-  }
-}
-
-/** API o Claude Code per tutte le funzioni AI di Git: ricordato qui, comunicato al main a ogni cambio. */
+/** API o Claude Code per tutte le funzioni AI di Git (predefinito delle Impostazioni finché non si sceglie), comunicato al main. */
 export function useGitAiEngine(): [AiEngine, (engine: AiEngine) => void] {
-  const [engine, setEngine] = useState<AiEngine>(read)
+  const [engine, setEngine] = useState<AiEngine>(() => readEngine(KEY))
   useEffect(() => {
     void window.desktop.git.setAiEngine(engine)
-    try {
-      localStorage.setItem(KEY, engine)
-    } catch {
-      // senza localStorage la scelta vale solo per questa sessione
-    }
   }, [engine])
-  return [engine, setEngine]
+  const change = (next: AiEngine) => {
+    setEngine(next)
+    storeEngine(KEY, next)
+  }
+  return [engine, change]
 }

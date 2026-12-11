@@ -36,6 +36,7 @@ export function applyTheme(prefs: ThemePrefs, syncTitleBar = false): void {
   const root = document.documentElement
   root.classList.toggle('dark', dark)
   root.classList.toggle('light', !dark)
+  root.classList.toggle('night', prefs.mode === 'night')
   root.style.colorScheme = dark ? 'dark' : 'light'
   const { shades, onAccent } = accentScale(prefs.accent, dark)
   for (const [step, value] of Object.entries(shades)) root.style.setProperty(`--color-emerald-${step}`, value)
@@ -46,7 +47,7 @@ export function applyTheme(prefs: ThemePrefs, syncTitleBar = false): void {
   root.style.setProperty('--tag', tag.fg)
   root.style.setProperty('--tag-ink', tag.ink)
   if (syncTitleBar) {
-    const bar = dark ? TITLE_BAR.dark : TITLE_BAR.light
+    const bar = prefs.mode === 'night' ? TITLE_BAR.night : dark ? TITLE_BAR.dark : TITLE_BAR.light
     void window.desktop?.app?.setTitleBar?.(bar.color, bar.symbols)?.catch?.(() => undefined)
   }
 }

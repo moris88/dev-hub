@@ -1016,7 +1016,9 @@ describe('sezione documenti', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
     })
-    expect(aiCalls).toEqual([{ kind: 'summarize', text: 'Testo lungo da riassumere', hint: '' }])
+    expect(aiCalls).toEqual([
+      { kind: 'summarize', text: 'Testo lungo da riassumere', hint: '', engine: 'api' },
+    ])
     const panel = screen.getByLabelText("Risultato dell'AI")
     expect(panel.textContent).toMatch(/Sintesi dei punti/)
     expect(panel.textContent).toMatch(/1 email/)
@@ -1577,6 +1579,7 @@ describe('impostazioni per categorie e tema', () => {
               ],
               volumes: [{ name: 'dati', driver: 'local' }],
               networks: [],
+              images: [],
             }
           : {
               available: false,
@@ -1585,6 +1588,7 @@ describe('impostazioni per categorie e tema', () => {
               containers: [],
               volumes: [],
               networks: [],
+              images: [],
             },
       run: async (k: string, a: string, r: string) => void calls.push(`${k}:${a}:${r}`),
       logs: async () => '',
@@ -3959,10 +3963,10 @@ describe('sezione Git', () => {
           ? { kind: 'questions', questions: ['Quale database?'] }
           : { kind: 'document', content: '# Piano finito\n', notes: '' },
     }
-    localStorage.setItem('devhub.claude.dir', 'E:\\Progetti\\repo')
+    localStorage.setItem('devhub.claude.dir', 'C:\\repo\\dev-hub\\src')
     await openTab('Claude')
     await openTab('Impostazioni repo')
-    await screen.findByRole('combobox', { name: 'Repo' })
+    await screen.findByText(/dalla cartella scelta in Claude Code/)
     await tick()
     await click(await screen.findByRole('button', { name: /CLAUDE\.md/ }))
     await tick()
@@ -3975,23 +3979,8 @@ describe('sezione Git', () => {
     await click(screen.getByRole('button', { name: 'Crea il file' }))
     await tick()
     expect(saved).toEqual([{ kind: 'claude-md', name: '', content: '# Generato\n' }])
-    await click(screen.getByRole('button', { name: /PLAN\.md/ }))
-    await tick()
-    await act(
-      async () => void fireEvent.change(screen.getByLabelText('Requisiti'), { target: { value: 'Una app' } }),
-    )
-    await click(screen.getByRole('button', { name: 'Inizia' }))
-    await tick()
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Quale database?'), { target: { value: 'SQLite' } }),
-    )
-    await click(screen.getByRole('button', { name: 'Continua' }))
-    await tick()
-    await click(screen.getByRole('button', { name: 'Usa nell’editor' }))
-    expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toBe(
-      '# Piano finito\n',
-    )
+    // la pianificazione sta nella sezione Planning, non qui
+    expect(screen.queryByRole('button', { name: /PLAN\.md/ })).toBeNull()
   })
 
   it('scheda Claude: il modulo delle impostazioni genera il settings.json', async () => {
@@ -4015,28 +4004,47 @@ describe('sezione Git', () => {
         return { path: '.claude/settings.json', warning: '' }
       },
       preview: async () => ({ files: [], excluded: [], tree: 0, tokens: 0 }),
+      hookScripts: async () => [
+        { name: 'formatFile.mjs', place: 'user', command: 'node "C:/u/.claude/hooks/formatFile.mjs"' },
+      ],
+      permissionsAi: async () => ({
+        allow: ['Bash(pnpm test *)'],
+        ask: [],
+        deny: ['Bash(npx cdk deploy *)'],
+        notes: 'Proposta',
+        rejected: [],
+      }),
     }
-    localStorage.setItem('devhub.claude.dir', 'E:\\Progetti\\repo')
+    localStorage.setItem('devhub.claude.dir', 'C:\\repo\\dev-hub\\src')
     await openTab('Claude')
     await openTab('Impostazioni repo')
-    await screen.findByRole('combobox', { name: 'Repo' })
+    await screen.findByText(/dalla cartella scelta in Claude Code/)
     await tick()
     await click(await screen.findByRole('button', { name: /settings\.json/ }))
     await tick()
-    await click(screen.getByLabelText(/Eseguire i test/))
-    await click(screen.getByLabelText(/Non leggere \.env Read/))
+    await click(screen.getByRole('button', { name: 'Proponi' }))
+    await tick()
+    await click(screen.getByRole('button', { name: 'Applica al modulo' }))
+    await tick()
+    const row = (name: string) => within(screen.getByRole('group', { name: `Lista per ${name}` }))
+    await click(row('npm: test').getByRole('button', { name: /Consenti/ }))
+    await click(row('Leggere .env').getByRole('button', { name: /Vieta/ }))
+    await click(screen.getByRole('button', { name: /Aggiungi hook/ }))
     await act(
       async () =>
-        void fireEvent.change(screen.getByLabelText(/Comando da eseguire/), {
-          target: { value: 'npx biome check --write' },
+        void fireEvent.change(screen.getByLabelText('Usa uno script'), {
+          target: { value: 'node "C:/u/.claude/hooks/formatFile.mjs"' },
         }),
     )
     await click(screen.getByRole('button', { name: 'Crea il file' }))
     await tick()
     const body = JSON.parse(String(saved[0]?.content))
-    expect(body.permissions.allow).toEqual(['Bash(npm run test *)'])
-    expect(body.permissions.deny).toEqual(['Read(./.env)'])
-    expect(body.hooks.PostToolUse[0].hooks[0].command).toBe('npx biome check --write')
+    expect(body.permissions.allow).toEqual(['Bash(npm run test *)', 'Bash(pnpm test *)'])
+    expect(body.permissions.deny).toEqual(['Bash(npx cdk deploy *)', 'Read(./.env)'])
+    expect(body.hooks.PostToolUse[0]).toEqual({
+      matcher: 'Edit|Write|MultiEdit',
+      hooks: [{ type: 'command', command: 'node "C:/u/.claude/hooks/formatFile.mjs"' }],
+    })
     await click(screen.getByRole('button', { name: 'JSON' }))
     expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toContain(
       'Bash(npm run test *)',

@@ -5,10 +5,12 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  FileArchive,
   FileText,
   Folder,
   FolderInput,
   FolderOpen,
+  PackageOpen,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { btnPrimary, btnSecondary, field, Modal, PageHeader, Tabs, useToast } from '../../components/ui'
@@ -316,72 +318,74 @@ function CompressPanel() {
   }
 
   return (
-    <div className="space-y-5">
-      <fieldset disabled={busy} className="space-y-5 disabled:opacity-60">
-        <PathPicker
-          label="Cartella da archiviare"
-          value={sourceDir}
-          buttonLabel="Seleziona cartella"
-          icon={<FolderOpen size={14} />}
-          onPick={() => void chooseFolder()}
-        />
-        {sourceDir && (
-          <section aria-label="Elementi da archiviare" className="border border-slate-800 bg-slate-900">
-            <div className="flex items-center justify-between border-slate-800 border-b px-4 py-2 text-sm">
-              <span className="text-slate-400" role="status">
-                {selected.size} di {entries.length} selezionati
-              </span>
-              <button
-                type="button"
-                className="text-emerald-400 hover:underline"
-                onClick={() => setSelected(allSelected ? new Set() : new Set(entries.map((e) => e.name)))}
-              >
-                {allSelected ? 'Deseleziona tutto' : 'Seleziona tutto'}
-              </button>
-            </div>
-            <ul className="max-h-80 overflow-auto p-2">
-              {entries.map((e) => (
-                <li key={e.name}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-slate-800">
-                    <input
-                      type="checkbox"
-                      className="accent-emerald-600"
-                      checked={selected.has(e.name)}
-                      onChange={() => setSelected((s) => flip(s, e.name))}
-                    />
-                    {e.isDirectory ? (
-                      <Folder size={15} className="text-slate-400" />
-                    ) : (
-                      <FileText size={15} className="text-slate-400" />
-                    )}
-                    <span className="truncate text-sm">{e.name}</span>
-                  </label>
-                </li>
-              ))}
-              {entries.length === 0 && (
-                <li className="px-3 py-2 text-slate-500 text-sm">Nessun elemento disponibile.</li>
-              )}
-            </ul>
-          </section>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="min-w-0 space-y-5">
+        <fieldset disabled={busy} className="space-y-5 disabled:opacity-60">
+          <PathPicker
+            label="Cartella da archiviare"
+            value={sourceDir}
+            buttonLabel="Seleziona cartella"
+            icon={<FolderOpen size={14} />}
+            onPick={() => void chooseFolder()}
+          />
+          {sourceDir && (
+            <section aria-label="Elementi da archiviare" className="border border-slate-800 bg-slate-900">
+              <div className="flex items-center justify-between border-slate-800 border-b px-4 py-2 text-sm">
+                <span className="text-slate-400" role="status">
+                  {selected.size} di {entries.length} selezionati
+                </span>
+                <button
+                  type="button"
+                  className="text-emerald-400 hover:underline"
+                  onClick={() => setSelected(allSelected ? new Set() : new Set(entries.map((e) => e.name)))}
+                >
+                  {allSelected ? 'Deseleziona tutto' : 'Seleziona tutto'}
+                </button>
+              </div>
+              <ul className="max-h-80 overflow-auto p-2">
+                {entries.map((e) => (
+                  <li key={e.name}>
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-slate-800">
+                      <input
+                        type="checkbox"
+                        className="accent-emerald-600"
+                        checked={selected.has(e.name)}
+                        onChange={() => setSelected((s) => flip(s, e.name))}
+                      />
+                      {e.isDirectory ? (
+                        <Folder size={15} className="text-slate-400" />
+                      ) : (
+                        <FileText size={15} className="text-slate-400" />
+                      )}
+                      <span className="truncate text-sm">{e.name}</span>
+                    </label>
+                  </li>
+                ))}
+                {entries.length === 0 && (
+                  <li className="px-3 py-2 text-slate-500 text-sm">Nessun elemento disponibile.</li>
+                )}
+              </ul>
+            </section>
+          )}
+          <DevFilters excluded={excluded} onToggle={(id) => setExcluded((s) => flip(s, id))}>
+            <CustomIncludes sourceDir={sourceDir} value={custom} onChange={changeCustom} />
+          </DevFilters>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={selected.size === 0 || busy}
+            onClick={() => void start()}
+          >
+            <Archive size={14} /> {busy ? `Compressione… ${Math.round(job?.progress ?? 0)}%` : 'Crea backup'}
+          </button>
+        </fieldset>
+        {busy && <ProgressBar value={job?.progress ?? 0} />}
+        {job?.kind === 'compress' && job.error && (
+          <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">
+            {job.error}
+          </p>
         )}
-        <DevFilters excluded={excluded} onToggle={(id) => setExcluded((s) => flip(s, id))}>
-          <CustomIncludes sourceDir={sourceDir} value={custom} onChange={changeCustom} />
-        </DevFilters>
-        <button
-          type="button"
-          className={btnPrimary}
-          disabled={selected.size === 0 || busy}
-          onClick={() => void start()}
-        >
-          <Archive size={14} /> {busy ? `Compressione… ${Math.round(job?.progress ?? 0)}%` : 'Crea backup'}
-        </button>
-      </fieldset>
-      {busy && <ProgressBar value={job?.progress ?? 0} />}
-      {job?.kind === 'compress' && job.error && (
-        <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">
-          {job.error}
-        </p>
-      )}
+      </div>
       <Steps
         title="Cosa succede durante la compressione"
         steps={COMPRESS_STEPS}
@@ -406,63 +410,65 @@ function ExtractPanel() {
   }
 
   return (
-    <div className="space-y-5">
-      <fieldset disabled={busy} className="space-y-5 disabled:opacity-60">
-        <PathPicker
-          label="Archivio ZIP"
-          value={zipPath}
-          buttonLabel="Scegli ZIP"
-          icon={<FolderInput size={14} />}
-          onPick={() => void window.desktop.archive.pickZip().then((p) => p && setZipPath(p))}
-        />
-        <PathPicker
-          label="Cartella di destinazione"
-          value={destination}
-          buttonLabel="Scegli cartella"
-          icon={<FolderOpen size={14} />}
-          onPick={() =>
-            void window.desktop.archive
-              .pickFolder('Cartella di destinazione')
-              .then((p) => p && setDestination(p))
-          }
-        />
-        <div>
-          <label htmlFor="zip-password" className="font-medium text-slate-300 text-sm">
-            Password
-          </label>
-          <div className="mt-1.5 flex gap-2">
-            <input
-              id="zip-password"
-              type={show ? 'text' : 'password'}
-              autoComplete="off"
-              className={`${field} flex-1 font-mono`}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && start()}
-            />
-            <button type="button" className={btnSecondary} onClick={() => setShow((v) => !v)}>
-              {show ? 'Nascondi' : 'Mostra'}
-            </button>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="min-w-0 space-y-5">
+        <fieldset disabled={busy} className="space-y-5 disabled:opacity-60">
+          <PathPicker
+            label="Archivio ZIP"
+            value={zipPath}
+            buttonLabel="Scegli ZIP"
+            icon={<FolderInput size={14} />}
+            onPick={() => void window.desktop.archive.pickZip().then((p) => p && setZipPath(p))}
+          />
+          <PathPicker
+            label="Cartella di destinazione"
+            value={destination}
+            buttonLabel="Scegli cartella"
+            icon={<FolderOpen size={14} />}
+            onPick={() =>
+              void window.desktop.archive
+                .pickFolder('Cartella di destinazione')
+                .then((p) => p && setDestination(p))
+            }
+          />
+          <div>
+            <label htmlFor="zip-password" className="font-medium text-slate-300 text-sm">
+              Password
+            </label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                id="zip-password"
+                type={show ? 'text' : 'password'}
+                autoComplete="off"
+                className={`${field} flex-1 font-mono`}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && start()}
+              />
+              <button type="button" className={btnSecondary} onClick={() => setShow((v) => !v)}>
+                {show ? 'Nascondi' : 'Mostra'}
+              </button>
+            </div>
           </div>
-        </div>
-        <button type="button" className={btnPrimary} disabled={!canExtract} onClick={start}>
-          {busy ? 'Estrazione in corso…' : 'Decomprimi'}
-        </button>
-      </fieldset>
-      {busy && <ProgressBar value={job?.progress ?? 0} />}
-      {job?.kind === 'extract' && job.error && (
-        <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">
-          {job.error}
-        </p>
-      )}
-      {job?.kind === 'extract' && job.extracted && (
-        <p
-          role="status"
-          className="break-all border-emerald-500 border-l-2 bg-emerald-950/30 px-3 py-2 text-emerald-200 text-sm"
-        >
-          Estrazione completata ({job.extracted.fileCount} file) in: {job.extracted.extractedTo}
-        </p>
-      )}
+          <button type="button" className={btnPrimary} disabled={!canExtract} onClick={start}>
+            {busy ? 'Estrazione in corso…' : 'Decomprimi'}
+          </button>
+        </fieldset>
+        {busy && <ProgressBar value={job?.progress ?? 0} />}
+        {job?.kind === 'extract' && job.error && (
+          <p role="alert" className="border-red-500 border-l-2 bg-red-950/30 px-3 py-2 text-red-200 text-sm">
+            {job.error}
+          </p>
+        )}
+        {job?.kind === 'extract' && job.extracted && (
+          <p
+            role="status"
+            className="break-all border-emerald-500 border-l-2 bg-emerald-950/30 px-3 py-2 text-emerald-200 text-sm"
+          >
+            Estrazione completata ({job.extracted.fileCount} file) in: {job.extracted.extractedTo}
+          </p>
+        )}
+      </div>
       <Steps title="Cosa succede durante la decompressione" steps={EXTRACT_STEPS} active={busy ? 2 : null} />
     </div>
   )
@@ -476,7 +482,7 @@ export function BackupView() {
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
-      <div className="mx-auto max-w-3xl space-y-5">
+      <div className="space-y-4">
         <PageHeader
           title="Backup"
           text="Crea archivi ZIP protetti da password dalle tue cartelle di progetto, oppure estraili. La password viene generata a caso e non è salvata da nessuna parte."
@@ -487,8 +493,8 @@ export function BackupView() {
           value={mode}
           onChange={setMode}
           tabs={[
-            { id: 'compress', label: 'Comprimi' },
-            { id: 'extract', label: 'Estrai' },
+            { id: 'compress', icon: FileArchive, label: 'Comprimi' },
+            { id: 'extract', icon: PackageOpen, label: 'Estrai' },
           ]}
         />
         {mode === 'compress' ? <CompressPanel /> : <ExtractPanel />}

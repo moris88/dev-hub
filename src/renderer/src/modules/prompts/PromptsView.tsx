@@ -14,6 +14,7 @@ import type { Prompt, PromptKind } from '@shared/types'
 import { useAtom, useAtomValue } from 'jotai'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { TagInput } from '../../components/tags'
 import {
   askConfirm,
@@ -204,7 +205,7 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
     setRunning(true)
     setResult(null)
     try {
-      const out = await window.desktop.prompts.run({ text: filled.text })
+      const out = await window.desktop.prompts.run({ text: filled.text, engine })
       if (current === runId.current) setResult(out)
     } catch (error) {
       toast('error', error instanceof Error ? error.message : 'Prova non riuscita.')
@@ -415,6 +416,7 @@ function GenerateModal({
   const [step, setStep] = useState<PromptStep | null>(null)
   const [answers, setAnswers] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const [engine, setEngine] = usePromptAiEngine()
 
   const call = async (fn: () => Promise<PromptStep>) => {
     setBusy(true)
@@ -453,14 +455,17 @@ function GenerateModal({
           onChange={(e) => setGoal(e.target.value)}
         />
         {!step && (
-          <button
-            type="button"
-            className={btnPrimary}
-            disabled={busy || !goal.trim()}
-            onClick={() => void call(() => window.desktop.prompts.generate({ kind, goal }))}
-          >
-            {busy ? 'Attendi…' : 'Avanti'}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={busy || !goal.trim()}
+              onClick={() => void call(() => window.desktop.prompts.generate({ kind, goal, engine }))}
+            >
+              {busy ? 'Attendi…' : 'Avanti'}
+            </button>
+            <AiEngineSwitch engine={engine} onChange={setEngine} />
+          </div>
         )}
         {step?.kind === 'questions' && (
           <div className="space-y-3">
@@ -485,6 +490,7 @@ function GenerateModal({
                     goal,
                     questions: step.questions,
                     answers,
+                    engine,
                   }),
                 )
               }

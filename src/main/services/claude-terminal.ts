@@ -17,8 +17,12 @@ export function claudeCodeState(): Promise<ClaudeCodeState> {
       (error, stdout) =>
         resolve(
           error
-            ? { installed: false, version: '' }
-            : { installed: true, version: /\d+\.\d+\.\d+/.exec(String(stdout))?.[0] ?? '' },
+            ? { installed: false, version: '', home: os.homedir() }
+            : {
+                installed: true,
+                version: /\d+\.\d+\.\d+/.exec(String(stdout))?.[0] ?? '',
+                home: os.homedir(),
+              },
         ),
     )
   })

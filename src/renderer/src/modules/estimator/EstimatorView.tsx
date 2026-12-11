@@ -29,6 +29,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import {
   askConfirm,
   Badge,
@@ -48,6 +49,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { formatHours } from '../../lib/labels'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { focusEstimateAtom, settingsAtom, viewAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { AnalysesPanel } from './AnalysesPanel'
@@ -292,7 +294,8 @@ function NewEstimate({
   initial?: Partial<EstimateInput>
 }) {
   const work = useWork()
-  const hasKey = useAtomValue(settingsAtom).ai.hasKey
+  const [engine, setEngine] = useAiEngineChoice('devhub.estimate.aiEngine')
+  const hasKey = useAtomValue(settingsAtom).ai.hasKey || engine === 'claude-code'
   const setView = useSetAtom(viewAtom)
   const toast = useToast()
   const [name, setName] = useState(initialName)
@@ -338,7 +341,7 @@ function NewEstimate({
         .map((e) => `### ${e.name}\n${estimateToMarkdown(e.name, e.result)}`)
         .join('\n\n')
       const payload = { ...input, previousEstimates: refText, sourceId: draftId }
-      const { result, model } = await window.desktop.ai.estimate(payload)
+      const { result, model } = await window.desktop.ai.estimate(payload, engine)
       const at = nowIso()
       generated.current = true
       const estimate: Estimate = {
@@ -558,6 +561,7 @@ function NewEstimate({
         {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
         {busy ? 'Sto stimando… (può richiedere un minuto)' : 'Genera stima'}
       </button>
+      <AiEngineSwitch engine={engine} onChange={setEngine} />
     </div>
   )
 }
@@ -680,8 +684,8 @@ function EstimateDetail({
         inline
         label="Sezioni della stima"
         tabs={[
-          { id: 'doc', label: 'Documento' },
-          { id: 'tasks', label: 'Task e sprint' },
+          { id: 'doc', icon: FileText, label: 'Documento' },
+          { id: 'tasks', icon: ListChecks, label: 'Task e sprint' },
         ]}
         value={tab}
         onChange={setTab}
@@ -747,7 +751,8 @@ function EstimateDetail({
 function RefinePanel({ estimate }: { estimate: Estimate }) {
   const work = useWork()
   const toast = useToast()
-  const hasKey = useAtomValue(settingsAtom).ai.hasKey
+  const [engine, setEngine] = useAiEngineChoice('devhub.estimate.aiEngine')
+  const hasKey = useAtomValue(settingsAtom).ai.hasKey || engine === 'claude-code'
   const [instruction, setInstruction] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -762,12 +767,15 @@ function RefinePanel({ estimate }: { estimate: Estimate }) {
     setBusy(true)
     setError('')
     try {
-      const { result, model } = await window.desktop.ai.refineEstimate({
-        result: estimate.result,
-        instruction,
-        requirements: estimate.input.requirements,
-        techStack: estimate.input.techStack,
-      })
+      const { result, model } = await window.desktop.ai.refineEstimate(
+        {
+          result: estimate.result,
+          instruction,
+          requirements: estimate.input.requirements,
+          techStack: estimate.input.techStack,
+        },
+        engine,
+      )
       work.saveEstimate({
         ...estimate,
         result,
@@ -843,6 +851,7 @@ function RefinePanel({ estimate }: { estimate: Estimate }) {
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
           {busy ? 'Aggiorno la stima…' : 'Applica la modifica'}
         </button>
+        <AiEngineSwitch engine={engine} onChange={setEngine} />
         {estimate.previousResult && (
           <button type="button" className={btnSecondary} disabled={busy} onClick={undo}>
             <Undo2 size={15} /> Annulla l'ultima modifica

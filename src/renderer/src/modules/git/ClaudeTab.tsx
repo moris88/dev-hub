@@ -1,22 +1,21 @@
 import type { GitRepo } from '@shared/git'
 import {
   CLAUDE_KINDS,
-  type ClaudeContextPreview,
   type ClaudeFileData,
   type ClaudeFileInfo,
   type ClaudeKind,
   type ClaudeLayout,
   kindsFor,
-  MAX_PLAN_ROUNDS,
-  PLANNING_KINDS,
-  type PlanQA,
   validateClaudeContent,
   validateClaudeName,
 } from '@shared/git-claude'
-import { FilePlus2, Sparkles, Trash2 } from 'lucide-react'
+import { FilePlus2, FolderOpen, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { askConfirm, Badge, btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
+import { GeneratePanel } from './ClaudeAiPanels'
+import { ClaudeGuide } from './ClaudeGuide'
 import { cleanError } from './HistoryTab'
+import { McpForm } from './McpForm'
 import { NameDialog } from './NameDialog'
 import { SettingsFormPanel } from './SettingsForm'
 
@@ -116,6 +115,8 @@ export function ClaudeTab({
   }
 
   const isSettings = sel?.kind === 'settings' || sel?.kind === 'settings-local'
+  const isMcp = sel?.kind === 'mcp'
+  const hasForm = isSettings || (isMcp && !!repo)
   const problem = useMemo(() => (sel ? validateClaudeContent(sel.kind, sel.name, text) : null), [sel, text])
 
   const save = async () => {
@@ -151,60 +152,74 @@ export function ClaudeTab({
             {error}
           </p>
         )}
-        {(['claude', 'planning'] as const)
-          .filter((g) => layout === 'repo' || g === 'claude')
-          .map((g) => (
-            <section key={g} aria-label={g === 'claude' ? 'Claude Code' : 'Pianificazione'}>
-              <h3 className="mb-1 font-semibold text-slate-400 text-xs uppercase">
-                {g === 'claude' ? 'Claude Code' : 'Pianificazione'}
-              </h3>
-              <ul className="flex flex-col gap-0.5">
-                {groups(g)
-                  .filter((k) => !CLAUDE_KINDS[k].named)
-                  .map((k) => (
-                    <li key={k}>
+        {(['claude'] as const).map((g) => (
+          <section key={g} aria-label={g === 'claude' ? 'Claude Code' : 'Pianificazione'}>
+            <h3 className="mb-1 font-semibold text-slate-400 text-xs uppercase">
+              {g === 'claude' ? 'Claude Code' : 'Pianificazione'}
+            </h3>
+            <ul className="flex flex-col gap-0.5">
+              {groups(g)
+                .filter((k) => !CLAUDE_KINDS[k].named)
+                .map((k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      aria-pressed={sameSel(sel, k, '')}
+                      className={`flex w-full items-center justify-between px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, k, '') ? 'bg-slate-800' : ''}`}
+                      onClick={() => void open(k, '')}
+                    >
+                      <span>{CLAUDE_KINDS[k].label}</span>
+                      {present(k)?.exists ? (
+                        <Badge>presente</Badge>
+                      ) : (
+                        <span className="text-slate-500 text-xs">nuovo</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              {g === 'claude' &&
+                files
+                  .filter((f) => CLAUDE_KINDS[f.kind].named)
+                  .map((f) => (
+                    <li key={f.path}>
                       <button
                         type="button"
-                        aria-pressed={sameSel(sel, k, '')}
-                        className={`flex w-full items-center justify-between px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, k, '') ? 'bg-slate-800' : ''}`}
-                        onClick={() => void open(k, '')}
+                        aria-pressed={sameSel(sel, f.kind, f.name)}
+                        className={`w-full truncate px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, f.kind, f.name) ? 'bg-slate-800' : ''}`}
+                        onClick={() => void open(f.kind, f.name)}
                       >
-                        <span>{CLAUDE_KINDS[k].label}</span>
-                        {present(k)?.exists ? (
-                          <Badge>presente</Badge>
-                        ) : (
-                          <span className="text-slate-500 text-xs">nuovo</span>
-                        )}
+                        {label(f)}
                       </button>
                     </li>
                   ))}
-                {g === 'claude' &&
-                  files
-                    .filter((f) => CLAUDE_KINDS[f.kind].named)
-                    .map((f) => (
-                      <li key={f.path}>
-                        <button
-                          type="button"
-                          aria-pressed={sameSel(sel, f.kind, f.name)}
-                          className={`w-full truncate px-2 py-1 text-left hover:bg-slate-800 ${sameSel(sel, f.kind, f.name) ? 'bg-slate-800' : ''}`}
-                          onClick={() => void open(f.kind, f.name)}
-                        >
-                          {label(f)}
-                        </button>
-                      </li>
-                    ))}
-              </ul>
-              {g === 'claude' && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {NAMED.map((k) => (
-                    <button key={k} type="button" className={btnSecondary} onClick={() => setCreating(k)}>
-                      <FilePlus2 size={14} /> {CLAUDE_KINDS[k].label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
+            </ul>
+            {g === 'claude' && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {NAMED.map((k) => (
+                  <button key={k} type="button" className={btnSecondary} onClick={() => setCreating(k)}>
+                    <FilePlus2 size={14} /> {CLAUDE_KINDS[k].label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        ))}
+        <button
+          type="button"
+          className="flex items-center gap-1.5 text-left text-emerald-300 text-xs hover:underline"
+          title="Apri in Esplora file"
+          onClick={async () => {
+            try {
+              if (layout === 'user') await window.desktop.git.claude.revealUser()
+              else if (repo) await window.desktop.git.repos.reveal(repo.id)
+            } catch (e) {
+              toast('error', cleanError(e))
+            }
+          }}
+        >
+          <FolderOpen size={14} />
+          <span className="min-w-0 break-all">{layout === 'user' ? '~/.claude' : (repo?.path ?? '')}</span>
+        </button>
       </nav>
 
       <section aria-label="Editor" className="min-w-0">
@@ -220,11 +235,12 @@ export function ClaudeTab({
                 {label(sel)} <span className="font-mono font-normal text-slate-500 text-xs">{data.path}</span>
               </h3>
               <p className="text-slate-400 text-xs">{CLAUDE_KINDS[sel.kind].help}</p>
+              <ClaudeGuide kind={sel.kind} layout={layout} />
               {data.template && (
                 <p className="mt-1 text-amber-200 text-xs">Il file non esiste ancora: questo è un modello.</p>
               )}
             </div>
-            {isSettings && (
+            {hasForm && (
               <div className="flex gap-1" role="group" aria-label="Vista delle impostazioni">
                 {(['form', 'json'] as const).map((v) => (
                   <button
@@ -239,12 +255,15 @@ export function ClaudeTab({
                 ))}
               </div>
             )}
-            {isSettings && view === 'form' ? (
+            {isMcp && repo && view === 'form' ? (
+              <McpForm key={`${data.path}-${rev}`} text={text} onText={setText} repoId={repo.id} />
+            ) : isSettings && view === 'form' ? (
               <SettingsFormPanel
                 key={`${data.path}-${rev}`}
                 text={text}
                 onText={setText}
                 shared={sel.kind === 'settings'}
+                scopeId={scopeId}
               />
             ) : (
               <textarea
@@ -280,12 +299,16 @@ export function ClaudeTab({
                 </button>
               )}
             </div>
-            {repo &&
-              (PLANNING_KINDS.includes(sel.kind) ? (
-                <PlanPanel key={sel.kind} repo={repo} kind={sel.kind} onUse={replaceText} />
-              ) : (
-                <GeneratePanel key={`${sel.kind}-${sel.name}`} repo={repo} sel={sel} onUse={replaceText} />
-              ))}
+            {(repo || layout === 'user') && (
+              <GeneratePanel
+                key={`${sel.kind}-${sel.name}`}
+                scopeId={scopeId}
+                repo={repo}
+                kind={sel.kind}
+                name={sel.name}
+                onUse={replaceText}
+              />
+            )}
           </div>
         )}
       </section>
@@ -309,267 +332,5 @@ export function ClaudeTab({
         />
       )}
     </div>
-  )
-}
-
-/** Cosa parte verso l'AI: file di cui si manda il testo ed esclusi. */
-function ContextInfo({ repoId }: { repoId: string }) {
-  const [info, setInfo] = useState<ClaudeContextPreview | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    window.desktop.git.claude
-      .preview(repoId)
-      .then(setInfo)
-      .catch((e) => setError(cleanError(e)))
-  }, [repoId])
-  if (error)
-    return (
-      <p role="alert" className="text-red-300 text-xs">
-        {error}
-      </p>
-    )
-  if (!info) return <p className="text-slate-500 text-xs">Preparo il contesto…</p>
-  return (
-    <details className="text-slate-400 text-xs">
-      <summary className="cursor-pointer">
-        Cosa viene inviato: elenco di {info.tree} percorsi e {info.files.length} file (circa {info.tokens}{' '}
-        token)
-      </summary>
-      <p className="mt-1">Contenuto di: {info.files.map((f) => f.path).join(', ') || 'nessun file'}.</p>
-      {info.excluded.length > 0 && (
-        <p className="mt-1">
-          Mai inviati:{' '}
-          {info.excluded
-            .slice(0, 12)
-            .map((e) => `${e.path} (${e.reason})`)
-            .join(', ')}
-          {info.excluded.length > 12 ? '…' : ''}
-        </p>
-      )}
-    </details>
-  )
-}
-
-function GeneratePanel({
-  repo,
-  sel,
-  onUse,
-}: {
-  repo: GitRepo
-  sel: Selected
-  onUse: (text: string) => void
-}) {
-  const toast = useToast()
-  const [request, setRequest] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [out, setOut] = useState<{ content: string; notes: string; problem: string | null } | null>(null)
-  const run = async () => {
-    setBusy(true)
-    try {
-      setOut(await window.desktop.git.claude.generate(repo.id, { kind: sel.kind, name: sel.name, request }))
-    } catch (e) {
-      toast('error', cleanError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <section aria-label="Scrivi con Claude" className="flex flex-col gap-2 border border-slate-800 p-3">
-      <h4 className="flex items-center gap-1 font-semibold text-sm">
-        <Sparkles size={14} /> Scrivi con Claude
-      </h4>
-      <textarea
-        aria-label="Cosa deve contenere"
-        className={`${field} min-h-20`}
-        placeholder="Facoltativo: cosa deve contenere o cosa cambiare (se il file esiste viene migliorato)."
-        value={request}
-        onChange={(e) => setRequest(e.target.value)}
-      />
-      <ContextInfo repoId={repo.id} />
-      <div>
-        <button type="button" className={btnSecondary} disabled={busy} onClick={() => void run()}>
-          {busy ? 'Scrivo…' : 'Genera'}
-        </button>
-      </div>
-      {out && (
-        <div className="flex flex-col gap-2">
-          {out.notes && <p className="text-slate-300 text-xs">{out.notes}</p>}
-          {out.problem && <p className="text-amber-200 text-xs">Da correggere: {out.problem}</p>}
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap bg-slate-950 p-2 font-mono text-xs">
-            {out.content}
-          </pre>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={btnPrimary}
-              onClick={() => {
-                onUse(out.content)
-                setOut(null)
-              }}
-            >
-              Usa nell’editor
-            </button>
-            <button type="button" className={btnSecondary} onClick={() => setOut(null)}>
-              Scarta
-            </button>
-          </div>
-          <p className="text-slate-500 text-xs">Non viene salvato nulla finché non premi «Salva».</p>
-        </div>
-      )}
-    </section>
-  )
-}
-
-/** Pianificazione a domande: requisiti → domande → … → documento. */
-function PlanPanel({
-  repo,
-  kind,
-  onUse,
-}: {
-  repo: GitRepo
-  kind: ClaudeKind
-  onUse: (text: string) => void
-}) {
-  const toast = useToast()
-  const [req, setReq] = useState('')
-  const [qa, setQa] = useState<PlanQA[]>([])
-  const [pending, setPending] = useState<PlanQA[]>([])
-  const [round, setRound] = useState(0)
-  const [doc, setDoc] = useState<{ content: string; notes: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const step = async (answered: PlanQA[], nextRound: number) => {
-    setBusy(true)
-    try {
-      const r = await window.desktop.git.claude.plan(repo.id, {
-        kind,
-        requirements: req,
-        qa: answered,
-        round: nextRound,
-      })
-      setQa(answered)
-      setRound(nextRound)
-      if (r.kind === 'questions') {
-        setPending(r.questions.map((question) => ({ question, answer: '' })))
-        setDoc(null)
-      } else {
-        setPending([])
-        setDoc({ content: r.content, notes: r.notes })
-      }
-    } catch (e) {
-      toast('error', cleanError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const reset = () => {
-    setQa([])
-    setPending([])
-    setDoc(null)
-    setRound(0)
-  }
-
-  return (
-    <section aria-label="Pianifica con Claude" className="flex flex-col gap-2 border border-slate-800 p-3">
-      <h4 className="flex items-center gap-1 font-semibold text-sm">
-        <Sparkles size={14} /> Pianifica con Claude
-      </h4>
-      {round === 0 ? (
-        <>
-          <textarea
-            aria-label="Requisiti"
-            className={`${field} min-h-28`}
-            placeholder="Cosa vuoi ottenere? Scrivi i requisiti come ti vengono: Claude ti farà domande finché il piano non ha dubbi."
-            value={req}
-            onChange={(e) => setReq(e.target.value)}
-          />
-          <ContextInfo repoId={repo.id} />
-          <div>
-            <button
-              type="button"
-              className={btnSecondary}
-              disabled={busy || !req.trim()}
-              onClick={() => void step([], 1)}
-            >
-              {busy ? 'Penso…' : 'Inizia'}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="text-slate-400 text-xs">
-            Giro {round} di {MAX_PLAN_ROUNDS} · {qa.length} risposte date
-          </p>
-          {pending.length > 0 && (
-            <form
-              className="flex flex-col gap-3"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void step([...qa, ...pending], round + 1)
-              }}
-            >
-              {pending.map((p, i) => (
-                <label key={p.question} className="flex flex-col gap-1 text-sm">
-                  {p.question}
-                  <input
-                    className={field}
-                    value={p.answer}
-                    onChange={(e) =>
-                      setPending((list) =>
-                        list.map((x, j) => (j === i ? { ...x, answer: e.target.value } : x)),
-                      )
-                    }
-                    placeholder="Lascia vuoto per far decidere a Claude"
-                  />
-                </label>
-              ))}
-              <div className="flex gap-2">
-                <button type="submit" className={btnPrimary} disabled={busy}>
-                  {busy ? 'Penso…' : 'Continua'}
-                </button>
-                <button
-                  type="button"
-                  className={btnSecondary}
-                  disabled={busy}
-                  onClick={() => void step([...qa, ...pending], MAX_PLAN_ROUNDS)}
-                >
-                  Basta domande, scrivi il documento
-                </button>
-              </div>
-            </form>
-          )}
-          {doc && (
-            <div className="flex flex-col gap-2">
-              {doc.notes && <p className="text-slate-300 text-xs">{doc.notes}</p>}
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap bg-slate-950 p-2 font-mono text-xs">
-                {doc.content}
-              </pre>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className={btnPrimary}
-                  onClick={() => {
-                    onUse(doc.content)
-                    reset()
-                  }}
-                >
-                  Usa nell’editor
-                </button>
-                <button type="button" className={btnSecondary} onClick={() => void step(qa, round + 1)}>
-                  Rigenera
-                </button>
-              </div>
-              <p className="text-slate-500 text-xs">Non viene salvato nulla finché non premi «Salva».</p>
-            </div>
-          )}
-          <div>
-            <button type="button" className={btnSecondary} disabled={busy} onClick={reset}>
-              Ricomincia
-            </button>
-          </div>
-        </>
-      )}
-    </section>
   )
 }

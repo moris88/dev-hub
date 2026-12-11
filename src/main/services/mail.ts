@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { AiEngine } from '@shared/ai-engine'
 import type { RedactionSummary } from '@shared/email/redact'
 import { createPrivacySession } from '@shared/email/redact'
 import { newDoc, newNote, newTask } from '@shared/factories'
@@ -39,7 +40,7 @@ import type { MailAccount, MailDirection, MailMessage, MailRemote } from '@share
 import { ImapFlow, type ImapFlow as ImapFlowClient } from 'imapflow'
 import { type ParsedMail, simpleParser } from 'mailparser'
 import nodemailer from 'nodemailer'
-import { callTool } from './ai'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { addAttachment, copyAttachments, readAttachment } from './attachments'
 import { readReadme } from './git-readme'
@@ -534,9 +535,12 @@ export async function mailReplyContext(input: MailReplyInput): Promise<MailReply
 }
 
 /** Bozza di risposta dall'AI. Non invia nulla: la bozza torna al renderer per la revisione. */
-export async function mailReplyDraft(input: MailReplyInput): Promise<MailReplyDraft> {
+export async function mailReplyDraft(
+  input: MailReplyInput,
+  engine: AiEngine = 'api',
+): Promise<MailReplyDraft> {
   const c = await replyContext(input)
-  const { input: raw } = await callTool(MAIL_REPLY_SYSTEM, c.text, MAIL_REPLY_TOOL, 2048)
+  const { input: raw } = await callToolWith(engine, MAIL_REPLY_SYSTEM, c.text, MAIL_REPLY_TOOL, 2048)
   const draft = parseMailReply(raw)
   // I segnaposto tornano ai valori reali solo sulla bozza che l'utente vede.
   return {
@@ -553,6 +557,7 @@ export async function mailReplyDraft(input: MailReplyInput): Promise<MailReplyDr
 export async function mailSummarize(
   messageId: string,
   notify: () => void,
+  engine: AiEngine = 'api',
 ): Promise<{ id: string; count: number }> {
   const storage = getStorage()
   const all = await storage.listMailMessages()
@@ -562,7 +567,7 @@ export async function mailSummarize(
   if (thread.length < 2) throw new Error('Il riassunto serve per conversazioni con almeno due email.')
   const session = createPrivacySession()
   const prompt = session.redact(conversationForSummary(thread))
-  const { input: raw } = await callTool(MAIL_SUMMARY_SYSTEM, prompt, MAIL_SUMMARY_TOOL, 4096)
+  const { input: raw } = await callToolWith(engine, MAIL_SUMMARY_SYSTEM, prompt, MAIL_SUMMARY_TOOL, 4096)
   const parsed = parseMailSummary(raw)
   const title = session.restore(parsed.title) || `Riassunto: ${messageSubject(thread[0])}`
   const doc = newDoc({

@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import type { AiEngine } from '@shared/ai-engine'
 import { featureFromTool } from '@shared/ai-usage'
 import { normalizeEstimateResult } from '@shared/estimate'
 import type {
@@ -210,9 +211,16 @@ async function estimateContent(input: EstimateInput): Promise<UserContent> {
 
 export async function estimateProject(
   input: EstimateInput,
+  engine: AiEngine = 'api',
 ): Promise<{ result: EstimateResult; model: string }> {
   if (!input.requirements.trim()) throw new Error('Inserisci i requisiti del progetto.')
-  const { input: raw, model } = await callTool(undefined, await estimateContent(input), ESTIMATE_TOOL, 16_000)
+  const { input: raw, model } = await callEngine(
+    engine,
+    undefined,
+    await estimateContent(input),
+    ESTIMATE_TOOL,
+    16_000,
+  )
   const result = normalizeEstimateResult(raw)
   if (!result.tasks.length)
     throw new Error("L'AI non ha prodotto task: riprova con requisiti più dettagliati.")
@@ -222,6 +230,7 @@ export async function estimateProject(
 /** Modifica una stima esistente: l'AI riceve la stima attuale e restituisce quella aggiornata per intero. */
 export async function refineEstimate(
   input: RefineEstimateInput,
+  engine: AiEngine = 'api',
 ): Promise<{ result: EstimateResult; model: string }> {
   const instruction = input.instruction.trim()
   if (!instruction) throw new Error('Scrivi cosa vuoi modificare.')
@@ -243,7 +252,7 @@ ${JSON.stringify(input.result)}
 
 Modifica richiesta:
 ${instruction}`
-  const { input: raw, model } = await callTool(undefined, prompt, ESTIMATE_TOOL, 16_000)
+  const { input: raw, model } = await callEngine(engine, undefined, prompt, ESTIMATE_TOOL, 16_000)
   const result = normalizeEstimateResult(raw)
   if (!result.tasks.length) throw new Error("L'AI non ha restituito task: riprova riformulando la richiesta.")
   return { result, model }
@@ -251,7 +260,10 @@ ${instruction}`
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent']
 
-export async function noteToTask(input: NoteToTaskInput): Promise<NoteToTaskResult> {
+export async function noteToTask(
+  input: NoteToTaskInput,
+  engine: AiEngine = 'api',
+): Promise<NoteToTaskResult> {
   const projects = input.projects.map((p) => `- ${p.id}: ${p.name}`).join('\n') || '(nessuno)'
   const prompt = `Riscrivi questa nota adesiva come task di sviluppo chiaro e azionabile, in italiano, mantenendo il significato originale senza inventare requisiti.
 
@@ -261,7 +273,7 @@ ${input.content}
 
 Progetti disponibili:
 ${projects}`
-  const { input: raw } = await callTool(undefined, prompt, NOTE_TOOL, 2_000)
+  const { input: raw } = await callEngine(engine, undefined, prompt, NOTE_TOOL, 2_000)
   const r = (raw ?? {}) as Record<string, unknown>
   const projectId =
     typeof r.projectId === 'string' && input.projects.some((p) => p.id === r.projectId) ? r.projectId : null
@@ -372,4 +384,14 @@ ${JSON.stringify(input.tasks)}`
     })
   }
   return { assignments, summary: typeof r.summary === 'string' ? r.summary.trim() : '' }
+}
+
+/** `callTool` con il motore scelto; import dinamico per evitare il ciclo con ai-engine-call. */
+async function callEngine(
+  engine: AiEngine,
+  ...args: Parameters<typeof callTool>
+): Promise<{ input: unknown; model: string }> {
+  if (engine === 'api') return callTool(...args)
+  const { callToolWith } = await import('./ai-engine-call')
+  return callToolWith(engine, ...args)
 }

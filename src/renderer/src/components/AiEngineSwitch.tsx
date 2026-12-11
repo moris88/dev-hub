@@ -18,7 +18,8 @@ export function AiEngineSwitch({
         label={label}
         onChange={(on) => onChange(on ? 'claude-code' : 'api')}
       />
-      {engine === 'claude-code' ? 'Claude Code' : 'API'}
+      {/* larghezza fissa: cambiando motore l'interruttore non si sposta */}
+      <span className="inline-block w-20">{engine === 'claude-code' ? 'Claude Code' : 'API'}</span>
     </span>
   )
 }

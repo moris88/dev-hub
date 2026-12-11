@@ -10,7 +10,7 @@ import {
   removeEnvVar,
   setEnvVar,
 } from '@shared/git-env'
-import { Copy, Eye, EyeOff, FilePlus, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { Copy, Eye, EyeOff, FilePlus, FileText, Plus, RefreshCw, Save, Trash2, Variable } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import {
   askConfirm,
@@ -303,8 +303,8 @@ export function EnvTab({ repoId, onChanged }: { repoId: string; onChanged: () =>
               value={view}
               onChange={setView}
               tabs={[
-                { id: 'vars', label: `Variabili (${vars.length})` },
-                { id: 'text', label: 'Testo' },
+                { id: 'vars', icon: Variable, label: `Variabili (${vars.length})` },
+                { id: 'text', icon: FileText, label: 'Testo' },
               ]}
             />
             <span className="ml-auto flex flex-wrap gap-2">

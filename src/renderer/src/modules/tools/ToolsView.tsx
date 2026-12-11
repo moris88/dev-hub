@@ -58,7 +58,16 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { JsonTree } from '../../components/JsonTree'
-import { btnSecondary, chip, diffTone, field, navItem, PageHeader, useToast } from '../../components/ui'
+import {
+  btnSecondary,
+  chip,
+  diffTone,
+  field,
+  navItem,
+  PageHeader,
+  SectionTitle,
+  useToast,
+} from '../../components/ui'
 import { pendingToolAtom } from '../../store/atoms'
 import { Base64FileTool } from './Base64FileTool'
 import { DockerTool } from './DockerTool'
@@ -1232,30 +1241,33 @@ export function ToolsView() {
   }, [wanted, setWanted])
   const tool = TOOLS.find((t) => t.id === active) ?? TOOLS[0]
   return (
-    <div className="flex h-full min-h-0">
-      <nav
-        aria-label="Strumenti"
-        className="w-52 shrink-0 space-y-1 overflow-y-auto border-slate-800 border-r bg-panel p-2"
-      >
-        {TOOLS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={active === id ? 'page' : undefined}
-            onClick={() => setActive(id)}
-            className={navItem(active === id)}
-          >
-            <Icon size={16} /> {label}
-          </button>
-        ))}
-      </nav>
-      <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col px-6 py-5">
+      <PageHeader title="Strumenti" />
+      <div className="grid min-h-0 flex-1 gap-6 pt-4 md:grid-cols-[13rem_1fr]">
+        <nav aria-label="Strumenti" className="space-y-1 md:overflow-y-auto">
+          {TOOLS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={active === id ? 'page' : undefined}
+              onClick={() => setActive(id)}
+              className={navItem(active === id)}
+            >
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </nav>
         {tool && (
-          <div className={tool.fill ? 'flex h-full flex-col gap-4' : 'max-w-4xl space-y-5'} key={tool.id}>
-            <PageHeader
-              title={tool.label}
-              text={tool.fill ? tool.text : `${tool.text} Elaborazione locale: nessun dato viene inviato.`}
-            />
+          <div
+            className={`min-h-0 min-w-0 ${tool.fill ? 'flex flex-col gap-4' : 'space-y-5 overflow-y-auto pr-2'}`}
+            key={tool.id}
+          >
+            <div>
+              <SectionTitle>{tool.label}</SectionTitle>
+              <p className="mt-1 text-slate-400 text-sm">
+                {tool.fill ? tool.text : `${tool.text} Elaborazione locale: nessun dato viene inviato.`}
+              </p>
+            </div>
             {tool.render()}
           </div>
         )}

@@ -1,8 +1,20 @@
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
-import type { GitRepo } from '@shared/git'
+import { type GitRepo, repoForFolder } from '@shared/git'
 import { USER_SCOPE } from '@shared/git-claude'
 import { useAtom, useSetAtom } from 'jotai'
-import { Code, FolderOpen, Loader2, RotateCcw, Terminal, X } from 'lucide-react'
+import {
+  Code,
+  Files,
+  FolderGit2,
+  FolderOpen,
+  History,
+  Loader2,
+  RotateCcw,
+  Settings2,
+  SquareTerminal,
+  Terminal,
+  X,
+} from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { TerminalPane } from '../../components/TerminalPane'
 import {
@@ -19,6 +31,7 @@ import {
 import { createTerminalController } from '../../lib/terminal-session'
 import { pendingClaudeDirAtom, pendingIdeDirAtom, viewAtom } from '../../store/atoms'
 import { ClaudeTab } from '../git/ClaudeTab'
+import { ClaudeHistory } from './ClaudeHistory'
 
 const terminal = createTerminalController({
   shiftEnterNewline: true,
@@ -42,40 +55,46 @@ const cleanError = (e: unknown): string =>
     '',
   )
 
-/** Impostazioni Claude di una repo: si sceglie la repo e si gestiscono i suoi file (CLAUDE.md, settings, skill…). */
-function RepoSettings() {
+/** Impostazioni Claude della repo che contiene la cartella scelta nella scheda Claude Code. */
+function RepoSettings({ folder, onPick }: { folder: string; onPick: () => void }) {
+  const setView = useSetAtom(viewAtom)
   const [repos, setRepos] = useState<GitRepo[]>([])
-  const [id, setId] = useState('')
   const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     window.desktop.git.repos
       .list()
-      .then((list) => {
-        const all = Array.isArray(list) ? list : []
-        setRepos(all)
-        setId((current) => current || all[0]?.id || '')
-      })
+      .then((list) => setRepos(Array.isArray(list) ? list : []))
       .catch(() => undefined)
       .finally(() => setLoaded(true))
   }, [])
+  if (!folder)
+    return (
+      <Empty>
+        Scegli una cartella nella scheda Claude Code.{' '}
+        <button type="button" className="text-emerald-300 hover:underline" onClick={onPick}>
+          Scegli cartella…
+        </button>
+      </Empty>
+    )
   if (!loaded) return <p className="text-slate-500 text-sm">Carico le repo…</p>
-  if (repos.length === 0) return <Empty>Nessuna repo. Aggiungila dalla sezione Git.</Empty>
-  const repo = repos.find((r) => r.id === id) ?? repos[0] ?? null
+  const repo = repoForFolder(repos, folder)
+  if (!repo)
+    return (
+      <Empty>
+        La cartella <span className="font-mono">{folder}</span> non è tra le repo della sezione Git:
+        aggiungila lì per gestirne le impostazioni.{' '}
+        <button type="button" className="text-emerald-300 hover:underline" onClick={() => setView('git')}>
+          Vai a Git
+        </button>
+      </Empty>
+    )
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <select
-        aria-label="Repo"
-        className={`${field} max-w-md`}
-        value={repo?.id ?? ''}
-        onChange={(e) => setId(e.target.value)}
-      >
-        {repos.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-      {repo && <ClaudeTab key={repo.id} scopeId={repo.id} layout="repo" repo={repo} />}
+      <p className="text-slate-400 text-sm">
+        Repo <span className="font-medium text-slate-200">{repo.name}</span>, dalla cartella scelta in Claude
+        Code.
+      </p>
+      <ClaudeTab key={repo.id} scopeId={repo.id} layout="repo" repo={repo} />
     </div>
   )
 }
@@ -88,14 +107,11 @@ export function ClaudeView() {
   const setIdeDir = useSetAtom(pendingIdeDirAtom)
   const [state, setState] = useState<ClaudeCodeState | null>(null)
   const [tab, setTab] = useState<'terminale' | 'configurazione' | 'repo'>('terminale')
+  const [configTab, setConfigTab] = useState<'files' | 'history'>('files')
   const session = terminal.useState()
   const open = session.status !== 'idle'
   const starting = session.status === 'starting'
   const dir = folder.trim()
-  // senza cartella la scheda repo non è disponibile: se era aperta si torna a Claude Code
-  useEffect(() => {
-    if (!dir && tab === 'repo') setTab('terminale')
-  }, [dir, tab])
 
   const check = useCallback(async () => {
     setState(null)
@@ -183,28 +199,39 @@ export function ClaudeView() {
       <Tabs
         label="Sezione Claude"
         tabs={[
-          { id: 'terminale', label: 'Claude Code' },
-          { id: 'configurazione', label: 'Configurazione generale' },
-          {
-            id: 'repo',
-            label: 'Impostazioni repo',
-            disabled: !dir,
-            disabledTitle: 'Scegli prima una cartella nella scheda Claude Code',
-          },
+          { id: 'terminale', icon: SquareTerminal, label: 'Claude Code' },
+          { id: 'configurazione', icon: Settings2, label: 'Configurazione generale' },
+          { id: 'repo', icon: FolderGit2, label: 'Impostazioni repo' },
         ]}
         value={tab}
         onChange={setTab}
       />
       {tab === 'repo' ? (
-        <RepoSettings />
+        <RepoSettings folder={dir} onPick={() => void pick()} />
       ) : tab === 'configurazione' ? (
-        <div className="min-h-0 flex-1">
-          <p className="mb-3 text-slate-400 text-sm">
-            File di Claude Code validi per tutte le repo, in <span className="font-mono">~/.claude</span>:
-            CLAUDE.md, impostazioni, skill, regole, comandi e agenti. Quelli di una singola repo si gestiscono
-            dal pulsante «Claude della repo» in Git.
-          </p>
-          <ClaudeTab scopeId={USER_SCOPE} layout="user" repo={null} />
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          <Tabs
+            inline
+            label="Configurazione generale"
+            tabs={[
+              { id: 'files', icon: Files, label: 'File' },
+              { id: 'history', icon: History, label: 'Memoria e sessioni' },
+            ]}
+            value={configTab}
+            onChange={setConfigTab}
+          />
+          {configTab === 'history' ? (
+            <ClaudeHistory />
+          ) : (
+            <>
+              <p className="text-slate-400 text-sm">
+                File di Claude Code validi per tutte le repo, in <span className="font-mono">~/.claude</span>:
+                CLAUDE.md, impostazioni, skill, regole, comandi e agenti. Quelli di una singola repo si
+                gestiscono nella scheda «Impostazioni repo».
+              </p>
+              <ClaudeTab scopeId={USER_SCOPE} layout="user" repo={null} />
+            </>
+          )}
         </div>
       ) : (
         <>

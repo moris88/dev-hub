@@ -1,4 +1,4 @@
-import type Anthropic from '@anthropic-ai/sdk'
+import { parseAiEngine } from '@shared/ai-engine'
 import {
   type GenerateInput,
   generatePrompt,
@@ -10,9 +10,7 @@ import {
 } from '@shared/email/prompts'
 import { createPrivacySession, type PrivacySession } from '@shared/email/redact'
 import type { EmailAiRequest, EmailAiResult } from '@shared/ipc'
-import { mergeSystem } from '@shared/system-prompt'
-import { client, explain } from './ai'
-import { recordUsage } from './ai-usage'
+import { textWith } from './ai-engine-call'
 
 const MAX_TOKENS = 4_096
 const MAX_FIELD_CHARS = 60_000
@@ -61,13 +59,6 @@ function promptFor(request: EmailAiRequest, session: PrivacySession): PromptPart
   }
 }
 
-const textOf = (blocks: Anthropic.ContentBlock[]): string =>
-  blocks
-    .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n')
-    .trim()
-
 /** Toglie virgolette e prefissi che il modello a volte aggiunge a oggetto e titolo. */
 const cleanLine = (text: string): string =>
   text
@@ -84,24 +75,11 @@ const cleanLine = (text: string): string =>
 export async function runEmailAi(request: EmailAiRequest): Promise<EmailAiResult> {
   const session = createPrivacySession()
   const { system, prompt } = promptFor(request, session)
-  const { anthropic, model, userSystem } = await client()
-  try {
-    const response = await anthropic.messages
-      .stream({
-        model,
-        max_tokens: MAX_TOKENS,
-        system: mergeSystem(userSystem, system),
-        messages: [{ role: 'user', content: prompt }],
-      })
-      .finalMessage()
-    recordUsage('email', model, response.usage)
-    let text = session.restore(textOf(response.content))
-    if (request.kind === 'subject' || request.kind === 'title') text = cleanLine(text)
-    if (!text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
-    if (response.stop_reason === 'max_tokens' && request.kind === 'generate')
-      text += '\n\n_(risposta troncata: chiedi di continuare)_'
-    return { text, redactions: session.summary() }
-  } catch (error) {
-    throw explain(error)
-  }
+  const engine = parseAiEngine(request.engine)
+  const out = await textWith(engine, 'email', system, prompt, MAX_TOKENS)
+  let text = session.restore(out.text)
+  if (request.kind === 'subject' || request.kind === 'title') text = cleanLine(text)
+  if (!text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
+  if (out.truncated && request.kind === 'generate') text += '\n\n_(risposta troncata: chiedi di continuare)_'
+  return { text, redactions: session.summary() }
 }

@@ -361,7 +361,7 @@ export function Tabs<T extends string>({
   return (
     <nav
       aria-label={label}
-      className={`flex gap-1 overflow-x-auto border-slate-800 border-b ${inline ? '' : 'bg-slate-900 px-6'}`}
+      className={`flex shrink-0 gap-1 overflow-x-auto border-slate-800 border-b ${inline ? '' : 'bg-slate-900 px-6'}`}
     >
       {tabs.map(({ id, label: text, icon: Icon, badge, badgeLabel, disabled, disabledTitle }) => (
         <button

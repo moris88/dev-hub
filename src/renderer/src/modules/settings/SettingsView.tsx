@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from 'react'
 import {
   askConfirm,
+  btnDanger,
   btnPrimary,
   btnSecondary,
   field,
@@ -31,10 +32,12 @@ import { AttachmentsView } from '../attachments/AttachmentsView'
 import { BrowserSettings } from '../browser/BrowserSettings'
 import { CalendarSettings } from '../planner/ManagementViews'
 import { TrashView, useTrashCount } from '../trash/TrashView'
+import { AiEngineDefault, useDefaultEngine } from './AiEngineDefault'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
 import { GoogleCalendarSettings } from './GoogleCalendarSettings'
+import { ReleaseNotes } from './ReleaseNotes'
 import { SidebarSettings } from './SidebarSettings'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
@@ -81,6 +84,7 @@ export function SettingsView({
   const toast = useToast()
   const [settings, setSettings] = useAtom(settingsAtom)
   const [plannerData, setPlannerData] = useAtom(plannerDataAtom)
+  const [defaultEngine, setDefaultEngine] = useDefaultEngine()
   const claudeModels = useClaudeModels(settings.ai.hasKey, settings.ai.model)
   const [key, setKey] = useState('')
   const [sysDraft, setSysDraft] = useState<string | null>(null)
@@ -147,6 +151,19 @@ export function SettingsView({
     run('export', async () => {
       const r = await window.desktop.backup.exportZip()
       if (r.message) toast(r.ok ? 'success' : 'error', r.message)
+    })
+
+  const deleteData = () =>
+    run('deleteData', async () => {
+      const ok = await askConfirm({
+        title: 'Elimina dati',
+        text: `Elimini per sempre tutta la cartella dati (${dataDir ?? ''}) con task, note, documenti, allegati e backup. Non si può annullare: fai prima un backup ZIP se ti serve. Continuare?`,
+        confirmLabel: 'Elimina tutto',
+        danger: true,
+      })
+      if (!ok) return
+      await window.desktop.app.deleteDataDir()
+      window.location.reload()
     })
 
   const importZip = () =>
@@ -220,6 +237,9 @@ export function SettingsView({
                     >
                       <FolderOpen size={15} /> Apri in Esplora file
                     </button>
+                    <button type="button" className={btnDanger} onClick={deleteData}>
+                      <Trash2 size={15} /> Elimina dati
+                    </button>
                   </div>
                 </section>
                 <section className="space-y-3" aria-label="Informazioni">
@@ -231,6 +251,7 @@ export function SettingsView({
                     <dd className="text-slate-200">{(buildDate && formatBuildDate(buildDate)) || '—'}</dd>
                   </dl>
                 </section>
+                <ReleaseNotes />
                 <section className="space-y-3" aria-label="Aggiornamenti">
                   <SectionTitle>Aggiornamenti</SectionTitle>
                   <p className="text-slate-400 text-sm">
@@ -324,108 +345,111 @@ export function SettingsView({
             )}
             {category === 'ai' && (
               <>
-                <section className="space-y-3" aria-label="Anthropic">
-                  <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
-                  <p className="text-slate-400 text-sm">
-                    La chiave è salvata cifrata con la protezione di sistema su questo computer (mai nella
-                    cartella dati né nel backup) e usata solo dal processo principale. Stato:{' '}
-                    {settings.ai.hasKey ? (
-                      <span className="text-emerald-400">chiave presente</span>
-                    ) : (
-                      <span className="text-amber-400">nessuna chiave</span>
-                    )}
-                    . Si crea su{' '}
-                    <a
-                      href="https://console.anthropic.com/settings/keys"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-emerald-400 underline"
-                    >
-                      console.anthropic.com
-                    </a>
-                    .
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      className={field}
-                      placeholder="sk-ant-…"
-                      value={key}
-                      onChange={(e) => setKey(e.target.value)}
-                      aria-label="Chiave API Anthropic"
-                    />
-                    <button
-                      type="button"
-                      className={btnPrimary}
-                      disabled={!key.trim() || busy === 'key'}
-                      onClick={() => void saveKey(key.trim())}
-                    >
-                      Salva
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={btnSecondary}
-                      disabled={!settings.ai.hasKey || busy === 'test'}
-                      onClick={() =>
-                        void run('test', async () => {
-                          const r = await window.desktop.ai.testKey()
-                          toast(r.ok ? 'success' : 'error', r.message)
-                        })
-                      }
-                    >
-                      {busy === 'test' && <Loader2 size={15} className="animate-spin" />} Verifica chiave
-                    </button>
-                    {settings.ai.hasKey && (
-                      <button type="button" className={btnSecondary} onClick={() => void saveKey('')}>
-                        Rimuovi chiave
+                <AiEngineDefault engine={defaultEngine} onChange={setDefaultEngine} />
+                {defaultEngine === 'api' && (
+                  <section className="space-y-3" aria-label="Anthropic">
+                    <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
+                    <p className="text-slate-400 text-sm">
+                      La chiave è salvata cifrata con la protezione di sistema su questo computer (mai nella
+                      cartella dati né nel backup) e usata solo dal processo principale. Stato:{' '}
+                      {settings.ai.hasKey ? (
+                        <span className="text-emerald-400">chiave presente</span>
+                      ) : (
+                        <span className="text-amber-400">nessuna chiave</span>
+                      )}
+                      . Si crea su{' '}
+                      <a
+                        href="https://console.anthropic.com/settings/keys"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-emerald-400 underline"
+                      >
+                        console.anthropic.com
+                      </a>
+                      .
+                    </p>
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        className={field}
+                        placeholder="sk-ant-…"
+                        value={key}
+                        onChange={(e) => setKey(e.target.value)}
+                        aria-label="Chiave API Anthropic"
+                      />
+                      <button
+                        type="button"
+                        className={btnPrimary}
+                        disabled={!key.trim() || busy === 'key'}
+                        onClick={() => void saveKey(key.trim())}
+                      >
+                        Salva
                       </button>
-                    )}
-                  </div>
-                  <Label text="Modello">
-                    <select
-                      className={`${field} max-w-sm`}
-                      value={settings.ai.model}
-                      onChange={(e) =>
-                        void run('model', async () =>
-                          setSettings(
-                            await window.desktop.data.saveSettings({
-                              aiModel: e.target.value,
-                            }),
-                          ),
-                        )
-                      }
-                    >
-                      {claudeModels.models.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Label>
-                  <div className="flex flex-wrap items-center gap-2 text-slate-500 text-xs">
-                    <span>
-                      {claudeModels.fromApi
-                        ? 'Elenco aggiornato dai modelli disponibili per la tua chiave.'
-                        : claudeModels.error
-                          ? `Elenco interno: ${claudeModels.error}`
-                          : 'Elenco interno: salva una chiave per vedere i modelli disponibili.'}
-                    </span>
-                    {settings.ai.hasKey && (
+                    </div>
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         className={btnSecondary}
-                        disabled={claudeModels.loading}
-                        onClick={() => void claudeModels.reload()}
+                        disabled={!settings.ai.hasKey || busy === 'test'}
+                        onClick={() =>
+                          void run('test', async () => {
+                            const r = await window.desktop.ai.testKey()
+                            toast(r.ok ? 'success' : 'error', r.message)
+                          })
+                        }
                       >
-                        {claudeModels.loading && <Loader2 size={15} className="animate-spin" />} Aggiorna
-                        elenco
+                        {busy === 'test' && <Loader2 size={15} className="animate-spin" />} Verifica chiave
                       </button>
-                    )}
-                  </div>
-                </section>
+                      {settings.ai.hasKey && (
+                        <button type="button" className={btnSecondary} onClick={() => void saveKey('')}>
+                          Rimuovi chiave
+                        </button>
+                      )}
+                    </div>
+                    <Label text="Modello">
+                      <select
+                        className={`${field} max-w-sm`}
+                        value={settings.ai.model}
+                        onChange={(e) =>
+                          void run('model', async () =>
+                            setSettings(
+                              await window.desktop.data.saveSettings({
+                                aiModel: e.target.value,
+                              }),
+                            ),
+                          )
+                        }
+                      >
+                        {claudeModels.models.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Label>
+                    <div className="flex flex-wrap items-center gap-2 text-slate-500 text-xs">
+                      <span>
+                        {claudeModels.fromApi
+                          ? 'Elenco aggiornato dai modelli disponibili per la tua chiave.'
+                          : claudeModels.error
+                            ? `Elenco interno: ${claudeModels.error}`
+                            : 'Elenco interno: salva una chiave per vedere i modelli disponibili.'}
+                      </span>
+                      {settings.ai.hasKey && (
+                        <button
+                          type="button"
+                          className={btnSecondary}
+                          disabled={claudeModels.loading}
+                          onClick={() => void claudeModels.reload()}
+                        >
+                          {claudeModels.loading && <Loader2 size={15} className="animate-spin" />} Aggiorna
+                          elenco
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                )}
                 <section className="space-y-3" aria-label="Istruzioni di sistema">
                   <SectionTitle>Istruzioni di sistema</SectionTitle>
                   <p className="text-slate-400 text-sm">
@@ -474,9 +498,12 @@ export function SettingsView({
                 <section className="space-y-3" aria-label="Esporta e importa">
                   <SectionTitle>Esporta e importa</SectionTitle>
                   <p className="text-slate-400 text-sm">
-                    Esporta crea uno ZIP con tutti i JSON dell'app (compresa la chiave API, quindi non
-                    condividerlo). Importa sceglie uno ZIP, sostituisce i dati attuali e ricarica tutto; prima
-                    copia i dati correnti in <code>backups/</code>.
+                    Esporta crea uno ZIP con i dati della cartella dati (task, note, documenti,
+                    conversazioni…). La chiave API, il token di GitHub e le password della posta restano
+                    cifrati su questo computer e non entrano nello ZIP: dopo un ripristino su un altro PC
+                    vanno reinseriti. Lo ZIP contiene comunque i tuoi dati, quindi non condividerlo. Importa
+                    sceglie uno ZIP, sostituisce i dati attuali e ricarica tutto; prima copia i dati correnti
+                    in <code>backups/</code>.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button

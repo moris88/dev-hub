@@ -24,11 +24,14 @@ import {
   Copy,
   FileText,
   Folder,
+  KeyRound,
+  List,
   Loader2,
   Plus,
   Send,
   Server,
   Settings2,
+  SlidersHorizontal,
   Square,
   Trash2,
 } from 'lucide-react'
@@ -173,8 +176,8 @@ function ResponsePanel({ outcome, loading }: { outcome: Outcome | null; loading:
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'body', label: 'Body' },
-          { id: 'headers', label: `Header (${res.headers.length})` },
+          { id: 'body', icon: FileText, label: 'Body' },
+          { id: 'headers', icon: List, label: `Header (${res.headers.length})` },
         ]}
       />
       <div className="min-h-0 flex-1 overflow-auto p-3">
@@ -412,11 +415,12 @@ function RequestEditor({
           tabs={[
             {
               id: 'params',
+              icon: SlidersHorizontal,
               label: `Parametri${count(local.params) + pathNames.length ? ` (${count(local.params) + pathNames.length})` : ''}`,
             },
             { id: 'headers', label: `Header${count(local.headers) ? ` (${count(local.headers)})` : ''}` },
             { id: 'body', label: 'Body' },
-            { id: 'auth', label: 'Auth' },
+            { id: 'auth', icon: KeyRound, label: 'Auth' },
             { id: 'options', label: 'Opzioni' },
           ]}
         />

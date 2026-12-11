@@ -29,6 +29,7 @@ export interface DockerState {
   containers: DockerContainer[]
   volumes: DockerVolume[]
   networks: DockerNetwork[]
+  images: DockerImage[]
 }
 
 export type DockerKind = 'container' | 'volume' | 'network'
@@ -114,3 +115,68 @@ export const mapNetwork = (o: Record<string, unknown>): DockerNetwork => ({
 })
 /** Reti create da Docker stesso: non si possono eliminare. */
 export const isBuiltinNetwork = (name: string) => name === 'bridge' || name === 'host' || name === 'none'
+
+export interface DockerImage {
+  id: string
+  repository: string
+  tag: string
+  size: string
+  created: string
+}
+
+export const mapImage = (o: Record<string, unknown>): DockerImage => ({
+  id: String(o.ID ?? ''),
+  repository: String(o.Repository ?? ''),
+  tag: String(o.Tag ?? ''),
+  size: String(o.Size ?? ''),
+  created: String(o.CreatedSince ?? ''),
+})
+
+/** Nome di un'immagine (`nome`, `utente/nome`, `registro:porta/nome`, con `:tag` facoltativo): niente spazi, non inizia con «-». */
+export const isImageRef = (v: unknown): v is string =>
+  typeof v === 'string' &&
+  v.length <= 255 &&
+  /^[a-z0-9][a-z0-9._-]*(:[0-9]{1,5})?(\/[a-z0-9][a-z0-9._-]*)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?$/.test(v)
+
+/** Porta pubblicata `host:container` (es. 8080:80). */
+export const isPortMapping = (v: unknown): v is string => {
+  if (typeof v !== 'string') return false
+  const m = /^(\d{1,5}):(\d{1,5})$/.exec(v)
+  return Boolean(m) && [m?.[1], m?.[2]].every((n) => Number(n) >= 1 && Number(n) <= 65535)
+}
+
+export interface RunImageInput {
+  image: string
+  name: string
+  ports: string[]
+}
+
+/** Valida l'avvio di un container da un'immagine e restituisce gli argomenti di `docker run -d`. */
+export function runImageArgs(raw: unknown): string[] {
+  const o = (raw ?? {}) as Record<string, unknown>
+  if (!isImageRef(o.image)) throw new Error('Nome dell’immagine non valido.')
+  const name = typeof o.name === 'string' ? o.name.trim() : ''
+  if (name && !isDockerRef(name)) throw new Error('Nome del container non valido.')
+  const ports = Array.isArray(o.ports) ? o.ports : []
+  if (ports.length > 10 || !ports.every(isPortMapping))
+    throw new Error('Porte non valide: usa host:container, es. 8080:80.')
+  return ['run', '-d', ...(name ? ['--name', name] : []), ...ports.flatMap((p) => ['-p', p]), o.image]
+}
+
+/** Shell nel container (sh c'è in quasi tutte le immagini; da lì si può lanciare bash). */
+export const execShellArgs = (ref: string): string[] => {
+  if (!isDockerRef(ref)) throw new Error('Nome o id non valido.')
+  return ['exec', '-it', ref, 'sh']
+}
+
+/** Pagina Docker Hub di un'immagine: ufficiali in `_/nome`, le altre in `r/utente/nome`; null per altri registri. */
+export function dockerHubUrl(repository: string): string | null {
+  if (!repository || repository === '<none>') return null
+  const parts = repository.split('/')
+  if (parts.length > 2 || (parts.length === 2 && /[.:]/.test(parts[0] ?? ''))) return null
+  return parts.length === 1
+    ? `https://hub.docker.com/_/${parts[0]}`
+    : `https://hub.docker.com/r/${parts[0]}/${parts[1]}`
+}
+
+export const DOCKER_HUB_URL = 'https://hub.docker.com/'

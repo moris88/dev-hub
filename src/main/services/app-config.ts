@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { AppState } from '@shared/ipc'
 import { app } from 'electron'
@@ -73,4 +74,20 @@ export function appState(): AppState {
     version: app.getVersion(),
     buildDate: typeof __BUILD_DATE__ === 'string' ? __BUILD_DATE__ : '',
   }
+}
+
+/** Elimina per sempre la cartella dati e torna alla scelta della cartella. Rifiuta radici di disco, cartella utente e link. */
+export async function deleteDataDir(): Promise<void> {
+  const dir = config.dataDir
+  if (!dir) throw new Error('Nessuna cartella dati configurata.')
+  const full = path.resolve(dir)
+  if (full === path.parse(full).root || full === path.resolve(os.homedir()))
+    throw new Error('Questa cartella non può essere eliminata da qui.')
+  const st = await fs.lstat(full).catch(() => null)
+  if (st?.isSymbolicLink()) throw new Error('La cartella dati è un collegamento: eliminala a mano.')
+  storage = null
+  dataDirOk = false
+  config.dataDir = null
+  await saveConfig()
+  if (st) await fs.rm(full, { recursive: true, force: true, maxRetries: 3 })
 }

@@ -23,3 +23,17 @@ describe('ambito della configurazione generale', () => {
     expect(classifyPath('.claude/CLAUDE.md')).toBeNull()
   })
 })
+
+describe('repo della cartella di Claude Code', () => {
+  it('trova la repo più interna che contiene la cartella, ignorando maiuscole e separatori', async () => {
+    const { repoForFolder } = await import('../src/shared/git')
+    const repos = [
+      { id: 'a', path: 'C:/repo' },
+      { id: 'b', path: 'C:\\repo\\app' },
+    ]
+    expect(repoForFolder(repos, 'c:\\Repo\\App\\src')?.id).toBe('b')
+    expect(repoForFolder(repos, 'C:/repo/altro')?.id).toBe('a')
+    expect(repoForFolder(repos, 'C:/repository')).toBeNull()
+    expect(repoForFolder(repos, '')).toBeNull()
+  })
+})

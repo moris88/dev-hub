@@ -1,11 +1,13 @@
 import {
   type ComposeAction,
+  DOCKER_HUB_URL,
   type DockerAction,
   type DockerKind,
   type DockerState,
   isBuiltinNetwork,
 } from '@shared/docker'
 import type { GitRepo } from '@shared/git'
+import { Box, Boxes, ExternalLink, FileCode, HardDrive, Layers, Network, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
@@ -15,16 +17,24 @@ import {
   btnSecondary,
   Empty,
   field,
+  type TabItem,
+  Tabs,
   useToast,
 } from '../../components/ui'
+import { useOpenInBrowser } from '../../components/useOpenInBrowser'
 import { cleanError } from '../git/HistoryTab'
+import { DockerFiles } from './DockerFiles'
+import { DockerImages } from './DockerImages'
+import { DockerShell } from './DockerShell'
 
-type Section = 'container' | 'volume' | 'network' | 'compose'
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'container', label: 'Container' },
-  { id: 'volume', label: 'Volumi' },
-  { id: 'network', label: 'Reti' },
-  { id: 'compose', label: 'Compose' },
+type Section = 'container' | 'image' | 'volume' | 'network' | 'compose' | 'files'
+const SECTIONS: TabItem<Section>[] = [
+  { id: 'container', icon: Box, label: 'Container' },
+  { id: 'image', icon: Layers, label: 'Immagini' },
+  { id: 'volume', icon: HardDrive, label: 'Volumi' },
+  { id: 'network', icon: Network, label: 'Reti' },
+  { id: 'compose', icon: Boxes, label: 'Compose' },
+  { id: 'files', icon: FileCode, label: 'Crea Dockerfile e compose' },
 ]
 
 /** Strumenti → Docker: lavora solo con il comando `docker` (niente Docker Desktop); se manca, la sezione è disabilitata. */
@@ -37,6 +47,8 @@ export function DockerTool() {
   const [repos, setRepos] = useState<GitRepo[]>([])
   const [repoId, setRepoId] = useState('')
   const [composeFile, setComposeFile] = useState<string | null>(null)
+  const [shell, setShell] = useState<string | null>(null)
+  const openInBrowser = useOpenInBrowser()
 
   const load = useCallback(async () => {
     setBusy('load')
@@ -142,21 +154,20 @@ export function DockerTool() {
         <button type="button" className={btnSecondary} disabled={!!busy} onClick={() => void load()}>
           {busy === 'load' ? 'Aggiorno…' : 'Aggiorna'}
         </button>
+        <button type="button" className={btnSecondary} onClick={() => void openInBrowser(DOCKER_HUB_URL)}>
+          <ExternalLink size={14} /> Apri Docker Hub
+        </button>
       </div>
-      <div role="tablist" aria-label="Sezioni Docker" className="flex gap-1">
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={section === s.id}
-            onClick={() => setSection(s.id)}
-            className={`border px-3 py-1 text-sm ${section === s.id ? 'border-sky-500 text-sky-300' : 'border-slate-700 text-slate-400'}`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+      {shell && <DockerShell container={shell} onClose={() => setShell(null)} />}
+      <Tabs<Section>
+        inline
+        label="Sezioni Docker"
+        tabs={SECTIONS.map((s) => (s.id === 'image' ? { ...s, badge: state.images.length } : s))}
+        value={section}
+        onChange={setSection}
+      />
+      {section === 'image' && <DockerImages images={state.images} onChanged={load} />}
+      {section === 'files' && <DockerFiles repos={repos} />}
 
       {section === 'container' &&
         (state.containers.length === 0 ? (
@@ -189,6 +200,9 @@ export function DockerTool() {
                       onClick={() => void act('container', 'restart', c.id)}
                     >
                       Riavvia {c.name}
+                    </button>
+                    <button type="button" className={btnSecondary} onClick={() => setShell(c.name)}>
+                      <SquareTerminal size={14} /> Terminale {c.name}
                     </button>
                   </>
                 ) : (

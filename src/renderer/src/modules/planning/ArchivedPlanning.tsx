@@ -1,6 +1,7 @@
 import { scenarioTitle, stepLabel } from '@shared/planning/machine'
 import { planningStatus } from '@shared/planning/summary'
 import type { DocName, PlanningSession, TaskStatus } from '@shared/planning/types'
+import { ClipboardList, ListChecks } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Modal, Tabs } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
@@ -66,8 +67,8 @@ export function ArchivedPlanning({
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: 'requirements', label: 'Requisiti' },
-              { id: 'tasks', label: `Task (${session.tasks.length})` },
+              { id: 'requirements', icon: ClipboardList, label: 'Requisiti' },
+              { id: 'tasks', icon: ListChecks, label: `Task (${session.tasks.length})` },
               ...(session.recap.trim() ? [{ id: 'RECAP' as const, label: 'RECAP.md' }] : []),
               ...docs.map((d) => ({ id: d, label: `${d}.md` })),
             ]}

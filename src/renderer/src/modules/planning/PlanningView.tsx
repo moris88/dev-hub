@@ -9,7 +9,9 @@ import type {
 import { useAtom } from 'jotai'
 import { FolderOpen, Play, ShieldOff, Trash2 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { askConfirm, btnPrimary, btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { openPlanningAtom, pendingPlanningDirAtom } from '../../store/atoms'
 import { cleanError } from '../git/HistoryTab'
 import { ClosingStep } from './ClosingStep'
@@ -30,6 +32,10 @@ import { WritingPane } from './WritingPane'
 /** Sezione Planning: scelta di cartella e scenario, poi il percorso a passi salvato nella cartella. */
 export function PlanningView() {
   const toast = useToast()
+  const [engine, setEngine] = useAiEngineChoice('devhub.planning.aiEngine')
+  useEffect(() => {
+    void window.desktop.planning.setAiEngine(engine)
+  }, [engine])
   const [folder, setFolder] = useState(readFolder)
   const [info, setInfo] = useState<PlanningFolderInfo | null>(null)
   const [error, setError] = useState('')
@@ -286,7 +292,11 @@ export function PlanningView() {
       <PageHeader
         title="Planning"
         text="Pianifica un lavoro su una cartella, passo per passo: requisiti, piano, task, esecuzione e documenti."
-      />
+      >
+        <span title="Vale per requisiti, recap e documenti; chi scrive il codice dei task si sceglie nell'esecuzione">
+          <AiEngineSwitch engine={engine} onChange={setEngine} />
+        </span>
+      </PageHeader>
       <form className="flex flex-wrap items-center gap-2" onSubmit={submit}>
         <input
           aria-label="Cartella di lavoro"

@@ -1,6 +1,7 @@
 import { newDoc } from '@shared/factories'
 import { type ApiResponseSample, aiDigest, buildOpenApi } from '@shared/openapi'
 import type { ApiCollection, ApiRequest } from '@shared/types'
+import { Braces, FileCode } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { stringify } from 'yaml'
 import { AiEngineSwitch } from '../../components/AiEngineSwitch'
@@ -208,8 +209,8 @@ export function ApiDocsModal({
               value={tab}
               onChange={setTab}
               tabs={[
-                { id: 'yaml', label: 'YAML' },
-                { id: 'json', label: 'JSON' },
+                { id: 'yaml', icon: FileCode, label: 'YAML' },
+                { id: 'json', icon: Braces, label: 'JSON' },
               ]}
             />
             <pre
