@@ -251,6 +251,7 @@ export const IPC = {
     usageReset: 'ai:usage-reset',
     tools: 'ai:tools',
     estimateTask: 'ai:estimate-task',
+    summarizeAnalysis: 'ai:summarize-analysis',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -901,6 +902,8 @@ export interface DesktopApi {
     estimate(input: EstimateInput): Promise<{ result: EstimateResult; model: string }>
     /** Stima di un singolo task (dal modulo, anche non salvato) con progetto e stima collegata. */
     estimateTask(input: TaskEstimateInput, engine: AiEngine): Promise<TaskEstimateResult>
+    /** Riscrive l'analisi con il cliente (Markdown) in requisiti leggibili per la stima. */
+    summarizeAnalysis(markdown: string, engine: AiEngine): Promise<string>
     /** Modifica una stima già generata seguendo un'istruzione; restituisce la stima intera aggiornata. */
     refineEstimate(input: RefineEstimateInput): Promise<{ result: EstimateResult; model: string }>
     noteToTask(input: NoteToTaskInput): Promise<NoteToTaskResult>

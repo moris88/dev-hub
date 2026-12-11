@@ -59,6 +59,7 @@ const api: DesktopApi = {
     resetUsage: () => invoke(IPC.ai.usageReset),
     estimate: (input) => invoke(IPC.ai.estimate, input),
     estimateTask: (input, engine) => invoke(IPC.ai.estimateTask, input, engine),
+    summarizeAnalysis: (markdown, engine) => invoke(IPC.ai.summarizeAnalysis, markdown, engine),
     refineEstimate: (input) => invoke(IPC.ai.refineEstimate, input),
     noteToTask: (input) => invoke(IPC.ai.noteToTask, input),
     retrospective: (input, engine) => invoke(IPC.ai.retrospective, input, engine),

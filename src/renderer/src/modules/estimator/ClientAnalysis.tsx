@@ -5,9 +5,8 @@ import {
   analysisToMarkdown,
   analysisToRequirements,
   type ClientAnalysisRecord,
-  classify,
   isVisible,
-  openQuestions,
+  stepProgress,
   toggleAnswer,
   UNKNOWN,
 } from '@shared/client-analysis'
@@ -15,14 +14,16 @@ import { clientQuestionsMarkdown } from '@shared/client-questions'
 import { newDoc } from '@shared/factories'
 import type { EstimateInput } from '@shared/types'
 import { useSetAtom } from 'jotai'
-import { ArrowLeft, ArrowRight, Check, FileText, Wand2 } from 'lucide-react'
-import { useState } from 'react'
-import { btnPrimary, btnSecondary, chip, field, SectionTitle, useToast } from '../../components/ui'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { btnPrimary, btnSecondary, chip, field, useToast } from '../../components/ui'
 import { useAutosave } from '../../lib/useAutosave'
 import { focusDocAtom, viewAtom } from '../../store/atoms'
 import { useDocs } from '../../store/documents'
+import { AnalysisNotes, appendQuestion } from './AnalysisNotes'
 import { AnalysisStepper } from './AnalysisStepper'
-import { ClientAsk, ClientQuestionsSummary } from './ClientQuestions'
+import { AnalysisSummary } from './AnalysisSummary'
+import { ClientAsk } from './ClientQuestions'
 
 const SUMMARY = ANALYSIS_STEPS.length
 
@@ -46,16 +47,35 @@ export function ClientAnalysis({
   const { local, update } = useAutosave(record, onSave, (e) =>
     toast('error', e instanceof Error ? e.message : 'Salvataggio non riuscito.'),
   )
-  const { answers, client, notes } = local
+  const { answers, client, notes, summary } = local
   const setAnswers = (fn: (a: AnalysisAnswers) => AnalysisAnswers) => update({ answers: fn(answers) })
   const title = `Analisi${client.trim() ? ` ${client.trim()}` : ''} · ${new Date(record.createdAt).toLocaleDateString('it-IT')}`
-  const open = openQuestions(answers)
+  // Passi senza domande visibili (es. Frontend per un backend) restano fuori dalla navigazione.
+  const steps = [
+    ...ANALYSIS_STEPS.flatMap((s, i) => (stepProgress(s, answers).total > 0 ? [i] : [])),
+    SUMMARY,
+  ]
+  const pos = Math.max(0, steps.indexOf(step))
+  const go = (delta: number) => setStep(steps[pos + delta] ?? SUMMARY)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
+  const toNotes = (label: string) => {
+    update({ notes: appendQuestion(notes, label) })
+    requestAnimationFrame(() => {
+      const el = notesRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+      el.scrollTop = el.scrollHeight
+    })
+  }
 
   const saveDoc = async () => {
     const doc = await docs.save(
       newDoc({
         title,
-        content: analysisToMarkdown(title, answers, notes, clientQuestionsMarkdown(answers)),
+        content: summary
+          ? `# ${title}\n\n${summary}\n`
+          : analysisToMarkdown(title, answers, notes, clientQuestionsMarkdown(answers)),
         tags: ['analisi-cliente'],
       }),
     )
@@ -68,13 +88,13 @@ export function ClientAnalysis({
     onEstimate(title, {
       scope: analysisScope(answers),
       projectType: answers.project?.includes('existing') ? 'existing' : 'new',
-      requirements: analysisToRequirements(answers, notes),
+      requirements: summary || analysisToRequirements(answers, notes),
     })
 
-  const current = ANALYSIS_STEPS[step]
+  const current = ANALYSIS_STEPS[steps[pos] ?? SUMMARY]
   return (
-    <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
-      <aside className="space-y-4 md:border-slate-800 md:border-r md:pr-4">
+    <div className="grid gap-6 md:grid-cols-[14rem_1fr] lg:grid-cols-[14rem_1fr_20rem]">
+      <aside className="space-y-4 md:sticky md:top-4 md:self-start md:border-slate-800 md:border-r md:pr-4">
         <input
           aria-label="Cliente"
           placeholder="Cliente (facoltativo)"
@@ -82,12 +102,12 @@ export function ClientAnalysis({
           value={client}
           onChange={(e) => update({ client: e.target.value })}
         />
-        <AnalysisStepper step={step} answers={answers} onSelect={setStep} />
+        <AnalysisStepper step={steps[pos] ?? SUMMARY} steps={steps} answers={answers} onSelect={setStep} />
       </aside>
       <section className="min-w-0 space-y-4">
         <header>
           <p className="text-emerald-300 text-xs uppercase tracking-wider">
-            Passo {step + 1} di {SUMMARY + 1}
+            Passo {pos + 1} di {steps.length}
           </p>
           <h2 className="font-semibold text-lg">{current?.title ?? 'Riepilogo'}</h2>
           <p className="mt-1 max-w-3xl text-slate-400 text-sm">
@@ -135,64 +155,36 @@ export function ClientAnalysis({
                       )
                     })}
                   </div>
-                  <ClientAsk answers={answers} questionId={q.id} />
+                  <ClientAsk answers={answers} questionId={q.id} onPick={toNotes} />
                 </fieldset>
               ))}
           </div>
         ) : (
-          <div className="space-y-4">
-            <SectionTitle>Classificazione</SectionTitle>
-            <p className="text-sm">{classify(answers)}</p>
-            <SectionTitle>Da chiarire ({open.length})</SectionTitle>
-            {open.length ? (
-              <ul className="list-disc space-y-1 pl-5 text-slate-300 text-sm">
-                {open.map((q) => (
-                  <li key={q}>{q}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-slate-400 text-sm">Nessun punto aperto.</p>
-            )}
-            <ClientQuestionsSummary answers={answers} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={btnSecondary} onClick={() => void saveDoc()}>
-                <FileText size={14} /> Salva come documento
-              </button>
-              <button type="button" className={btnPrimary} onClick={toEstimate}>
-                <Wand2 size={14} /> Crea stima
-              </button>
-            </div>
-          </div>
+          <AnalysisSummary
+            title={title}
+            answers={answers}
+            notes={notes}
+            summary={summary}
+            onSummary={(v) => update({ summary: v })}
+            onSaveDoc={() => void saveDoc()}
+            onEstimate={toEstimate}
+            onPick={toNotes}
+            onGoStep={setStep}
+          />
         )}
 
-        <label className="block space-y-1">
-          <span className="font-medium text-sm">Note (facoltative)</span>
-          <span className="block text-slate-500 text-xs">
-            Un solo campo per tutta l’analisi: quello che scrivi resta passando da un passo all’altro e
-            finisce nel documento e nella stima.
-          </span>
-          <textarea
-            rows={4}
-            className={field}
-            value={notes}
-            onChange={(e) => update({ notes: e.target.value })}
-          />
-        </label>
         <div className="flex justify-between border-slate-800 border-t pt-3">
-          <button
-            type="button"
-            className={btnSecondary}
-            onClick={() => (step === 0 ? onCancel() : setStep(step - 1))}
-          >
-            <ArrowLeft size={14} /> {step === 0 ? 'Elenco analisi' : 'Indietro'}
+          <button type="button" className={btnSecondary} onClick={() => (pos === 0 ? onCancel() : go(-1))}>
+            <ArrowLeft size={14} /> {pos === 0 ? 'Elenco analisi' : 'Indietro'}
           </button>
-          {step < SUMMARY && (
-            <button type="button" className={btnPrimary} onClick={() => setStep(step + 1)}>
+          {pos < steps.length - 1 && (
+            <button type="button" className={btnPrimary} onClick={() => go(1)}>
               Avanti <ArrowRight size={14} />
             </button>
           )}
         </div>
       </section>
+      <AnalysisNotes ref={notesRef} notes={notes} onChange={(v) => update({ notes: v })} />
     </div>
   )
 }

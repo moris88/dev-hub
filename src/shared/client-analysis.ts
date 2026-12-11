@@ -574,6 +574,20 @@ export function openQuestions(answers: AnalysisAnswers): string[] {
     .map((q) => q.label)
 }
 
+/** Punti aperti raggruppati per passo (indice in `ANALYSIS_STEPS`), per sapere dove chiarirli. */
+export function openQuestionsByStep(
+  answers: AnalysisAnswers,
+): { step: number; title: string; labels: string[] }[] {
+  return ANALYSIS_STEPS.map((s, step) => ({
+    step,
+    title: s.title,
+    labels: s.questions
+      .filter((q) => isVisible(q, answers))
+      .filter((q) => (answers[q.id] ?? []).length === 0 || has(answers, q.id, UNKNOWN))
+      .map((q) => q.label),
+  })).filter((g) => g.labels.length > 0)
+}
+
 export function analysisScope(a: AnalysisAnswers): Scope {
   if (has(a, 'layer', 'fullstack')) return 'Full-stack'
   const front =
@@ -659,6 +673,8 @@ export interface ClientAnalysisRecord {
   client: string
   answers: AnalysisAnswers
   notes: string
+  /** Riassunto AI dell'analisi: se c'è, va nel documento e nella stima. */
+  summary: string
   createdAt: string
   updatedAt: string
 }
@@ -688,6 +704,7 @@ export function normalizeAnalysis(raw: Partial<ClientAnalysisRecord>): ClientAna
     client: typeof raw.client === 'string' ? raw.client.slice(0, MAX_CLIENT) : '',
     answers,
     notes: typeof raw.notes === 'string' ? raw.notes.slice(0, MAX_NOTES) : '',
+    summary: typeof raw.summary === 'string' ? raw.summary.slice(0, MAX_NOTES) : '',
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
   }
