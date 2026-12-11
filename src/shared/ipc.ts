@@ -1349,7 +1349,7 @@ export interface DesktopApi {
     list(): Promise<Diagram[]>
     save(diagram: Diagram): Promise<Diagram>
     remove(id: string): Promise<void>
-    ai(input: DiagramAiInput): Promise<DiagramDraft>
+    ai(input: DiagramAiInput, engine?: AiEngine): Promise<DiagramDraft>
   }
   /** Accesso remoto dalla rete locale (Strumenti → Accesso remoto). */
   remote: {
@@ -1456,7 +1456,7 @@ export interface DesktopApi {
   }
   apiDocs: {
     /** Testi per la documentazione OpenAPI (riepilogo, descrizione, gruppo): solo nomi di campi, mai valori. */
-    ai(ops: ApiDocsAiOp[]): Promise<Record<string, ApiDocNote>>
+    ai(ops: ApiDocsAiOp[], engine?: AiEngine): Promise<Record<string, ApiDocNote>>
   }
   apiEnvironments: {
     list(): Promise<ApiEnvironment[]>

@@ -841,7 +841,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.apiCollections.remove, (_event, id: string) =>
     getStorage().removeApiCollection(String(id ?? '')),
   )
-  ipcMain.handle(IPC.apiDocs.ai, (_event, ops: unknown) => describeApi(ops))
+  ipcMain.handle(IPC.apiDocs.ai, (_event, ops: unknown, engine: unknown) => describeApi(ops, engine))
   ipcMain.handle(IPC.apiEnvironments.list, () => getStorage().listApiEnvironments())
   ipcMain.handle(IPC.apiEnvironments.save, (_event, environment: ApiEnvironment) => {
     const problem = variablesError(environment?.variables ?? [])
@@ -1236,7 +1236,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.diagrams.list, () => getStorage().listDiagrams())
   ipcMain.handle(IPC.diagrams.save, (_event, diagram: Diagram) => getStorage().saveDiagram(diagram))
   ipcMain.handle(IPC.diagrams.remove, (_event, id: string) => getStorage().removeDiagram(String(id ?? '')))
-  ipcMain.handle(IPC.diagrams.ai, (_event, input: unknown) => generateDiagram(input))
+  ipcMain.handle(IPC.diagrams.ai, (_event, input: unknown, engine: unknown) => generateDiagram(input, engine))
   setRemoteListener(() => broadcast(IPC.events.remoteChanged))
   ipcMain.handle(IPC.remote.state, () => remoteState())
   ipcMain.handle(IPC.remote.start, (_event, input: RemoteStartInput) => startRemote(input, broadcast))

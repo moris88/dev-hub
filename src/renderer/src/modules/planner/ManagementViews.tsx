@@ -19,11 +19,11 @@ import { CalendarPlus, Copy, FileText, Pencil, Plus, Trash2 } from 'lucide-react
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Switch } from '../../components/Switch'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { eventMinutes, formatDuration } from './duration'
 import { MeetingTitleField } from './MeetingTitleField'
 import type { Retrospective } from './plannerData'
 import { RetroEstimates } from './RetroEstimates'
-import { useAiEngineChoice } from './useAiEngineChoice'
 import { WeekSlots } from './WeekSlots'
 
 export const fieldClass = field

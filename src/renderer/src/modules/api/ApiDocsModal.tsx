@@ -3,7 +3,9 @@ import { type ApiResponseSample, aiDigest, buildOpenApi } from '@shared/openapi'
 import type { ApiCollection, ApiRequest } from '@shared/types'
 import { useEffect, useState } from 'react'
 import { stringify } from 'yaml'
+import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnPrimary, btnSecondary, field, Modal, Tabs, useToast } from '../../components/ui'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 
 const cleanError = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -47,6 +49,7 @@ export function ApiDocsModal({
   const [version, setVersion] = useState('1.0.0')
   const [scope, setScope] = useState('all')
   const [useAi, setUseAi] = useState(false)
+  const [aiEngine, setAiEngine] = useAiEngineChoice('devhub.apiDocs.aiEngine')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [tab, setTab] = useState<'yaml' | 'json'>('yaml')
@@ -67,7 +70,7 @@ export function ApiDocsModal({
     }
     setBusy(true)
     try {
-      const notes = useAi ? await window.desktop.apiDocs.ai(aiDigest(list, collections)) : {}
+      const notes = useAi ? await window.desktop.apiDocs.ai(aiDigest(list, collections), aiEngine) : {}
       const { document, warnings } = buildOpenApi({
         title,
         version,
@@ -168,6 +171,11 @@ export function ApiDocsModal({
             </span>
           </span>
         </label>
+        {useAi && (
+          <div className="pl-6">
+            <AiEngineSwitch engine={aiEngine} onChange={setAiEngine} />
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnPrimary} onClick={() => void generate()} disabled={busy}>

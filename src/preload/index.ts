@@ -120,7 +120,7 @@ const api: DesktopApi = {
     list: () => invoke(IPC.diagrams.list),
     save: (diagram) => invoke(IPC.diagrams.save, diagram),
     remove: (id) => invoke(IPC.diagrams.remove, id),
-    ai: (input) => invoke(IPC.diagrams.ai, input),
+    ai: (input, engine) => invoke(IPC.diagrams.ai, input, engine),
   },
   timers: {
     list: () => invoke(IPC.timers.list),
@@ -478,7 +478,7 @@ const api: DesktopApi = {
     remove: (id) => invoke(IPC.apiCollections.remove, id),
   },
   apiDocs: {
-    ai: (ops) => invoke(IPC.apiDocs.ai, ops),
+    ai: (ops, engine) => invoke(IPC.apiDocs.ai, ops, engine),
   },
   apiResponses: {
     list: () => invoke(IPC.apiResponses.list),

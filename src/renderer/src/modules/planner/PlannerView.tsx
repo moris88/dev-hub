@@ -59,6 +59,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Switch } from '../../components/Switch'
 import { askConfirm, btnPrimary, btnSecondary, Modal, showAlert, Tabs } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
+import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import {
   notesAtom,
   plannerDataAtom,
@@ -88,7 +89,6 @@ import { type PlanSlotInfo, PlanWeekPanel } from './PlanWeekPanel'
 import { PriorityBoard } from './PriorityBoard'
 import { EMPTY_WEEK_DATA, type WeekPlannerData } from './plannerData'
 import { RetroSection } from './RetroSection'
-import { useAiEngineChoice } from './useAiEngineChoice'
 import { useGcal } from './useGcal'
 
 const GCAL_VISIBLE_KEY = 'devhub.planner.showGoogle'
