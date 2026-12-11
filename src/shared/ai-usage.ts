@@ -45,6 +45,7 @@ export const FEATURE_LABEL: Record<string, string> = {
   migration: 'Git: guida alla migrazione',
   ide: 'IDE: modifica con AI',
   'task-estimate': 'Task: stima con AI',
+  'client-analysis': 'Analisi: riassunto AI',
   assist: 'Tasto destro: traduci e chiedi all’AI',
   other: 'Altro',
 }
@@ -56,6 +57,7 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_answer: 'assist',
   submit_task: 'task',
   submit_task_estimate: 'task-estimate',
+  submit_analysis_summary: 'client-analysis',
   submit_retrospective: 'retrospective',
   submit_diagram: 'diagram',
   submit_week_plan: 'week-plan',

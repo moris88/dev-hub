@@ -74,6 +74,7 @@ import * as ai from '../services/ai'
 import { hasAiKey, writeAiKey } from '../services/ai-key'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
+import { summarizeAnalysis } from '../services/analysis-ai'
 import { describeApi } from '../services/api-docs-ai'
 import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, getStorage, setDataDir } from '../services/app-config'
@@ -1385,6 +1386,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.usage, () => aiUsage.readUsage())
   ipcMain.handle(IPC.ai.usageReset, () => aiUsage.resetUsage())
   ipcMain.handle(IPC.ai.estimate, (_event, input) => ai.estimateProject(input))
+  ipcMain.handle(IPC.ai.summarizeAnalysis, (_event, markdown: unknown, engine: unknown) =>
+    summarizeAnalysis(markdown, engine),
+  )
   ipcMain.handle(IPC.ai.estimateTask, (_event, input: unknown, engine: unknown) =>
     estimateTask(input, engine),
   )

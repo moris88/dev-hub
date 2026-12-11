@@ -6,6 +6,7 @@ import {
   classify,
   isVisible,
   openQuestions,
+  openQuestionsByStep,
   toggleAnswer,
   UNKNOWN,
 } from '../src/shared/client-analysis'
@@ -57,6 +58,9 @@ describe('client-analysis', () => {
     const a = { kind: ['integration'], direction: [UNKNOWN] }
     expect(openQuestions(a)).toContain('Direzione dei dati')
     expect(openQuestions(a)).not.toContain('Cosa chiede il cliente?')
+    const byStep = openQuestionsByStep(a)
+    expect(byStep.flatMap((g) => g.labels)).toEqual(openQuestions(a))
+    expect(byStep.every((g) => g.title && g.labels.length > 0)).toBe(true)
     const md = analysisToMarkdown('Analisi ACME', a, 'nota')
     expect(md).toContain('# Analisi ACME')
     expect(md).toContain('- **Direzione dei dati:** da chiarire')

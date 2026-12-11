@@ -4,10 +4,13 @@ import { Check, ClipboardCheck } from 'lucide-react'
 /** Elenco verticale dei passi con numero, stato e avanzamento delle risposte. */
 export function AnalysisStepper({
   step,
+  steps,
   answers,
   onSelect,
 }: {
   step: number
+  /** Indici dei passi da mostrare (l'ultimo è il riepilogo). */
+  steps: number[]
   answers: AnalysisAnswers
   onSelect: (i: number) => void
 }) {
@@ -16,10 +19,11 @@ export function AnalysisStepper({
   const total = progress.reduce((n, p) => n + p.total, 0)
   const percent = total ? Math.round((answered / total) * 100) : 0
   const open = openQuestions(answers).length
-  const items = [
-    ...ANALYSIS_STEPS.map((s, i) => ({ title: s.title, ...progress[i] })),
-    { title: 'Riepilogo', answered: 0, total: 0 },
-  ]
+  const items = steps.map((i) => ({
+    index: i,
+    title: ANALYSIS_STEPS[i]?.title ?? 'Riepilogo',
+    ...(progress[i] ?? { answered: 0, total: 0 }),
+  }))
 
   return (
     <nav aria-label="Passi del questionario" className="space-y-4">
@@ -37,8 +41,8 @@ export function AnalysisStepper({
       </div>
       <ol className="relative">
         {items.map((it, i) => {
-          const active = i === step
-          const summary = i === ANALYSIS_STEPS.length
+          const active = it.index === step
+          const summary = it.index === ANALYSIS_STEPS.length
           const done = !summary && it.total > 0 && it.answered === it.total
           const skipped = !summary && it.total === 0
           const last = i === items.length - 1
@@ -53,7 +57,7 @@ export function AnalysisStepper({
               <button
                 type="button"
                 aria-current={active ? 'step' : undefined}
-                onClick={() => onSelect(i)}
+                onClick={() => onSelect(it.index)}
                 className={`flex w-full items-center gap-3 px-1.5 py-1.5 text-left transition-colors ${
                   active ? 'bg-emerald-400/10' : 'hover:bg-slate-800/60'
                 }`}
