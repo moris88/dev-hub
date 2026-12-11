@@ -121,7 +121,7 @@ function Hero({ now, next }: { now: Date; next: { alarm: Alarm; at: Date } | nul
         ) : (
           <div>
             <p className="font-medium">Nessuna sveglia attiva</p>
-            <p className="text-slate-400 text-sm">Creane una per ricevere la notifica di Windows.</p>
+            <p className="text-slate-400 text-sm">Creane una per ricevere la notifica di sistema.</p>
           </div>
         )}
       </div>
@@ -329,7 +329,7 @@ function AlarmEditor({
   )
 }
 
-/** Sveglie con notifica di Windows: singole o ricorrenti. */
+/** Sveglie con notifica di sistema: singole o ricorrenti. */
 export function AlarmsView() {
   const toast = useToast()
   const [alarms, setAlarms] = useState<Alarm[] | null>(null)
@@ -414,7 +414,7 @@ export function AlarmsView() {
   const test = (alarm: Alarm) =>
     void window.desktop.alarms
       .test(alarm)
-      .then(() => toast('success', 'Notifica inviata: controlla il centro notifiche di Windows.'))
+      .then(() => toast('success', 'Notifica inviata: controlla il centro notifiche del sistema.'))
       .catch(() => toast('error', 'Impossibile mostrare la notifica.'))
 
   const startNew = () =>
@@ -427,7 +427,7 @@ export function AlarmsView() {
     <div className="h-full space-y-5 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Allarmi"
-        text="Sveglie e countdown con notifica di Windows, singole o ricorrenti. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica."
+        text="Sveglie e countdown con notifica di sistema, singole o ricorrenti. Suonano anche con la finestra chiusa, finché Dev Hub resta in esecuzione nell'area di notifica."
       >
         <button type="button" className={btnPrimary} onClick={startNew}>
           <Plus size={15} /> Nuova sveglia

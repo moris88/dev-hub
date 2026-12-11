@@ -10,9 +10,15 @@ import { app, safeStorage } from 'electron'
 const tokenFile = () => path.join(app.getPath('userData'), 'github-token.bin')
 const loginFile = () => path.join(app.getPath('userData'), 'github-login.txt')
 
-/** API asincrone di safeStorage (le sincrone sono deprecate da Electron 45; il formato dei dati è lo stesso). */
+/**
+ * API asincrone di safeStorage (le sincrone sono deprecate da Electron 45; il formato dei dati è lo stesso).
+ * Su Linux senza portachiavi (GNOME Keyring/KWallet) Chromium ripiega su `basic_text`, una password fissa
+ * uguale per tutti: non è una vera cifratura, quindi conta come non disponibile.
+ */
 export const encryptionAvailable = async (): Promise<boolean> => {
   try {
+    if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text')
+      return false
     return await safeStorage.isAsyncEncryptionAvailable()
   } catch {
     return false

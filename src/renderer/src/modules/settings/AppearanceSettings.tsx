@@ -28,7 +28,7 @@ export function AppearanceSettings() {
         <SectionTitle>Tema</SectionTitle>
         <p className="text-slate-400 text-sm">
           «Scuro» tende al blu, «Notte» va verso il nero. Con «Sistema» l'app segue la modalità chiara o scura
-          di Windows (scura = «Scuro»). La scelta vale per questo computer.
+          del sistema operativo (scura = «Scuro»). La scelta vale per questo computer.
         </p>
         <div role="group" aria-label="Modalità del tema" className="flex flex-wrap gap-2">
           {MODES.map(({ id, label, icon: Icon }) => (

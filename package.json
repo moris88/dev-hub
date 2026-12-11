@@ -1,6 +1,6 @@
 {
   "name": "dev-hub",
-  "version": "0.4.12",
+  "version": "0.4.13",
   "description": "Dev Hub: stime AI, progetti/sprint/task, pianificazione settimanale e note adesive in un'unica app desktop",
   "license": "MIT",
   "author": {
@@ -23,6 +23,7 @@
     "build": "pnpm typecheck && electron-vite build",
     "start": "electron-vite preview",
     "package": "pnpm build && electron-builder --win nsis",
+    "package:linux": "pnpm build && electron-builder --linux AppImage deb",
     "electron:install": "node node_modules/electron/install.js"
   },
   "dependencies": {
@@ -113,6 +114,17 @@
       "createStartMenuShortcut": true,
       "createDesktopShortcut": true,
       "shortcutName": "Dev Hub"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Development",
+      "executableName": "dev-hub",
+      "synopsis": "Stime AI, task, pianificazione e note adesive",
+      "artifactName": "Dev-Hub-${version}-${arch}.${ext}"
     },
     "publish": [
       {

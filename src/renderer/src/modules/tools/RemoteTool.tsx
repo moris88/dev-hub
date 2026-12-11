@@ -129,7 +129,7 @@ export function RemoteTool() {
           <div className="min-w-0 flex-1 space-y-3 text-sm">
             <p className="text-slate-300">
               Inquadra il QR code con la fotocamera del dispositivo connesso alla stessa rete. La prima volta
-              Windows può chiedere il permesso del firewall.
+              il sistema può chiedere il permesso del firewall.
             </p>
             <div className="flex gap-2">
               <button

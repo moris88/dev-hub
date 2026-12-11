@@ -60,6 +60,12 @@ export async function checkForUpdates(manual = false): Promise<UpdateCheckResult
   } catch (error) {
     // Il controllo automatico fallisce in silenzio (offline, repo privato, nessuna release).
     const message = error instanceof Error ? error.message.split('\n')[0] : 'Errore sconosciuto.'
+    // L'ultima release non ha i file per questo sistema (es. una release solo Windows letta da Linux).
+    if (/Cannot find latest[\w-]*\.yml/i.test(message))
+      return {
+        ok: false,
+        message: manual ? "L'ultima release non ha ancora l'aggiornamento per questo sistema operativo." : '',
+      }
     return { ok: false, message: manual ? `Controllo non riuscito: ${message}` : '' }
   }
 }

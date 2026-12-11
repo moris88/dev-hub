@@ -94,6 +94,28 @@ html.light {
   --color-amber-300: #b45309;
   --color-sky-300: #0369a1;
   --color-sky-400: #0284c7;
+  /* Avvisi e toast: testo 100/200 su fondo 900/950 (anche trasparente, es. bg-amber-950/30).
+     Nel chiaro le tonalità si invertono: testo scuro su fondo tenue, come per la scala slate. */
+  --color-red-100: #7f1d1d;
+  --color-red-200: #991b1b;
+  --color-red-800: #fca5a5;
+  --color-red-900: #fecaca;
+  --color-red-950: #fef2f2;
+  --color-amber-100: #78350f;
+  --color-amber-200: #92400e;
+  --color-amber-800: #fcd34d;
+  --color-amber-900: #fde68a;
+  --color-amber-950: #fffbeb;
+  --color-sky-100: #0c4a6e;
+  --color-sky-200: #075985;
+  --color-sky-800: #7dd3fc;
+  --color-sky-900: #bae6fd;
+  --color-sky-950: #f0f9ff;
+  --color-green-200: #166534;
+  --color-orange-200: #9a3412;
+  /* la scala dell'accent (lib/theme.ts) non definisce 100 e 800: si allineano alle tonalità vicine */
+  --color-emerald-100: var(--color-emerald-200);
+  --color-emerald-800: var(--color-emerald-700);
 }
 html.light .text-white,
 html.light .hover\:text-white:hover {

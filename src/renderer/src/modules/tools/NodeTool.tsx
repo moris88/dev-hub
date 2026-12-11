@@ -165,15 +165,17 @@ function ManagerCard({
                 Usa questa
               </button>
             )}
-            <button
-              type="button"
-              className={btnDanger}
-              disabled={working}
-              aria-label={`Rimuovi ${v.version}`}
-              onClick={() => void remove(v.version)}
-            >
-              Rimuovi
-            </button>
+            {!v.current && (
+              <button
+                type="button"
+                className={btnDanger}
+                disabled={working}
+                aria-label={`Rimuovi ${v.version}`}
+                onClick={() => void remove(v.version)}
+              >
+                Rimuovi
+              </button>
+            )}
           </li>
         ))}
       </ul>
