@@ -58,17 +58,18 @@ non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni �
 
 ### Comandi di tutti i giorni
 
-| Comando                        | Cosa fa                                               |
-| ------------------------------ | ----------------------------------------------------- |
-| `pnpm dev`                     | avvia l'app con ricarica automatica e DevTools aperti |
-| `pnpm test`                    | esegue i test (Vitest)                                |
-| `pnpm typecheck`               | controlla i tipi                                      |
-| `pnpm lint`                    | controlla stile e problemi (Biome)                    |
-| `pnpm format`                  | corregge ciò che Biome sa correggere                  |
-| `pnpm build`                   | typecheck e build in `out/`                           |
-| `pnpm start`                   | avvia la build                                        |
-| `pnpm package`                 | crea l'installer Windows in `release/`                |
-| `python3 scripts/make-icon.py` | rigenera `build/icon.ico` e `icon.png`                |
+| Comando                        | Cosa fa                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `pnpm dev`                     | avvia l'app con ricarica automatica e DevTools aperti              |
+| `pnpm test`                    | esegue i test (Vitest)                                             |
+| `pnpm typecheck`               | controlla i tipi                                                   |
+| `pnpm lint`                    | controlla stile e problemi (Biome)                                 |
+| `pnpm format`                  | corregge ciò che Biome sa correggere                               |
+| `pnpm build`                   | typecheck e build in `out/`                                        |
+| `pnpm start`                   | avvia la build                                                     |
+| `pnpm package`                 | crea l'installer Windows in `release/`                             |
+| `pnpm site`                    | avvia il sito (Express) su http://localhost:3000 e apre il browser |
+| `python3 scripts/make-icon.py` | rigenera `build/icon.ico` e `icon.png`                             |
 
 > 💡 L'interfaccia si ricarica da sola; dopo una modifica a **main** o **preload** riavvia `pnpm dev`.
 

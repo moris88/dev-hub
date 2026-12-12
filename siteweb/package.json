@@ -1,0 +1,16 @@
+{
+  "name": "devhub-site",
+  "private": true,
+  "description": "Sito di presentazione di Dev Hub: pagina statica in public/ e server Express (src/app.js) su Vercel",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node local.js",
+    "dev": "node local.js --open"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

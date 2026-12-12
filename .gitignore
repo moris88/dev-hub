@@ -32,3 +32,6 @@ REVIEW.md
 
 # Dati di prova per le schermate
 demo-data/
+
+# Sito (siteweb): dipendenze del server Express
+siteweb/node_modules/

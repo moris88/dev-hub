@@ -5,7 +5,10 @@ function select(tab) {
     const active = t === tab
     t.setAttribute('aria-selected', String(active))
     t.tabIndex = active ? 0 : -1
-    document.getElementById(t.getAttribute('aria-controls')).hidden = !active
+    const panel = t.getAttribute('aria-controls')
+    document.getElementById(panel).hidden = !active
+    // I testi della sezione stanno sotto la finestra simulata, fuori dal riquadro.
+    document.getElementById(panel.replace('panel-', 'text-')).hidden = !active
   }
 }
 
@@ -22,54 +25,29 @@ for (const [i, tab] of tabs.entries()) {
   })
 }
 
-// Una schermata compare solo se il file esiste: altrimenti resta il segnaposto. Col tema chiaro si usa
-// la versione in screenshots/light/ e, finché manca, quella scura in screenshots/.
-const LIGHT_DIR = 'screenshots/light/'
-const missingShots = new Set()
-const shots = [...document.querySelectorAll('.shot img')].map((img) => {
-  const file = img.getAttribute('src').split('/').pop()
-  return { img, dark: `screenshots/${file}`, light: `${LIGHT_DIR}${file}` }
-})
-
-function themeShots() {
-  const useLight = document.documentElement.dataset.theme === 'light'
-  for (const { img, dark, light } of shots) {
-    const source = useLight && !missingShots.has(light) ? light : dark
-    if (img.getAttribute('src') !== source) img.src = source
+// I pulsanti puntano ai file dell'ultima release tramite il server del sito (`/api/release` e
+// `/download/<sistema>`, in src/app.js). Se il server non risponde restano i link alla pagina della release.
+// Il pulsante del sistema di chi visita diventa quello principale.
+const downloadLinks = [...document.querySelectorAll('[data-download]')]
+const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
+if (isLinux) {
+  for (const link of downloadLinks) {
+    link.classList.toggle('secondary', link.dataset.download !== 'linux-appimage')
   }
 }
 
-for (const { img } of shots) {
-  const show = () => img.parentElement.classList.add('has-image')
-  if (img.complete && img.naturalWidth > 0) show()
-  img.addEventListener('load', show)
-  img.addEventListener('error', () => {
-    const source = img.getAttribute('src')
-    if (!source.startsWith(LIGHT_DIR)) {
-      img.parentElement.classList.remove('has-image')
-      return
-    }
-    missingShots.add(source)
-    themeShots()
-  })
-}
-
-themeShots()
-// theme.js scrive data-theme su <html>, anche quando cambia il tema di sistema.
-new MutationObserver(themeShots).observe(document.documentElement, { attributeFilter: ['data-theme'] })
-
-// Il pulsante punta all'installer dell'ultima release. Se GitHub non risponde resta il link alla pagina.
 async function updateDownload() {
-  const response = await fetch('https://api.github.com/repos/moris88/dev-hub/releases/latest')
+  const response = await fetch('/api/release')
   if (!response.ok) return
   const release = await response.json()
-  const installer = release.assets?.find((asset) => asset.name.endsWith('.exe'))
-  if (!installer) return
-  const version = release.tag_name.replace(/^v/, '')
-  const size = Math.round(installer.size / 1024 / 1024)
-  for (const link of document.querySelectorAll('[data-download]')) link.href = installer.browser_download_url
+  for (const link of downloadLinks) {
+    const file = release.downloads?.[link.dataset.download]
+    if (!file) continue
+    link.href = `/download/${link.dataset.download}`
+    link.title = `${file.name}, ${file.sizeMb} MB`
+  }
   for (const meta of document.querySelectorAll('[data-meta]')) {
-    meta.textContent = `Versione ${version}, ${size} MB, Windows 11`
+    meta.firstChild.textContent = `Versione ${release.version} · Windows 10 e 11 · Linux a 64 bit · `
   }
 }
 
@@ -91,8 +69,7 @@ const normalize = (text) =>
 const textOf = (element) => element.textContent.replace(/\s+/g, ' ').trim()
 
 const sectionEntries = tabs.map((tab) => {
-  const panel = document.getElementById(tab.getAttribute('aria-controls'))
-  const text = panel.querySelector('.panel-text')
+  const text = document.getElementById(tab.getAttribute('aria-controls').replace('panel-', 'text-'))
   return {
     title: textOf(tab),
     detail: textOf(text.querySelector('h3')),

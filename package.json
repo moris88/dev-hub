@@ -1,6 +1,6 @@
 {
   "name": "dev-hub",
-  "version": "0.4.12",
+  "version": "0.4.13",
   "description": "Dev Hub: stime AI, progetti/sprint/task, pianificazione settimanale e note adesive in un'unica app desktop",
   "license": "MIT",
   "author": {
@@ -22,6 +22,7 @@
     "test": "vitest --run",
     "build": "pnpm typecheck && electron-vite build",
     "start": "electron-vite preview",
+    "site": "npm --prefix siteweb install --no-audit --no-fund && npm --prefix siteweb run dev",
     "package": "pnpm build && electron-builder --win nsis",
     "electron:install": "node node_modules/electron/install.js"
   },
