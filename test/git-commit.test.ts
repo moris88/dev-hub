@@ -114,7 +114,7 @@ describe('git: hook e impostazioni', () => {
 
   it('spiega l’identità mancante', () => {
     expect(explainGitError('Author identity unknown\n\n*** Please tell me who you are.')).toMatch(
-      /user\.email/,
+      /identità.*nome.*email/,
     )
   })
 })
