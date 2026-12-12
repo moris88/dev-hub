@@ -78,8 +78,11 @@ async function remotes(cwd: string): Promise<string[]> {
 }
 
 /** Vero se `git push` eseguirà un hook `pre-push` della repo (anche con `core.hooksPath`, es. husky). */
-export async function hasNativePrePush(cwd: string): Promise<boolean> {
-  const r = await runGit(cwd, ['rev-parse', '--git-path', 'hooks/pre-push'], { timeoutMs: 15_000 })
+export const hasNativePrePush = (cwd: string): Promise<boolean> => hasNativeHook(cwd, 'pre-push')
+
+/** Vero se Git eseguirà l'hook `name` della repo (anche con `core.hooksPath`, es. husky). */
+export async function hasNativeHook(cwd: string, name: string): Promise<boolean> {
+  const r = await runGit(cwd, ['rev-parse', '--git-path', `hooks/${name}`], { timeoutMs: 15_000 })
   if (r.code !== 0) return false
   const file = path.resolve(cwd, r.stdout.trim())
   try {
@@ -88,7 +91,7 @@ export async function hasNativePrePush(cwd: string): Promise<boolean> {
     // husky 9 crea in `.husky/_` un avvio per ogni hook: conta solo se esiste quello scritto dall'utente.
     const dir = path.dirname(file)
     if (path.basename(dir) === '_' && path.basename(path.dirname(dir)) === '.husky')
-      await fs.access(path.join(path.dirname(dir), 'pre-push'))
+      await fs.access(path.join(path.dirname(dir), name))
     return true
   } catch {
     return false

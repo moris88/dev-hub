@@ -1,5 +1,11 @@
-import type { GitRepo } from '@shared/git'
-import { NATIVE_PRE_PUSH_ID, pushStepStates, SYNC_OUTPUT_ID } from '@shared/git-push'
+import type { GitRepo, HookCommand } from '@shared/git'
+import {
+  COMMIT_OUTPUT_ID,
+  NATIVE_COMMIT_ID,
+  NATIVE_PRE_PUSH_ID,
+  pushStepStates,
+  SYNC_OUTPUT_ID,
+} from '@shared/git-push'
 import { CircleCheck, Clock, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -24,33 +30,45 @@ function Terminal({ text }: { text: string }) {
   )
 }
 
+interface ProgressCopy {
+  label: string
+  listLabel: string
+  running: string
+  native: string
+  final: string
+}
+
+interface ProgressProps {
+  hooks: HookCommand[]
+  live: Record<string, string>
+  nativeId: string
+  finalId: string
+  copy: ProgressCopy
+}
+
 /**
- * Riquadro mostrato durante un push quando ci sono controlli pre-push (di Dev Hub o di Git/husky):
+ * Riquadro mostrato durante push e commit quando ci sono controlli (di Dev Hub o di Git/husky):
  * dice che un comando sta girando, quale, da quanto, e ne mostra l'output.
  */
-export function PushProgress({ repo, live }: { repo: GitRepo; live: Record<string, string> }) {
+function HookProgress({ hooks, live, nativeId, finalId, copy }: ProgressProps) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
     return () => clearInterval(timer)
   }, [])
 
-  const hooks = repo.hooks.prePush.filter((h) => h.enabled)
-  const native = NATIVE_PRE_PUSH_ID in live
+  const native = nativeId in live
   if (!hooks.length && !native) return null
   const states = pushStepStates(
     hooks.map((h) => h.id),
     live,
+    finalId,
   )
-  const sending = SYNC_OUTPUT_ID in live
-  const title = !sending
-    ? 'Controlli pre-push in esecuzione: il codice non è ancora stato inviato'
-    : native
-      ? 'Git sta eseguendo l’hook pre-push della repo e poi invia il codice'
-      : 'Controlli pre-push terminati: invio al remoto…'
+  const finishing = finalId in live
+  const title = !finishing ? copy.running : native ? copy.native : copy.final
 
   return (
-    <section aria-label="Avanzamento del push" className="border border-sky-500/40 bg-slate-900 text-sm">
+    <section aria-label={copy.label} className="border border-sky-500/40 bg-slate-900 text-sm">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <Loader2 size={15} className="animate-spin text-sky-300" />
         <p role="status" className="font-medium">
@@ -59,7 +77,7 @@ export function PushProgress({ repo, live }: { repo: GitRepo; live: Record<strin
         <span className="text-slate-400 text-xs">{seconds} s</span>
         <p className="w-full text-slate-400 text-xs">Può richiedere qualche minuto: attendi la fine.</p>
       </div>
-      <ul aria-label="Controlli pre-push">
+      <ul aria-label={copy.listLabel}>
         {hooks.map((h, i) => {
           const state = states[i] ?? 'waiting'
           return (
@@ -83,7 +101,49 @@ export function PushProgress({ repo, live }: { repo: GitRepo; live: Record<strin
           )
         })}
       </ul>
-      {sending && <Terminal text={live[SYNC_OUTPUT_ID] ?? ''} />}
+      {finishing && <Terminal text={live[finalId] ?? ''} />}
     </section>
+  )
+}
+
+const PUSH_COPY: ProgressCopy = {
+  label: 'Avanzamento del push',
+  listLabel: 'Controlli pre-push',
+  running: 'Controlli pre-push in esecuzione: il codice non è ancora stato inviato',
+  native: 'Git sta eseguendo l’hook pre-push della repo e poi invia il codice',
+  final: 'Controlli pre-push terminati: invio al remoto…',
+}
+
+const COMMIT_COPY: ProgressCopy = {
+  label: 'Avanzamento del commit',
+  listLabel: 'Controlli pre-commit e commit-msg',
+  running: 'Controlli pre-commit e commit-msg in esecuzione: il commit non è ancora stato creato',
+  native: 'Git sta eseguendo gli hook pre-commit/commit-msg della repo e poi crea il commit',
+  final: 'Controlli terminati: creazione del commit…',
+}
+
+/** Avanzamento del push con i controlli pre-push. */
+export function PushProgress({ repo, live }: { repo: GitRepo; live: Record<string, string> }) {
+  return (
+    <HookProgress
+      hooks={repo.hooks.prePush.filter((h) => h.enabled)}
+      live={live}
+      nativeId={NATIVE_PRE_PUSH_ID}
+      finalId={SYNC_OUTPUT_ID}
+      copy={PUSH_COPY}
+    />
+  )
+}
+
+/** Avanzamento del commit con i controlli pre-commit e commit-msg (in quest'ordine). */
+export function CommitProgress({ repo, live }: { repo: GitRepo; live: Record<string, string> }) {
+  return (
+    <HookProgress
+      hooks={repo.hooks.preCommit.concat(repo.hooks.commitMsg).filter((h) => h.enabled)}
+      live={live}
+      nativeId={NATIVE_COMMIT_ID}
+      finalId={COMMIT_OUTPUT_ID}
+      copy={COMMIT_COPY}
+    />
   )
 }

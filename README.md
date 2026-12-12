@@ -42,7 +42,6 @@ Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[STYLE.
 | [Git](https://git-scm.com)    | 2.30 o superiore | sezione Git e relativi test          |
 | Chiave API Anthropic          |                  | solo per le funzioni AI              |
 | Docker, Claude Code           |                  | solo per le sezioni omonime          |
-| Python 3 con Pillow           |                  | solo per rigenerare l'icona          |
 
 ### Tre comandi
 
@@ -58,19 +57,19 @@ non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni �
 
 ### Comandi di tutti i giorni
 
-| Comando                        | Cosa fa                                                            |
-| ------------------------------ | ------------------------------------------------------------------ |
-| `pnpm dev`                     | avvia l'app con ricarica automatica e DevTools aperti              |
-| `pnpm test`                    | esegue i test (Vitest)                                             |
-| `pnpm typecheck`               | controlla i tipi                                                   |
-| `pnpm lint`                    | controlla stile e problemi (Biome)                                 |
-| `pnpm format`                  | corregge ciò che Biome sa correggere                               |
-| `pnpm build`                   | typecheck e build in `out/`                                        |
-| `pnpm start`                   | avvia la build                                                     |
-| `pnpm package`                 | crea l'installer Windows in `release/`                             |
-| `pnpm package:linux`           | crea AppImage e `.deb` per Linux in `release/`                     |
-| `pnpm site`                    | avvia il sito (Express) su http://localhost:3000 e apre il browser |
-| `python3 scripts/make-icon.py` | rigenera `build/icon.ico` e `icon.png`                             |
+| Comando              | Cosa fa                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`           | avvia l'app con ricarica automatica e DevTools aperti              |
+| `pnpm test`          | esegue i test (Vitest)                                             |
+| `pnpm typecheck`     | controlla i tipi                                                   |
+| `pnpm lint`          | controlla stile e problemi (Biome)                                 |
+| `pnpm format`        | corregge ciò che Biome sa correggere                               |
+| `pnpm build`         | typecheck e build in `out/`                                        |
+| `pnpm start`         | avvia la build                                                     |
+| `pnpm package`       | crea l'installer Windows in `release/`                             |
+| `pnpm package:linux` | crea AppImage e `.deb` per Linux in `release/`                     |
+| `pnpm site`          | avvia il sito (Express) su http://localhost:3000 e apre il browser |
+| `pnpm icon`          | rigenera `build/icon.ico` e `icon.png` (`scripts/make-icon.mjs`)   |
 
 > 💡 L'interfaccia si ricarica da sola; dopo una modifica a **main** o **preload** riavvia `pnpm dev`.
 

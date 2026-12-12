@@ -26,9 +26,10 @@ import {
 } from '../../components/ui'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { EmojiPicker } from './EmojiPicker'
-import { HookLive, HookResults, useHookOutput } from './HookOutput'
+import { HookResults, useHookOutput } from './HookOutput'
 import { IdentityForm } from './IdentityForm'
 import { PatchView } from './PatchView'
+import { CommitProgress } from './PushProgress'
 
 const LETTER: Record<FileState, string> = {
   modified: 'M',
@@ -327,7 +328,6 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     })
   }
   const check = settings.verifyConventional && message.trim() ? validateConventional(message) : null
-  const running = repo.hooks.preCommit.concat(repo.hooks.commitMsg).filter((h) => h.enabled && !skip)
   const canCommit = !busy && stagedCount > 0 && message.trim() !== '' && (!check || check.ok)
 
   const submit = async () => {
@@ -485,7 +485,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       {stagedCount === 0 && (
         <p className="text-slate-500 text-xs">Metti in stage almeno un file per poter committare.</p>
       )}
-      {busy && running.length > 0 && <HookLive items={running} live={live} />}
+      {busy && !skip && <CommitProgress repo={repo} live={live} />}
       {failure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
           <p className="text-red-200">{failure.message}</p>
