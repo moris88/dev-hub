@@ -1,6 +1,7 @@
 name: Pull request
 
 # Su ogni pull request verso qualsiasi branch: controllo Audit dipendenze e Biome (lint + formattazione), test e build.
+# Build e test girano su Windows e su Linux; audit e lint, uguali su ogni sistema, solo su Windows.
 on:
   pull_request:
     branches: ["*"]
@@ -37,6 +38,32 @@ jobs:
 
       - name: Biome (lint + formatting)
         run: pnpm lint
+
+      - name: Build project
+        run: pnpm build
+
+      - name: Run tests
+        run: pnpm test
+
+  # Job a parte (non una matrice): il controllo «verify» mantiene il suo nome per le regole di protezione del ramo.
+  verify-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # node-pty non ha binari pronti per Linux: si compila qui (build-essential c'è già sul runner).
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Build project
         run: pnpm build

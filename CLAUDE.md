@@ -14,7 +14,7 @@ Sito (`siteweb/public/index.html`, sezione «Novità e versioni»): a ogni nuova
 - `src/preload/index.ts` espone `window.desktop` (contratto `DesktopApi` in `src/shared/ipc.ts`, canali in `IPC`). Nuova funzione = costante IPC + tipo `DesktopApi` + preload + handler.
 - `src/renderer/src` UI: `modules/` (dashboard, board, estimator, chat, work, planner, alarms, notes, tools, email, docs, code, api, sql, git, claude, planning, backup, settings, trash, quick, capture), `components/`, `store/` (atoms Jotai, `DataSync.tsx` persiste, `work.ts` azioni sui task).
 - `src/shared` codice puro condiviso (alias `@shared`) e testato: `types.ts`, `taskSlots.ts` (planner task→slot), `time.ts` (tracking/ricorrenze), `stats.ts`, `markdownEdit.ts`.
-- `test/` vitest. `scripts/make-icon.py` genera l'icona. `.github/workflows/release.yml` builda e allega l'installer Windows (job `windows`) e AppImage/.deb (job `linux`) alle release; `.github/workflows/pullrequest.yml` verifica ogni PR verso `main` (Biome, test, build).
+- `test/` vitest. `scripts/make-icon.py` genera l'icona. `.github/workflows/release.yml` builda e allega l'installer Windows (job `windows`) e AppImage/.deb (job `linux`) alle release; `.github/workflows/pullrequest.yml` verifica ogni PR verso `main`: job `verify` su Windows (audit, Biome, build, test) e `verify-linux` su Ubuntu (build e test; job separato, non una matrice, per non rinominare il controllo `verify`).
 
 ## Regole
 

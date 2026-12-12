@@ -208,8 +208,8 @@ crea archivi protetti da password dei tuoi progetti, con cifratura ZipCrypto, pi
 
 ## 🚢 Pull request e release
 
-**Pull request** verso `main`: GitHub Actions (`pullrequest.yml`, Windows, Node 24) esegue `pnpm lint`,
-`pnpm build` e `pnpm test`.
+**Pull request** verso `main`: GitHub Actions (`pullrequest.yml`, Node 24) esegue su Windows `pnpm audit`,
+`pnpm lint`, `pnpm build` e `pnpm test`, e su Ubuntu (job `verify-linux`) `pnpm build` e `pnpm test`.
 
 **Release:** crea il tag, poi pubblica la release su GitHub.
 
