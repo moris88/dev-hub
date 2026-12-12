@@ -1,4 +1,10 @@
-import { managerArgs, parseAvailable, parseInstalled, parseNodeVersion } from '@shared/node-versions'
+import {
+  defaultVersion,
+  managerArgs,
+  parseAvailable,
+  parseInstalled,
+  parseNodeVersion,
+} from '@shared/node-versions'
 import { describe, expect, it } from 'vitest'
 
 describe('versioni di Node', () => {
@@ -26,6 +32,26 @@ describe('versioni di Node', () => {
   it('fnm: «*» è la versione attiva, «system» e gli alias si ignorano', () => {
     const out = '* v20.11.0 default\n* v18.19.1\n* system\n'
     expect(parseInstalled(out).map((v) => v.version)).toEqual(['20.11.0', '18.19.1'])
+  })
+  it('fnm: in uso è solo la versione «default», anche se tutte hanno «*»', () => {
+    expect(parseInstalled('* v18.19.1\n* v20.11.0 default\n')).toEqual([
+      { version: '20.11.0', current: true },
+      { version: '18.19.1', current: false },
+    ])
+  })
+  it('nvm (Linux): in uso è il «default», non il Node nel PATH di Dev Hub segnato con «->»', () => {
+    const out = [
+      '->     v24.21.0 *',
+      '       v24.24.0 *',
+      'default -> 24.24.0 (-> v24.24.0 *)',
+      'node -> stable (-> v24.24.0 *) (default)',
+    ].join('\n')
+    expect(parseInstalled(out)).toEqual([
+      { version: '24.24.0', current: true },
+      { version: '24.21.0', current: false },
+    ])
+    expect(defaultVersion(out)).toBe('24.24.0')
+    expect(defaultVersion('       v18.19.1')).toBeNull()
   })
   it('disponibili: tabella di nvm-windows e righe di ls-remote, dal più recente e senza doppioni', () => {
     const table =

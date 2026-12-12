@@ -48,6 +48,7 @@ import {
   RELEASE_REWRITE_SYSTEM,
   validateTokenShape,
 } from '@shared/github'
+import { type GithubCreatedRepo, parseGithubCreate } from '@shared/github-create'
 import { MAX_COMMENT, type PrReviewComment, type PrReviewDetail, parseReviewInput } from '@shared/pr-review'
 import { shell } from 'electron'
 import { getStorage } from './app-config'
@@ -167,6 +168,27 @@ export async function githubContext(id: string): Promise<{ repo: GitRepo; cwd: s
   const token = await readToken()
   if (!token) throw new Error('Collega GitHub: incolla il token in Impostazioni → Git.')
   return { repo, cwd, gh: { token, ...remote } }
+}
+
+// ───────── Nuova repo su GitHub ─────────
+
+/** Crea una repo vuota su GitHub.com con il token salvato; non tocca nessuna cartella. */
+export async function githubRepoCreate(raw: unknown): Promise<GithubCreatedRepo> {
+  const input = parseGithubCreate(raw)
+  const token = await readToken()
+  if (!token) throw new Error('Collega GitHub: incolla il token in Impostazioni → Git.')
+  try {
+    return await api.createUserRepo(token, input)
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e)
+    if (/already exists/i.test(message))
+      throw new Error(`Su GitHub hai già una repo «${input.name}»: scegli un altro nome.`)
+    if (/rifiutato/.test(message))
+      throw new Error(
+        'GitHub non ha permesso di creare la repo: il token deve poterlo fare (token classico con «repo», oppure fine-grained con «Administration» in scrittura su tutte le repo).',
+      )
+    throw e
+  }
 }
 
 // ───────── Pull request ─────────

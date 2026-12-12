@@ -2,7 +2,7 @@
 
 **La cassetta degli attrezzi di uno sviluppatore, in un'unica app desktop.**
 Stime con l'AI, progetti e calendario, note, Git, API, SQL, terminale e un assistente che conosce i tuoi dati.
-Pensata per Windows 11, con interfaccia in italiano, e costruita con Electron, React 19, Tailwind v4 e TypeScript.
+Pensata per Windows 11 e funzionante anche su Linux, con interfaccia in italiano, e costruita con Electron, React 19, Tailwind v4 e TypeScript.
 
 Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
@@ -42,7 +42,6 @@ Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[STYLE.
 | [Git](https://git-scm.com)    | 2.30 o superiore | sezione Git e relativi test          |
 | Chiave API Anthropic          |                  | solo per le funzioni AI              |
 | Docker, Claude Code           |                  | solo per le sezioni omonime          |
-| Python 3 con Pillow           |                  | solo per rigenerare l'icona          |
 
 ### Tre comandi
 
@@ -58,17 +57,19 @@ non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni �
 
 ### Comandi di tutti i giorni
 
-| Comando                        | Cosa fa                                               |
-| ------------------------------ | ----------------------------------------------------- |
-| `pnpm dev`                     | avvia l'app con ricarica automatica e DevTools aperti |
-| `pnpm test`                    | esegue i test (Vitest)                                |
-| `pnpm typecheck`               | controlla i tipi                                      |
-| `pnpm lint`                    | controlla stile e problemi (Biome)                    |
-| `pnpm format`                  | corregge ciò che Biome sa correggere                  |
-| `pnpm build`                   | typecheck e build in `out/`                           |
-| `pnpm start`                   | avvia la build                                        |
-| `pnpm package`                 | crea l'installer Windows in `release/`                |
-| `python3 scripts/make-icon.py` | rigenera `build/icon.ico` e `icon.png`                |
+| Comando              | Cosa fa                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`           | avvia l'app con ricarica automatica e DevTools aperti              |
+| `pnpm test`          | esegue i test (Vitest)                                             |
+| `pnpm typecheck`     | controlla i tipi                                                   |
+| `pnpm lint`          | controlla stile e problemi (Biome)                                 |
+| `pnpm format`        | corregge ciò che Biome sa correggere                               |
+| `pnpm build`         | typecheck e build in `out/`                                        |
+| `pnpm start`         | avvia la build                                                     |
+| `pnpm package`       | crea l'installer Windows in `release/`                             |
+| `pnpm package:linux` | crea AppImage e `.deb` per Linux in `release/`                     |
+| `pnpm site`          | avvia il sito (Express) su http://localhost:3000 e apre il browser |
+| `pnpm icon`          | rigenera `build/icon.ico` e `icon.png` (`scripts/make-icon.mjs`)   |
 
 > 💡 L'interfaccia si ricarica da sola; dopo una modifica a **main** o **preload** riavvia `pnpm dev`.
 
@@ -162,6 +163,22 @@ pnpm lint && pnpm test && pnpm build
 - I test di Git creano repository vere in cartelle temporanee e si saltano se `git` manca.
 - Alcuni test usano un finto gestore di pacchetti e su Windows vengono saltati.
 - Le parti legate a Electron (cattura schermo, notifiche, terminale…) e l'aspetto grafico **vanno provati a mano**.
+- Su macchine lente `test/smoke.test.tsx` può superare il timeout di 5 s: rilancialo con `pnpm vitest --run test/smoke.test.tsx --testTimeout=20000`.
+
+### 🐧 Linux
+
+L'app gira anche su Linux (provata su Linux Mint 22, X11). Serve un compilatore C++ (`build-essential`) perché
+`node-pty` non ha binari pronti per Linux e si compila a `pnpm install`. Differenze rispetto a Windows:
+
+- **Segreti**: chiave Anthropic, token GitHub, password della posta e URL di Google Calendar si cifrano con il
+  portachiavi del desktop (GNOME Keyring/libsecret o KWallet). Senza portachiavi Electron userebbe `basic_text`
+  (password fissa): Dev Hub lo considera «cifratura non disponibile» e non salva nulla.
+- **Terminale integrato**: usa la shell di `$SHELL`; «Apri terminale» in Git prova `x-terminal-emulator`,
+  poi gnome-terminal, konsole, xfce4-terminal e altri.
+- **Node.js**: nvm per Linux è una funzione di shell; «in uso» è la versione `default`.
+- **Notifiche e sveglie**: notifiche normali di sistema (niente toast Windows in stile sveglia).
+- **Aggiornamenti automatici**: solo con l'AppImage; il `.deb` va aggiornato a mano.
+- **Credenziali Git**: niente Git Credential Manager; per GitHub l'app usa il token di Impostazioni → Git.
 
 ## 🔐 Dati e sicurezza
 
@@ -181,6 +198,8 @@ dati), separata dalla sessione di Dev Hub: i siti non vedono mai il preload dell
 > **in chiaro** in quella cartella (e nei backup). Non metterla in posti condivisi e non allegare quei file a una issue.
 
 Il token GitHub fa eccezione: è cifrato dal sistema operativo e resta fuori dalla cartella dei dati.
+Serve anche a fetch, pull, push e clone verso `https://github.com`: `services/git-run.ts` lo passa al solo processo
+git con un credential helper dichiarato con `-c` (`shared/git-auth.ts`), mai negli argomenti né nei file di Git.
 Nell'interfaccia la chiave Anthropic non arriva mai: sa solo se c'è.
 
 Il backup dei dati (_Impostazioni_) esporta e importa uno ZIP. La sezione **Backup** è un'altra cosa:
@@ -188,8 +207,8 @@ crea archivi protetti da password dei tuoi progetti, con cifratura ZipCrypto, pi
 
 ## 🚢 Pull request e release
 
-**Pull request** verso `main`: GitHub Actions (`pullrequest.yml`, Windows, Node 24) esegue `pnpm lint`,
-`pnpm build` e `pnpm test`.
+**Pull request** verso `main`: GitHub Actions (`pullrequest.yml`, Node 24) esegue su Windows `pnpm audit`,
+`pnpm lint`, `pnpm build` e `pnpm test`, e su Ubuntu (job `verify-linux`) `pnpm build` e `pnpm test`.
 
 **Release:** crea il tag, poi pubblica la release su GitHub.
 
@@ -198,7 +217,8 @@ git tag v0.2.0 && git push origin v0.2.0
 ```
 
 `release.yml` usa il tag come versione, verifica tutto, compila l'installer NSIS e allega
-`Dev-Hub-Setup-<versione>.exe`, il `.blockmap` e `latest.yml`. Si può rilanciare da _Actions → Release → Run workflow_.
+`Dev-Hub-Setup-<versione>.exe`, il `.blockmap` e `latest.yml`; un secondo job su Ubuntu allega
+`Dev-Hub-<versione>-x86_64.AppImage`, il `.deb` e `latest-linux.yml`. Si può rilanciare da _Actions → Release → Run workflow_.
 
 L'app installata si aggiorna da sola leggendo l'ultima release di `moris88/dev-hub`, che deve restare
 **pubblico** (proprietario e repo si cambiano in `build.publish` nel `package.json`).
@@ -254,6 +274,14 @@ Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su n
 ## Git: motore AI
 
 Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`, che delega a `callToolWith` di `ai-engine-call.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. La scelta è l'interruttore «Usa Claude Code» nel menu «Altro» della repo (`useGitAiEngine.ts`, preferenza per computer). Test: `test/ai-engine.test.ts`.
+
+## Git: vista, sezioni e nuova repo
+
+`GitView.tsx` ha due livelli; il merge locale guidato (ramo locale → ramo locale o remoto, push della sola destinazione) sta in `LocalMergeTab.tsx` con `services/git-local-merge.ts` e la logica pura in `shared/git-local-merge.ts`; fetch, pull, push e strategia di pull sono nel menu «Sincronizza» (`SyncMenu` di `SyncBar.tsx`, stato in `useSync`, avanzamento ed errori in `SyncStatus`). I livelli sono l'elenco delle repo (`RepoList.tsx`) e la repo aperta a tutta larghezza. Le 14 sezioni della repo sono definite in `src/shared/git-sections.ts` (gruppi, descrizioni, parole chiave e `searchSections`, puro e testato in `test/git-sections.test.ts`) e mostrate da `RepoSections.tsx` come menu verticale con ricerca; una sezione nuova va aggiunta lì (con l'icona in `RepoSections.tsx`). «Nuova repo» (`NewRepoModal.tsx`) porta a `CloneModal`, `InitModal` (anche con creazione su GitHub) o `GithubCreate.tsx`; la creazione su GitHub passa da `github:repo-create` → `githubRepoCreate` → `POST /user/repos` (logica pura in `src/shared/github-create.ts`, test `test/github-create.test.ts`).
+
+## Git: etichette della cronologia
+
+Le etichette di rami e tag accanto ai commit (`RefBadges` in `src/renderer/src/modules/git/HistoryTab.tsx`) vengono da `src/shared/git-refs.ts` (puro): `classifyRef` riconosce HEAD, tag, remoti (prefisso `origin/` o `upstream/`, perché `git log %D` non distingue un ramo locale `feat/x` da un remoto) e rami locali; `refBadges` le ordina e ne mostra al massimo due, larghe almeno ~10 caratteri, con il nome intero nel `title` e le altre in «+N». Test: `test/git-refs.test.ts`.
 
 ## Calendario: Registra, retrospettiva e proposta AI
 

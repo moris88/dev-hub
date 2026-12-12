@@ -150,6 +150,7 @@ import * as claude from '../services/git-claude'
 import * as envFiles from '../services/git-env'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
+import * as gitIdentity from '../services/git-identity'
 import * as gitInit from '../services/git-init'
 import * as gitOpen from '../services/git-open'
 import * as packages from '../services/git-packages'
@@ -453,6 +454,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
   ipcMain.handle(IPC.git.reposInit, (_e, req: unknown) => gitInit.initRepo(req))
   ipcMain.handle(IPC.git.globalIdentity, () => gitInit.globalIdentity())
+  ipcMain.handle(IPC.git.identityGet, (_e, id: unknown) => gitIdentity.repoIdentity(String(id ?? '')))
+  ipcMain.handle(IPC.git.identitySet, (_e, id: unknown, input: unknown) =>
+    gitIdentity.setRepoIdentity(String(id ?? ''), input),
+  )
   ipcMain.handle(IPC.git.reposClone, (_event, req: CloneRequest) => git.cloneRepo(req))
   ipcMain.handle(IPC.git.reposRelink, async (event, id: string) => {
     const dir = await pickDirectory(event, 'Scegli la nuova cartella della repo')
@@ -521,6 +526,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.branchMerge, (_e, id: string, input: MergeInput) => git.branchMerge(sid(id), input))
   ipcMain.handle(IPC.git.branchMergeAbort, (_e, id: string) => git.branchMergeAbort(sid(id)))
+  ipcMain.handle(IPC.git.localMergePreview, (_e, id: string, source: unknown, target: unknown) =>
+    git.localMergePreviewRepo(sid(id), source, target),
+  )
+  ipcMain.handle(IPC.git.localMerge, (_e, id: string, input: unknown) => git.localMergeRepo(sid(id), input))
   ipcMain.handle(IPC.git.branchDelete, (_e, id: string, name: string, force: boolean) =>
     git.branchDelete(sid(id), String(name ?? ''), force === true),
   )
@@ -553,6 +562,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghTokenSave, (_e, token: unknown) => ghub.githubTokenSave(token))
   ipcMain.handle(IPC.git.ghTokenClear, () => ghub.githubTokenClear())
   ipcMain.handle(IPC.git.ghOpen, (_e, url: unknown) => ghub.githubOpen(url))
+  ipcMain.handle(IPC.git.ghRepoCreate, (_e, input: unknown) => ghub.githubRepoCreate(input))
   ipcMain.handle(IPC.git.ghRepoInfo, (_e, id: string) => ghub.githubRepoInfo(gid(id)))
   ipcMain.handle(IPC.git.ghMeta, (_e, id: string) => ghub.githubMeta(gid(id)))
   ipcMain.handle(IPC.git.ghPullReview, (_e, id: string, number: unknown) =>

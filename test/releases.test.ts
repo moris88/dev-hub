@@ -12,7 +12,7 @@ describe('parseReleases', () => {
     ])
   })
   it('la versione corrente del sito coincide con package.json', () => {
-    const site = parseReleases(readFileSync('siteweb/index.html', 'utf8'))
+    const site = parseReleases(readFileSync('siteweb/public/index.html', 'utf8'))
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
     expect(site.find((r) => r.current)?.version).toBe(pkg.version)
   })

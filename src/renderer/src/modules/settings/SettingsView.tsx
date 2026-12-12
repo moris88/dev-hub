@@ -549,7 +549,7 @@ export function SettingsView({
               <section className="space-y-3" aria-label="Promemoria e cattura rapida">
                 <SectionTitle>Promemoria e cattura rapida</SectionTitle>
                 <p className="text-slate-400 text-sm">
-                  Notifiche di Windows per i task con «Avvisami» e per le call, attive finché Dev Hub è in
+                  Notifiche di sistema per i task con «Avvisami» e per le call, attive finché Dev Hub è in
                   esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
                   finestra per annotare al volo.
                 </p>

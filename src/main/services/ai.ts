@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import type { AiEngine } from '@shared/ai-engine'
+import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
 import { featureFromTool } from '@shared/ai-usage'
 import { normalizeEstimateResult } from '@shared/estimate'
 import type {
@@ -12,6 +12,8 @@ import type {
 import { type ClaudeModel, modelsFromApi } from '@shared/models'
 import { mergeSystem } from '@shared/system-prompt'
 import type { EstimateInput, EstimateResult, Priority } from '@shared/types'
+// Ciclo voluto con ai-engine-call: le funzioni si usano solo a chiamata, non al caricamento.
+import { callToolWith } from './ai-engine-call'
 import { readAiKey } from './ai-key'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
@@ -359,9 +361,6 @@ ${JSON.stringify(input.slots)}
 
 Task aperti (JSON):
 ${JSON.stringify(input.tasks)}`
-  // Import dinamico: ai-engine-call importa questo modulo.
-  const { callToolWith } = await import('./ai-engine-call')
-  const { parseAiEngine } = await import('@shared/ai-engine')
   const { input: raw } = await callToolWith(parseAiEngine(engine), undefined, prompt, PLAN_WEEK_TOOL, 4_000)
   const r = (raw ?? {}) as Record<string, unknown>
   const slotById = new Map(input.slots.map((s) => [s.id, s]))
@@ -386,12 +385,11 @@ ${JSON.stringify(input.tasks)}`
   return { assignments, summary: typeof r.summary === 'string' ? r.summary.trim() : '' }
 }
 
-/** `callTool` con il motore scelto; import dinamico per evitare il ciclo con ai-engine-call. */
+/** `callTool` con il motore scelto. */
 async function callEngine(
   engine: AiEngine,
   ...args: Parameters<typeof callTool>
 ): Promise<{ input: unknown; model: string }> {
   if (engine === 'api') return callTool(...args)
-  const { callToolWith } = await import('./ai-engine-call')
   return callToolWith(engine, ...args)
 }

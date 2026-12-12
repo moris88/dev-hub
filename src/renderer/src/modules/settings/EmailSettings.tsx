@@ -91,7 +91,7 @@ export function EmailSettings() {
           checked={prefs.notifyNewMail}
           onChange={(e) => commit({ ...prefs, notifyNewMail: e.target.checked })}
         />
-        Notifica di Windows quando arrivano nuove email
+        Notifica di sistema quando arrivano nuove email
       </label>
       <Label text="Casella predefinita in Posta">
         <select

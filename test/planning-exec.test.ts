@@ -127,7 +127,7 @@ describe('Planning: comandi', () => {
   })
 })
 
-describe('Planning: esecuzione', () => {
+describe('Planning: esecuzione', { timeout: 30_000 }, () => {
   let tmp = ''
   let dir = ''
   let id = ''

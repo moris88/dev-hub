@@ -7,9 +7,11 @@ import {
   SCAFFOLD_TEMPLATES,
   type ScaffoldOptions,
 } from '@shared/git-scaffold'
+import { validateGithubRepoName } from '@shared/github-create'
 import { FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
+import { GithubRepoFields, GithubTokenHint, useGithubLogin } from './GithubCreate'
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
 
@@ -49,6 +51,9 @@ export function InitModal({
   const [userName, setUserName] = useState('')
   const [userEmail, setUserEmail] = useState('')
   const [remoteUrl, setRemoteUrl] = useState('')
+  const login = useGithubLogin()
+  const [publish, setPublish] = useState(false)
+  const [ghExtra, setGhExtra] = useState({ description: '', private: true })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -74,13 +79,20 @@ export function InitModal({
     branch,
     userName,
     userEmail,
-    remoteUrl,
+    remoteUrl: publish ? '' : remoteUrl,
     scaffold: useScaffold ? scaffold : null,
     runId: '',
   }
   const problem = name || userName || userEmail || remoteUrl ? validateInitRequest(request) : null
   const nameProblem = name ? validateFolderName(name) : null
-  const ready = !busy && name !== '' && parentDir !== '' && !validateInitRequest(request)
+  const ghProblem = publish && name ? validateGithubRepoName(name) : null
+  const ready =
+    !busy &&
+    name !== '' &&
+    parentDir !== '' &&
+    !validateInitRequest(request) &&
+    !ghProblem &&
+    (!publish || !!login)
 
   const pick = async () => {
     const dir = await window.desktop.archive.pickFolder('Cartella in cui creare la repo')
@@ -91,7 +103,19 @@ export function InitModal({
     setBusy(true)
     setError('')
     try {
-      const { repo, warnings } = await window.desktop.git.repos.init({ ...request, runId: begin() })
+      // prima la repo su GitHub, così il suo indirizzo diventa «origin» della cartella nuova
+      const remote = publish
+        ? (await window.desktop.git.github.createRepo({ name: name.trim(), ...ghExtra })).cloneUrl
+        : request.remoteUrl
+      if (publish) toast('success', `Repo «${name.trim()}» creata su GitHub.`)
+      const { repo, warnings } = await window.desktop.git.repos
+        .init({ ...request, remoteUrl: remote, runId: begin() })
+        .catch((e: unknown) => {
+          if (!publish) throw e
+          throw new Error(
+            `${cleanError(e)} La repo su GitHub è stata creata comunque: collegala più tardi come «origin».`,
+          )
+        })
       toast('success', `Repo «${repo.name}» creata.`)
       for (const w of warnings) toast('error', w)
       await onCreated(repo)
@@ -105,7 +129,7 @@ export function InitModal({
 
   return (
     <Modal
-      title="Nuova repo"
+      title="Nuova repo sul computer"
       wide
       onClose={busy ? () => undefined : onClose}
       footer={
@@ -185,21 +209,49 @@ export function InitModal({
               />
             </label>
           </div>
-          <label className="block font-medium text-slate-300 text-sm">
-            Remote «origin»
-            <input
-              className={`${field} mt-1.5 font-mono`}
-              placeholder="https://github.com/utente/progetto.git"
-              spellCheck={false}
-              disabled={busy}
-              value={remoteUrl}
-              onChange={(e) => setRemoteUrl(e.target.value)}
-            />
-          </label>
+          {!publish && (
+            <label className="block font-medium text-slate-300 text-sm">
+              Remote «origin»
+              <input
+                className={`${field} mt-1.5 font-mono`}
+                placeholder="https://github.com/utente/progetto.git"
+                spellCheck={false}
+                disabled={busy}
+                value={remoteUrl}
+                onChange={(e) => setRemoteUrl(e.target.value)}
+              />
+            </label>
+          )}
           <p className="text-slate-500 text-xs">
             Nome ed email proposti sono quelli globali di git e si salvano solo in questa repo. L’indirizzo di
             origin viene solo registrato: non si collega né si invia niente finché non fai il push.
           </p>
+        </fieldset>
+        <fieldset className="space-y-3 border border-slate-800 p-3">
+          <legend className="px-1 text-slate-400 text-xs">GitHub (facoltativo)</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={busy || !login}
+              checked={publish}
+              onChange={(e) => setPublish(e.target.checked)}
+            />
+            Crea anche la repo su GitHub e collegala come «origin»
+          </label>
+          <GithubTokenHint login={login} />
+          {publish && (
+            <>
+              <GithubRepoFields value={ghExtra} disabled={busy} onChange={setGhExtra} />
+              {ghProblem && (
+                <p role="alert" className="text-amber-200 text-xs">
+                  {ghProblem}
+                </p>
+              )}
+              <p className="text-slate-500 text-xs">
+                Su GitHub la repo prende il nome della cartella ed è vuota: i file arrivano col primo push.
+              </p>
+            </>
+          )}
         </fieldset>
         <fieldset className="space-y-3 border border-slate-800 p-3">
           <legend className="px-1 text-slate-400 text-xs">Progetto iniziale (facoltativo)</legend>

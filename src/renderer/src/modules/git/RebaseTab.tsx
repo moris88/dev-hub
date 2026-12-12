@@ -190,7 +190,7 @@ export function RebaseTab({
   if (state?.inProgress) {
     const conflicts = outcome?.conflicts?.length ? outcome.conflicts : state.conflicts
     return (
-      <div className="flex max-w-3xl flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <div className="border border-amber-700/50 bg-amber-950/30 p-3 text-sm text-amber-200">
           Rebase in corso{state.total ? ` (passo ${state.step} di ${state.total})` : ''}.{' '}
           {outcome?.message ??

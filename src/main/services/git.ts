@@ -48,6 +48,7 @@ import {
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
 import { normalizeSecretAllow } from '@shared/git-diff'
+import { parseLocalMergeInput } from '@shared/git-local-merge'
 import {
   explainGitError,
   isSupportedGit,
@@ -60,10 +61,12 @@ import {
   parseNumstat,
   parseStatus,
 } from '@shared/git-parse'
+import { COMMIT_OUTPUT_ID, NATIVE_COMMIT_ID } from '@shared/git-push'
 import type { ReviewPreview, ReviewResult } from '@shared/git-review'
 import { getStorage } from './app-config'
 import { previewCommitAi, suggestCommitMessage } from './git-ai'
 import { emitOutput, runHooks } from './git-hooks'
+import { localMerge, localMergePreview } from './git-local-merge'
 import { parseOptions, parseScope, previewReview, runReview } from './git-review'
 import { runGit, runGitOk } from './git-run'
 import * as sync from './git-sync'
@@ -292,6 +295,14 @@ export async function branchMerge(
     source: text(input?.source, 250),
     mode: normalizeMergeMode(input?.mode),
   })
+}
+export async function localMergePreviewRepo(id: string, source: unknown, target: unknown) {
+  return localMergePreview(await repoPath(id), text(source, 250), text(target, 250))
+}
+export async function localMergeRepo(id: string, raw: unknown) {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return localMerge(repo, parseLocalMergeInput(raw))
 }
 export async function branchMergeAbort(id: string): Promise<void> {
   return sync.mergeAbort(await repoPath(id))
@@ -676,8 +687,35 @@ export async function commit(id: string, input: CommitInput): Promise<CommitOutc
     if (!final.trim()) return fail('empty', 'Un hook ha lasciato il messaggio vuoto.', { hooks })
     await fs.writeFile(file, final, 'utf-8')
     const args = ['commit', '-F', file, ...(skip ? ['--no-verify'] : [])]
-    const result = await runGit(cwd, args, { exclusive: true, timeoutMs: 300_000 })
-    if (result.code !== 0) return fail('git', explainCommitError(result.stderr || result.stdout), { hooks })
+    // Come per il push: si segnala l'hook di Git (anche husky) e se ne mostra l'output in diretta.
+    const native =
+      !skip &&
+      ((await sync.hasNativeHook(cwd, 'pre-commit')) || (await sync.hasNativeHook(cwd, 'commit-msg')))
+    const emit = (hookId: string) => (text: string) =>
+      emitOutput({ repoId: id, runId: context.runId, hookId, stream: 'stderr', text })
+    if (native) emit(NATIVE_COMMIT_ID)('')
+    const stream = emit(COMMIT_OUTPUT_ID)
+    stream('')
+    const startedAt = Date.now()
+    const result = await runGit(cwd, args, {
+      exclusive: true,
+      timeoutMs: 300_000,
+      ...(native ? { onStdout: stream, onStderr: stream } : {}),
+    })
+    if (result.code !== 0) {
+      if (native)
+        hooks.push({
+          id: NATIVE_COMMIT_ID,
+          label: 'Output di git commit (con hook pre-commit/commit-msg)',
+          command: 'git commit',
+          status: 'failed',
+          blocking: true,
+          code: result.code,
+          output: `${result.stdout}\n${result.stderr}`.slice(-20_000),
+          durationMs: Date.now() - startedAt,
+        })
+      return fail('git', explainCommitError(result.stderr || result.stdout), { hooks })
+    }
     const head = await runGitOk(cwd, ['rev-parse', 'HEAD'])
     return { ok: true, hash: head.stdout.trim(), subject: splitMessage(final).subject, hooks }
   } finally {

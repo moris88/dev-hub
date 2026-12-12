@@ -27,7 +27,7 @@ const plain = (html: string): string =>
     .trim()
 
 export function parseReleases(html: string): Release[] {
-  const list = html.match(/<ol class="releases">([\s\S]*?)<\/ol>/)?.[1] ?? ''
+  const list = html.match(/<ol class="releases"[^>]*>([\s\S]*?)<\/ol>/)?.[1] ?? ''
   const out: Release[] = []
   for (const m of list.matchAll(
     /<li( class="current")?>\s*<div class="release-head">([\s\S]*?)<\/div>\s*<ul class="changes">([\s\S]*?)<\/ul>/g,

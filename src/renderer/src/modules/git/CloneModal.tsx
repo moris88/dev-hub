@@ -21,17 +21,20 @@ const lastLine = (text = '') =>
 /** Clona una repo da un indirizzo; la cartella parte da quella predefinita in Impostazioni → Git. */
 export function CloneModal({
   defaultDir,
+  initialUrl = '',
   onClose,
   onCloned,
 }: {
   defaultDir: string
+  /** Indirizzo già scelto (es. repo appena creata su GitHub). */
+  initialUrl?: string
   onClose: () => void
   onCloned: (repo: GitRepo) => void | Promise<void>
 }) {
   const toast = useToast()
   const { live, begin } = useHookOutput()
-  const [url, setUrl] = useState('')
-  const [name, setName] = useState('')
+  const [url, setUrl] = useState(initialUrl)
+  const [name, setName] = useState(() => repoNameFromUrl(initialUrl))
   const [nameTouched, setNameTouched] = useState(false)
   const [parentDir, setParentDir] = useState(defaultDir)
   const [busy, setBusy] = useState(false)

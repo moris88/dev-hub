@@ -1,5 +1,5 @@
 import { parseReleases } from '@shared/releases'
-import siteHtml from '../../../../../siteweb/index.html?raw'
+import siteHtml from '../../../../../siteweb/public/index.html?raw'
 import { Badge, SectionTitle } from '../../components/ui'
 
 const RELEASES = parseReleases(siteHtml)

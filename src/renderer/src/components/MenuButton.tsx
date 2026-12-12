@@ -1,4 +1,4 @@
-import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { SwitchTrack } from './Switch'
 import { btnSecondary } from './ui'
@@ -14,6 +14,8 @@ export interface MenuEntry {
   disabled?: boolean
   /** Voce con interruttore: mostra lo switch e il menu resta aperto quando cambia. */
   checked?: boolean
+  /** Voce di una scelta singola (radio): mostra la spunta se scelta; il menu si chiude. */
+  selected?: boolean
 }
 
 export interface MenuGroup {
@@ -30,11 +32,18 @@ export function MenuButton({
   icon: Icon,
   groups,
   align = 'right',
+  badge,
+  disabled = false,
+  title,
 }: {
   label: string
   icon: LucideIcon
   groups: MenuGroup[]
   align?: 'left' | 'right'
+  /** Contenuto accanto all'etichetta del bottone (es. commit da inviare). */
+  badge?: ReactNode
+  disabled?: boolean
+  title?: string
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -60,9 +69,11 @@ export function MenuButton({
         className={btnSecondary}
         aria-haspopup="menu"
         aria-expanded={open}
+        disabled={disabled}
+        title={title}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon size={14} /> {label} <ChevronDown size={14} className="text-slate-500" />
+        <Icon size={14} /> {label} {badge} <ChevronDown size={14} className="text-slate-500" />
       </button>
       {open && (
         <div
@@ -88,6 +99,26 @@ export function MenuButton({
                     {i.extra}
                   </>
                 )
+                if (i.selected !== undefined)
+                  return (
+                    <button
+                      key={i.label}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={i.selected}
+                      className={item}
+                      disabled={i.disabled}
+                      onClick={() => {
+                        setOpen(false)
+                        i.onSelect()
+                      }}
+                    >
+                      {body}
+                      {i.selected && (
+                        <Check size={15} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden />
+                      )}
+                    </button>
+                  )
                 return i.checked === undefined ? (
                   <button
                     key={i.label}

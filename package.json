@@ -1,6 +1,6 @@
 {
   "name": "dev-hub",
-  "version": "0.4.12",
+  "version": "0.4.13",
   "description": "Dev Hub: stime AI, progetti/sprint/task, pianificazione settimanale e note adesive in un'unica app desktop",
   "license": "MIT",
   "author": {
@@ -15,6 +15,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "icon": "node scripts/make-icon.mjs",
     "dev": "electron-vite dev",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "biome check .",
@@ -22,7 +23,9 @@
     "test": "vitest --run",
     "build": "pnpm typecheck && electron-vite build",
     "start": "electron-vite preview",
+    "site": "npm --prefix siteweb install --no-audit --no-fund && npm --prefix siteweb run dev",
     "package": "pnpm build && electron-builder --win nsis",
+    "package:linux": "pnpm build && electron-builder --linux AppImage deb",
     "electron:install": "node node_modules/electron/install.js"
   },
   "dependencies": {
@@ -59,6 +62,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",
+    "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/adm-zip": "^0.6.0",
@@ -78,6 +82,7 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "jsdom": "^31.0.1",
+    "png-to-ico": "^3.0.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "8.3.6",
@@ -113,6 +118,17 @@
       "createStartMenuShortcut": true,
       "createDesktopShortcut": true,
       "shortcutName": "Dev Hub"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Development",
+      "executableName": "dev-hub",
+      "synopsis": "Stime AI, task, pianificazione e note adesive",
+      "artifactName": "Dev-Hub-${version}-${arch}.${ext}"
     },
     "publish": [
       {

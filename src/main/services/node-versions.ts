@@ -39,7 +39,12 @@ const run = (file: string, args: string[], timeout: number): Promise<Run> =>
 const NVM_SH = '. "${NVM_DIR:-$HOME/.nvm}/nvm.sh" >/dev/null 2>&1 && nvm'
 
 function call(id: NodeManagerId, args: string[], timeout: number): Promise<Run> {
-  if (id === 'nvm') return run('bash', ['-c', `${NVM_SH} ${args.join(' ')}`], timeout)
+  if (id === 'nvm') {
+    // la shell eredita il PATH di Dev Hub, quindi nvm considera «attivo» il Node con cui gira l'app e ne
+    // rifiuterebbe la rimozione: prima si esce da quella versione (vale solo per questa shell)
+    const prefix = args[0] === 'uninstall' ? `${NVM_SH} deactivate >/dev/null 2>&1; nvm` : NVM_SH
+    return run('bash', ['-c', `${prefix} ${args.join(' ')}`], timeout)
+  }
   return run(id === 'fnm' ? 'fnm' : 'nvm', args, timeout)
 }
 

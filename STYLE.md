@@ -33,7 +33,7 @@ Guida per costruire una sezione nuova o usare i componenti dell'interfaccia in m
 ```
 
 - Padding della pagina sempre `px-6 py-5`, spazio verticale `space-y-4`.
-- Contenuto a **tutta larghezza**: niente `mx-auto max-w-…` sulla pagina. Limita la larghezza solo a un singolo campo (`max-w-sm`), mai alla sezione.
+- Contenuto a **tutta larghezza**: niente `mx-auto max-w-…` sulla pagina. Limita la larghezza solo a un singolo campo (`max-w-sm`), mai alla sezione: vale anche per le viste dentro un menu di sezioni (es. Git), che riempiono tutta la colonna.
 - Se c'è un riquadro di spiegazione (passi, aiuto), mettilo a destra sugli schermi larghi: `grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]` (come in Backup).
 
 ### Sezione con sottosezioni (menu verticale)

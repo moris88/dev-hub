@@ -23,6 +23,10 @@ import { loadWindowStates } from './services/window-state-store'
 import { createTray, refreshTrayMenu } from './tray'
 import { APP_USER_MODEL_ID, createMainWindow } from './window'
 
+// In sviluppo la CSP è tolta di proposito (React Refresh e HMR, vedi electron.vite.config.ts):
+// l'avviso di Electron sulla CSP mancante lì non serve. Nell'app installata la CSP c'è e l'avviso non esiste.
+if (!app.isPackaged) process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
+
 // Una sola istanza: due processi non devono scrivere gli stessi file.
 const gotLock = app.requestSingleInstanceLock()
 

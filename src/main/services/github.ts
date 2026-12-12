@@ -31,6 +31,7 @@ import {
   type ReleaseNotesRequest,
   type ReleaseUpdateInput,
 } from '@shared/github'
+import { type GithubCreatedRepo, type GithubRepoCreateInput, mapCreatedRepo } from '@shared/github-create'
 import {
   mapPrDetail,
   mapPrFile,
@@ -138,6 +139,20 @@ export async function whoami(token: string): Promise<string> {
   const login = text((data as Record<string, unknown> | null)?.login)
   if (!login) throw new Error('GitHub non ha restituito l’utente del token.')
   return login
+}
+
+/** Crea una repo vuota nell'account del token (`POST /user/repos`, senza README né licenza). */
+export async function createUserRepo(
+  token: string,
+  input: GithubRepoCreateInput,
+): Promise<GithubCreatedRepo> {
+  const { data } = await call(token, 'POST', '/user/repos', {
+    name: input.name,
+    description: input.description || undefined,
+    private: input.private,
+    auto_init: false,
+  })
+  return mapCreatedRepo(data)
 }
 
 export async function getRepoInfo(c: GhContext): Promise<GithubRepoInfo> {

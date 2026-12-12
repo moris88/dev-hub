@@ -54,7 +54,24 @@ describe('apri terminale e VS Code', () => {
 
   it('su Linux senza terminale dà un errore comprensibile', async () => {
     platform('linux')
-    state.failing.add('x-terminal-emulator')
+    for (const term of [
+      'x-terminal-emulator',
+      'gnome-terminal',
+      'konsole',
+      'xfce4-terminal',
+      'mate-terminal',
+      'tilix',
+      'kitty',
+      'alacritty',
+      'xterm',
+    ])
+      state.failing.add(term)
     await expect(openTerminal('r1')).rejects.toThrow(/Non trovo un terminale/)
+  })
+
+  it('su Linux prova il terminale successivo se il primo manca', async () => {
+    platform('linux')
+    state.failing.add('x-terminal-emulator')
+    await expect(openTerminal('r1')).resolves.toBeUndefined()
   })
 })

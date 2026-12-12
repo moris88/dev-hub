@@ -99,6 +99,7 @@ import type {
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { EnvFileInfo } from './git-env'
 import type { IgnoreCheck, IgnoreInfo } from './git-ignore'
+import type { LocalMergeInput, LocalMergeOutcome, LocalMergePreview } from './git-local-merge'
 import type { PackageAction, PackageScript, PackagesInfo, PackagesRunResult } from './git-packages'
 import type {
   ParsedRebasePlan,
@@ -144,6 +145,7 @@ import type {
   ReleaseInput,
   ReleaseUpdateInput,
 } from './github'
+import type { GithubCreatedRepo, GithubRepoCreateInput } from './github-create'
 import type { GcalCalendarInput, GcalState, GcalSyncResult } from './google-calendar'
 import type { IdeEntry } from './ide'
 import type { IdeAiRequest, IdeEdit } from './ide-ai'
@@ -333,6 +335,8 @@ export const IPC = {
     reposClone: 'git:repos-clone',
     reposInit: 'git:repos-init',
     globalIdentity: 'git:global-identity',
+    identityGet: 'git:identity-get',
+    identitySet: 'git:identity-set',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
     secretsAllow: 'git:secrets-allow',
@@ -417,6 +421,7 @@ export const IPC = {
     ghTokenSave: 'github:token-save',
     ghTokenClear: 'github:token-clear',
     ghOpen: 'github:open',
+    ghRepoCreate: 'github:repo-create',
     ghRepoInfo: 'github:repo-info',
     ghMeta: 'github:meta',
     ghPulls: 'github:pulls',
@@ -456,6 +461,8 @@ export const IPC = {
     branchMergePreview: 'git:branch-merge-preview',
     branchMerge: 'git:branch-merge',
     branchMergeAbort: 'git:branch-merge-abort',
+    localMergePreview: 'git:local-merge-preview',
+    localMerge: 'git:local-merge',
     branchDelete: 'git:branch-delete',
     branchDeleteRemote: 'git:branch-delete-remote',
     stashList: 'git:stash-list',
@@ -1094,6 +1101,13 @@ export interface DesktopApi {
       init(request: InitRequest): Promise<InitResult>
       /** Nome ed email globali di git, se impostati. */
       globalIdentity(): Promise<{ name: string; email: string }>
+      /** Nome ed email di git visti dalla repo: globali e solo della repo. */
+      identity(id: string): Promise<import('./git-identity').RepoIdentity>
+      /** Imposta nome ed email per tutte le repo (`global`) o solo per questa (`local`). */
+      setIdentity(
+        id: string,
+        input: import('./git-identity').IdentityInput,
+      ): Promise<import('./git-identity').RepoIdentity>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
       /** Segna righe sospette come falsi positivi (impronte delle segnalazioni). */
@@ -1142,6 +1156,10 @@ export interface DesktopApi {
       mergePreview(id: string, source: string): Promise<MergePreview>
       merge(id: string, input: MergeInput): Promise<MergeOutcome>
       mergeAbort(id: string): Promise<void>
+      /** Merge locale guidato: anteprima senza toccare nulla. */
+      localMergePreview(id: string, source: string, target: string): Promise<LocalMergePreview>
+      /** Passa alla destinazione, unisce, e a scelta pubblica, elimina il ramo e torna indietro. */
+      localMerge(id: string, input: LocalMergeInput): Promise<LocalMergeOutcome>
       remove(id: string, name: string, force: boolean): Promise<void>
       removeRemote(id: string, remote: string, name: string, runId: string): Promise<void>
     }
@@ -1171,6 +1189,8 @@ export interface DesktopApi {
       }
       /** Apre nel browser una pagina di github.com. */
       open(url: string): Promise<void>
+      /** Crea una repo vuota nell'account del token (nessuna cartella toccata). */
+      createRepo(input: GithubRepoCreateInput): Promise<GithubCreatedRepo>
       repoInfo(id: string): Promise<GithubRepoInfo>
       meta(id: string): Promise<GithubMeta>
       pulls: {
