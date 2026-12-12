@@ -48,6 +48,7 @@ import {
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
 import { normalizeSecretAllow } from '@shared/git-diff'
+import { parseLocalMergeInput } from '@shared/git-local-merge'
 import {
   explainGitError,
   isSupportedGit,
@@ -64,6 +65,7 @@ import type { ReviewPreview, ReviewResult } from '@shared/git-review'
 import { getStorage } from './app-config'
 import { previewCommitAi, suggestCommitMessage } from './git-ai'
 import { emitOutput, runHooks } from './git-hooks'
+import { localMerge, localMergePreview } from './git-local-merge'
 import { parseOptions, parseScope, previewReview, runReview } from './git-review'
 import { runGit, runGitOk } from './git-run'
 import * as sync from './git-sync'
@@ -292,6 +294,14 @@ export async function branchMerge(
     source: text(input?.source, 250),
     mode: normalizeMergeMode(input?.mode),
   })
+}
+export async function localMergePreviewRepo(id: string, source: unknown, target: unknown) {
+  return localMergePreview(await repoPath(id), text(source, 250), text(target, 250))
+}
+export async function localMergeRepo(id: string, raw: unknown) {
+  const repo = await findRepo(id)
+  await repoPath(id)
+  return localMerge(repo, parseLocalMergeInput(raw))
 }
 export async function branchMergeAbort(id: string): Promise<void> {
   return sync.mergeAbort(await repoPath(id))

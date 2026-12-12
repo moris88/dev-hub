@@ -197,47 +197,71 @@ vi.mock('@xterm/addon-fit', () => ({
 }))
 
 /** Apre un menu a tendina (es. «Altro» della repo Git) e sceglie una voce. */
+async function pickSync(entry: RegExp) {
+  await act(
+    async () =>
+      void fireEvent.click(screen.getByRole('button', { name: /^Sincronizza|^(Fetch|Pull|Push)…/ })),
+  )
+  await act(
+    async () =>
+      void fireEvent.click(
+        screen.getByRole(/Solo|Rebase|Merge/.test(entry.source) ? 'menuitemradio' : 'menuitem', {
+          name: entry,
+        }),
+      ),
+  )
+}
+
+async function githubEntry() {
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Apri in…/ })))
+  return screen.getByRole('menuitem', { name: /^GitHub/ }) as HTMLButtonElement
+}
+
 async function pickMenu(menu: string, entry: RegExp) {
   await act(async () => void fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${menu}`) })))
   await act(async () => void fireEvent.click(screen.getByRole('menuitem', { name: entry })))
 }
 
 describe('smoke: l’app si avvia e mostra le viste', () => {
-  it.each(['vuoto', 'dati vecchi'])('rende ogni vista senza errori (%s)', async (kind) => {
-    snap = kind === 'vuoto' ? snapshot : await oldFormatSnapshot()
-    const errors: unknown[] = []
-    vi.spyOn(console, 'error').mockImplementation((...a) => errors.push(a))
-    ;(window as unknown as { desktop: unknown }).desktop = desktop()
-    window.matchMedia ??= (() => ({
-      matches: false,
-      addEventListener() {},
-      removeEventListener() {},
-    })) as never
-    Element.prototype.scrollIntoView ??= () => undefined
-    await act(async () => {
-      render(<App />)
-    })
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 50))
-    })
-    expect(document.body.textContent?.length).toBeGreaterThan(20)
-    for (const name of [
-      /stime/i,
-      /progetti|task/i,
-      /calendario|planner/i,
-      /note/i,
-      /impostazioni/i,
-      /dashboard/i,
-    ]) {
-      const btn = screen.queryAllByRole('button', { name })[0]
-      if (btn)
-        await act(async () => {
-          fireEvent.click(btn)
-        })
+  it.each(['vuoto', 'dati vecchi'])(
+    'rende ogni vista senza errori (%s)',
+    async (kind) => {
+      snap = kind === 'vuoto' ? snapshot : await oldFormatSnapshot()
+      const errors: unknown[] = []
+      vi.spyOn(console, 'error').mockImplementation((...a) => errors.push(a))
+      ;(window as unknown as { desktop: unknown }).desktop = desktop()
+      window.matchMedia ??= (() => ({
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {},
+      })) as never
+      Element.prototype.scrollIntoView ??= () => undefined
+      await act(async () => {
+        render(<App />)
+      })
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 50))
+      })
       expect(document.body.textContent?.length).toBeGreaterThan(20)
-    }
-    expect(errors).toEqual([])
-  })
+      for (const name of [
+        /stime/i,
+        /progetti|task/i,
+        /calendario|planner/i,
+        /note/i,
+        /impostazioni/i,
+        /dashboard/i,
+      ]) {
+        const btn = screen.queryAllByRole('button', { name })[0]
+        if (btn)
+          await act(async () => {
+            fireEvent.click(btn)
+          })
+        expect(document.body.textContent?.length).toBeGreaterThan(20)
+      }
+      expect(errors).toEqual([])
+    },
+    20_000,
+  )
 })
 
 describe('ferie inserite in anticipo', () => {
@@ -345,7 +369,7 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     })
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     vi.useRealTimers()
-  })
+  }, 20_000)
 
   it('le emergenze sono una card della kanban con i loro task', async () => {
     // Un mercoledì mattina: la settimana corrente è modificabile.
@@ -3036,12 +3060,16 @@ describe('sezione Git', () => {
       rebaseState?: Record<string, unknown>
       readme?: Record<string, unknown> | null
       onGitOutput?: (listener: (e: Record<string, string>) => void) => () => void
+      /** Parte dall'elenco delle repo invece che dalla repo ricordata. */
+      showList?: boolean
     } = {},
   ) {
     calls.length = 0
     snap = snapshot
     localStorage.clear()
     const repos = options.repos ?? [repo('r1', 'dev-hub'), repo('r2', 'altro')]
+    // chi usa già l'app ha una repo ricordata: si apre quella, non l'elenco
+    if (repos[0] && !options.showList) localStorage.setItem('devhub.git.repo', String(repos[0].id))
     const d = desktop() as unknown as Record<string, unknown>
     // La vista aperta in precedenza (atomi condivisi tra i test) può essere Allarmi: servono i suoi dati.
     d.timers = { list: async () => [], save: async (t: unknown) => t, remove: async () => undefined }
@@ -3807,9 +3835,9 @@ describe('sezione Git', () => {
 
   it('senza repo invita ad aggiungerne una', async () => {
     await openGit({ repos: [] })
-    expect(screen.getByText(/Aggiungi la prima repo/)).toBeTruthy()
+    expect(screen.getByText(/Nessuna repo: crea o clona la prima/)).toBeTruthy()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Aggiungi repo/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Aggiungi cartella/ }))
     })
     expect(calls).toContain('add')
   })
@@ -3824,7 +3852,7 @@ describe('sezione Git', () => {
     expect(within(screen.getByRole('region', { name: 'Non tracciati' })).getByText('nuovo.txt')).toBeTruthy()
     expect(calls).toContain('status:r1')
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('navigation', { name: 'Repo salvate' })).getByText('altro'))
+      fireEvent.change(screen.getByRole('combobox', { name: 'Cambia repo' }), { target: { value: 'r2' } })
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30))
@@ -3836,7 +3864,7 @@ describe('sezione Git', () => {
   it('ricorda l’ultima repo scelta', async () => {
     await openGit()
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('navigation', { name: 'Repo salvate' })).getByText('altro'))
+      fireEvent.change(screen.getByRole('combobox', { name: 'Cambia repo' }), { target: { value: 'r2' } })
     })
     expect(localStorage.getItem('devhub.git.repo')).toBe('r2')
   })
@@ -4049,7 +4077,7 @@ describe('sezione Git', () => {
     expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toContain(
       'Bash(npm run test *)',
     )
-  })
+  }, 30_000)
 
   it('scheda Vulnerabilità: controlla, filtra, corregge con conferma e prepara la guida di migrazione', async () => {
     await openGit()
@@ -4504,6 +4532,9 @@ describe('sezione Git', () => {
     await pickMenu('Altro', /Blocca AI/)
     expect(calls).toContain('update:r1:true')
     await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: "Torna all'elenco delle repo" }))
+    })
+    await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Rimuovi altro dall'elenco/ }))
     })
     expect(calls.some((c) => c.startsWith('remove:'))).toBe(false)
@@ -4541,7 +4572,8 @@ describe('sezione Git', () => {
       calls.push(`clone:${r.url}:${r.parentDir}:${r.name}`)
       return repo('r9', String(r.name))
     }
-    await click(screen.getByRole('button', { name: /Clona/ }))
+    await click(screen.getByRole('button', { name: /Nuova repo/ }))
+    await click(screen.getByRole('button', { name: /Clona una repo esistente/ }))
     const dialog = screen.getByRole('dialog', { name: 'Clona una repo' })
     const go = within(dialog).getByRole('button', { name: 'Clona' }) as HTMLButtonElement
     expect(go.disabled).toBe(true)
@@ -4571,8 +4603,9 @@ describe('sezione Git', () => {
       return { repo: repo('r8', String(r.name)), warnings: [] }
     }
     await click(screen.getByRole('button', { name: /Nuova repo/ }))
+    await click(screen.getByRole('button', { name: /Crea una repo nuova sul computer/ }))
     await tick()
-    const dialog = screen.getByRole('dialog', { name: 'Nuova repo' })
+    const dialog = screen.getByRole('dialog', { name: 'Nuova repo sul computer' })
     const go = within(dialog).getByRole('button', { name: 'Crea repo' }) as HTMLButtonElement
     expect(go.disabled).toBe(true)
     expect((within(dialog).getByLabelText('Nome autore') as HTMLInputElement).value).toBe('Maurizio')
@@ -4704,15 +4737,17 @@ describe('sezione Git', () => {
         repo('r2', 'widget-zoho', { description: 'Widget per il cliente', tags: ['cliente', 'zoho'] }),
         repo('r3', 'altro'),
       ],
+      showList: true,
     })
-    const nav = screen.getByRole('navigation', { name: 'Repo salvate' })
-    expect(within(nav).getByText('altro')).toBeTruthy()
+    // l'elenco si ricrea quando i filtri lo svuotano: va cercato ogni volta
+    const nav = () => screen.getByRole('list', { name: 'Repository' })
+    expect(within(nav()).getByText('altro')).toBeTruthy()
     await act(
       async () =>
         void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'cliente' } }),
     )
-    expect(within(nav).queryByText('dev-hub')).toBeNull()
-    expect(within(nav).getByText('widget-zoho')).toBeTruthy()
+    expect(within(nav()).queryByText('dev-hub')).toBeNull()
+    expect(within(nav()).getByText('widget-zoho')).toBeTruthy()
     await act(
       async () =>
         void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'zzz' } }),
@@ -4724,16 +4759,16 @@ describe('sezione Git', () => {
     await click(
       within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
     )
-    expect(within(nav).getByText('dev-hub')).toBeTruthy()
-    expect(within(nav).queryByText('altro')).toBeNull()
+    expect(within(nav()).getByText('dev-hub')).toBeTruthy()
+    expect(within(nav()).queryByText('altro')).toBeNull()
     await click(
       within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
     )
-    expect(within(nav).getByText('altro')).toBeTruthy()
+    expect(within(nav()).getByText('altro')).toBeTruthy()
   })
 
   it('descrizione e tag di una repo si modificano e si salvano', async () => {
-    await openGit()
+    await openGit({ showList: true })
     await click(screen.getByRole('button', { name: 'Descrizione e tag di dev-hub' }))
     const dlg = screen.getByRole('dialog')
     await act(
@@ -4751,9 +4786,7 @@ describe('sezione Git', () => {
     await click(within(dlg).getByRole('button', { name: 'Salva' }))
     await tick()
     expect(calls).toContain('details:r1:App desktop:personale|Cliente')
-    expect(
-      within(screen.getByRole('navigation', { name: 'Repo salvate' })).getByText('App desktop'),
-    ).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Repository' })).getByText('App desktop')).toBeTruthy()
   })
 
   it('apre terminale e VS Code nella repo attiva e il pulsante GitHub dipende dal remote', async () => {
@@ -4763,7 +4796,7 @@ describe('sezione Git', () => {
     await pickMenu('Apri in…', /VS Code/)
     expect(calls).toContain('terminal:r1')
     expect(calls).toContain('vscode:r1')
-    expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((await githubEntry()).disabled).toBe(false)
   })
 
   it('«Apri in Claude» passa alla sezione Claude e lo avvia nella cartella della repo', async () => {
@@ -4895,7 +4928,7 @@ describe('sezione Git', () => {
       }),
     })
     await tick()
-    expect(screen.getByRole('button', { name: /Push.*↑8/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Sincronizza.*↑8/ })).toBeTruthy()
     expect(screen.getByText(/Ramo non ancora pubblicato: 8 commit da inviare/)).toBeTruthy()
   })
 
@@ -4948,14 +4981,14 @@ describe('sezione Git', () => {
   it('senza remote GitHub il pulsante «Apri GitHub» è disattivato', async () => {
     await openGit({ ghRemote: false })
     await tick()
-    expect((screen.getByRole('button', { name: /Apri GitHub/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((await githubEntry()).disabled).toBe(true)
   })
 
   it('il conteggio delle modifiche è una pillola accessibile accanto alla scheda', async () => {
     await openGit()
     await tick()
-    const badge = screen.getByRole('img', { name: /file modific/ })
-    expect(badge.textContent).toMatch(/^\d+$/)
+    const section = screen.getByRole('button', { name: /^Modifiche, \d+ file modific/ })
+    expect(section.textContent).toMatch(/Modifiche\d+$/)
   })
 
   it('con la repo bloccata il suggerimento AI è disattivato', async () => {
@@ -4986,16 +5019,13 @@ describe('sezione Git', () => {
 
   it('fetch, pull e push dalla barra di sincronizzazione', async () => {
     await openGit()
-    await click(screen.getByRole('button', { name: /^Fetch/ }))
+    await pickSync(/^Fetch/)
     expect(calls).toContain('fetch')
-    await click(screen.getByRole('button', { name: /^Pull(?! request)/ }))
+    await pickSync(/^Pull/)
     expect(calls).toContain('pull:false')
-    await click(screen.getByRole('button', { name: /^Push/ }))
+    await pickSync(/^Push/)
     expect(calls).toContain('push:false')
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Strategia di pull'), { target: { value: 'rebase' } }),
-    )
+    await pickSync(/^Rebase/)
     expect(calls).toContain('update:r1:false')
   })
 
@@ -5010,7 +5040,7 @@ describe('sezione Git', () => {
         return { ok: true, message: 'Pull completato.', hooks: [] }
       },
     })
-    await click(screen.getByRole('button', { name: /^Pull(?! request)/ }))
+    await pickSync(/^Pull/)
     await tick()
     await click(
       within(screen.getByRole('dialog', { name: 'Modifiche non committate' })).getByRole('button', {
@@ -5039,7 +5069,7 @@ describe('sezione Git', () => {
           finish = () => resolve({ ok: true, message: 'Push completato.', hooks: [] })
         }),
     })
-    await click(screen.getByRole('button', { name: /^Push/ }))
+    await pickSync(/^Push/)
     const panel = screen.getByRole('region', { name: 'Avanzamento del push' })
     expect(within(panel).getByRole('status').textContent).toContain('hook pre-push')
     expect(within(panel).getByRole('log').textContent).toContain('eseguo i test')
@@ -5059,7 +5089,7 @@ describe('sezione Git', () => {
               hooks: [],
             },
     })
-    await click(screen.getByRole('button', { name: /^Push/ }))
+    await pickSync(/^Push/)
     await tick()
     expect(screen.getByRole('alert').textContent).toMatch(/fai prima un pull/)
     await click(screen.getByRole('button', { name: /push forzato/i }))

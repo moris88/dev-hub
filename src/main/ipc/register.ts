@@ -526,6 +526,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.branchMerge, (_e, id: string, input: MergeInput) => git.branchMerge(sid(id), input))
   ipcMain.handle(IPC.git.branchMergeAbort, (_e, id: string) => git.branchMergeAbort(sid(id)))
+  ipcMain.handle(IPC.git.localMergePreview, (_e, id: string, source: unknown, target: unknown) =>
+    git.localMergePreviewRepo(sid(id), source, target),
+  )
+  ipcMain.handle(IPC.git.localMerge, (_e, id: string, input: unknown) => git.localMergeRepo(sid(id), input))
   ipcMain.handle(IPC.git.branchDelete, (_e, id: string, name: string, force: boolean) =>
     git.branchDelete(sid(id), String(name ?? ''), force === true),
   )
@@ -558,6 +562,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghTokenSave, (_e, token: unknown) => ghub.githubTokenSave(token))
   ipcMain.handle(IPC.git.ghTokenClear, () => ghub.githubTokenClear())
   ipcMain.handle(IPC.git.ghOpen, (_e, url: unknown) => ghub.githubOpen(url))
+  ipcMain.handle(IPC.git.ghRepoCreate, (_e, input: unknown) => ghub.githubRepoCreate(input))
   ipcMain.handle(IPC.git.ghRepoInfo, (_e, id: string) => ghub.githubRepoInfo(gid(id)))
   ipcMain.handle(IPC.git.ghMeta, (_e, id: string) => ghub.githubMeta(gid(id)))
   ipcMain.handle(IPC.git.ghPullReview, (_e, id: string, number: unknown) =>

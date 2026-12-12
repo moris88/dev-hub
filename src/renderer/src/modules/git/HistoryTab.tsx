@@ -1,6 +1,7 @@
 import { type CommitDetail, type GitCommit, LOG_PAGE_SIZE } from '@shared/git'
 import { validateBranchName } from '@shared/git-branch'
 import { layoutGraph } from '@shared/git-graph'
+import { type RefKind, refBadges } from '@shared/git-refs'
 import { validateTagName } from '@shared/git-release'
 import { Cherry, Copy, GitBranch, Search, Tag, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -19,18 +20,42 @@ import { GraphCell, ROW_HEIGHT } from './CommitGraph'
 import { NameDialog } from './NameDialog'
 import { PatchView } from './PatchView'
 
-/** Etichetta di un riferimento, colorata per tipo (HEAD, ramo locale, remoto, tag). */
-function RefBadge({ name }: { name: string }) {
-  const tone = name.startsWith('HEAD')
-    ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
-    : name.startsWith('tag: ')
-      ? 'border-amber-400/50 bg-amber-500/10 text-amber-200'
-      : name.includes('/')
-        ? 'border-sky-400/40 bg-sky-500/10 text-sky-200'
-        : 'border-slate-600 bg-slate-800 text-slate-200'
+const REF_TONE: Record<RefKind, string> = {
+  head: 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200',
+  local: 'border-slate-600 bg-slate-800 text-slate-200',
+  tag: 'border-amber-400/50 bg-amber-500/10 text-amber-200',
+  remote: 'border-sky-400/40 bg-sky-500/10 text-sky-200',
+}
+
+const badgeBase = 'min-w-0 truncate border px-1.5 py-px font-mono text-[11px] leading-4'
+
+/**
+ * Etichette dei riferimenti di un commit: al massimo due, colorate per tipo, mai più strette di
+ * ~10 caratteri; il nome intero è nel title, le altre finiscono in «+N».
+ */
+function RefBadges({ refs }: { refs: string[] }) {
+  const { shown, hidden } = refBadges(refs, 2)
+  if (!shown.length) return null
   return (
-    <span className={`max-w-40 truncate border px-1.5 py-px font-mono text-[11px] ${tone}`}>
-      {name.replace(/^tag: /, '🏷 ')}
+    <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+      {shown.map((r) => (
+        <span
+          key={r.title}
+          title={r.title}
+          className={`${badgeBase} min-w-[5.5rem] max-w-[13rem] shrink ${REF_TONE[r.kind]}`}
+        >
+          {r.kind === 'tag' && <Tag aria-hidden size={10} className="mr-1 inline align-[-1px]" />}
+          {r.label}
+        </span>
+      ))}
+      {hidden.length > 0 && (
+        <span
+          title={hidden.map((r) => r.title).join('\n')}
+          className={`${badgeBase} shrink-0 ${REF_TONE.local}`}
+        >
+          +{hidden.length}
+        </span>
+      )}
     </span>
   )
 }
@@ -311,7 +336,7 @@ export function HistoryTab({
   }, [load, search])
 
   return (
-    <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap gap-2">
           <label className="relative min-w-40 flex-1">
@@ -356,6 +381,7 @@ export function HistoryTab({
                 type="button"
                 aria-current={selected === c.hash ? 'true' : undefined}
                 onClick={() => setSelected(c.hash)}
+                title={`${c.subject}\n${c.author} · ${formatDate(c.date)}`}
                 style={{ height: graph ? ROW_HEIGHT : undefined }}
                 className={`flex w-full items-center gap-2 overflow-hidden pr-3 text-left hover:bg-slate-800/60 ${graph ? '' : 'px-3 py-2'} ${selected === c.hash ? 'bg-slate-800' : ''}`}
               >
@@ -366,10 +392,11 @@ export function HistoryTab({
                     <span className="shrink-0 font-mono text-slate-500 text-xs">{c.shortHash}</span>
                   </span>
                   <span className="mt-0.5 flex items-center gap-x-2 overflow-hidden text-slate-500 text-xs">
-                    {c.refs.map((r) => (
-                      <RefBadge key={r} name={r} />
-                    ))}
-                    <span className="truncate">{c.author}</span>
+                    {c.refs.length > 0 ? (
+                      <RefBadges refs={c.refs} />
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate">{c.author}</span>
+                    )}
                     <span className="shrink-0">{formatDate(c.date)}</span>
                   </span>
                 </span>

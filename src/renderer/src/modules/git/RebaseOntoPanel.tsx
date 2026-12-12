@@ -106,7 +106,7 @@ export function RebaseOntoPanel({
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       {done && (
         <div className="border border-emerald-700/50 bg-emerald-950/30 p-3 text-emerald-200 text-sm">
           {done.message}

@@ -276,6 +276,14 @@ Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su n
 
 Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`, che delega a `callToolWith` di `ai-engine-call.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. La scelta è l'interruttore «Usa Claude Code» nel menu «Altro» della repo (`useGitAiEngine.ts`, preferenza per computer). Test: `test/ai-engine.test.ts`.
 
+## Git: vista, sezioni e nuova repo
+
+`GitView.tsx` ha due livelli; il merge locale guidato (ramo locale → ramo locale o remoto, push della sola destinazione) sta in `LocalMergeTab.tsx` con `services/git-local-merge.ts` e la logica pura in `shared/git-local-merge.ts`; fetch, pull, push e strategia di pull sono nel menu «Sincronizza» (`SyncMenu` di `SyncBar.tsx`, stato in `useSync`, avanzamento ed errori in `SyncStatus`). I livelli sono l'elenco delle repo (`RepoList.tsx`) e la repo aperta a tutta larghezza. Le 14 sezioni della repo sono definite in `src/shared/git-sections.ts` (gruppi, descrizioni, parole chiave e `searchSections`, puro e testato in `test/git-sections.test.ts`) e mostrate da `RepoSections.tsx` come menu verticale con ricerca; una sezione nuova va aggiunta lì (con l'icona in `RepoSections.tsx`). «Nuova repo» (`NewRepoModal.tsx`) porta a `CloneModal`, `InitModal` (anche con creazione su GitHub) o `GithubCreate.tsx`; la creazione su GitHub passa da `github:repo-create` → `githubRepoCreate` → `POST /user/repos` (logica pura in `src/shared/github-create.ts`, test `test/github-create.test.ts`).
+
+## Git: etichette della cronologia
+
+Le etichette di rami e tag accanto ai commit (`RefBadges` in `src/renderer/src/modules/git/HistoryTab.tsx`) vengono da `src/shared/git-refs.ts` (puro): `classifyRef` riconosce HEAD, tag, remoti (prefisso `origin/` o `upstream/`, perché `git log %D` non distingue un ramo locale `feat/x` da un remoto) e rami locali; `refBadges` le ordina e ne mostra al massimo due, larghe almeno ~10 caratteri, con il nome intero nel `title` e le altre in «+N». Test: `test/git-refs.test.ts`.
+
 ## Calendario: Registra, retrospettiva e proposta AI
 
 - **Registra** (fine giornata): `DayLogBar.tsx` + `LogTasksModal.tsx` sotto il calendario; `logTasks(day, items)` in `store/work.ts` aggiunge un intervallo al task e, con «terminato», lo chiude. Logica pura in `src/shared/planner/retro-stats.ts`.

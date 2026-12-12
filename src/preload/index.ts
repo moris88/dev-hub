@@ -244,6 +244,8 @@ const api: DesktopApi = {
       mergePreview: (id, source) => invoke(IPC.git.branchMergePreview, id, source),
       merge: (id, input) => invoke(IPC.git.branchMerge, id, input),
       mergeAbort: (id) => invoke(IPC.git.branchMergeAbort, id),
+      localMergePreview: (id, source, target) => invoke(IPC.git.localMergePreview, id, source, target),
+      localMerge: (id, input) => invoke(IPC.git.localMerge, id, input),
       remove: (id, name, force) => invoke(IPC.git.branchDelete, id, name, force),
       removeRemote: (id, remote, name, runId) => invoke(IPC.git.branchDeleteRemote, id, remote, name, runId),
     },
@@ -264,6 +266,7 @@ const api: DesktopApi = {
         clear: () => invoke(IPC.git.ghTokenClear),
       },
       open: (url) => invoke(IPC.git.ghOpen, url),
+      createRepo: (input) => invoke(IPC.git.ghRepoCreate, input),
       repoInfo: (id) => invoke(IPC.git.ghRepoInfo, id),
       meta: (id) => invoke(IPC.git.ghMeta, id),
       pulls: {

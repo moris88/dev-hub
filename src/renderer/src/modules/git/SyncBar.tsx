@@ -1,8 +1,9 @@
 import type { GitRepo, GitStatus, HookResult } from '@shared/git'
 import { PULL_STRATEGIES, type PullStrategy, type SyncOutcome } from '@shared/git-branch'
-import { ArrowDown, ArrowUp, CloudDownload, Info } from 'lucide-react'
+import { ArrowDown, ArrowDownUp, ArrowUp, CloudDownload, GitMerge } from 'lucide-react'
 import { useState } from 'react'
-import { askConfirm, btnSecondary, useToast } from '../../components/ui'
+import { MenuButton } from '../../components/MenuButton'
+import { askConfirm, useToast } from '../../components/ui'
 import { HookResults, useHookOutput } from './HookOutput'
 import { PushProgress } from './PushProgress'
 
@@ -21,14 +22,20 @@ const lastLine = (text = '') =>
 
 type Action = 'fetch' | 'pull' | 'push'
 
-/** Fetch, pull e push con la strategia scelta per la repo e l'output in diretta. */
-export function SyncBar({
+const ACTION_LABEL: Record<Action, string> = { fetch: 'Fetch…', pull: 'Pull…', push: 'Push…' }
+
+/**
+ * Stato e azioni di fetch, pull e push con la strategia della repo: li usano il menu
+ * «Sincronizza» nell'intestazione e il riquadro con avanzamento ed errori sotto.
+ */
+export function useSync({
   repo,
   status,
   onChanged,
   onRepoChanged,
 }: {
-  repo: GitRepo
+  /** null finché nessuna repo è aperta: le azioni non fanno nulla. */
+  repo: GitRepo | null
   status: GitStatus | null
   onChanged: () => void | Promise<void>
   onRepoChanged: () => void | Promise<void>
@@ -40,11 +47,13 @@ export function SyncBar({
     null,
   )
 
-  const handle = async (action: Action, call: (runId: string) => Promise<SyncOutcome>) => {
+  const handle = async (action: Action, call: (id: string, runId: string) => Promise<SyncOutcome>) => {
+    if (!repo) return null
+    const id = repo.id
     setBusy(action)
     setFailure(null)
     try {
-      const outcome = await call(begin())
+      const outcome = await call(id, begin())
       if (outcome.ok) toast('success', outcome.message)
       else
         setFailure({
@@ -62,11 +71,11 @@ export function SyncBar({
     }
   }
 
-  const fetchAll = () => handle('fetch', (runId) => window.desktop.git.sync.fetch(repo.id, runId))
+  const fetchAll = () => handle('fetch', (id, runId) => window.desktop.git.sync.fetch(id, runId))
 
   const pull = async () => {
-    const outcome = await handle('pull', (runId) =>
-      window.desktop.git.sync.pull(repo.id, { autostash: false, runId }),
+    const outcome = await handle('pull', (id, runId) =>
+      window.desktop.git.sync.pull(id, { autostash: false, runId }),
     )
     if (outcome && !outcome.ok && outcome.reason === 'dirty') {
       setFailure(null)
@@ -76,13 +85,13 @@ export function SyncBar({
         confirmLabel: 'Accantona e aggiorna',
       })
       if (ok)
-        await handle('pull', (runId) => window.desktop.git.sync.pull(repo.id, { autostash: true, runId }))
+        await handle('pull', (id, runId) => window.desktop.git.sync.pull(id, { autostash: true, runId }))
     }
   }
 
   const push = () =>
-    handle('push', (runId) =>
-      window.desktop.git.sync.push(repo.id, { forceWithLease: false, skipHooks: false, runId }),
+    handle('push', (id, runId) =>
+      window.desktop.git.sync.push(id, { forceWithLease: false, skipHooks: false, runId }),
     )
 
   const forcePush = async () => {
@@ -101,12 +110,13 @@ export function SyncBar({
       danger: true,
     })
     if (ok)
-      await handle('push', (runId) =>
-        window.desktop.git.sync.push(repo.id, { forceWithLease: true, skipHooks: false, runId }),
+      await handle('push', (id, runId) =>
+        window.desktop.git.sync.push(id, { forceWithLease: true, skipHooks: false, runId }),
       )
   }
 
   const changeStrategy = async (pullStrategy: PullStrategy) => {
+    if (!repo) return
     try {
       await window.desktop.git.repos.update({ ...repo, pullStrategy })
       await onRepoChanged()
@@ -118,81 +128,132 @@ export function SyncBar({
   // un ramo mai pubblicato non ha upstream: si contano i commit che il remoto non ha
   const unpublished = status && !status.upstream ? status.unpublished : undefined
   const ahead = unpublished ?? status?.ahead ?? 0
-  const pushTitle =
+  const pushHint =
     unpublished !== undefined
       ? `Ramo non ancora pubblicato: ${ahead} commit da inviare`
       : ahead > 0
         ? `${ahead} commit da inviare`
         : 'Nessun commit da inviare'
   const behind = status?.behind ?? 0
-  const disabled = busy !== null || !status
 
+  return {
+    repo,
+    status,
+    live,
+    busy,
+    failure,
+    ahead,
+    behind,
+    unpublished,
+    pushHint,
+    disabled: busy !== null || !status,
+    fetchAll,
+    pull,
+    push,
+    forcePush,
+    changeStrategy,
+  }
+}
+
+export type SyncState = ReturnType<typeof useSync>
+
+/** Menu «Sincronizza» accanto ad «Apri in…»: fetch, pull, push e strategia di pull. */
+export function SyncMenu({ sync }: { sync: SyncState }) {
+  const { repo, busy, ahead, behind } = sync
+  if (!repo) return null
+  const strategy = PULL_STRATEGIES.find((s) => s.id === repo.pullStrategy)
+  return (
+    <MenuButton
+      label={busy ? ACTION_LABEL[busy] : 'Sincronizza'}
+      icon={ArrowDownUp}
+      disabled={!sync.status}
+      title={
+        ahead || behind
+          ? `${ahead} commit da inviare, ${behind} da ricevere`
+          : 'Fetch, pull e push con il remoto'
+      }
+      badge={
+        (ahead > 0 || behind > 0) && (
+          <span className="flex gap-1 text-xs tabular-nums">
+            {behind > 0 && <span className="text-sky-300">↓{behind}</span>}
+            {ahead > 0 && <span className="text-emerald-300">↑{ahead}</span>}
+          </span>
+        )
+      }
+      groups={[
+        {
+          items: [
+            {
+              label: 'Fetch',
+              icon: CloudDownload,
+              hint: 'Scarica le novità di tutti i remoti, senza toccare i file',
+              disabled: sync.disabled,
+              onSelect: () => void sync.fetchAll(),
+            },
+            {
+              label: 'Pull',
+              icon: ArrowDown,
+              hint: `Aggiorna il ramo: ${strategy?.label.toLowerCase() ?? repo.pullStrategy}`,
+              extra: behind > 0 ? <span className="text-sky-300 text-xs">↓{behind}</span> : undefined,
+              disabled: sync.disabled,
+              onSelect: () => void sync.pull(),
+            },
+            {
+              label: 'Push',
+              icon: ArrowUp,
+              hint: sync.pushHint,
+              extra: ahead > 0 ? <span className="text-emerald-300 text-xs">↑{ahead}</span> : undefined,
+              disabled: sync.disabled,
+              onSelect: () => void sync.push(),
+            },
+          ],
+        },
+        {
+          title: 'Strategia di pull',
+          items: PULL_STRATEGIES.map((s) => ({
+            label: s.label,
+            icon: GitMerge,
+            hint: s.text,
+            selected: s.id === repo.pullStrategy,
+            disabled: busy !== null,
+            onSelect: () => void sync.changeStrategy(s.id),
+          })),
+        },
+      ]}
+    />
+  )
+}
+
+/** Sotto l'intestazione: avanzamento in diretta, ramo non pubblicato ed errori (con push forzato). */
+export function SyncStatus({ sync }: { sync: SyncState }) {
+  const { repo, busy, live, failure, unpublished } = sync
+  if (!repo || (!busy && !failure && unpublished === undefined)) return null
   return (
     <div className="space-y-2">
-      <div role="group" aria-label="Sincronizzazione" className="flex flex-wrap items-center gap-2">
-        <button type="button" className={btnSecondary} disabled={disabled} onClick={() => void fetchAll()}>
-          <CloudDownload size={14} /> {busy === 'fetch' ? 'Fetch…' : 'Fetch'}
-        </button>
-        <span className="flex items-center gap-1">
-          <button type="button" className={btnSecondary} disabled={disabled} onClick={() => void pull()}>
-            <ArrowDown size={14} /> {busy === 'pull' ? 'Pull…' : 'Pull'}
-            {behind > 0 && <span className="text-sky-300">↓{behind}</span>}
-          </button>
-          <select
-            aria-label="Strategia di pull"
-            title={PULL_STRATEGIES.find((s) => s.id === repo.pullStrategy)?.text}
-            className="border border-slate-700 bg-slate-950 px-2 py-2 text-slate-200 text-xs"
-            value={repo.pullStrategy}
-            onChange={(e) => void changeStrategy(e.target.value as PullStrategy)}
-          >
-            {PULL_STRATEGIES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <span
-            role="img"
-            aria-label={`Strategie di pull: ${PULL_STRATEGIES.map((s) => `${s.label}: ${s.text}`).join(' ')}`}
-            title={PULL_STRATEGIES.map((s) => `${s.label}: ${s.text}`).join('\n')}
-            className="flex items-center self-center text-slate-500"
-          >
-            <Info size={14} aria-hidden="true" />
-          </span>
-        </span>
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={disabled}
-          title={status ? pushTitle : undefined}
-          onClick={() => void push()}
-        >
-          <ArrowUp size={14} /> {busy === 'push' ? 'Push…' : 'Push'}
-          {ahead > 0 && (
-            <span className="min-w-5 rounded-full bg-emerald-400/20 px-1.5 text-center font-medium text-emerald-300 text-xs tabular-nums">
-              ↑{ahead}
-            </span>
-          )}
-        </button>
-        {unpublished !== undefined && !busy && (
+      {busy ? (
+        <p role="status" className="truncate font-mono text-sky-300 text-xs">
+          {lastLine(live.sync) || 'In corso…'}
+        </p>
+      ) : (
+        unpublished !== undefined && (
           <p className="text-amber-300 text-xs">
             Ramo non ancora pubblicato
-            {unpublished > 0 ? `: ${unpublished} commit da inviare` : ''}. Con «Push» lo crei sul remoto.
+            {unpublished > 0 ? `: ${unpublished} commit da inviare` : ''}. Con «Sincronizza → Push» lo crei
+            sul remoto.
           </p>
-        )}
-        {busy && (
-          <p role="status" className="min-w-0 flex-1 truncate font-mono text-sky-300 text-xs">
-            {lastLine(live.sync) || 'In corso…'}
-          </p>
-        )}
-      </div>
+        )
+      )}
       {busy === 'push' && <PushProgress repo={repo} live={live} />}
       {failure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
           <p className="text-red-200">{failure.message}</p>
           <HookResults results={failure.hooks} />
           {failure.rejected && (
-            <button type="button" className="text-red-200 text-xs underline" onClick={() => void forcePush()}>
+            <button
+              type="button"
+              className="text-red-200 text-xs underline"
+              onClick={() => void sync.forcePush()}
+            >
               Ho riscritto la storia di proposito: push forzato…
             </button>
           )}

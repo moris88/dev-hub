@@ -2077,6 +2077,32 @@ kbd {
   background: var(--panel);
 }
 
+.m-navg {
+  margin: 0.85em 0 0.3em;
+  padding-inline: 0.85em;
+}
+.m-navs > .m-field {
+  margin-bottom: 0.3em;
+}
+.m-count {
+  margin-left: auto;
+  padding: 0 0.43em;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent-soft);
+  font-size: 0.786em;
+}
+.m-field.m-inline {
+  display: inline-flex;
+  gap: 0.3em;
+  padding: 0.1em 0.43em;
+  font-size: 0.75em;
+  font-weight: 400;
+  vertical-align: middle;
+}
+.m-repo {
+  align-items: start;
+}
+
 /* Testi della sezione, sotto la finestra */
 .panel-texts {
   margin-top: 1.25rem;

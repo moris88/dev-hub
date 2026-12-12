@@ -1,39 +1,25 @@
-import { filterRepos, type GitInfo, type GitRepo, type GitStatus, tagCounts } from '@shared/git'
+import { type GitInfo, type GitRepo, type GitStatus, tagCounts } from '@shared/git'
+import { type GitSection, isGitSection } from '@shared/git-sections'
 import type { GithubRemote } from '@shared/github'
 import { useAtomValue, useSetAtom } from 'jotai'
 import {
-  Archive,
+  ArrowLeft,
   BookOpen,
   Bot,
-  CircleDot,
   Code2,
-  Download,
   ExternalLink,
-  EyeOff,
   FileCode2,
-  FilePen,
   FolderOpen,
-  FolderPlus,
   GitBranch,
-  GitPullRequest,
-  GitPullRequestArrow,
-  History,
   Link2,
   ListChecks,
   MoreHorizontal,
-  Package,
-  Pencil,
   Plus,
   RefreshCw,
-  Search,
-  ShieldAlert,
   ShieldOff,
   Sparkles,
   SquareTerminal,
-  Tag,
   Terminal,
-  Variable,
-  Workflow,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { MenuButton } from '../../components/MenuButton'
@@ -42,14 +28,10 @@ import {
   Badge,
   btnPrimary,
   btnSecondary,
-  chip,
   Empty,
   field,
   iconBtn,
-  ListRow,
-  listBox,
   PageHeader,
-  Tabs,
   useToast,
 } from '../../components/ui'
 import {
@@ -66,39 +48,39 @@ import { BranchesTab } from './BranchesTab'
 import { ChangesTab } from './ChangesTab'
 import { CloneModal } from './CloneModal'
 import { EnvTab } from './EnvTab'
+import { GithubCreateModal } from './GithubCreate'
 import { GithubGate } from './GithubGate'
 import { HistoryTab } from './HistoryTab'
 import { HooksModal } from './HooksModal'
 import { IgnoreTab } from './IgnoreTab'
 import { InitModal } from './InitModal'
 import { IssuesTab } from './IssuesTab'
+import { LocalMergeTab } from './LocalMergeTab'
+import { NewRepoModal } from './NewRepoModal'
 import { PackagesTab } from './PackagesTab'
 import { PullRequestTab } from './PullRequestTab'
 import { ReadmeModal } from './ReadmeModal'
 import { RebaseTab } from './RebaseTab'
 import { ReleaseTab } from './ReleaseTab'
 import { RepoDetailsModal } from './RepoDetailsModal'
+import { RepoList } from './RepoList'
+import { RepoSections } from './RepoSections'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
-import { SyncBar } from './SyncBar'
+import { SyncMenu, SyncStatus, useSync } from './SyncBar'
 import { useGitAiEngine } from './useGitAiEngine'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
-type Tab =
-  | 'changes'
-  | 'history'
-  | 'branches'
-  | 'stash'
-  | 'rebase'
-  | 'release'
-  | 'review'
-  | 'packages'
-  | 'env'
-  | 'ignore'
-  | 'actions'
-  | 'audit'
-  | 'pulls'
-  | 'issues'
+const TAB_KEY = 'devhub.git.tab'
+
+function readTab(): GitSection {
+  try {
+    const v = localStorage.getItem(TAB_KEY)
+    return isGitSection(v) ? v : 'changes'
+  } catch {
+    return 'changes'
+  }
+}
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -124,17 +106,26 @@ export function GitView() {
   const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
-  const [cloneOpen, setCloneOpen] = useState(false)
+  const [newOpen, setNewOpen] = useState(false)
+  const [cloneUrl, setCloneUrl] = useState<string | null>(null)
+  const [ghOpen, setGhOpen] = useState(false)
+  const [listOpen, setListOpen] = useState(() => readLast() === null)
   const [initOpen, setInitOpen] = useState(false)
   const [readmeOpen, setReadmeOpen] = useState(false)
   const [detailsFor, setDetailsFor] = useState<GitRepo | null>(null)
-  const [query, setQuery] = useState('')
-  const [tagFilter, setTagFilter] = useState<string | null>(null)
   const [remote, setRemote] = useState<GithubRemote | null>(null)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(readLast)
-  const [tab, setTab] = useState<Tab>('changes')
+  const [tab, setTab] = useState<GitSection>(readTab)
+  const chooseTab = useCallback((next: GitSection) => {
+    setTab(next)
+    try {
+      localStorage.setItem(TAB_KEY, next)
+    } catch {
+      // la sezione ricordata è solo una comodità
+    }
+  }, [])
   const [status, setStatus] = useState<GitStatus | null>(null)
   const [branches, setBranches] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -177,8 +168,8 @@ export function GitView() {
   useEffect(() => {
     if (!scriptsOf || !repos?.some((r) => r.id === scriptsOf)) return
     select(scriptsOf)
-    setTab('packages')
-  }, [scriptsOf, repos, select])
+    chooseTab('packages')
+  }, [scriptsOf, repos, select, chooseTab])
 
   const refresh = useCallback(async () => {
     if (!activeId || !repos?.some((r) => r.id === activeId)) return
@@ -199,6 +190,8 @@ export function GitView() {
       setLoading(false)
     }
   }, [activeId, repos])
+
+  const sync = useSync({ repo: active, status, onChanged: refresh, onRepoChanged: loadRepos })
 
   useEffect(() => {
     setStatus(null)
@@ -226,11 +219,13 @@ export function GitView() {
       if (!repo) return
       await loadRepos()
       select(repo.id)
+      setListOpen(false)
       await window.desktop.git.repos.open(repo.id)
     })
 
   const choose = (repo: GitRepo) => {
     select(repo.id)
+    setListOpen(false)
     void run(async () => {
       await window.desktop.git.repos.open(repo.id)
       await loadRepos()
@@ -291,389 +286,292 @@ export function GitView() {
 
   const changes = status?.files.length ?? 0
   const tags = tagCounts(repos ?? [])
-  const shown = filterRepos(repos ?? [], query, tagFilter)
   const hookCount = active
     ? Object.values(active.hooks).reduce((n, list) => n + list.filter((h) => h.enabled).length, 0)
     : 0
 
   return (
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
-      <PageHeader title="Git" text="Le tue repo locali: stato e cronologia dei commit.">
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={!remote}
-          title={
-            remote
-              ? `Apri ${remote.owner}/${remote.repo} su GitHub`
-              : 'La repo non ha un remote su GitHub.com'
-          }
-          onClick={() =>
-            remote &&
-            void run(() =>
-              window.desktop.git.github.open(`https://github.com/${remote.owner}/${remote.repo}`),
-            )
-          }
-        >
-          <ExternalLink size={15} /> Apri GitHub
+      <PageHeader title="Git" text="Le tue repo locali: stato, cronologia e lavoro con GitHub.">
+        <button type="button" className={btnSecondary} onClick={() => void add()}>
+          <FolderOpen size={15} /> Aggiungi cartella
         </button>
-        <button type="button" className={btnSecondary} onClick={() => setInitOpen(true)}>
-          <FolderPlus size={15} /> Nuova repo
-        </button>
-        <button type="button" className={btnSecondary} onClick={() => setCloneOpen(true)}>
-          <Download size={15} /> Clona
-        </button>
-        <button type="button" className={btnPrimary} onClick={() => void add()}>
-          <Plus size={15} /> Aggiungi repo
+        <button type="button" className={btnPrimary} onClick={() => setNewOpen(true)}>
+          <Plus size={15} /> Nuova repo
         </button>
       </PageHeader>
-      <div className="mt-4 grid min-h-0 flex-1 gap-5 md:grid-cols-[16rem_1fr]">
-        <nav aria-label="Repo salvate" className="min-h-0 space-y-1 overflow-y-auto">
-          {repos?.length === 0 && <Empty>Aggiungi la prima repo con «Aggiungi repo» o «Clona».</Empty>}
-          {(repos?.length ?? 0) > 0 && (
-            <div className="space-y-2 pb-1">
-              <div className="relative">
-                <Search
-                  size={14}
-                  className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2 text-slate-500"
-                />
-                <input
-                  type="search"
-                  aria-label="Cerca repository"
-                  placeholder="Cerca per nome, percorso, tag…"
-                  className={`${field} pl-7`}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
-              {tags.length > 0 && (
-                <ul aria-label="Filtra per tag" className="flex flex-wrap gap-1">
-                  {tags.map(({ tag, count }) => (
-                    <li key={tag}>
-                      <button
-                        type="button"
-                        aria-pressed={tagFilter?.toLowerCase() === tag.toLowerCase()}
-                        className={chip(tagFilter?.toLowerCase() === tag.toLowerCase(), true)}
-                        onClick={() =>
-                          setTagFilter(tagFilter?.toLowerCase() === tag.toLowerCase() ? null : tag)
-                        }
-                      >
-                        {tag} <span className="text-slate-500">{count}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-          {(repos?.length ?? 0) > 0 && shown.length === 0 && (
-            <Empty>Nessuna repo corrisponde ai filtri.</Empty>
-          )}
-          <ul aria-label="Repository" className={listBox}>
-            {shown.map((repo) => (
-              <ListRow
-                key={repo.id}
-                active={repo.id === activeId}
-                title={
-                  <span className="flex items-center gap-2">
-                    <span className="truncate font-medium">{repo.name}</span>
-                    {repo.aiBlocked && (
-                      <span title="Non inviata all'AI" role="img" aria-label="Non inviata all'AI">
-                        <ShieldOff size={13} className="text-amber-300" />
-                      </span>
-                    )}
-                  </span>
-                }
-                subtitle={
-                  <>
-                    <span className="block truncate" title={repo.path}>
-                      {repo.path}
-                    </span>
-                    {repo.description && (
-                      <span className="mt-0.5 line-clamp-2 block whitespace-normal text-slate-400">
-                        {repo.description}
-                      </span>
-                    )}
-                    {repo.tags.length > 0 && (
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {repo.tags.map((t) => (
-                          <Badge key={t}>{t}</Badge>
-                        ))}
-                      </span>
-                    )}
-                  </>
-                }
-                onSelect={() => choose(repo)}
-                actions={
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Descrizione e tag"
-                    aria-label={`Descrizione e tag di ${repo.name}`}
-                    onClick={() => setDetailsFor(repo)}
-                  >
-                    <Pencil size={14} />
-                  </button>
-                }
-                onDelete={() => remove(repo)}
-                deleteLabel={`Rimuovi ${repo.name} dall'elenco`}
-              />
-            ))}
-          </ul>
-        </nav>
-        <section aria-label="Repo attiva" className="flex min-h-0 min-w-0 flex-col gap-4">
-          {!active ? (
-            <Empty>Scegli una repo dall'elenco.</Empty>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
+      {listOpen || !active ? (
+        <div className="mt-4 flex min-h-0 flex-1 flex-col">
+          <RepoList
+            repos={repos}
+            activeId={activeId}
+            onOpen={choose}
+            onEdit={setDetailsFor}
+            onRemove={remove}
+          />
+        </div>
+      ) : (
+        <section aria-label="Repo attiva" className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2">
+              <button
+                type="button"
+                className={`${iconBtn} mt-0.5`}
+                title="Tutte le repo"
+                aria-label="Torna all'elenco delle repo"
+                onClick={() => setListOpen(true)}
+              >
+                <ArrowLeft size={16} />
+              </button>
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
                   <h2 className="truncate font-semibold text-lg">{active.name}</h2>
-                  <p className="flex flex-wrap items-center gap-2 text-slate-400 text-sm">
-                    <GitBranch size={14} />
-                    <span className="font-mono">
-                      {status
-                        ? (status.branch ?? `HEAD staccato${status.head ? ` (${status.head})` : ''}`)
-                        : '…'}
-                    </span>
-                    {active.aiBlocked && (
-                      <Badge>
-                        <ShieldOff size={12} className="mr-1 inline" />
-                        AI bloccata
-                      </Badge>
-                    )}
-                    {status?.upstream && (
-                      <Badge>
-                        {status.upstream}: ↑{status.ahead} ↓{status.behind}
-                      </Badge>
-                    )}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <MenuButton
-                    label="Apri in…"
-                    icon={ExternalLink}
-                    groups={[
-                      {
-                        title: 'In Dev Hub',
-                        items: [
-                          {
-                            label: 'IDE',
-                            icon: FileCode2,
-                            hint: 'Esplora e correggi i file',
-                            onSelect: () => {
-                              setIdeDir(active.path)
-                              setView('ide')
-                            },
-                          },
-                          {
-                            label: 'Claude Code',
-                            icon: Bot,
-                            hint: 'Avvia Claude Code nella repo',
-                            onSelect: () => {
-                              setClaudeDir(active.path)
-                              setView('claude')
-                            },
-                          },
-                        ],
-                      },
-                      {
-                        title: 'Fuori da Dev Hub',
-                        items: [
-                          {
-                            label: 'VS Code',
-                            icon: Code2,
-                            onSelect: () => void run(() => window.desktop.git.repos.openVscode(active.id)),
-                          },
-                          {
-                            label: 'Terminale',
-                            icon: SquareTerminal,
-                            onSelect: () => void run(() => window.desktop.git.repos.openTerminal(active.id)),
-                          },
-                          {
-                            label: 'Esplora file',
-                            icon: FolderOpen,
-                            onSelect: () => void run(() => window.desktop.git.repos.reveal(active.id)),
-                          },
-                        ],
-                      },
-                    ]}
-                  />
-                  <MenuButton
-                    label="Altro"
-                    icon={MoreHorizontal}
-                    groups={[
-                      {
-                        items: [
-                          {
-                            label: 'README',
-                            icon: BookOpen,
-                            hint: 'Leggi il README della repo',
-                            onSelect: () => setReadmeOpen(true),
-                          },
-                          {
-                            label: 'Planning',
-                            icon: ListChecks,
-                            hint: 'Pianifica un lavoro su questa repo',
-                            onSelect: () => {
-                              setPlanningDir(active.path)
-                              setView('planning')
-                            },
-                          },
-                        ],
-                      },
-                      {
-                        title: 'Impostazioni della repo',
-                        items: [
-                          {
-                            label: 'Hook',
-                            icon: Terminal,
-                            hint: 'Comandi prima di commit e push',
-                            extra: hookCount > 0 ? <Badge>{hookCount}</Badge> : undefined,
-                            onSelect: () => setHooksOpen(true),
-                          },
-                          {
-                            label: active.aiBlocked ? 'Sblocca AI' : 'Blocca AI',
-                            icon: ShieldOff,
-                            hint: active.aiBlocked
-                              ? "Ora nessun dato della repo va all'AI"
-                              : "Nessun dato della repo verrà inviato all'AI",
-                            onSelect: () => void toggleBlock(active),
-                          },
-                          {
-                            label: 'Usa Claude Code',
-                            icon: Sparkles,
-                            hint:
-                              aiEngine === 'claude-code'
-                                ? 'Le funzioni AI di Git usano Claude Code (solo testo)'
-                                : 'Spento: le funzioni AI di Git usano l’API',
-                            checked: aiEngine === 'claude-code',
-                            disabled: active.aiBlocked,
-                            onSelect: () => setAiEngine(aiEngine === 'claude-code' ? 'api' : 'claude-code'),
-                          },
-                        ],
-                      },
-                    ]}
-                  />
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Aggiorna"
-                    aria-label="Aggiorna"
-                    disabled={loading}
-                    onClick={() => void refresh()}
-                  >
-                    <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-                  </button>
-                </div>
-              </div>
-              {!error && (
-                <SyncBar repo={active} status={status} onChanged={refresh} onRepoChanged={loadRepos} />
-              )}
-              {error ? (
-                <div role="alert" className="space-y-3 border border-red-500/40 bg-red-950/20 p-4 text-sm">
-                  <p className="text-red-200">{error}</p>
-                  {/non esiste più/.test(error) && (
-                    <button type="button" className={btnSecondary} onClick={() => void relink(active)}>
-                      <Link2 size={14} /> Ricollega
-                    </button>
+                  {(repos?.length ?? 0) > 1 && (
+                    <select
+                      aria-label="Cambia repo"
+                      className={`${field} w-auto py-0.5 font-normal text-xs`}
+                      value={active.id}
+                      onChange={(e) => {
+                        const next = repos?.find((r) => r.id === e.target.value)
+                        if (next) choose(next)
+                      }}
+                    >
+                      {repos?.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </div>
-              ) : (
-                <>
-                  <Tabs
-                    inline
-                    label="Sezioni della repo"
-                    value={tab}
-                    onChange={setTab}
-                    tabs={[
+                <p className="flex flex-wrap items-center gap-2 text-slate-400 text-sm">
+                  <GitBranch size={14} />
+                  <span className="font-mono">
+                    {status
+                      ? (status.branch ?? `HEAD staccato${status.head ? ` (${status.head})` : ''}`)
+                      : '…'}
+                  </span>
+                  {active.aiBlocked && (
+                    <Badge>
+                      <ShieldOff size={12} className="mr-1 inline" />
+                      AI bloccata
+                    </Badge>
+                  )}
+                  {status?.upstream && (
+                    <Badge>
+                      {status.upstream}: ↑{status.ahead} ↓{status.behind}
+                    </Badge>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {!error && <SyncMenu sync={sync} />}
+              <MenuButton
+                label="Apri in…"
+                icon={ExternalLink}
+                groups={[
+                  {
+                    title: 'In Dev Hub',
+                    items: [
                       {
-                        id: 'changes',
-                        icon: FilePen,
-                        label: 'Modifiche',
-                        badge: changes || undefined,
-                        badgeLabel: `${changes} ${changes === 1 ? 'file modificato' : 'file modificati'}`,
+                        label: 'IDE',
+                        icon: FileCode2,
+                        hint: 'Esplora e correggi i file',
+                        onSelect: () => {
+                          setIdeDir(active.path)
+                          setView('ide')
+                        },
                       },
-                      { id: 'history', icon: History, label: 'Cronologia' },
-                      { id: 'branches', icon: GitBranch, label: 'Rami' },
-                      { id: 'stash', icon: Archive, label: 'Stash' },
-                      { id: 'rebase', icon: GitPullRequestArrow, label: 'Rebase' },
-                      { id: 'release', icon: Tag, label: 'Release' },
-                      { id: 'review', icon: Sparkles, label: 'Revisione AI' },
-                      { id: 'packages', icon: Package, label: 'Pacchetti' },
-                      { id: 'env', icon: Variable, label: 'Environment' },
-                      { id: 'ignore', icon: EyeOff, label: '.gitignore' },
-                      { id: 'audit', icon: ShieldAlert, label: 'Vulnerabilità' },
-                      { id: 'pulls', icon: GitPullRequest, label: 'Pull request' },
-                      { id: 'issues', icon: CircleDot, label: 'Issue' },
-                      { id: 'actions', icon: Workflow, label: 'Actions' },
-                    ]}
-                  />
-                  <div className="min-h-0 flex-1 overflow-y-auto pb-10">
-                    {tab === 'changes' ? (
-                      status ? (
-                        <ChangesTab
-                          repo={active}
-                          status={status}
-                          settings={settings.git}
-                          message={drafts[active.id] ?? ''}
-                          onMessage={(value) => setDrafts((d) => ({ ...d, [active.id]: value }))}
-                          onChanged={refresh}
-                        />
-                      ) : (
-                        <p className="text-slate-500 text-sm">Leggo lo stato…</p>
-                      )
-                    ) : tab === 'history' ? (
-                      <HistoryTab
-                        key={active.id}
-                        repoId={active.id}
-                        branches={branches}
-                        onChanged={refresh}
-                      />
-                    ) : tab === 'branches' ? (
-                      <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
-                    ) : tab === 'stash' ? (
-                      <StashTab key={active.id} repoId={active.id} status={status} onChanged={refresh} />
-                    ) : tab === 'release' ? (
-                      <ReleaseTab key={active.id} repo={active} onChanged={refresh} />
-                    ) : tab === 'rebase' ? (
-                      <RebaseTab key={active.id} repo={active} branches={branches} onChanged={refresh} />
-                    ) : tab === 'review' ? (
-                      <ReviewTab key={active.id} repo={active} branches={branches} />
-                    ) : tab === 'env' ? (
-                      <EnvTab key={active.id} repoId={active.id} onChanged={refresh} />
-                    ) : tab === 'ignore' ? (
-                      <IgnoreTab key={active.id} repoId={active.id} onChanged={refresh} />
-                    ) : tab === 'packages' ? (
-                      <PackagesTab key={active.id} repo={active} onChanged={refresh} />
-                    ) : tab === 'actions' ? (
-                      <ActionsTab
-                        key={active.id}
-                        repoId={active.id}
-                        branch={status?.branch ?? ''}
-                        branches={branches}
-                        onChanged={refresh}
-                      />
-                    ) : tab === 'audit' ? (
-                      <AuditTab key={active.id} repo={active} onChanged={refresh} />
-                    ) : (
-                      <GithubGate key={`${active.id}-${tab}`} repoId={active.id}>
-                        {() =>
-                          tab === 'pulls' ? (
-                            <PullRequestTab repoId={active.id} branches={branches} />
-                          ) : (
-                            <IssuesTab repoId={active.id} />
-                          )
-                        }
-                      </GithubGate>
-                    )}
-                  </div>
-                </>
+                      {
+                        label: 'Claude Code',
+                        icon: Bot,
+                        hint: 'Avvia Claude Code nella repo',
+                        onSelect: () => {
+                          setClaudeDir(active.path)
+                          setView('claude')
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    title: 'Fuori da Dev Hub',
+                    items: [
+                      {
+                        label: 'VS Code',
+                        icon: Code2,
+                        onSelect: () => void run(() => window.desktop.git.repos.openVscode(active.id)),
+                      },
+                      {
+                        label: 'Terminale',
+                        icon: SquareTerminal,
+                        onSelect: () => void run(() => window.desktop.git.repos.openTerminal(active.id)),
+                      },
+                      {
+                        label: 'GitHub',
+                        icon: ExternalLink,
+                        hint: remote
+                          ? `${remote.owner}/${remote.repo}`
+                          : 'La repo non ha un remote su GitHub.com',
+                        disabled: !remote,
+                        onSelect: () =>
+                          remote &&
+                          void run(() =>
+                            window.desktop.git.github.open(
+                              `https://github.com/${remote.owner}/${remote.repo}`,
+                            ),
+                          ),
+                      },
+                      {
+                        label: 'Esplora file',
+                        icon: FolderOpen,
+                        onSelect: () => void run(() => window.desktop.git.repos.reveal(active.id)),
+                      },
+                    ],
+                  },
+                ]}
+              />
+              <MenuButton
+                label="Altro"
+                icon={MoreHorizontal}
+                groups={[
+                  {
+                    items: [
+                      {
+                        label: 'README',
+                        icon: BookOpen,
+                        hint: 'Leggi il README della repo',
+                        onSelect: () => setReadmeOpen(true),
+                      },
+                      {
+                        label: 'Planning',
+                        icon: ListChecks,
+                        hint: 'Pianifica un lavoro su questa repo',
+                        onSelect: () => {
+                          setPlanningDir(active.path)
+                          setView('planning')
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    title: 'Impostazioni della repo',
+                    items: [
+                      {
+                        label: 'Hook',
+                        icon: Terminal,
+                        hint: 'Comandi prima di commit e push',
+                        extra: hookCount > 0 ? <Badge>{hookCount}</Badge> : undefined,
+                        onSelect: () => setHooksOpen(true),
+                      },
+                      {
+                        label: active.aiBlocked ? 'Sblocca AI' : 'Blocca AI',
+                        icon: ShieldOff,
+                        hint: active.aiBlocked
+                          ? "Ora nessun dato della repo va all'AI"
+                          : "Nessun dato della repo verrà inviato all'AI",
+                        onSelect: () => void toggleBlock(active),
+                      },
+                      {
+                        label: 'Usa Claude Code',
+                        icon: Sparkles,
+                        hint:
+                          aiEngine === 'claude-code'
+                            ? 'Le funzioni AI di Git usano Claude Code (solo testo)'
+                            : 'Spento: le funzioni AI di Git usano l’API',
+                        checked: aiEngine === 'claude-code',
+                        disabled: active.aiBlocked,
+                        onSelect: () => setAiEngine(aiEngine === 'claude-code' ? 'api' : 'claude-code'),
+                      },
+                    ],
+                  },
+                ]}
+              />
+              <button
+                type="button"
+                className={iconBtn}
+                title="Aggiorna"
+                aria-label="Aggiorna"
+                disabled={loading}
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+              </button>
+            </div>
+          </div>
+          {!error && <SyncStatus sync={sync} />}
+          {error ? (
+            <div role="alert" className="space-y-3 border border-red-500/40 bg-red-950/20 p-4 text-sm">
+              <p className="text-red-200">{error}</p>
+              {/non esiste più/.test(error) && (
+                <button type="button" className={btnSecondary} onClick={() => void relink(active)}>
+                  <Link2 size={14} /> Ricollega
+                </button>
               )}
-            </>
+            </div>
+          ) : (
+            <div className="grid min-h-0 flex-1 gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
+              <RepoSections value={tab} onChange={chooseTab} changes={changes} />
+              <div className="min-h-0 min-w-0 overflow-y-auto pb-10">
+                {tab === 'changes' ? (
+                  status ? (
+                    <ChangesTab
+                      repo={active}
+                      status={status}
+                      settings={settings.git}
+                      message={drafts[active.id] ?? ''}
+                      onMessage={(value) => setDrafts((d) => ({ ...d, [active.id]: value }))}
+                      onChanged={refresh}
+                    />
+                  ) : (
+                    <p className="text-slate-500 text-sm">Leggo lo stato…</p>
+                  )
+                ) : tab === 'history' ? (
+                  <HistoryTab key={active.id} repoId={active.id} branches={branches} onChanged={refresh} />
+                ) : tab === 'branches' ? (
+                  <BranchesTab key={active.id} repo={active} status={status} onChanged={refresh} />
+                ) : tab === 'merge' ? (
+                  <LocalMergeTab key={active.id} repo={active} status={status} onChanged={refresh} />
+                ) : tab === 'stash' ? (
+                  <StashTab key={active.id} repoId={active.id} status={status} onChanged={refresh} />
+                ) : tab === 'release' ? (
+                  <ReleaseTab key={active.id} repo={active} onChanged={refresh} />
+                ) : tab === 'rebase' ? (
+                  <RebaseTab key={active.id} repo={active} branches={branches} onChanged={refresh} />
+                ) : tab === 'review' ? (
+                  <ReviewTab key={active.id} repo={active} branches={branches} />
+                ) : tab === 'env' ? (
+                  <EnvTab key={active.id} repoId={active.id} onChanged={refresh} />
+                ) : tab === 'ignore' ? (
+                  <IgnoreTab key={active.id} repoId={active.id} onChanged={refresh} />
+                ) : tab === 'packages' ? (
+                  <PackagesTab key={active.id} repo={active} onChanged={refresh} />
+                ) : tab === 'actions' ? (
+                  <ActionsTab
+                    key={active.id}
+                    repoId={active.id}
+                    branch={status?.branch ?? ''}
+                    branches={branches}
+                    onChanged={refresh}
+                  />
+                ) : tab === 'audit' ? (
+                  <AuditTab key={active.id} repo={active} onChanged={refresh} />
+                ) : (
+                  <GithubGate key={`${active.id}-${tab}`} repoId={active.id}>
+                    {() =>
+                      tab === 'pulls' ? (
+                        <PullRequestTab repoId={active.id} branches={branches} />
+                      ) : (
+                        <IssuesTab repoId={active.id} />
+                      )
+                    }
+                  </GithubGate>
+                )}
+              </div>
+            </div>
           )}
         </section>
-      </div>
+      )}
       {initOpen && (
         <InitModal
           defaultDir={settings.git.cloneDir}
@@ -681,17 +579,40 @@ export function GitView() {
           onCreated={async (repo) => {
             await loadRepos()
             select(repo.id)
+            setListOpen(false)
             await window.desktop.git.repos.open(repo.id)
           }}
         />
       )}
-      {cloneOpen && (
+      {newOpen && (
+        <NewRepoModal
+          onClose={() => setNewOpen(false)}
+          onChoose={(choice) => {
+            setNewOpen(false)
+            if (choice === 'clone') setCloneUrl('')
+            else if (choice === 'local') setInitOpen(true)
+            else setGhOpen(true)
+          }}
+        />
+      )}
+      {ghOpen && (
+        <GithubCreateModal
+          onClose={() => setGhOpen(false)}
+          onClone={(url) => {
+            setGhOpen(false)
+            setCloneUrl(url)
+          }}
+        />
+      )}
+      {cloneUrl !== null && (
         <CloneModal
           defaultDir={settings.git.cloneDir}
-          onClose={() => setCloneOpen(false)}
+          initialUrl={cloneUrl}
+          onClose={() => setCloneUrl(null)}
           onCloned={async (repo) => {
             await loadRepos()
             select(repo.id)
+            setListOpen(false)
             await window.desktop.git.repos.open(repo.id)
           }}
         />
