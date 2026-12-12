@@ -10,6 +10,7 @@ import type {
 import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
 import { MAX_SUBJECT_LENGTH, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
+import { isIdentityError } from '@shared/git-identity'
 import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -26,6 +27,7 @@ import {
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { EmojiPicker } from './EmojiPicker'
 import { HookLive, HookResults, useHookOutput } from './HookOutput'
+import { IdentityForm } from './IdentityForm'
 import { PatchView } from './PatchView'
 
 const LETTER: Record<FileState, string> = {
@@ -496,6 +498,9 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           )}
           <HookResults results={failure.hooks} />
         </div>
+      )}
+      {failure && isIdentityError(failure.message) && (
+        <IdentityForm repoId={repo.id} onSaved={() => void submit()} />
       )}
       {!failure && lastHooks.length > 0 && <HookResults results={lastHooks} />}
     </section>

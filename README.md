@@ -178,6 +178,7 @@ L'app gira anche su Linux (provata su Linux Mint 22, X11). Serve un compilatore 
 - **Node.js**: nvm per Linux è una funzione di shell; «in uso» è la versione `default`.
 - **Notifiche e sveglie**: notifiche normali di sistema (niente toast Windows in stile sveglia).
 - **Aggiornamenti automatici**: solo con l'AppImage; il `.deb` va aggiornato a mano.
+- **Credenziali Git**: niente Git Credential Manager; per GitHub l'app usa il token di Impostazioni → Git.
 
 ## 🔐 Dati e sicurezza
 
@@ -197,6 +198,8 @@ dati), separata dalla sessione di Dev Hub: i siti non vedono mai il preload dell
 > **in chiaro** in quella cartella (e nei backup). Non metterla in posti condivisi e non allegare quei file a una issue.
 
 Il token GitHub fa eccezione: è cifrato dal sistema operativo e resta fuori dalla cartella dei dati.
+Serve anche a fetch, pull, push e clone verso `https://github.com`: `services/git-run.ts` lo passa al solo processo
+git con un credential helper dichiarato con `-c` (`shared/git-auth.ts`), mai negli argomenti né nei file di Git.
 Nell'interfaccia la chiave Anthropic non arriva mai: sa solo se c'è.
 
 Il backup dei dati (_Impostazioni_) esporta e importa uno ZIP. La sezione **Backup** è un'altra cosa:

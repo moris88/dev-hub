@@ -213,12 +213,16 @@ export function explainGitError(raw: string): string {
       'Un altro processo git sta usando la repo (file .git/index.lock). Chiudi l’altra operazione e riprova.',
     ],
     [
+      /Permission to .* denied to|requested URL returned error: 403/i,
+      'GitHub ha rifiutato l’accesso: il token non ha il permesso di scrittura su questa repo. Nel token (Impostazioni → Git) serve Contents in lettura e scrittura.',
+    ],
+    [
       /could not read (Username|Password)|Authentication failed|terminal prompts disabled/i,
-      'Autenticazione richiesta: esegui una volta l’operazione dal terminale o configura Git Credential Manager.',
+      'Autenticazione richiesta. Per GitHub salva un token in Impostazioni → Git (con permesso Contents in scrittura per il push); per gli altri remoti configura un gestore di credenziali (Git Credential Manager, `gh auth setup-git`) o usa SSH.',
     ],
     [
       /Author identity unknown|please tell me who you are|unable to auto-detect email/i,
-      'Git non conosce la tua identità: dal terminale imposta git config --global user.name "Nome" e git config --global user.email "email".',
+      'Git non conosce la tua identità: imposta il nome e l’email da usare nei commit.',
     ],
     [/pathspec '(.*)' did not match any files/i, (m) => `Nessun file corrisponde a «${m[1]}».`],
     [

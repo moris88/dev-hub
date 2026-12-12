@@ -333,6 +333,8 @@ export const IPC = {
     reposClone: 'git:repos-clone',
     reposInit: 'git:repos-init',
     globalIdentity: 'git:global-identity',
+    identityGet: 'git:identity-get',
+    identitySet: 'git:identity-set',
     reposRelink: 'git:repos-relink',
     reposUpdate: 'git:repos-update',
     secretsAllow: 'git:secrets-allow',
@@ -1094,6 +1096,13 @@ export interface DesktopApi {
       init(request: InitRequest): Promise<InitResult>
       /** Nome ed email globali di git, se impostati. */
       globalIdentity(): Promise<{ name: string; email: string }>
+      /** Nome ed email di git visti dalla repo: globali e solo della repo. */
+      identity(id: string): Promise<import('./git-identity').RepoIdentity>
+      /** Imposta nome ed email per tutte le repo (`global`) o solo per questa (`local`). */
+      setIdentity(
+        id: string,
+        input: import('./git-identity').IdentityInput,
+      ): Promise<import('./git-identity').RepoIdentity>
       relink(id: string): Promise<GitRepo | null>
       update(repo: GitRepo): Promise<GitRepo>
       /** Segna righe sospette come falsi positivi (impronte delle segnalazioni). */
