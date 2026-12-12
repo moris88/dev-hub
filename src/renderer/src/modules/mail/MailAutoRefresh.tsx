@@ -8,7 +8,7 @@ const TICK_MS = 5_000
 
 /**
  * Aggiornamento automatico della posta: scarica tutte le caselle alla scadenza scelta
- * e mostra una notifica di Windows se arrivano email nuove. Non renderizza nulla.
+ * e mostra una notifica di sistema se arrivano email nuove. Non renderizza nulla.
  */
 export function MailAutoRefresh() {
   const accounts = useAtomValue(mailAccountsAtom)

@@ -14,6 +14,19 @@ function launch(command: string, args: string[], cwd: string, shell = false): Pr
   })
 }
 
+/** Terminali provati in ordine su Linux: quello predefinito di Debian/Ubuntu/Mint, poi i più comuni. */
+const LINUX_TERMINALS = [
+  'x-terminal-emulator',
+  'gnome-terminal',
+  'konsole',
+  'xfce4-terminal',
+  'mate-terminal',
+  'tilix',
+  'kitty',
+  'alacritty',
+  'xterm',
+]
+
 /** Apre un terminale nella cartella della repo: Windows Terminal se c'è, altrimenti la console di sistema. */
 export async function openTerminal(id: string): Promise<void> {
   const cwd = await repoFolder(id)
@@ -26,9 +39,15 @@ export async function openTerminal(id: string): Promise<void> {
   } else if (process.platform === 'darwin') {
     await launch('open', ['-a', 'Terminal', '.'], cwd)
   } else {
-    await launch('x-terminal-emulator', [], cwd).catch(() => {
-      throw new Error('Non trovo un terminale da aprire.')
-    })
+    for (const term of LINUX_TERMINALS) {
+      try {
+        await launch(term, [], cwd)
+        return
+      } catch {
+        // non installato: si prova il successivo
+      }
+    }
+    throw new Error('Non trovo un terminale da aprire.')
   }
 }
 

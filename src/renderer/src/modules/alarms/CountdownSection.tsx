@@ -204,7 +204,7 @@ export function CountdownSection({ now }: { now: Date }) {
       <div>
         <h2 className="font-semibold text-slate-200">Countdown</h2>
         <p className="text-slate-400 text-sm">
-          Scegli un tempo e parte subito: alla fine arriva la notifica di Windows.
+          Scegli un tempo e parte subito: alla fine arriva la notifica di sistema.
         </p>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Tempi pronti">

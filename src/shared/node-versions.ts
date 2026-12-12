@@ -57,7 +57,23 @@ export function parseInstalled(out: string): NodeVersionEntry[] {
     const prev = seen.get(m[2])
     seen.set(m[2], { version: m[2], current: current || !!prev?.current })
   }
+  // nvm (unix) e fnm: «in uso» è la versione `default`, quella che si apre nei nuovi terminali.
+  // Il «->» di nvm indica invece il Node nel PATH di Dev Hub, che può essere un'altra.
+  const fallback = defaultVersion(out)
+  if (fallback && seen.has(fallback))
+    for (const entry of seen.values()) entry.current = entry.version === fallback
   return [...seen.values()].sort((a, b) => bySemverDesc(a.version, b.version))
+}
+
+/** La versione dell'alias `default`: `default -> 20 (-> v20.11.0)` di nvm o `* v20.11.0 default` di fnm. */
+export function defaultVersion(out: string): string | null {
+  for (const line of cleanLines(out)) {
+    const nvm = /^\s*default\s*->.*\(->\s*v?(\d+\.\d+\.\d+)/.exec(line)
+    if (nvm?.[1]) return nvm[1]
+    const fnm = /^\s*\*?\s*v?(\d+\.\d+\.\d+)\s+.*\bdefault\b/.exec(line)
+    if (fnm?.[1]) return fnm[1]
+  }
+  return null
 }
 
 /**

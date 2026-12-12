@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import { GITHUB_TOKEN_ENV, githubCredentialArgs, isNetworkGitCommand } from '@shared/git-auth'
 import { explainGitError } from '@shared/git-parse'
 
 export interface RunOptions {
@@ -74,9 +75,34 @@ function enqueue<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return next
 }
 
-function execute(cwd: string, args: string[], options: RunOptions): Promise<RunResult> {
+type TokenSource = () => Promise<string | null>
+
+/** Il token GitHub salvato in Impostazioni → Git (import dinamico: i test non caricano Electron). */
+let tokenSource: TokenSource = async () => {
+  try {
+    return await (await import('./github-token')).readToken()
+  } catch {
+    return null
+  }
+}
+
+/** Solo per i test: sostituisce la lettura del token. */
+export function setGithubTokenSource(source: TokenSource): void {
+  tokenSource = source
+}
+
+/** Per fetch/pull/push/clone/ls-remote con un token salvato: helper per github.com e token nell'ambiente. */
+export async function githubAuth(args: string[]): Promise<{ args: string[]; env: Record<string, string> }> {
+  if (!isNetworkGitCommand(args)) return { args: [], env: {} }
+  const token = await tokenSource().catch(() => null)
+  if (!token) return { args: [], env: {} }
+  return { args: githubCredentialArgs(), env: { [GITHUB_TOKEN_ENV]: token } }
+}
+
+async function execute(cwd: string, args: string[], options: RunOptions): Promise<RunResult> {
+  const auth = await githubAuth(args)
   return new Promise((resolve, reject) => {
-    const child = spawn(gitCommand, [...BASE_ARGS, ...args], {
+    const child = spawn(gitCommand, [...BASE_ARGS, ...auth.args, ...args], {
       cwd,
       windowsHide: true,
       env: {
@@ -85,6 +111,7 @@ function execute(cwd: string, args: string[], options: RunOptions): Promise<RunR
         LC_ALL: 'C',
         GIT_LITERAL_PATHSPECS: options.literalPathspecs === false ? '0' : '1',
         ...options.env,
+        ...auth.env,
       },
     })
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT

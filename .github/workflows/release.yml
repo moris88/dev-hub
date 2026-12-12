@@ -1,7 +1,7 @@
 name: Release
 
-# On publishing a release on GitHub (or with a v* tag), build the app for Windows
-# and attach the installer to the release.
+# On publishing a release on GitHub (or with a v* tag), build the app for Windows and Linux
+# and attach the installers to the release.
 on:
   release:
     types: [published]
@@ -54,4 +54,40 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "$RELEASE_TAG" release/*.exe release/*.exe.blockmap release/latest.yml \
+            --clobber --repo "$GITHUB_REPOSITORY"
+
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # node-pty has no Linux prebuilds: it is compiled during install (build-essential is on the runner).
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Version from release tag
+        run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
+
+      - name: Build AppImage and deb
+        run: pnpm exec electron-vite build && pnpm exec electron-builder --linux AppImage deb --publish never
+
+      - name: Attach files to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$RELEASE_TAG" release/*.AppImage release/*.deb release/latest-linux.yml \
             --clobber --repo "$GITHUB_REPOSITORY"

@@ -24,6 +24,7 @@
     "start": "electron-vite preview",
     "site": "npm --prefix siteweb install --no-audit --no-fund && npm --prefix siteweb run dev",
     "package": "pnpm build && electron-builder --win nsis",
+    "package:linux": "pnpm build && electron-builder --linux AppImage deb",
     "electron:install": "node node_modules/electron/install.js"
   },
   "dependencies": {
@@ -114,6 +115,17 @@
       "createStartMenuShortcut": true,
       "createDesktopShortcut": true,
       "shortcutName": "Dev Hub"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Development",
+      "executableName": "dev-hub",
+      "synopsis": "Stime AI, task, pianificazione e note adesive",
+      "artifactName": "Dev-Hub-${version}-${arch}.${ext}"
     },
     "publish": [
       {

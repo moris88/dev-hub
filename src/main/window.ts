@@ -10,7 +10,12 @@ const TITLE_BAR_HEIGHT = 40
 /** Icona dell'app: la stessa per finestra principale, post-it e installer. */
 /** Deve coincidere con `appId` in package.json (electron-builder). */
 export const APP_USER_MODEL_ID = 'it.maurizio.devhub'
-export const APP_ICON_PATH = join(app.getAppPath(), 'build', 'icon.ico')
+// Su Linux (e macOS) Electron non legge i file .ico: lì si usa il PNG.
+export const APP_ICON_PATH = join(
+  app.getAppPath(),
+  'build',
+  process.platform === 'win32' ? 'icon.ico' : 'icon.png',
+)
 
 /** Preferenze di sicurezza comuni a tutte le finestre (principale e post-it). */
 export const SECURE_WEB_PREFERENCES: WebPreferences = {

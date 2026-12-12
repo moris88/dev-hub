@@ -2,7 +2,7 @@
 
 **La cassetta degli attrezzi di uno sviluppatore, in un'unica app desktop.**
 Stime con l'AI, progetti e calendario, note, Git, API, SQL, terminale e un assistente che conosce i tuoi dati.
-Pensata per Windows 11, con interfaccia in italiano, e costruita con Electron, React 19, Tailwind v4 e TypeScript.
+Pensata per Windows 11 e funzionante anche su Linux, con interfaccia in italiano, e costruita con Electron, React 19, Tailwind v4 e TypeScript.
 
 Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
@@ -68,6 +68,7 @@ non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni �
 | `pnpm build`                   | typecheck e build in `out/`                                        |
 | `pnpm start`                   | avvia la build                                                     |
 | `pnpm package`                 | crea l'installer Windows in `release/`                             |
+| `pnpm package:linux`           | crea AppImage e `.deb` per Linux in `release/`                     |
 | `pnpm site`                    | avvia il sito (Express) su http://localhost:3000 e apre il browser |
 | `python3 scripts/make-icon.py` | rigenera `build/icon.ico` e `icon.png`                             |
 
@@ -163,6 +164,22 @@ pnpm lint && pnpm test && pnpm build
 - I test di Git creano repository vere in cartelle temporanee e si saltano se `git` manca.
 - Alcuni test usano un finto gestore di pacchetti e su Windows vengono saltati.
 - Le parti legate a Electron (cattura schermo, notifiche, terminale…) e l'aspetto grafico **vanno provati a mano**.
+- Su macchine lente `test/smoke.test.tsx` può superare il timeout di 5 s: rilancialo con `pnpm vitest --run test/smoke.test.tsx --testTimeout=20000`.
+
+### 🐧 Linux
+
+L'app gira anche su Linux (provata su Linux Mint 22, X11). Serve un compilatore C++ (`build-essential`) perché
+`node-pty` non ha binari pronti per Linux e si compila a `pnpm install`. Differenze rispetto a Windows:
+
+- **Segreti**: chiave Anthropic, token GitHub, password della posta e URL di Google Calendar si cifrano con il
+  portachiavi del desktop (GNOME Keyring/libsecret o KWallet). Senza portachiavi Electron userebbe `basic_text`
+  (password fissa): Dev Hub lo considera «cifratura non disponibile» e non salva nulla.
+- **Terminale integrato**: usa la shell di `$SHELL`; «Apri terminale» in Git prova `x-terminal-emulator`,
+  poi gnome-terminal, konsole, xfce4-terminal e altri.
+- **Node.js**: nvm per Linux è una funzione di shell; «in uso» è la versione `default`.
+- **Notifiche e sveglie**: notifiche normali di sistema (niente toast Windows in stile sveglia).
+- **Aggiornamenti automatici**: solo con l'AppImage; il `.deb` va aggiornato a mano.
+- **Credenziali Git**: niente Git Credential Manager; per GitHub l'app usa il token di Impostazioni → Git.
 
 ## 🔐 Dati e sicurezza
 
@@ -182,6 +199,8 @@ dati), separata dalla sessione di Dev Hub: i siti non vedono mai il preload dell
 > **in chiaro** in quella cartella (e nei backup). Non metterla in posti condivisi e non allegare quei file a una issue.
 
 Il token GitHub fa eccezione: è cifrato dal sistema operativo e resta fuori dalla cartella dei dati.
+Serve anche a fetch, pull, push e clone verso `https://github.com`: `services/git-run.ts` lo passa al solo processo
+git con un credential helper dichiarato con `-c` (`shared/git-auth.ts`), mai negli argomenti né nei file di Git.
 Nell'interfaccia la chiave Anthropic non arriva mai: sa solo se c'è.
 
 Il backup dei dati (_Impostazioni_) esporta e importa uno ZIP. La sezione **Backup** è un'altra cosa:
@@ -199,7 +218,8 @@ git tag v0.2.0 && git push origin v0.2.0
 ```
 
 `release.yml` usa il tag come versione, verifica tutto, compila l'installer NSIS e allega
-`Dev-Hub-Setup-<versione>.exe`, il `.blockmap` e `latest.yml`. Si può rilanciare da _Actions → Release → Run workflow_.
+`Dev-Hub-Setup-<versione>.exe`, il `.blockmap` e `latest.yml`; un secondo job su Ubuntu allega
+`Dev-Hub-<versione>-x86_64.AppImage`, il `.deb` e `latest-linux.yml`. Si può rilanciare da _Actions → Release → Run workflow_.
 
 L'app installata si aggiorna da sola leggendo l'ultima release di `moris88/dev-hub`, che deve restare
 **pubblico** (proprietario e repo si cambiano in `build.publish` nel `package.json`).
