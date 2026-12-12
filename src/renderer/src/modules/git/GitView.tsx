@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   BookOpen,
   Bot,
+  ChevronDown,
   Code2,
   ExternalLink,
   FileCode2,
@@ -29,7 +30,6 @@ import {
   btnPrimary,
   btnSecondary,
   Empty,
-  field,
   iconBtn,
   PageHeader,
   useToast,
@@ -191,7 +191,12 @@ export function GitView() {
     }
   }, [activeId, repos])
 
-  const sync = useSync({ repo: active, status, onChanged: refresh, onRepoChanged: loadRepos })
+  const sync = useSync({
+    repo: active,
+    status,
+    onChanged: refresh,
+    onRepoChanged: loadRepos,
+  })
 
   useEffect(() => {
     setStatus(null)
@@ -270,7 +275,10 @@ export function GitView() {
 
   const toggleBlock = (repo: GitRepo) =>
     run(async () => {
-      await window.desktop.git.repos.update({ ...repo, aiBlocked: !repo.aiBlocked })
+      await window.desktop.git.repos.update({
+        ...repo,
+        aiBlocked: !repo.aiBlocked,
+      })
       await loadRepos()
     })
 
@@ -324,12 +332,12 @@ export function GitView() {
                 <ArrowLeft size={16} />
               </button>
               <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-2">
-                  <h2 className="truncate font-semibold text-lg">{active.name}</h2>
-                  {(repos?.length ?? 0) > 1 && (
+                {(repos?.length ?? 0) > 1 ? (
+                  <div className="relative inline-flex max-w-full items-center">
                     <select
                       aria-label="Cambia repo"
-                      className={`${field} w-auto py-0.5 font-normal text-xs`}
+                      title="Cambia repo"
+                      className="max-w-full cursor-pointer appearance-none truncate border border-transparent bg-transparent py-0.5 pr-7 pl-1 font-semibold text-lg hover:border-slate-700 hover:bg-panel focus:border-emerald-500 focus:outline-none"
                       value={active.id}
                       onChange={(e) => {
                         const next = repos?.find((r) => r.id === e.target.value)
@@ -337,13 +345,19 @@ export function GitView() {
                       }}
                     >
                       {repos?.map((r) => (
-                        <option key={r.id} value={r.id}>
+                        <option key={r.id} value={r.id} className="bg-panel font-normal text-sm">
                           {r.name}
                         </option>
                       ))}
                     </select>
-                  )}
-                </div>
+                    <ChevronDown
+                      size={16}
+                      className="pointer-events-none absolute right-1.5 text-slate-400"
+                    />
+                  </div>
+                ) : (
+                  <h2 className="truncate font-semibold text-lg">{active.name}</h2>
+                )}
                 <p className="flex flex-wrap items-center gap-2 text-slate-400 text-sm">
                   <GitBranch size={14} />
                   <span className="font-mono">
@@ -624,7 +638,11 @@ export function GitView() {
           onClose={() => setDetailsFor(null)}
           onSave={async (description, newTags) => {
             await run(async () => {
-              await window.desktop.git.repos.update({ ...detailsFor, description, tags: newTags })
+              await window.desktop.git.repos.update({
+                ...detailsFor,
+                description,
+                tags: newTags,
+              })
               await loadRepos()
               setDetailsFor(null)
             })

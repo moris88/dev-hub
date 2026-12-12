@@ -15,6 +15,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "icon": "node scripts/generate-icons.mjs",
     "dev": "electron-vite dev",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "biome check .",

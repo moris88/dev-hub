@@ -10,10 +10,12 @@ const SHADOWS = ['claude.exe', 'claude.cmd', 'claude.bat', 'claude.com']
 /** Controlla che `claude` sia installato (lanciato dalla cartella utente, mai da quella scelta). */
 export function claudeCodeState(): Promise<ClaudeCodeState> {
   return new Promise((resolve) => {
+    // Su Windows serve la shell per `claude.cmd`: comando fisso in un'unica stringa, senza argomenti a parte (DEP0190).
+    const windows = process.platform === 'win32'
     execFile(
-      'claude',
-      ['--version'],
-      { cwd: os.homedir(), shell: process.platform === 'win32', windowsHide: true, timeout: 20_000 },
+      windows ? 'claude --version' : 'claude',
+      windows ? [] : ['--version'],
+      { cwd: os.homedir(), shell: windows, windowsHide: true, timeout: 20_000 },
       (error, stdout) =>
         resolve(
           error

@@ -3844,7 +3844,7 @@ describe('sezione Git', () => {
 
   it('mostra stato e file della repo attiva e ci si sposta tra le repo', async () => {
     await openGit()
-    expect(screen.getByRole('heading', { name: 'dev-hub' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Cambia repo' })).toHaveProperty('value', 'r1')
     expect(screen.getByText('main')).toBeTruthy()
     expect(screen.getByText(/origin\/main: ↑2 ↓0/)).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'In stage' })).getByText('src/b.ts')).toBeTruthy()
@@ -3858,7 +3858,7 @@ describe('sezione Git', () => {
       await new Promise((r) => setTimeout(r, 30))
     })
     expect(calls).toContain('status:r2')
-    expect(screen.getByRole('heading', { name: 'altro' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Cambia repo' })).toHaveProperty('value', 'r2')
   })
 
   it('ricorda l’ultima repo scelta', async () => {

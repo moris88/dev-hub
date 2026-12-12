@@ -23,6 +23,16 @@ export default defineConfig({
   main: {
     resolve: { alias: { '@shared': shared } },
     define: { __BUILD_DATE__: buildDate },
+    build: {
+      rollupOptions: {
+        // Gli import dinamici nel main servono a non caricare Electron nei test (vitest non usa il bundle):
+        // che nel bundle non creino un chunk a parte è previsto, quindi l'avviso si ignora.
+        onLog(level, log, handler) {
+          if (log.code === 'INEFFECTIVE_DYNAMIC_IMPORT') return
+          handler(level, log)
+        },
+      },
+    },
   },
   preload: {
     resolve: { alias: { '@shared': shared } },
