@@ -60,3 +60,17 @@ export function validateConventional(message: string): MessageCheck {
     problems.push('Dopo la prima riga serve una riga vuota.')
   return { ok: problems.length === 0, problems }
 }
+
+/** Modelli di messaggio da completare a mano, senza AI: il testo va sempre rivisto prima del commit. */
+export const COMMIT_TEMPLATES: { id: string; label: string; text: string }[] = [
+  { id: 'feat', label: 'Nuova funzione', text: 'feat(ambito): descrizione breve\n\nCosa cambia e perché.' },
+  { id: 'fix', label: 'Correzione', text: 'fix(ambito): cosa non funzionava\n\nCausa e soluzione.' },
+  {
+    id: 'refactor',
+    label: 'Riorganizzazione',
+    text: 'refactor(ambito): cosa si riorganizza\n\nNessun cambio di comportamento.',
+  },
+  { id: 'docs', label: 'Documentazione', text: 'docs(ambito): cosa si documenta' },
+  { id: 'test', label: 'Test', text: 'test(ambito): cosa si verifica' },
+  { id: 'chore', label: 'Manutenzione', text: 'chore(ambito): cosa si aggiorna' },
+]
