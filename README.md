@@ -261,6 +261,7 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 - **Apri terminale** (`OpenInTerminal.tsx`): apre la sezione Terminale con la cartella di lavoro; il terminale non parte da solo.
 - **Ricerca nel codice** (Ctrl+K, gruppo «Codice», `useCodeHits.ts`): cerca nei file della repo aperta nella sezione corrente (IDE, Claude o Git) e apre il file nell'IDE alla riga (`pendingIdeOpenAtom`).
 - **Repo collegata ai progetti** (`shared/project-repo.ts`): un progetto può avere una cartella Git; i task la aprono in Git da Task, Progetti e Calendario («Apri repo»).
+- **Link della call nei meeting** (`shared/meet-link.ts`): campo nel form Meeting e nell'editor dello slot; il link cliccabile apre il browser interno.
 
 Editor per piccole correzioni, senza autocompletamento. Il main confina tutto nella cartella scelta (`src/main/services/ide.ts`: niente link simbolici, solo testo ≤ 1 MB, salvataggio rifiutato se il file è cambiato su disco). Editor `src/renderer/src/components/CodeEditor.tsx`: textarea trasparente sopra le righe colorate, a capo solo a video, righe memorizzate (si ridisegna solo quella cambiata), minimappa e prop `marks` per gli errori. Funzioni:
 
@@ -307,3 +308,7 @@ Le etichette di rami e tag accanto ai commit (`RefBadges` in `src/renderer/src/m
 ## Motore AI unico
 
 Il motore (API Anthropic o Claude Code installato sul computer) si sceglie una sola volta in Impostazioni → Intelligenza artificiale, con «Motore AI». Il valore è salvato nel processo principale (`src/main/services/ai-engine-default.ts`, file `userData/ai-engine.json`) e il renderer lo legge con `src/renderer/src/lib/useAiEngine.ts`. Le funzioni AI non ricevono più un parametro `engine`: passano da `callToolWith` e `textWith` di `ai-engine-call.ts`, che usano `defaultEngine()`. Non ci sono interruttori nelle singole sezioni. Senza chiave API, con Claude Code i pulsanti AI restano attivi.
+
+## Riunioni (sezione)
+
+Le riunioni per progetto (eventi Meeting del Calendario e riunioni a mano) hanno i PDF di trascrizione, i riassunti AI con le azioni, gli avvisi sulle incongruenze e gli alias dei clienti. Dati in `meetingprojects/`, logica in `src/shared/meetings*.ts`, servizio `src/main/services/meetings.ts`, UI `src/renderer/src/modules/meetings/`. Dettagli in [FUNZIONALITA.md](FUNZIONALITA.md#riunioni).
