@@ -164,6 +164,7 @@ import type {
 } from './mail'
 import type { ClientAlias, MeetingActionStatus, MeetingRef, ProjectMeetings } from './meetings'
 import type { ClaudeModel } from './models'
+import type { MusicCommand, MusicLibrary } from './music'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
@@ -606,6 +607,7 @@ export const IPC = {
     removeFile: 'remote:remove-file',
     openFolder: 'remote:open-folder',
   },
+  music: { pickFolder: 'music:pick-folder', list: 'music:list' },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
   analyses: {
     list: 'analyses:list',
@@ -803,6 +805,7 @@ export const IPC = {
     contextMenu: 'events:context-menu',
     gcalChanged: 'events:gcal-changed',
     remoteChanged: 'events:remote-changed',
+    musicCommand: 'events:music-command',
     browserTab: 'events:browser-tab',
     browserOpened: 'events:browser-opened',
   },
@@ -1572,6 +1575,12 @@ export interface DesktopApi {
     removeFile(name: string): Promise<RemoteFile[]>
     openFolder(): Promise<void>
   }
+  /** Musica (Strumenti → Musica): cartella scelta con i suoi MP3; i brani si ascoltano dal protocollo. */
+  music: {
+    /** Dialog per scegliere la cartella; null se annullato. */
+    pickFolder(): Promise<string | null>
+    list(folder: string): Promise<MusicLibrary>
+  }
   /** Browser interno: siti fissati (cartella dati) e schede (WebContentsView nel main). */
   browser: {
     sites(): Promise<BrowserSite[]>
@@ -1964,6 +1973,8 @@ export interface DesktopApi {
   onAlarmsChanged(listener: () => void): () => void
   onGcalChanged(listener: () => void): () => void
   onRemoteChanged(listener: () => void): () => void
+  /** Comando del menu dell'icona per il lettore musicale. */
+  onMusicCommand(listener: (command: MusicCommand) => void): () => void
   /** Output in diretta dei comandi degli hook. */
   onGitOutput(listener: (event: GitOutputEvent) => void): () => void
   onQuickOpen(listener: (target: QuickOpenTarget) => void): () => void

@@ -78,6 +78,7 @@ function desktop() {
       },
       onNotesChanged: noop,
       onDataDirChanged: noop,
+      onMusicCommand: () => noop,
       onAiEngineChanged: noop,
       onAlarmsChanged: noop,
       onGcalChanged: noop,

@@ -1,8 +1,9 @@
 import { newApiRequest, newDoc, newEmail, newNote, newSnippet } from '@shared/factories'
 import { IPC } from '@shared/ipc'
+import type { MusicCommand } from '@shared/music'
 import { CAPTURES_OWNER } from '@shared/stored-files'
 import { startTimer } from '@shared/timers'
-import { TRAY_SECTIONS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
+import { TRAY_MUSIC, TRAY_SECTIONS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
 import { BrowserWindow, ClipboardItem, clipboard, Notification } from 'electron'
 import { getStorage, hasStorage } from './app-config'
 import { addAttachment } from './attachments'
@@ -11,9 +12,13 @@ import { type CapturedFile, capture } from './screen-capture'
 import { openStickyWindow } from './sticky-manager'
 import { refreshTimers } from './timers'
 
-const broadcast = (channel: string) => {
-  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send(channel)
+const broadcast = (channel: string, ...args: unknown[]) => {
+  for (const win of BrowserWindow.getAllWindows())
+    if (!win.isDestroyed()) win.webContents.send(channel, ...args)
 }
+
+/** Voci del lettore musicale: il comando va al renderer, dove sta la riproduzione. */
+const MUSIC_TRAY = new Map<string, MusicCommand>(TRAY_MUSIC.map((m) => [m.id, m.command]))
 
 /** Cosa fa ogni voce del menu dell'icona nell'area di notifica. */
 export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: string) => void {
@@ -35,7 +40,10 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     if (!needsData()) return
     const doc = await getStorage().saveDocument(newDoc({ title: 'Nuovo documento' }))
     broadcast(IPC.events.dataDirChanged)
-    showMainWindow().webContents.send(IPC.events.quickOpen, { view: 'docs', id: doc.id })
+    showMainWindow().webContents.send(IPC.events.quickOpen, {
+      view: 'docs',
+      id: doc.id,
+    })
   }
 
   /** Cattura dal «+» o dal menu dell'icona: va negli Allegati, negli appunti, e l'app si apre lì. */
@@ -49,7 +57,11 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     if (first)
       await clipboard
         .write([
-          new ClipboardItem({ 'image/png': new Blob([new Uint8Array(first.png)], { type: 'image/png' }) }),
+          new ClipboardItem({
+            'image/png': new Blob([new Uint8Array(first.png)], {
+              type: 'image/png',
+            }),
+          }),
         ])
         .catch(() => undefined)
     if (Notification.isSupported())
@@ -58,7 +70,10 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
         body:
           files.length === 1 ? 'Copiata negli appunti e salvata negli Allegati' : 'Salvate negli Allegati',
       }).show()
-    showMainWindow().webContents.send(IPC.events.quickOpen, { view: 'attachments', id: saved[0]?.id })
+    showMainWindow().webContents.send(IPC.events.quickOpen, {
+      view: 'attachments',
+      id: saved[0]?.id,
+    })
   }
   const timers = new Map<string, number>(TRAY_TIMER_MINUTES.map((m) => [trayTimerId(m), m]))
   const startCountdown = async (minutes: number) => {
@@ -92,10 +107,18 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
           ? await storage.saveRequest(newApiRequest())
           : await storage.saveEmail(newEmail())
     broadcast(IPC.events.dataDirChanged)
-    showMainWindow().webContents.send(IPC.events.quickOpen, { view, id: saved.id })
+    showMainWindow().webContents.send(IPC.events.quickOpen, {
+      view,
+      id: saved.id,
+    })
   }
 
   return (id) => {
+    const musicCommand = MUSIC_TRAY.get(id)
+    if (musicCommand) {
+      broadcast(IPC.events.musicCommand, musicCommand)
+      return
+    }
     const view = sections.get(id)
     if (view) {
       showMainWindow().webContents.send(IPC.events.quickOpen, { view })
