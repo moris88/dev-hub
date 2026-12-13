@@ -92,6 +92,10 @@ export const focusTaskAtom = atom<string | null>(null)
 /** Bozza di task nuovo da aprire nel form (es. dalla scheda Issue): la consuma WorkView, non viene salvata da sola. */
 export const newTaskDraftAtom = atom<Task | null>(null)
 
+/** Nuovo elemento da aprire entrando in una sezione (dal «+» della sidebar): la consuma la vista che lo crea. */
+export type PendingCreate = 'task' | 'project' | 'sprint' | 'event' | 'alarm'
+export const pendingCreateAtom = atom<PendingCreate | null>(null)
+
 /** Aperture richieste dalla ricerca globale (le consumano le rispettive viste). */
 export const focusNoteAtom = atom<string | null>(null)
 export const focusDocAtom = atom<string | null>(null)

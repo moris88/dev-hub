@@ -63,6 +63,7 @@ import { PRIORITY_LABEL } from '../../lib/labels'
 import { useAiEngine } from '../../lib/useAiEngine'
 import {
   notesAtom,
+  pendingCreateAtom,
   plannerDataAtom,
   projectsAtom,
   settingsAtom,
@@ -1230,6 +1231,28 @@ export function PlannerView() {
       alerts: week.planAlerts,
       notes: week.retrospective.nextWeek,
     })
+
+  // «Nuovo evento» dal «+» della sidebar: il form parte dalla prossima mezz'ora.
+  const [pendingCreate, setPendingCreate] = useAtom(pendingCreateAtom)
+  useEffect(() => {
+    if (pendingCreate !== 'event') return
+    setPendingCreate(null)
+    setActiveView('calendar')
+    const start = new Date()
+    start.setMinutes(start.getMinutes() < 30 ? 30 : 60, 0, 0)
+    const end = new Date(start.getTime() + 30 * 60_000)
+    setEditing({
+      isNew: true,
+      event: {
+        id: `custom-${crypto.randomUUID()}`,
+        title: '',
+        type: 'CUSTOM',
+        source: 'manual',
+        start: localDateTime(start),
+        end: localDateTime(end),
+      },
+    })
+  }, [pendingCreate, setPendingCreate])
 
   const openNew = (start: Date) => {
     const end = new Date(start.getTime() + 30 * 60_000)

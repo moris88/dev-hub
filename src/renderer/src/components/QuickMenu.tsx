@@ -1,20 +1,46 @@
 import { TRAY_ITEMS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
+import { useSetAtom } from 'jotai'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cleanError } from '../modules/git/HistoryTab'
+import { type PendingCreate, pendingCreateAtom, type View, viewAtom } from '../store/atoms'
+import { browserSiteAtom } from '../store/browser'
 import { useToast } from './ui'
 
 const CREATE = TRAY_ITEMS.filter((i) => i.group === 'Crea' && i.id !== 'quick')
 const CAPTURE = TRAY_ITEMS.filter((i) => i.id.startsWith('capture-'))
 
+/** Voci del «+» che aprono una sezione (e, se serve, creano un elemento nuovo in essa). */
+const SECTION_ITEMS: {
+  id: string
+  label: string
+  view: View
+  create?: PendingCreate
+}[] = [
+  { id: 'new-task', label: 'Nuovo task', view: 'work', create: 'task' },
+  {
+    id: 'new-project',
+    label: 'Nuovo progetto',
+    view: 'work',
+    create: 'project',
+  },
+  { id: 'new-sprint', label: 'Nuovo sprint', view: 'work', create: 'sprint' },
+  { id: 'new-event', label: 'Nuovo evento', view: 'planner', create: 'event' },
+  { id: 'new-alarm', label: 'Nuovo allarme', view: 'alarms', create: 'alarm' },
+  { id: 'open-browser', label: 'Apri Browser', view: 'browser' },
+]
+
 const item =
   'flex w-full items-center gap-2 px-3 py-1.5 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50'
 
-/** Il «+» della sidebar: crea al volo un elemento vuoto, cattura lo schermo, avvia un timer o apre la finestra di aggiunta rapida. */
+/** Il «+» della sidebar: crea al volo un elemento vuoto, apre una sezione su un nuovo elemento, cattura lo schermo, avvia un timer o apre la finestra di aggiunta rapida. */
 export function QuickMenu() {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const setView = useSetAtom(viewAtom)
+  const setPendingCreate = useSetAtom(pendingCreateAtom)
+  const setBrowserSite = useSetAtom(browserSiteAtom)
 
   useEffect(() => {
     if (!open) return
@@ -35,11 +61,19 @@ export function QuickMenu() {
     window.desktop.quick.run(id).catch((e) => toast('error', cleanError(e)))
   }
 
+  /** Apre la sezione; se è un «Nuovo…», la vista crea subito il suo editor. */
+  const openSection = (i: (typeof SECTION_ITEMS)[number]) => {
+    setOpen(false)
+    if (i.view === 'browser') setBrowserSite(null)
+    setPendingCreate(i.create ?? null)
+    setView(i.view)
+  }
+
   return (
     <div ref={ref} className="flex shrink-0">
       <button
         type="button"
-        title="Crea al volo: nota, documento, codice, API, email, cattura schermo, timer (Ctrl+Alt+N per l'aggiunta rapida)"
+        title="Crea al volo: nota, documento, codice, API, email, task, progetto, sprint, evento, allarme, cattura schermo, timer (Ctrl+Alt+N per l'aggiunta rapida)"
         aria-label="Aggiunta rapida"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -57,6 +91,11 @@ export function QuickMenu() {
           <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">Crea</div>
           {CREATE.map((i) => (
             <button key={i.id} type="button" role="menuitem" className={item} onClick={() => run(i.id)}>
+              {i.label}
+            </button>
+          ))}
+          {SECTION_ITEMS.map((i) => (
+            <button key={i.id} type="button" role="menuitem" className={item} onClick={() => openSection(i)}>
               {i.label}
             </button>
           ))}
