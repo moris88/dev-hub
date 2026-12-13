@@ -157,7 +157,7 @@ function DayColumn({
               <span className="block text-slate-400 text-xs">
                 {e.start.slice(11, 16)}–{e.end.slice(11, 16)} · {TYPE_LABEL[e.type] ?? e.type}
               </span>
-              <span className="block break-words">{e.title}</span>
+              <span className="block wrap-break-word">{e.title}</span>
               {e.meetLink && !compact && (
                 <a
                   href={e.meetLink}

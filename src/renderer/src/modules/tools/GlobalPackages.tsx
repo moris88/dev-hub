@@ -88,7 +88,7 @@ export function GlobalPackages() {
             ref={out}
             role="log"
             aria-label="Terminale di installazione"
-            className="h-72 overflow-auto whitespace-pre-wrap break-words bg-slate-950 p-3 font-mono text-slate-300 text-xs"
+            className="h-72 overflow-auto whitespace-pre-wrap wrap-break-word bg-slate-950 p-3 font-mono text-slate-300 text-xs"
           >
             {`$ npm install --global ${job.spec}\n${job.output}`}
             {running && <span className="animate-pulse">▋</span>}

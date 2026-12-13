@@ -325,7 +325,7 @@ function SnippetEditor({
           role="log"
           aria-label="Output"
           hidden={!outOpen}
-          className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-sm"
+          className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap wrap-break-word p-3 font-mono text-sm"
         >
           {run?.segments.map((s, i) => (
             <span key={i} className={s.stream === 'stderr' ? 'text-red-300' : undefined}>

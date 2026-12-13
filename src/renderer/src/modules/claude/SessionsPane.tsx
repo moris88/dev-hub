@@ -143,7 +143,7 @@ function Transcript({
             <p className="mb-1 text-slate-500 text-xs">
               {m.role === 'user' ? 'Tu' : 'Claude'} · {when(m.timestamp)}
             </p>
-            <p className="whitespace-pre-wrap break-words text-sm">{m.text}</p>
+            <p className="whitespace-pre-wrap wrap-break-word text-sm">{m.text}</p>
           </li>
         ))}
       </ol>

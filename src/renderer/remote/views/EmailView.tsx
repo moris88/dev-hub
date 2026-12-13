@@ -149,7 +149,7 @@ function Mail() {
           <h2 className="font-semibold text-base text-slate-100">{open.subject || '(senza oggetto)'}</h2>
           <p className="text-slate-400">Da: {open.from}</p>
           <p className="text-slate-400">A: {open.to}</p>
-          <pre className="whitespace-pre-wrap break-words pt-2 font-sans text-slate-200">{open.text}</pre>
+          <pre className="whitespace-pre-wrap wrap-break-word pt-2 font-sans text-slate-200">{open.text}</pre>
         </div>
       </div>
     )

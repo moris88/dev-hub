@@ -209,7 +209,7 @@ function ResponsePanel({ outcome, loading }: { outcome: Outcome | null; loading:
             <pre
               role="region"
               aria-label="Corpo della risposta"
-              className="whitespace-pre-wrap break-words font-mono text-sm"
+              className="whitespace-pre-wrap wrap-break-word font-mono text-sm"
             >
               {shown}
             </pre>

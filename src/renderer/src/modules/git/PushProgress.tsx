@@ -24,7 +24,7 @@ function Terminal({ text }: { text: string }) {
       ref={ref}
       role="log"
       aria-label="Output del comando"
-      className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-slate-800 border-t bg-slate-950 px-3 py-2 font-mono text-slate-300 text-xs"
+      className="max-h-56 overflow-auto whitespace-pre-wrap wrap-break-word border-slate-800 border-t bg-slate-950 px-3 py-2 font-mono text-slate-300 text-xs"
     >
       {text.replace(/\r(?!\n)/g, '\n')}
     </pre>

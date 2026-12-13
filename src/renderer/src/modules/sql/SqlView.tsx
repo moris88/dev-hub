@@ -189,7 +189,10 @@ function ResultsPanel({ outcome, running }: { outcome: Outcome | null; running: 
       </div>
       <div hidden={!open} className="min-h-0 flex-1 overflow-auto">
         {outcome?.error && (
-          <pre role="alert" className="whitespace-pre-wrap break-words p-3 font-mono text-red-300 text-sm">
+          <pre
+            role="alert"
+            className="whitespace-pre-wrap wrap-break-word p-3 font-mono text-red-300 text-sm"
+          >
             {outcome.error}
           </pre>
         )}
