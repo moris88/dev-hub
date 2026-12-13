@@ -23,7 +23,12 @@ import { newApiRequest, newSnippet } from '../src/shared/factories'
 import type { SnippetOutputEvent } from '../src/shared/ipc'
 import { needsEsm, normalizeSnippet, snippetTitle } from '../src/shared/snippets'
 
-const kv = (key: string, value: string, enabled = true) => ({ id: key, key, value, enabled })
+const kv = (key: string, value: string, enabled = true) => ({
+  id: key,
+  key,
+  value,
+  enabled,
+})
 
 describe('helper delle richieste API', () => {
   it("costruisce l'URL con schema e parametri attivi", () => {
@@ -48,11 +53,19 @@ describe('helper delle richieste API', () => {
   })
 
   it('header: auth e Content-Type automatici, senza sovrascrivere i tuoi', () => {
-    const base = newApiRequest({ method: 'POST', bodyType: 'json', body: '{}' })
+    const base = newApiRequest({
+      method: 'POST',
+      bodyType: 'json',
+      body: '{}',
+    })
     expect(buildHeaders(base)).toEqual([['Content-Type', 'application/json']])
-    const bearer = newApiRequest({ auth: { type: 'bearer', token: ' tok ', username: '', password: '' } })
+    const bearer = newApiRequest({
+      auth: { type: 'bearer', token: ' tok ', username: '', password: '' },
+    })
     expect(buildHeaders(bearer)).toEqual([['Authorization', 'Bearer tok']])
-    const basic = newApiRequest({ auth: { type: 'basic', token: '', username: 'mario', password: 'è:pw' } })
+    const basic = newApiRequest({
+      auth: { type: 'basic', token: '', username: 'mario', password: 'è:pw' },
+    })
     expect(buildHeaders(basic)[0]?.[1]).toBe(`Basic ${Buffer.from('mario:è:pw').toString('base64')}`)
     const own = newApiRequest({
       method: 'POST',
@@ -65,7 +78,11 @@ describe('helper delle richieste API', () => {
       ['Content-Type', 'text/x'],
     ])
     // Una GET non ha Content-Type né body anche se il tipo di body è impostato.
-    const get = newApiRequest({ method: 'GET', bodyType: 'json', body: '{"a":1}' })
+    const get = newApiRequest({
+      method: 'GET',
+      bodyType: 'json',
+      body: '{"a":1}',
+    })
     expect(buildHeaders(get)).toEqual([])
     expect(buildBody(get)).toBeUndefined()
   })
@@ -75,7 +92,11 @@ describe('helper delle richieste API', () => {
     expect(buildBody(newApiRequest({ method: 'POST', bodyType: 'none', body: 'x' }))).toBeUndefined()
     expect(
       buildBody(
-        newApiRequest({ method: 'PUT', bodyType: 'form', form: [kv('a', 'b c'), kv('x', '1', false)] }),
+        newApiRequest({
+          method: 'PUT',
+          bodyType: 'form',
+          form: [kv('a', 'b c'), kv('x', '1', false)],
+        }),
       ),
     ).toBe('a=b+c')
   })
@@ -106,8 +127,14 @@ describe('helper delle richieste API', () => {
       text: '{\n  "a": [\n    1,\n    2\n  ]\n}',
       json: true,
     })
-    expect(prettyBody('text/plain', 'ciao')).toEqual({ text: 'ciao', json: false })
-    expect(prettyBody('application/json', '{rotto')).toEqual({ text: '{rotto', json: false })
+    expect(prettyBody('text/plain', 'ciao')).toEqual({
+      text: 'ciao',
+      json: false,
+    })
+    expect(prettyBody('application/json', '{rotto')).toEqual({
+      text: '{rotto',
+      json: false,
+    })
   })
 
   it('normalizza richieste incomplete', () => {
@@ -199,7 +226,12 @@ describe('esecuzione degli snippet con Node', () => {
     const { result, stdout, stderr } = await run(
       "const os = require('os')\nconsole.log('ciao', 1 + 2)\nconsole.error('attenzione')\nconsole.log(typeof os.platform())",
     )
-    expect(result).toMatchObject({ exitCode: 0, timedOut: false, stopped: false, truncated: false })
+    expect(result).toMatchObject({
+      exitCode: 0,
+      timedOut: false,
+      stopped: false,
+      truncated: false,
+    })
     expect(stdout).toBe('ciao 3\nstring\n')
     expect(stderr).toBe('attenzione\n')
   })
@@ -230,8 +262,15 @@ describe('esecuzione degli snippet con Node', () => {
 
   it('si può fermare a mano', async () => {
     const id = 'stop-test-1'
-    const promise = runSnippet(id, "console.log('via'); setInterval(() => {}, 1000)", () => undefined)
-    await new Promise((r) => setTimeout(r, 400))
+    // Si ferma solo quando lo snippet è partito davvero (il processo si registra dopo la scrittura del file).
+    let started = () => {}
+    const ready = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const promise = runSnippet(id, "console.log('via'); setInterval(() => {}, 1000)", (event) => {
+      if (event.text.includes('via')) started()
+    })
+    await ready
     stopSnippet(id)
     const result = await promise
     expect(result.stopped).toBe(true)
@@ -252,7 +291,12 @@ describe('esecuzione degli snippet con Node', () => {
 describe('invio delle richieste HTTP', () => {
   let server: Server
   let base = ''
-  const seen: { method?: string; url?: string; headers: IncomingMessage['headers']; body: string }[] = []
+  const seen: {
+    method?: string
+    url?: string
+    headers: IncomingMessage['headers']
+    body: string
+  }[] = []
 
   beforeAll(async () => {
     server = createServer((req, res) => {
@@ -261,7 +305,12 @@ describe('invio delle richieste HTTP', () => {
         body += c
       })
       req.on('end', () => {
-        seen.push({ method: req.method, url: req.url, headers: req.headers, body })
+        seen.push({
+          method: req.method,
+          url: req.url,
+          headers: req.headers,
+          body,
+        })
         if (req.url?.startsWith('/redir')) {
           res.writeHead(302, { Location: '/json' })
           res.end()
@@ -274,7 +323,10 @@ describe('invio delle richieste HTTP', () => {
           res.writeHead(404, { 'Content-Type': 'text/plain' })
           res.end('nope')
         } else {
-          res.writeHead(200, { 'Content-Type': 'application/json', 'X-Test': 'si' })
+          res.writeHead(200, {
+            'Content-Type': 'application/json',
+            'X-Test': 'si',
+          })
           res.end(JSON.stringify({ ok: true, method: req.method }))
         }
       })

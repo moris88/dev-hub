@@ -1,4 +1,3 @@
-import type { IdeAiEngine } from '@shared/ide-ai'
 import { type IdeReview, REVIEW_REQUEST } from '@shared/ide-review'
 import { Loader2, Save, ShieldCheck, X } from 'lucide-react'
 import { useState } from 'react'
@@ -17,13 +16,11 @@ export function IdeAiReview({
   root,
   path,
   content,
-  engine,
   available,
 }: {
   root: string
   path: string
   content: string
-  engine: IdeAiEngine
   available: boolean
 }) {
   const toast = useToast()
@@ -44,7 +41,6 @@ export function IdeAiReview({
           path,
           content,
           request: REVIEW_REQUEST,
-          engine,
         }),
       )
     } catch (e) {

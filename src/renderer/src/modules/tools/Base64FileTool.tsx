@@ -1,6 +1,7 @@
 import { BASE64_FILE_MAX, detectMime, extForMime, formatBytes, parseBase64Input } from '@shared/base64-file'
 import { Copy, Download, Upload } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnSecondary, chip, field, useToast } from '../../components/ui'
 
 /** Base64 ↔ file: da un file (immagine, PDF…) al testo base64 e ritorno. Niente viene salvato. */
@@ -57,7 +58,7 @@ function Encode() {
             {file.name} · {formatBytes(file.size)} → {formatBytes(output.length)} di testo
           </p>
           <label className="flex items-center gap-2 text-slate-300 text-sm">
-            <input type="checkbox" checked={asDataUrl} onChange={(e) => setAsDataUrl(e.target.checked)} />
+            <Checkbox checked={asDataUrl} onChange={(v) => setAsDataUrl(v)} />
             Come data URL (<code>data:tipo;base64,…</code>, utile in HTML e CSS)
           </label>
           <textarea className={`${field} font-mono text-xs`} rows={8} readOnly value={output} />

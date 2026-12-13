@@ -1,5 +1,6 @@
 import type { DocName } from '@shared/planning/types'
 import { useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 
 /** I .md del planning presenti nella cartella, da spuntare per toglierli. Nessuno spuntato all'inizio. */
 export function DocsPicker({
@@ -28,19 +29,14 @@ export function DocsPicker({
         File da cancellare dalla cartella del planning (ne resta una copia in .devhub/planning/archive/docs):
       </legend>
       <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={value.length === present.length}
-          onChange={(e) => onChange(e.target.checked ? present : [])}
-        />
+        <Checkbox checked={value.length === present.length} onChange={(v) => onChange(v ? present : [])} />
         Tutti
       </label>
       {present.map((d) => (
         <label key={d} className="flex items-center gap-2 pl-4 font-mono">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={value.includes(d)}
-            onChange={(e) => onChange(e.target.checked ? [...value, d] : value.filter((x) => x !== d))}
+            onChange={(v) => onChange(v ? [...value, d] : value.filter((x) => x !== d))}
           />
           {d}.md
         </label>

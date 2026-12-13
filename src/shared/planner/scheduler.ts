@@ -1,6 +1,4 @@
 export type ProjectPriority = 'P1' | 'P2' | 'P3'
-export type EventStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
-
 /** Tipi di slot a calendario, in ordine di priorità decrescente. */
 export type EventType =
   | 'VACATION'
@@ -255,11 +253,6 @@ export function toMinutes(time: string): number {
   return hours * 60 + minutes
 }
 
-export function fromMinutes(value: number): string {
-  const pad = (part: number) => String(part).padStart(2, '0')
-  return `${pad(Math.floor(value / 60))}:${pad(value % 60)}`
-}
-
 export function atTime(day: Date, time: string | number): Date {
   const total = typeof time === 'number' ? time : toMinutes(time)
   const result = new Date(day)
@@ -324,9 +317,4 @@ export function weekLockTime(settings: Settings, weekStart: Date): Date {
   const last = days.at(-1)
   if (!last) return addDays(weekStart, 5)
   return atTime(last.date, dayEnd(settings, last.index))
-}
-
-/** Martedì alle 10:00 della settimana successiva. */
-export function previousWeekCutoff(weekStart: Date): Date {
-  return atTime(addDays(weekStart, 8), '10:00')
 }

@@ -1,13 +1,15 @@
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
 import { type GitRepo, repoForFolder } from '@shared/git'
 import { USER_SCOPE } from '@shared/git-claude'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   Code,
   Files,
   FolderGit2,
   History,
   Loader2,
+  Maximize2,
+  Minimize2,
   RotateCcw,
   Settings2,
   SquareTerminal,
@@ -19,7 +21,7 @@ import { ActiveFolder } from '../../components/ActiveFolder'
 import { TerminalPane } from '../../components/TerminalPane'
 import { askConfirm, Badge, btnPrimary, btnSecondary, Empty, PageHeader, Tabs } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
-import { viewAtom } from '../../store/atoms'
+import { claudeFullscreenAtom, viewAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { ClaudeTab } from '../git/ClaudeTab'
 import { OpenInGit } from '../ide/OpenInGit'
@@ -74,8 +76,11 @@ export function ClaudeView() {
   const folder = useAtomValue(workFolderAtom)
   const setWorkFolder = useSetAtom(workFolderAtom)
   const setView = useSetAtom(viewAtom)
+  const [fullscreen, setFullscreen] = useAtom(claudeFullscreenAtom)
   const [state, setState] = useState<ClaudeCodeState | null>(null)
   const [tab, setTab] = useState<'terminale' | 'configurazione' | 'repo'>('terminale')
+  // A schermo intero resta solo il terminale: niente schede.
+  const activeTab = fullscreen ? 'terminale' : tab
   const [configTab, setConfigTab] = useState<'files' | 'history'>('files')
   const session = terminal.useState()
   const open = session.status !== 'idle'
@@ -113,11 +118,50 @@ export function ClaudeView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-6 pt-5 pb-10">
+    <div
+      className={`flex h-full min-h-0 flex-col gap-3 overflow-y-auto ${fullscreen ? 'px-3 py-2' : 'px-6 pt-5 pb-10'}`}
+    >
       <PageHeader
         title="Claude"
         text="Claude Code dentro Dev Hub, nella cartella che scegli. Resta aperto anche cambiando sezione."
       >
+        {activeTab === 'terminale' && (
+          <>
+            <button
+              type="submit"
+              form="claude-start"
+              className={btnPrimary}
+              disabled={!dir || !state?.installed || starting}
+            >
+              {starting ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : open ? (
+                <RotateCcw size={15} />
+              ) : (
+                <Terminal size={15} />
+              )}{' '}
+              {open ? 'Riavvia Claude Code' : 'Avvia Claude Code'}
+            </button>
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={!open}
+              onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
+            >
+              <X size={15} /> Chiudi
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => setFullscreen((v) => !v)}
+          aria-pressed={fullscreen}
+          title={fullscreen ? 'Torna alla vista normale' : 'Occupa tutta la finestra con Claude'}
+        >
+          {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
+        </button>
         <button
           type="button"
           className={btnSecondary}
@@ -132,23 +176,25 @@ export function ClaudeView() {
         </button>
         {(open && session.cwd) || dir ? <OpenInGit dir={(open && session.cwd) || dir} /> : null}
       </PageHeader>
-      <Tabs
-        label="Sezione Claude"
-        tabs={[
-          { id: 'terminale', icon: SquareTerminal, label: 'Claude Code' },
-          {
-            id: 'configurazione',
-            icon: Settings2,
-            label: 'Configurazione generale',
-          },
-          { id: 'repo', icon: FolderGit2, label: 'Impostazioni repo' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === 'repo' ? (
+      {!fullscreen && (
+        <Tabs
+          label="Sezione Claude"
+          tabs={[
+            { id: 'terminale', icon: SquareTerminal, label: 'Claude Code' },
+            {
+              id: 'configurazione',
+              icon: Settings2,
+              label: 'Configurazione generale',
+            },
+            { id: 'repo', icon: FolderGit2, label: 'Impostazioni repo' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
+      {activeTab === 'repo' ? (
         <RepoSettings folder={dir} />
-      ) : tab === 'configurazione' ? (
+      ) : activeTab === 'configurazione' ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <Tabs
             inline
@@ -175,7 +221,11 @@ export function ClaudeView() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+          <form
+            id="claude-start"
+            className="flex flex-wrap items-center gap-3 text-sm"
+            onSubmit={(e) => void start(e)}
+          >
             {!state ? (
               <p className="text-slate-500">Cerco Claude Code…</p>
             ) : state.installed ? (
@@ -194,27 +244,7 @@ export function ClaudeView() {
               </>
             )}
             {open && <span className="min-w-0 truncate text-slate-500">Aperto in {session.cwd}</span>}
-          </div>
-          <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => void start(e)}>
             <ActiveFolder folder={dir} />
-            <button type="submit" className={btnPrimary} disabled={!dir || !state?.installed || starting}>
-              {starting ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : open ? (
-                <RotateCcw size={15} />
-              ) : (
-                <Terminal size={15} />
-              )}{' '}
-              {open ? 'Riavvia Claude Code' : 'Avvia Claude Code'}
-            </button>
-            <button
-              type="button"
-              className={btnSecondary}
-              disabled={!open}
-              onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
-            >
-              <X size={15} /> Chiudi
-            </button>
           </form>
           {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
           {session.error && (

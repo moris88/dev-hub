@@ -1,4 +1,4 @@
-import type { IdeAiEngine, IdeEdit } from '@shared/ide-ai'
+import type { IdeEdit } from '@shared/ide-ai'
 import { IDE_AI_MAX_REQUEST } from '@shared/ide-ai'
 import { unifiedDiff } from '@shared/planning/diff'
 import { Check, Loader2, Sparkles, X } from 'lucide-react'
@@ -16,14 +16,12 @@ export function IdeAiEdit({
   root,
   path,
   content,
-  engine,
   available,
   onApply,
 }: {
   root: string
   path: string
   content: string
-  engine: IdeAiEngine
   available: boolean
   onApply: (content: string) => void
 }) {
@@ -37,7 +35,7 @@ export function IdeAiEdit({
     setError('')
     setResult(null)
     try {
-      setResult(await window.desktop.ide.ai({ root, path, content, request, engine }))
+      setResult(await window.desktop.ide.ai({ root, path, content, request }))
     } catch (e) {
       setError(cleanError(e))
     } finally {

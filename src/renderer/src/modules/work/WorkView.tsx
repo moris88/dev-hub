@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   Badge,
   btnPrimary,
@@ -47,7 +48,13 @@ import {
   STATUS_LABEL,
   STATUSES,
 } from '../../lib/labels'
-import { focusProjectAtom, focusTaskAtom, projectsAtom, sprintsAtom } from '../../store/atoms'
+import {
+  focusProjectAtom,
+  focusTaskAtom,
+  newTaskDraftAtom,
+  projectsAtom,
+  sprintsAtom,
+} from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
 import { KanbanBoard } from './KanbanBoard'
@@ -99,6 +106,7 @@ function TasksTab() {
   const toNote = useTaskToNote()
   const [focus, setFocus] = useAtom(focusTaskAtom)
   const [focusProject, setFocusProject] = useAtom(focusProjectAtom)
+  const [draftTask, setDraftTask] = useAtom(newTaskDraftAtom)
   const [search, setSearch] = useState('')
   const [projectId, setProjectId] = useState('')
   const [sprintId, setSprintId] = useState('')
@@ -115,6 +123,13 @@ function TasksTab() {
     if (task) setEditing({ task, isNew: false })
     setFocus(null)
   }, [focus, setFocus, work.tasks])
+
+  // Bozza di task nuovo (es. dalla scheda Issue): si apre nel form, salvata solo alla conferma.
+  useEffect(() => {
+    if (!draftTask) return
+    setEditing({ task: draftTask, isNew: true })
+    setDraftTask(null)
+  }, [draftTask, setDraftTask])
 
   useEffect(() => {
     if (!focusProject) return
@@ -262,8 +277,7 @@ function TasksTab() {
       <label
         className={`flex items-center gap-2 text-slate-400 text-sm ${layout === 'kanban' ? 'hidden' : ''}`}
       >
-        <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> Nascondi
-        completati e archiviati
+        <Checkbox checked={hideDone} onChange={(v) => setHideDone(v)} /> Nascondi completati e archiviati
       </label>
 
       {rows.length === 0 ? (
@@ -286,10 +300,9 @@ function TasksTab() {
             const subs = t.subtasks.length
             return (
               <li key={t.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-900/60">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={t.completed}
-                  aria-label={`Completa ${t.title}`}
+                  label={`Completa ${t.title}`}
                   onChange={() => work.toggleTask(t.id)}
                 />
                 <button

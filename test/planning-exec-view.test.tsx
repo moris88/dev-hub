@@ -43,7 +43,6 @@ function mount() {
         },
         rootDocs: async () => ['PLAN', 'TODO'],
         overview: async () => [],
-        setAiEngine: async () => undefined,
         inspect: async (folder: string) => ({
           folder,
           name: 'app',

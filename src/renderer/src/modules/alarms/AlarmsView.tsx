@@ -13,6 +13,7 @@ import {
 } from '@shared/alarms'
 import { AlarmClock, Bell, BellOff, Pencil, Plus, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { Switch } from '../../components/Switch'
 import {
   btnPrimary,
@@ -41,7 +42,11 @@ const dayLabel = (iso: string, now: Date): string => {
   )
   if (diff === 0) return 'Oggi'
   if (diff === 1) return 'Domani'
-  return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
+  return d.toLocaleDateString('it-IT', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
 }
 
 /** Sigle dei sette giorni: in sola lettura sulla scheda, cliccabili nell'editor. */
@@ -87,9 +92,18 @@ function DayPills({
 }
 
 function Hero({ now, next }: { now: Date; next: { alarm: Alarm; at: Date } | null }) {
-  const time = now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+  const time = now.toLocaleTimeString('it-IT', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
   const seconds = String(now.getSeconds()).padStart(2, '0')
-  const date = cap(now.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))
+  const date = cap(
+    now.toLocaleDateString('it-IT', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+  )
   return (
     <section
       aria-label="Ora attuale"
@@ -242,7 +256,9 @@ function AlarmEditor({
   const set = (patch: Partial<Alarm>) => setDraft((d) => ({ ...d, ...patch }))
   const once = draft.days.length === 0
   const toggleDay = (day: number) =>
-    set({ days: draft.days.includes(day) ? draft.days.filter((d) => d !== day) : [...draft.days, day] })
+    set({
+      days: draft.days.includes(day) ? draft.days.filter((d) => d !== day) : [...draft.days, day],
+    })
   const same = (a: number[], b: number[]) => a.length === b.length && a.every((d) => b.includes(d))
   const presets: { label: string; days: number[] }[] = [
     { label: 'Una volta', days: [] },
@@ -321,7 +337,7 @@ function AlarmEditor({
           </Label>
         )}
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={draft.sound} onChange={(e) => set({ sound: e.target.checked })} />
+          <Checkbox checked={draft.sound} onChange={(v) => set({ sound: v })} />
           Suono della notifica
         </label>
       </div>
@@ -334,7 +350,10 @@ export function AlarmsView() {
   const toast = useToast()
   const [alarms, setAlarms] = useState<Alarm[] | null>(null)
   const [now, setNow] = useState(() => new Date())
-  const [editing, setEditing] = useState<{ alarm: Alarm; isNew: boolean } | null>(null)
+  const [editing, setEditing] = useState<{
+    alarm: Alarm
+    isNew: boolean
+  } | null>(null)
   const [removing, setRemoving] = useState<Alarm | null>(null)
 
   const load = useCallback(async () => {
@@ -419,7 +438,9 @@ export function AlarmsView() {
 
   const startNew = () =>
     setEditing({
-      alarm: newAlarm({ time: new Date(Date.now() + 3_600_000).toTimeString().slice(0, 5) }),
+      alarm: newAlarm({
+        time: new Date(Date.now() + 3_600_000).toTimeString().slice(0, 5),
+      }),
       isNew: true,
     })
 

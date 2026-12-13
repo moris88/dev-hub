@@ -35,9 +35,9 @@ import {
   VERSION_SYSTEM,
   validateTagName,
 } from '@shared/git-release'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { findRepo, repoPath, status } from './git'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 import { defaultBranch } from './git-sync'
 
@@ -406,7 +406,7 @@ export async function releaseNotes(id: string, raw: unknown): Promise<ReleaseNot
       `Possibili segreti in: ${[...new Set(summary.secrets.map((s) => s.path))].join(', ')}. Escludili dall’invio per continuare.`,
     )
   const settings = await getStorage().readSettings()
-  const { input: out } = await callTool(
+  const { input: out } = await callToolWith(
     RELEASE_NOTES_SYSTEM,
     buildNotesPrompt({
       language: settings.git.commitLanguage,
@@ -451,7 +451,7 @@ export async function releaseAiVersion(id: string): Promise<AiVersion> {
   const ctx = await releaseContext(id)
   if (!ctx.commits.length) throw new Error('Non ci sono commit dopo l’ultimo tag.')
   const settings = await getStorage().readSettings()
-  const { input } = await callTool(
+  const { input } = await callToolWith(
     VERSION_SYSTEM,
     buildVersionPrompt({
       language: settings.git.commitLanguage,

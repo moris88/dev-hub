@@ -88,6 +88,9 @@ export const viewAtom = atom<View>('dashboard')
 /** Quando impostato, la vista "work" apre quel task. */
 export const focusTaskAtom = atom<string | null>(null)
 
+/** Bozza di task nuovo da aprire nel form (es. dalla scheda Issue): la consuma WorkView, non viene salvata da sola. */
+export const newTaskDraftAtom = atom<Task | null>(null)
+
 /** Aperture richieste dalla ricerca globale (le consumano le rispettive viste). */
 export const focusNoteAtom = atom<string | null>(null)
 export const focusDocAtom = atom<string | null>(null)
@@ -135,6 +138,8 @@ export const ideFilesAtom = atom<{ root: string; path: string; content: string; 
 export const ideActiveAtom = atom<string | null>(null)
 /** IDE a schermo intero: nasconde la barra delle sezioni e lascia tutto lo spazio all'editor. */
 export const ideFullscreenAtom = atom(false)
+/** Claude a schermo intero: stessa logica dell'IDE, solo nella sezione Claude. */
+export const claudeFullscreenAtom = atom(false)
 /** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */
 export const openPlanningAtom = atom<string | null>(null)
 /** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */

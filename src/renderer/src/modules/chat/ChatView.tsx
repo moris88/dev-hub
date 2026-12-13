@@ -2,7 +2,6 @@ import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } fr
 import { useAtom, useSetAtom } from 'jotai'
 import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, X } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import {
   askConfirm,
   btnSecondary,
@@ -13,7 +12,7 @@ import {
   Markdown,
   PageHeader,
 } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { pendingAskAtom, viewAtom } from '../../store/atoms'
 import { type SourcesChange, SourcesPicker } from './SourcesPicker'
 
@@ -132,7 +131,7 @@ export function ChatView() {
   const [hasKey, setHasKey] = useState(true)
   const [input, setInput] = useState('')
   const [pending, setPending] = useState<string | null>(null)
-  const [engine, setEngine] = useAiEngineChoice('devhub.chat.aiEngine')
+  const engine = useAiEngine()
   const canAsk = hasKey || engine === 'claude-code'
   const [error, setError] = useState('')
 
@@ -166,7 +165,7 @@ export function ChatView() {
         setInput('')
         setError('')
         setPending(question)
-        setState(await window.desktop.chat.send(fresh.id, question, engine))
+        setState(await window.desktop.chat.send(fresh.id, question))
         setChats(await window.desktop.chat.list())
       } catch (e) {
         setInput(question)
@@ -175,7 +174,7 @@ export function ChatView() {
         setPending(null)
       }
     })()
-  }, [pendingAsk, state, pending, setPendingAsk, engine])
+  }, [pendingAsk, state, pending, setPendingAsk])
 
   const refreshList = useCallback(async () => {
     try {
@@ -271,7 +270,7 @@ export function ChatView() {
       setInput('')
       setPending(text)
       try {
-        setState(await window.desktop.chat.send(state.id, text, engine))
+        setState(await window.desktop.chat.send(state.id, text))
         void refreshList()
       } catch (e) {
         // La domanda non è stata salvata: la rimetto nel campo per riprovare.
@@ -281,7 +280,7 @@ export function ChatView() {
         setPending(null)
       }
     },
-    [pending, state, refreshList, engine],
+    [pending, state, refreshList],
   )
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -408,12 +407,7 @@ export function ChatView() {
           )}
 
           {state && (
-            <ContextMeter
-              state={state}
-              disabled={pending !== null}
-              onCompact={() => void send('/compact')}
-              extra={<AiEngineSwitch engine={engine} onChange={setEngine} />}
-            />
+            <ContextMeter state={state} disabled={pending !== null} onCompact={() => void send('/compact')} />
           )}
 
           <div className="relative">

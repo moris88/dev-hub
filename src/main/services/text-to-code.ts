@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import {
   CODE_SYSTEM,
   CODE_TOOL,
@@ -38,7 +37,7 @@ export async function sqlFromText(raw: unknown): Promise<GeneratedCode> {
     dialect: isSqlDialect(o.dialect) ? o.dialect : 'sqlite',
     schema,
   })
-  const { input } = await callToolWith(parseAiEngine(o.engine), SQL_SYSTEM, prompt, SQL_TOOL, 2_000, 'sql')
+  const { input } = await callToolWith(SQL_SYSTEM, prompt, SQL_TOOL, 2_000, 'sql')
   return parseGenerated(input, 'sql')
 }
 
@@ -49,6 +48,6 @@ export async function codeFromText(raw: unknown): Promise<GeneratedCode> {
     prompt: promptOf(o.prompt),
     current: typeof o.current === 'string' ? o.current : '',
   })
-  const { input } = await callToolWith(parseAiEngine(o.engine), CODE_SYSTEM, prompt, CODE_TOOL, 8_000, 'code')
+  const { input } = await callToolWith(CODE_SYSTEM, prompt, CODE_TOOL, 8_000, 'code')
   return parseGenerated(input, 'code')
 }

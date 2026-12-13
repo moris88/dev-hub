@@ -1,5 +1,6 @@
 import type { CheckResult, PlanningSession, ScriptsInfo } from '@shared/planning/types'
 import { Download, Play, X } from 'lucide-react'
+import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnSecondary } from '../../components/ui'
 
 export function CheckList({ checks }: { checks: CheckResult[] }) {
@@ -67,12 +68,11 @@ export function ChecksPanel({
               {info.scripts.map((s) => (
                 <li key={s.name}>
                   <label className="flex gap-2 text-slate-300">
-                    <input
-                      type="checkbox"
-                      aria-label={`Approva ${s.name}`}
+                    <Checkbox
+                      label={`Approva ${s.name}`}
                       checked={s.approved}
                       disabled={locked}
-                      onChange={(e) => toggle(s.name, e.target.checked)}
+                      onChange={(v) => toggle(s.name, v)}
                     />
                     <span className="min-w-0">
                       <span className={s.changed ? 'text-amber-300' : ''}>{s.name}</span>

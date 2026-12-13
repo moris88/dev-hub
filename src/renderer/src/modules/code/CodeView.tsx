@@ -268,11 +268,10 @@ function SnippetEditor({
         </button>
       </div>
       <PromptToCode
-        engineKey="devhub.code.aiEngine"
         placeholder="Descrivi cosa deve fare lo script, es. leggi un CSV e somma la colonna importo"
         current={local.code}
         onApply={(code) => update({ code })}
-        generate={(prompt, engine) => window.desktop.textToCode.code({ prompt, engine, current: local.code })}
+        generate={(prompt) => window.desktop.textToCode.code({ prompt, current: local.code })}
       />
       <CodeEditor
         textareaRef={area}

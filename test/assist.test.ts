@@ -3,11 +3,8 @@ import { ASSIST_MAX_PROMPT, assistPrompt, parseAssistOutput, parseAssistRequest 
 
 describe('assist', () => {
   it('valida la richiesta', () => {
-    expect(
-      parseAssistRequest({ kind: 'translate', text: ' ciao ', language: 'Inglese', engine: 'x' }),
-    ).toEqual({
+    expect(parseAssistRequest({ kind: 'translate', text: ' ciao ', language: 'Inglese' })).toEqual({
       kind: 'translate',
-      engine: 'api',
       text: 'ciao',
       language: 'Inglese',
     })
@@ -22,9 +19,7 @@ describe('assist', () => {
       kind: 'translate',
       text: 'hello',
       language: 'Italiano',
-      engine: 'claude-code',
     })
-    expect(req.engine).toBe('claude-code')
     expect(assistPrompt(req)).toBe('Traduci in Italiano questo testo:\n\nhello')
     expect(parseAssistOutput('translate', { translation: ' ciao ' })).toBe('ciao')
     expect(parseAssistOutput('ask', { answer: 'sì' })).toBe('sì')

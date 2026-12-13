@@ -3,19 +3,24 @@ import {
   type GitRepo,
   HOOK_DEFAULT_TIMEOUT,
   HOOK_STAGES,
+  HOOK_TIMEOUTS,
   type HookCommand,
   type HookRun,
   type HookStage,
+  hookTimeoutLabel,
+  hookTimeoutSec,
   MAX_HOOK_COMMANDS,
 } from '@shared/git'
 import { Play, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnDanger,
   btnPrimary,
   btnSecondary,
   field,
+  fieldFixed,
   iconBtnDanger,
   Modal,
   useToast,
@@ -76,7 +81,10 @@ export function HooksModal({
   }
 
   const update = (stage: HookStage, id: string, patch: Partial<HookCommand>) =>
-    setDraft((d) => ({ ...d, [stage]: d[stage].map((h) => (h.id === id ? { ...h, ...patch } : h)) }))
+    setDraft((d) => ({
+      ...d,
+      [stage]: d[stage].map((h) => (h.id === id ? { ...h, ...patch } : h)),
+    }))
 
   /** Salva senza chiudere la finestra; null se non è riuscito. */
   const persist = async (): Promise<GitHooks | null> => {
@@ -164,7 +172,12 @@ export function HooksModal({
                   type="button"
                   className={btnSecondary}
                   disabled={draft[stage.id].length >= MAX_HOOK_COMMANDS}
-                  onClick={() => setDraft((d) => ({ ...d, [stage.id]: [...d[stage.id], blank()] }))}
+                  onClick={() =>
+                    setDraft((d) => ({
+                      ...d,
+                      [stage.id]: [...d[stage.id], blank()],
+                    }))
+                  }
                 >
                   <Plus size={14} /> Aggiungi comando
                 </button>
@@ -204,7 +217,10 @@ export function HooksModal({
                       title="Elimina il comando"
                       aria-label={`Elimina il comando ${i + 1} di ${stage.label}`}
                       onClick={() =>
-                        setDraft((d) => ({ ...d, [stage.id]: d[stage.id].filter((x) => x.id !== h.id) }))
+                        setDraft((d) => ({
+                          ...d,
+                          [stage.id]: d[stage.id].filter((x) => x.id !== h.id),
+                        }))
                       }
                     >
                       <Trash2 size={15} />
@@ -224,35 +240,38 @@ export function HooksModal({
                   />
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-300 text-sm">
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={h.enabled}
-                        onChange={(e) => update(stage.id, h.id, { enabled: e.target.checked })}
+                        onChange={(v) => update(stage.id, h.id, { enabled: v })}
                       />
                       Attivo
                     </label>
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={h.blocking}
-                        onChange={(e) => update(stage.id, h.id, { blocking: e.target.checked })}
+                        onChange={(v) => update(stage.id, h.id, { blocking: v })}
                       />
                       Se fallisce, ferma l’operazione
                     </label>
                     <label className="flex items-center gap-2">
                       Tempo massimo (s)
-                      <input
-                        type="number"
-                        min={1}
-                        max={1800}
-                        className={`${field} w-24!`}
-                        value={h.timeoutSec}
+                      <select
+                        aria-label="Tempo massimo"
+                        title="Dopo questo tempo il comando viene interrotto"
+                        className={`${fieldFixed} w-36`}
+                        value={hookTimeoutSec(h.timeoutSec)}
                         onChange={(e) =>
                           update(stage.id, h.id, {
-                            timeoutSec: Number(e.target.value) || HOOK_DEFAULT_TIMEOUT,
+                            timeoutSec: Number(e.target.value),
                           })
                         }
-                      />
+                      >
+                        {HOOK_TIMEOUTS.map((s) => (
+                          <option key={s} value={s}>
+                            {hookTimeoutLabel(s)}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                   </div>
                 </li>

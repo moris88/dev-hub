@@ -2,8 +2,6 @@ import { defaultExcludeReason } from './git-diff'
 
 /** «Modifica con AI» nell'IDE: solo il file aperto, il risultato passa da un diff prima di entrare nell'editor. */
 
-export type IdeAiEngine = 'api' | 'claude-code'
-
 export const IDE_AI_MAX_CHARS = 150_000
 export const IDE_AI_MAX_REQUEST = 4_000
 
@@ -29,7 +27,6 @@ export interface IdeAiRequest {
   path: string
   content: string
   request: string
-  engine: IdeAiEngine
 }
 
 export interface IdeEdit {
@@ -50,7 +47,6 @@ export function parseIdeAiRequest(raw: unknown): IdeAiRequest {
     path: str(o.path),
     content: str(o.content),
     request: str(o.request).trim(),
-    engine: o.engine === 'claude-code' ? 'claude-code' : 'api',
   }
   if (!req.root || !req.path) throw new Error('Apri prima un file.')
   if (!req.request) throw new Error('Scrivi cosa cambiare.')

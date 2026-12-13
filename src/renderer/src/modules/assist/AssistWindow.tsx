@@ -1,11 +1,8 @@
-import type { AiEngine } from '@shared/ai-engine'
 import { ASSIST_LANGUAGES, ASSIST_MAX_PROMPT, ASSIST_MAX_TEXT, type AssistKind } from '@shared/assist'
 import { Copy, Languages, Loader2, Sparkles } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useState } from 'react'
-import { btnPrimary, btnSecondary, chip, field, Markdown } from '../../components/ui'
-import { readEngine } from '../../lib/aiEngineDefault'
+import { btnPrimary, btnSecondary, field, Markdown } from '../../components/ui'
 
-const ENGINE_KEY = 'devhub.assist.engine'
 const LANG_KEY = 'devhub.assist.language'
 
 const stored = (key: string): string | null => {
@@ -34,7 +31,6 @@ export function AssistWindow() {
   const [kind, setKind] = useState<AssistKind>('ask')
   const [text, setText] = useState('')
   const [ready, setReady] = useState(false)
-  const [engine, setEngine] = useState<AiEngine>(() => readEngine(ENGINE_KEY))
   const [language, setLanguage] = useState(() => {
     const l = stored(LANG_KEY)
     return l && (ASSIST_LANGUAGES as readonly string[]).includes(l) ? l : 'Italiano'
@@ -65,7 +61,7 @@ export function AssistWindow() {
     setError('')
     setCopied(false)
     try {
-      setAnswer(await window.desktop.assist.run({ kind, engine, text, language }))
+      setAnswer(await window.desktop.assist.run({ kind, text, language }))
     } catch (e) {
       setError(cleanError(e))
     } finally {
@@ -93,28 +89,6 @@ export function AssistWindow() {
           {translate ? <Languages size={16} /> : <Sparkles size={16} />}
           {translate ? 'Traduci' : 'Chiedi all’AI'}
         </h1>
-        <div role="radiogroup" aria-label="Motore AI" className="flex gap-1">
-          {(
-            [
-              ['api', 'API'],
-              ['claude-code', 'Claude Code'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={engine === id}
-              className={chip(engine === id, true)}
-              onClick={() => {
-                setEngine(id)
-                store(ENGINE_KEY, id)
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
       <textarea
         aria-label={translate ? 'Testo da tradurre' : 'Domanda'}

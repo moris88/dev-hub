@@ -1,6 +1,7 @@
 import type { GitStatus } from '@shared/git'
 import { type StashEntry, validateBranchName } from '@shared/git-branch'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   BackToList,
@@ -204,10 +205,9 @@ export function StashTab({
                     key={f.path}
                     active={false}
                     leading={
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         className="ml-3"
-                        aria-label={`Accantona ${f.path}`}
+                        label={`Accantona ${f.path}`}
                         checked={!excluded.has(f.path)}
                         onChange={() => toggleFile(f.path)}
                       />
@@ -226,7 +226,7 @@ export function StashTab({
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-slate-400 text-xs">
-              <input type="checkbox" checked={untracked} onChange={(e) => setUntracked(e.target.checked)} />
+              <Checkbox checked={untracked} onChange={(v) => setUntracked(v)} />
               Includi i file non tracciati
             </label>
             <button

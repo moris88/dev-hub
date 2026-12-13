@@ -56,6 +56,7 @@ import {
   splitDiff,
   withoutAllowed,
 } from '@shared/git-diff'
+import { hunkPatch } from '@shared/git-hunks'
 import { parseLocalMergeInput } from '@shared/git-local-merge'
 import {
   explainGitError,
@@ -606,6 +607,26 @@ export async function discard(id: string, paths: string[]): Promise<void> {
     await runGitOk(cwd, ['restore', '--', ...tracked], { exclusive: true, timeoutMs: 120_000 })
   if (untracked.length)
     await runGitOk(cwd, ['clean', '-f', '-q', '--', ...untracked], { exclusive: true, timeoutMs: 120_000 })
+}
+
+/**
+ * Scarta un solo blocco di modifiche non in stage: il blocco torna com'era nell'ultima versione in stage/commit.
+ * `index` è la posizione del blocco nel diff del file (stesso ordine della vista).
+ */
+export async function discardHunk(id: string, path: string, index: number): Promise<void> {
+  const cwd = await repoPath(id)
+  const file = safeRelativePath(path)
+  if (!Number.isInteger(index) || index < 0) throw new Error('Blocco non valido.')
+  const diff = await fileDiff(id, { path: file, kind: 'worktree' })
+  if (diff.binary) throw new Error('File binario: si ripristina il file intero, non un blocco.')
+  if (diff.truncated) throw new Error('Diff troppo grande: si ripristina il file intero.')
+  const patch = hunkPatch(diff.patch, index)
+  if (patch === null) throw new Error('Blocco non trovato: le modifiche sono cambiate, aggiorna la vista.')
+  await runGitOk(cwd, ['apply', '--reverse', '--recount'], {
+    exclusive: true,
+    timeoutMs: 120_000,
+    input: patch,
+  })
 }
 
 // ───────── Hook ─────────

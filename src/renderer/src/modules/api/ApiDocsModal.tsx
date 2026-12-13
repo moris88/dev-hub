@@ -4,9 +4,8 @@ import type { ApiCollection, ApiRequest } from '@shared/types'
 import { Braces, FileCode } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { stringify } from 'yaml'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, Modal, Tabs, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 
 const cleanError = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -50,7 +49,6 @@ export function ApiDocsModal({
   const [version, setVersion] = useState('1.0.0')
   const [scope, setScope] = useState('all')
   const [useAi, setUseAi] = useState(false)
-  const [aiEngine, setAiEngine] = useAiEngineChoice('devhub.apiDocs.aiEngine')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [tab, setTab] = useState<'yaml' | 'json'>('yaml')
@@ -71,7 +69,7 @@ export function ApiDocsModal({
     }
     setBusy(true)
     try {
-      const notes = useAi ? await window.desktop.apiDocs.ai(aiDigest(list, collections), aiEngine) : {}
+      const notes = useAi ? await window.desktop.apiDocs.ai(aiDigest(list, collections)) : {}
       const { document, warnings } = buildOpenApi({
         title,
         version,
@@ -80,7 +78,11 @@ export function ApiDocsModal({
         responses,
         notes,
       })
-      setResult({ yaml: stringify(document), json: JSON.stringify(document, null, 2), warnings })
+      setResult({
+        yaml: stringify(document),
+        json: JSON.stringify(document, null, 2),
+        warnings,
+      })
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -158,12 +160,7 @@ export function ApiDocsModal({
         </p>
 
         <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={useAi}
-            onChange={(e) => setUseAi(e.target.checked)}
-            className="mt-1"
-          />
+          <Checkbox checked={useAi} onChange={(v) => setUseAi(v)} className="mt-1" />
           <span>
             Scrivi riepilogo, descrizione e gruppo con l'AI
             <span className="block text-slate-500 text-xs">
@@ -172,11 +169,7 @@ export function ApiDocsModal({
             </span>
           </span>
         </label>
-        {useAi && (
-          <div className="pl-6">
-            <AiEngineSwitch engine={aiEngine} onChange={setAiEngine} />
-          </div>
-        )}
+        {useAi && <div className="pl-6"></div>}
 
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnPrimary} onClick={() => void generate()} disabled={busy}>

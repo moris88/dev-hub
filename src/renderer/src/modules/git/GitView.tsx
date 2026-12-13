@@ -10,6 +10,7 @@ import {
   Code2,
   ExternalLink,
   FileCode2,
+  FileDiff,
   FolderOpen,
   GitBranch,
   Link2,
@@ -18,7 +19,6 @@ import {
   Plus,
   RefreshCw,
   ShieldOff,
-  Sparkles,
   SquareTerminal,
   Terminal,
 } from 'lucide-react'
@@ -53,6 +53,7 @@ import { IssuesTab } from './IssuesTab'
 import { LocalMergeTab } from './LocalMergeTab'
 import { NewRepoModal } from './NewRepoModal'
 import { PackagesTab } from './PackagesTab'
+import { PatchApplyModal } from './PatchApplyModal'
 import { PullRequestTab } from './PullRequestTab'
 import { PushBlockModal } from './PushBlockModal'
 import { ReadmeModal } from './ReadmeModal'
@@ -62,7 +63,6 @@ import { RepoSections } from './RepoSections'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncMenu, SyncStatus, useSync } from './SyncBar'
-import { useGitAiEngine } from './useGitAiEngine'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
 const TAB_KEY = 'devhub.git.tab'
@@ -94,7 +94,6 @@ export function GitView() {
   const toast = useToast()
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
-  const [aiEngine, setAiEngine] = useGitAiEngine()
   // La cartella di lavoro è la repo mostrata da Git all'arrivo di una scelta fatta altrove.
   const workFolder = useAtomValue(workFolderAtom)
   const setWorkFolder = useSetAtom(workFolderAtom)
@@ -106,6 +105,7 @@ export function GitView() {
   const [ghOpen, setGhOpen] = useState(false)
   const [initOpen, setInitOpen] = useState(false)
   const [readmeOpen, setReadmeOpen] = useState(false)
+  const [patchOpen, setPatchOpen] = useState(false)
   const [remote, setRemote] = useState<GithubRemote | null>(null)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
@@ -424,6 +424,12 @@ export function GitView() {
                         onSelect: () => setReadmeOpen(true),
                       },
                       {
+                        label: 'Applica patch…',
+                        icon: FileDiff,
+                        hint: 'Applica un file di patch (.patch o .diff) alla repo',
+                        onSelect: () => setPatchOpen(true),
+                      },
+                      {
                         label: 'Planning',
                         icon: ListChecks,
                         hint: 'Pianifica un lavoro su questa repo',
@@ -461,17 +467,6 @@ export function GitView() {
                           ? "Ora nessun dato della repo va all'AI"
                           : "Nessun dato della repo verrà inviato all'AI",
                         onSelect: () => void toggleBlock(active),
-                      },
-                      {
-                        label: 'Usa Claude Code',
-                        icon: Sparkles,
-                        hint:
-                          aiEngine === 'claude-code'
-                            ? 'Le funzioni AI di Git usano Claude Code (solo testo)'
-                            : 'Spento: le funzioni AI di Git usano l’API',
-                        checked: aiEngine === 'claude-code',
-                        disabled: active.aiBlocked,
-                        onSelect: () => setAiEngine(aiEngine === 'claude-code' ? 'api' : 'claude-code'),
                       },
                     ],
                   },
@@ -608,6 +603,13 @@ export function GitView() {
             // la domanda compare dopo la chiusura della finestra di clone o creazione
             void adoptWorkFolder(repo.path)
           }}
+        />
+      )}
+      {patchOpen && active && (
+        <PatchApplyModal
+          repoId={active.id}
+          onClose={() => setPatchOpen(false)}
+          onApplied={() => void refresh()}
         />
       )}
       {readmeOpen && active && (

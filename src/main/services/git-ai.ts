@@ -12,8 +12,8 @@ import {
   parseSplit,
 } from '@shared/git-commit-prompt'
 import { type PreparedDiff, prepareDiff, toSummary } from '@shared/git-diff'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 
 const str = (description: string) => ({ type: 'string', description })
@@ -168,7 +168,7 @@ export async function suggestCommitMessage(repo: GitRepo, excludePaths: string[]
     diff: prepared.text,
   }
   const ask = async (problems?: string[]) => {
-    const { input: raw } = await callTool(
+    const { input: raw } = await callToolWith(
       COMMIT_SYSTEM,
       buildCommitPrompt({ ...input, problems }),
       COMMIT_TOOL,

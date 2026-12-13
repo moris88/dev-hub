@@ -1,7 +1,7 @@
 import type { GitRepo, GitStatus, HookResult } from '@shared/git'
 import { PULL_STRATEGIES, type PullStrategy, type SyncOutcome } from '@shared/git-branch'
-import { ArrowDown, ArrowDownUp, ArrowUp, CloudDownload, GitMerge } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDown, ArrowDownUp, ArrowUp, CloudDownload, Eye, GitMerge } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { MenuButton } from '../../components/MenuButton'
 import { askConfirm, useToast } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
@@ -23,7 +23,23 @@ const lastLine = (text = '') =>
 
 type Action = 'fetch' | 'pull' | 'push'
 
-const ACTION_LABEL: Record<Action, string> = { fetch: 'Fetch…', pull: 'Pull…', push: 'Push…' }
+const ACTION_LABEL: Record<Action, string> = {
+  fetch: 'Fetch…',
+  pull: 'Pull…',
+  push: 'Push…',
+}
+const ACTION_NAME: Record<Action, string> = {
+  fetch: 'Fetch',
+  pull: 'Pull',
+  push: 'Push',
+}
+
+/** Azione in corso nella scope, letta dallo store: vale anche se la scheda è stata smontata. */
+const actionOf = (value?: string): Action | null =>
+  value === 'fetch' || value === 'pull' || value === 'push' ? value : null
+
+/** Riquadro di avanzamento sotto l'intestazione: la voce «Visualizza» del menu ci porta qui. */
+const STATUS_ID = 'git-sync-status'
 
 /**
  * Stato e azioni di fetch, pull e push con la strategia della repo: li usano il menu
@@ -45,18 +61,28 @@ export function useSync({
   const scope = `${repo?.id ?? ''}:sync`
   const running = useHookRun(scope)
   const live = running?.live ?? {}
-  const [busy, setBusy] = useState<Action | null>(null)
-  const [failure, setFailure] = useState<{ message: string; hooks: HookResult[]; rejected: boolean } | null>(
-    null,
-  )
+  // Lo stato sta nello store condiviso, non in un useState: cambiando sezione menu e riquadro restano
+  // coerenti con l'operazione ancora in corso, e non può partire un secondo push.
+  const busy = actionOf(running?.action)
+  // Quando l'operazione finisce lo stato (↑/↓) va riletto. Chi l'ha avviata può essere smontato da tempo:
+  // il refresh parte dall'istanza montata che vede la fine, non da quella che ha avviato il push.
+  const wasBusy = useRef(busy !== null)
+  useEffect(() => {
+    if (wasBusy.current && busy === null) void onChanged()
+    wasBusy.current = busy !== null
+  }, [busy, onChanged])
+  const [failure, setFailure] = useState<{
+    message: string
+    hooks: HookResult[]
+    rejected: boolean
+  } | null>(null)
 
   const handle = async (action: Action, call: (id: string, runId: string) => Promise<SyncOutcome>) => {
-    if (!repo) return null
+    if (!repo || busy) return null
     const id = repo.id
-    setBusy(action)
     setFailure(null)
     try {
-      const outcome = await runWithOutput(scope, (runId) => call(id, runId))
+      const outcome = await runWithOutput(scope, (runId) => call(id, runId), action)
       if (outcome.ok) toast('success', outcome.message)
       else
         setFailure({
@@ -64,13 +90,10 @@ export function useSync({
           hooks: outcome.hooks,
           rejected: /pull/i.test(outcome.message) && action === 'push',
         })
-      await onChanged()
       return outcome
     } catch (e) {
       setFailure({ message: cleanError(e), hooks: [], rejected: false })
       return null
-    } finally {
-      setBusy(null)
     }
   }
 
@@ -94,7 +117,11 @@ export function useSync({
 
   const push = () =>
     handle('push', (id, runId) =>
-      window.desktop.git.sync.push(id, { forceWithLease: false, skipHooks: false, runId }),
+      window.desktop.git.sync.push(id, {
+        forceWithLease: false,
+        skipHooks: false,
+        runId,
+      }),
     )
 
   const forcePush = async () => {
@@ -114,7 +141,11 @@ export function useSync({
     })
     if (ok)
       await handle('push', (id, runId) =>
-        window.desktop.git.sync.push(id, { forceWithLease: true, skipHooks: false, runId }),
+        window.desktop.git.sync.push(id, {
+          forceWithLease: true,
+          skipHooks: false,
+          runId,
+        }),
       )
   }
 
@@ -165,6 +196,10 @@ export function useSync({
 
 export type SyncState = ReturnType<typeof useSync>
 
+/** Porta lo sguardo sul riquadro di avanzamento dell'operazione in corso. */
+const revealStatus = () =>
+  document.getElementById(STATUS_ID)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+
 /** Menu «Sincronizza» accanto ad «Apri in…»: fetch, pull, push e strategia di pull. */
 export function SyncMenu({ sync }: { sync: SyncState }) {
   const { repo, busy, ahead, behind } = sync
@@ -189,6 +224,20 @@ export function SyncMenu({ sync }: { sync: SyncState }) {
         )
       }
       groups={[
+        ...(busy
+          ? [
+              {
+                items: [
+                  {
+                    label: 'Visualizza operazione in corso',
+                    icon: Eye,
+                    hint: `${ACTION_NAME[busy]} in corso: vedi l'avanzamento e l'output`,
+                    onSelect: revealStatus,
+                  },
+                ],
+              },
+            ]
+          : []),
         {
           items: [
             {
@@ -237,7 +286,7 @@ export function SyncStatus({ sync }: { sync: SyncState }) {
   const { repo, busy, live, failure, unpublished } = sync
   if (!repo || (!busy && !failure && unpublished === undefined)) return null
   return (
-    <div className="space-y-2">
+    <div id={STATUS_ID} tabIndex={-1} className="space-y-2">
       {busy ? (
         <p role="status" className="truncate font-mono text-sky-300 text-xs">
           {lastLine(live.sync) || 'In corso…'}

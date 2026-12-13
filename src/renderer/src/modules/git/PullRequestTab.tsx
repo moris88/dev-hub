@@ -1,6 +1,7 @@
 import type { GithubLabel, GithubPull, PrDraft, PrPreview } from '@shared/github'
 import { ExternalLink, GitPullRequest, Plus, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { PrReviewPanel } from './PrReviewPanel'
@@ -244,12 +245,9 @@ function Composer({
               <legend className="mb-1 text-slate-400">Etichette</legend>
               {labels.map((l) => (
                 <label key={l.name} className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={picked.includes(l.name)}
-                    onChange={(e) =>
-                      setPicked(e.target.checked ? [...picked, l.name] : picked.filter((x) => x !== l.name))
-                    }
+                    onChange={(v) => setPicked(v ? [...picked, l.name] : picked.filter((x) => x !== l.name))}
                   />
                   {l.name}
                 </label>
@@ -257,7 +255,7 @@ function Composer({
             </fieldset>
           )}
           <label className="flex items-center gap-2 text-slate-300">
-            <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
+            <Checkbox checked={draft} onChange={(v) => setDraft(v)} />
             Crea come bozza
           </label>
           <button

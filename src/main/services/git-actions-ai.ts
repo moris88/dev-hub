@@ -8,9 +8,11 @@ import {
   DIAGNOSIS_SYSTEM,
   type Diagnosis,
   type ExplainPreview,
+  type JobDiagnosisRecord,
   logExcerpt,
   MAX_AI_REQUEST,
   maskSecrets,
+  normalizeDiagnosisRecord,
   parseDiagnosis,
   parseWorkflowAnswer,
   WORKFLOW_SYSTEM,
@@ -18,10 +20,10 @@ import {
 } from '@shared/git-actions-ai'
 import { summarizePackageJson } from '@shared/git-claude'
 import { excludeReason } from '@shared/git-diff'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
 import { workflowRead } from './git-actions'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { readPlainFile } from './git-env'
 import { githubContext } from './git-github'
 import { runGit } from './git-run'
@@ -111,7 +113,7 @@ export async function workflowGenerate(id: string, raw: unknown): Promise<Workfl
     language: settings.git.commitLanguage,
   })
   const ask = async (text: string) => {
-    const { input } = await callTool(WORKFLOW_SYSTEM, text, WORKFLOW_TOOL, 6000)
+    const { input } = await callToolWith(WORKFLOW_SYSTEM, text, WORKFLOW_TOOL, 6000)
     const out = parseWorkflowAnswer(input)
     if (!out.content) throw new Error('L’AI non ha restituito il workflow: riprova.')
     return { ...out, issues: checkWorkflow(out.content) }
@@ -156,7 +158,7 @@ async function buildExplain(id: string, raw: unknown) {
     omitted: excerpt.omitted,
     workflowIncluded: !!workflow,
   }
-  return { preview, privacy }
+  return { preview, privacy, target: { runId, jobId, jobName: job.name } }
 }
 
 /** Cosa partirebbe verso l'AI, senza chiamarla. */
@@ -165,13 +167,24 @@ export async function explainPreview(id: string, raw: unknown): Promise<ExplainP
 }
 
 export async function explainJob(id: string, raw: unknown): Promise<Diagnosis> {
-  const { preview, privacy } = await buildExplain(id, raw)
-  const { input } = await callTool(DIAGNOSIS_SYSTEM, preview.payload, DIAGNOSIS_TOOL, 3000)
+  const { preview, privacy, target } = await buildExplain(id, raw)
+  const { input } = await callToolWith(DIAGNOSIS_SYSTEM, preview.payload, DIAGNOSIS_TOOL, 3000)
   const d = parseDiagnosis(input)
   if (!d.summary && !d.cause) throw new Error('L’AI non ha restituito una diagnosi: riprova.')
-  return {
+  const diagnosis: Diagnosis = {
     summary: privacy.restore(d.summary),
     cause: privacy.restore(d.cause),
     fix: privacy.restore(d.fix),
   }
+  // salvata per rivederla: sostituisce la diagnosi precedente dello stesso job
+  await getStorage().saveJobDiagnosis(
+    normalizeDiagnosisRecord({ ...diagnosis, ...target, repoId: id, createdAt: new Date().toISOString() }),
+  )
+  return diagnosis
+}
+
+/** La diagnosi già salvata per il job, senza richiamare l'AI; null se non c'è o è di un'altra repo. */
+export async function savedDiagnosis(id: string, rawJobId: unknown): Promise<JobDiagnosisRecord | null> {
+  const found = await getStorage().getJobDiagnosis(parseRunId(rawJobId))
+  return found && found.repoId === id ? found : null
 }

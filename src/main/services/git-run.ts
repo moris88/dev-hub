@@ -22,6 +22,8 @@ export interface RunOptions {
   env?: Record<string, string>
   /** Operazione da poter interrompere con `cancelRun` (anche i suoi processi figli). */
   runId?: string
+  /** Testo da dare in ingresso a git (es. un patch per `git apply`). */
+  input?: string
 }
 
 export interface RunResult {
@@ -37,12 +39,7 @@ export interface RunResult {
 const DEFAULT_TIMEOUT = 30_000
 const DEFAULT_MAX_OUTPUT = 20 * 1024 * 1024
 
-let gitCommand = 'git'
-/** Permette di indicare un git.exe diverso da quello nel PATH. */
-export function setGitCommand(command: string): void {
-  gitCommand = command.trim() || 'git'
-}
-
+const gitCommand = 'git'
 /** Opzioni sempre attive: nomi file leggibili, UTF-8, niente blocchi su prompt o lock facoltativi. */
 const BASE_ARGS = ['-c', 'core.quotepath=off', '-c', 'i18n.logOutputEncoding=UTF-8', '--no-optional-locks']
 
@@ -148,6 +145,7 @@ async function execute(cwd: string, args: string[], options: RunOptions): Promis
       },
     })
     const untrack = trackChild(options.runId, child)
+    if (options.input !== undefined) child.stdin.end(options.input)
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT
     const out: Buffer[] = []
     const err: Buffer[] = []

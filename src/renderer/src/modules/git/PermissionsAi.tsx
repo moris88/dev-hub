@@ -2,14 +2,10 @@ import type { PermissionsAiResult } from '@shared/claude-permissions-ai'
 import { USER_SCOPE } from '@shared/git-claude'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { cleanError } from './HistoryTab'
 
 export type PermissionProposal = Pick<PermissionsAiResult, 'allow' | 'ask' | 'deny'>
-
-export const CLAUDE_ENGINE_KEY = 'devhub.claude.aiEngine'
 
 const TITLES = {
   allow: 'Consentiti',
@@ -28,7 +24,6 @@ export function PermissionsAi({
   onApply: (p: PermissionProposal) => void
 }) {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice(CLAUDE_ENGINE_KEY)
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [out, setOut] = useState<PermissionsAiResult | null>(null)
@@ -41,7 +36,6 @@ export function PermissionsAi({
         await window.desktop.git.claude.permissionsAi(scopeId, {
           request,
           current,
-          engine,
         }),
       )
     } catch (e) {
@@ -78,7 +72,6 @@ export function PermissionsAi({
           >
             {busy ? 'Propongo…' : out ? 'Proponi di nuovo' : 'Proponi'}
           </button>
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
         </div>
         {out && (
           <div className="flex flex-col gap-2">

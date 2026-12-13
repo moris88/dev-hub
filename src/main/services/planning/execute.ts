@@ -12,7 +12,7 @@ import {
   type TaskResult,
   writeRefusal,
 } from '@shared/planning/changes'
-import { claudePrompt, type PlanningExecutor } from '@shared/planning/claude-exec'
+import { claudePrompt } from '@shared/planning/claude-exec'
 import { type PackageRequest, packageJsonRefusal, scriptSignatures } from '@shared/planning/commands'
 import { parseTodo } from '@shared/planning/docs'
 import { docRel } from '@shared/planning/paths'
@@ -40,6 +40,7 @@ import type {
 } from '@shared/planning/types'
 import { mergeSystem } from '@shared/system-prompt'
 import { callTool, client, explain } from '../ai'
+import { defaultEngine } from '../ai-engine-default'
 import { recordUsage } from '../ai-usage'
 import { runGit } from '../git-run'
 import { refuseSecrets, SELECT_TOOL, strings, unlessAborted } from './agent'
@@ -181,6 +182,15 @@ export async function startExecution(input: unknown, id: unknown, branch: unknow
     if (session.execution.startedAt) return session
     let name = ''
     let base: string | null = null
+    // Claude Code scrive i file: serve una cartella git per controllare cosa cambia.
+    if (defaultEngine() === 'claude-code') {
+      if (!(await isGitFolder(folder)))
+        throw new Error(
+          'Claude Code si può usare solo in una cartella con git: serve per controllare cosa ha cambiato.',
+        )
+      if (!(await claudeExecState()).installed)
+        throw new Error('Claude Code non risulta installato come eseguibile nativo («claude.exe»).')
+    }
     if (await isGitFolder(folder)) {
       const dirty = await dirtyFiles(folder)
       if (dirty.length)
@@ -211,22 +221,6 @@ export async function startExecution(input: unknown, id: unknown, branch: unknow
   } finally {
     done()
   }
-}
-
-/** Chi scrive il codice dei task: si cambia solo tra un task e l'altro. */
-export async function setExecutor(input: unknown, id: unknown, value: unknown) {
-  const executor: PlanningExecutor = value === 'claude-code' ? 'claude-code' : 'api'
-  const folder = await workFolder(input)
-  if (executor === 'claude-code' && !(await isGitFolder(folder)))
-    throw new Error(
-      'Claude Code si può usare solo in una cartella con git: serve per controllare cosa ha cambiato.',
-    )
-  if (executor === 'claude-code' && !(await claudeExecState()).installed)
-    throw new Error('Claude Code non risulta installato come eseguibile nativo («claude.exe»).')
-  return change(folder, id, (s) => {
-    if (s.tasks.some((t) => t.status === 'running')) throw new Error('Aspetta che il task in corso finisca.')
-    return { ...s, settings: { ...s.settings, executor } }
-  })
 }
 
 export async function setPauseEachTask(input: unknown, id: unknown, value: unknown) {
@@ -387,7 +381,7 @@ async function work(
     ],
     rules,
   )
-  if (session.settings.executor === 'claude-code') {
+  if (defaultEngine() === 'claude-code') {
     const failure = fix ? withoutSecrets(fix.failure, rules) : undefined
     try {
       return await claudeWork(
@@ -564,7 +558,7 @@ export async function runTask(
       // la sessione dev'essere ancora questa prima di toccare i file
       await currentSession(folder, id)
       emit({ runId: run, type: 'status', text: 'Scrivo i file…' })
-      await applyWrites(folder, session.id, task.id, writes, [], started.settings.executor === 'claude-code')
+      await applyWrites(folder, session.id, task.id, writes, [], defaultEngine() === 'claude-code')
       await addBugs(folder, result.bugs)
       packages = await requestPackages(folder, id, result.packages)
       const status = result.manual ? 'manual' : 'done'
@@ -699,14 +693,7 @@ export async function fixTask(
       if (abort.signal.aborted) throw new Error('Esecuzione interrotta.')
       await currentSession(folder, id)
       writing = writes.length > 0
-      await applyWrites(
-        folder,
-        session.id,
-        task.id,
-        writes,
-        previous,
-        started.settings.executor === 'claude-code',
-      )
+      await applyWrites(folder, session.id, task.id, writes, previous, defaultEngine() === 'claude-code')
       await addBugs(folder, result.bugs)
       packages = await requestPackages(folder, id, result.packages)
       const status = result.manual ? 'manual' : task.status

@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildPlanPrompt,
   classifyPath,
   claudePath,
   claudeTemplate,
   parseClaudeFile,
-  parsePlanQA,
-  parsePlanStep,
   splitFrontmatter,
   summarizePackageJson,
   validateClaudeContent,
@@ -88,41 +85,5 @@ describe('contesto e risposte AI', () => {
       notes: 'n',
     })
     expect(parseClaudeFile({ content: '   ' }).content).toBe('')
-  })
-
-  it('parsePlanStep: il documento vince, altrimenti domande; all’ultimo giro serve il documento', () => {
-    expect(parsePlanStep({ questions: ['a?', ' ', 'b?'], document: '' }, false)).toEqual({
-      kind: 'questions',
-      questions: ['a?', 'b?'],
-    })
-    expect(parsePlanStep({ questions: ['a?'], document: '# P' }, false)).toMatchObject({
-      kind: 'document',
-      content: '# P\n',
-    })
-    expect(() => parsePlanStep({ questions: ['a?'], document: '' }, true)).toThrow()
-    expect(() => parsePlanStep({}, false)).toThrow()
-  })
-
-  it('parsePlanQA scarta voci senza domanda e limita le risposte', () => {
-    const qa = parsePlanQA([{ question: 'a', answer: 'x'.repeat(5000) }, { answer: 'b' }, 3])
-    expect(qa).toHaveLength(1)
-    expect(qa[0]?.answer).toHaveLength(2000)
-  })
-
-  it('il prompt di pianificazione include risposte, giro e file esistente', () => {
-    const p = buildPlanPrompt({
-      kind: 'plan',
-      requirements: 'una app',
-      qa: [{ question: 'Quale db?', answer: '' }],
-      round: 6,
-      existing: '# Vecchio',
-      context: 'CTX',
-      language: 'it',
-    })
-    expect(p).toContain('Quale db?')
-    expect(p).toContain('decidi tu')
-    expect(p).toContain('ultimo giro')
-    expect(p).toContain('# Vecchio')
-    expect(p).toContain('CTX')
   })
 })

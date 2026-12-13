@@ -13,11 +13,14 @@ const store = vi.hoisted(() => ({
   prompts: [] as string[],
   answers: [] as Record<string, unknown>[],
   log: '',
+  saved: new Map<number, unknown>(),
 }))
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
     listGitRepos: async () => [...store.repos.values()] as GitRepo[],
     readSettings: async () => ({ git: { commitLanguage: 'it' } }),
+    saveJobDiagnosis: async (d: { jobId: number }) => store.saved.set(d.jobId, d),
+    getJobDiagnosis: async (jobId: number) => store.saved.get(jobId) ?? null,
   }),
 }))
 vi.mock('../src/main/services/ai', () => ({
@@ -36,7 +39,12 @@ vi.mock('../src/main/services/github', () => ({
   jobLog: async () => ({ text: store.log, cut: false }),
 }))
 
-import { explainJob, explainPreview, workflowGenerate } from '../src/main/services/git-actions-ai'
+import {
+  explainJob,
+  explainPreview,
+  savedDiagnosis,
+  workflowGenerate,
+} from '../src/main/services/git-actions-ai'
 
 const token = `ghp_${'a1'.repeat(18)}`
 
@@ -127,6 +135,16 @@ describe.skipIf(!hasGit)('Actions: servizio AI', () => {
     expect(store.prompts).toEqual([])
     store.answers.push({ summary: 'Errore per [EMAIL_1]', cause: 'c', fix: 'f' })
     expect((await explainJob('A', { runId: 1, jobId: 9 })).summary).toBe('Errore per mario@example.com')
+    // la diagnosi resta salvata, con il testo ripristinato e senza richiamare l'AI
+    expect(await savedDiagnosis('A', 9)).toMatchObject({
+      id: 'job-9',
+      repoId: 'A',
+      runId: 1,
+      jobName: 'verify',
+      summary: 'Errore per mario@example.com',
+    })
+    expect(await savedDiagnosis('B', 9)).toBeNull()
+    expect(await savedDiagnosis('A', 99)).toBeNull()
     await expect(explainJob('A', { runId: 1, jobId: 99 })).rejects.toThrow(/non trovato/)
   })
 })

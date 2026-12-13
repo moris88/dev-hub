@@ -6,6 +6,7 @@ import { useAtomValue } from 'jotai'
 import { Eye, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { AttachmentsField } from '../../components/Attachments'
+import { Checkbox } from '../../components/Checkbox'
 import {
   Badge,
   btnDanger,
@@ -49,7 +50,10 @@ export function TaskEditor({
   const [draft, setDraft] = useState<Task>(task)
   const [preview, setPreview] = useState(false)
   const [subtask, setSubtask] = useState('')
-  const [editingSub, setEditingSub] = useState<{ id: string; text: string } | null>(null)
+  const [editingSub, setEditingSub] = useState<{
+    id: string
+    text: string
+  } | null>(null)
   const [comment, setComment] = useState('')
   const [hours, setHours] = useState(minutesToHours(task.estimateMinutes))
   const [tags, setTags] = useState(task.tags.join(', '))
@@ -67,7 +71,10 @@ export function TaskEditor({
     setDraft((d) => ({ ...d, attachments: [...d.attachments, ...list] }))
   }
   const removeAttachment = (a: Attachment) => {
-    setDraft((d) => ({ ...d, attachments: d.attachments.filter((x) => x.id !== a.id) }))
+    setDraft((d) => ({
+      ...d,
+      attachments: d.attachments.filter((x) => x.id !== a.id),
+    }))
     if (added.current.some((x) => x.id === a.id)) {
       added.current = added.current.filter((x) => x.id !== a.id)
       void window.desktop.attachments.remove(task.id, a.id)
@@ -188,7 +195,13 @@ export function TaskEditor({
             <select
               className={field}
               value={draft.projectId ?? ''}
-              onChange={(e) => setDraft((d) => ({ ...d, projectId: e.target.value || null, sprintId: null }))}
+              onChange={(e) =>
+                setDraft((d) => ({
+                  ...d,
+                  projectId: e.target.value || null,
+                  sprintId: null,
+                }))
+              }
             >
               <option value="">Nessun progetto</option>
               {projects.map((p) => (
@@ -265,7 +278,7 @@ export function TaskEditor({
           <input className={field} value={tags} onChange={(e) => setTags(e.target.value)} />
         </Label>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={draft.notify} onChange={(e) => set('notify', e.target.checked)} />
+          <Checkbox checked={draft.notify} onChange={(v) => set('notify', v)} />
           Avvisami quando è in scadenza o scaduto
         </label>
 
@@ -276,15 +289,18 @@ export function TaskEditor({
           <ul className="space-y-1">
             {draft.subtasks.map((s) => (
               <li key={s.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={s.completed}
                   onChange={() =>
                     setDraft((d) => ({
                       ...d,
                       subtasks: d.subtasks.map((x) =>
                         x.id === s.id
-                          ? { ...x, completed: !x.completed, completedAt: x.completed ? null : nowIso() }
+                          ? {
+                              ...x,
+                              completed: !x.completed,
+                              completedAt: x.completed ? null : nowIso(),
+                            }
                           : x,
                       ),
                     }))
@@ -347,7 +363,12 @@ export function TaskEditor({
               if (!subtask.trim()) return
               set('subtasks', [
                 ...draft.subtasks,
-                { id: newId(), title: subtask.trim(), completed: false, completedAt: null },
+                {
+                  id: newId(),
+                  title: subtask.trim(),
+                  completed: false,
+                  completedAt: null,
+                },
               ])
               setSubtask('')
             }}
@@ -420,10 +441,22 @@ export function TaskEditor({
             </button>
           </form>
         </section>
-        {(draft.noteId || draft.estimateId) && (
-          <div className="flex gap-2">
+        {(draft.noteId || draft.estimateId || draft.githubIssue) && (
+          <div className="flex flex-wrap gap-2">
             {draft.noteId && <Badge>Nato da una nota</Badge>}
             {draft.estimateId && <Badge>Nato da una stima AI</Badge>}
+            {draft.githubIssue && (
+              <a
+                href={draft.githubIssue.url}
+                onClick={(e) => {
+                  e.preventDefault()
+                  void window.desktop.git.github.open(draft.githubIssue?.url ?? '')
+                }}
+                className="text-emerald-300 text-xs underline"
+              >
+                Issue #{draft.githubIssue.number} su GitHub
+              </a>
+            )}
           </div>
         )}
       </div>

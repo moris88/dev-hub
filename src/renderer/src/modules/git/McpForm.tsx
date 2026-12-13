@@ -11,12 +11,9 @@ import {
 } from '@shared/claude-mcp'
 import { Plus, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { cleanError } from './HistoryTab'
 import { McpServerCard } from './McpServerCard'
-import { CLAUDE_ENGINE_KEY } from './PermissionsAi'
 import { Block } from './SettingsForm'
 
 /** Modulo per .mcp.json: ogni modifica riscrive il JSON, che resta modificabile nella vista JSON. */
@@ -137,7 +134,6 @@ function McpAi({
   onApply: (servers: McpServer[]) => void
 }) {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice(CLAUDE_ENGINE_KEY)
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [out, setOut] = useState<McpAiResult | null>(null)
@@ -148,7 +144,6 @@ function McpAi({
         await window.desktop.git.claude.mcpAi(repoId, {
           request,
           current,
-          engine,
         }),
       )
     } catch (e) {
@@ -182,7 +177,6 @@ function McpAi({
           >
             {busy ? 'Propongo…' : 'Proponi'}
           </button>
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
         </div>
         {out && (
           <div className="flex flex-col gap-2">

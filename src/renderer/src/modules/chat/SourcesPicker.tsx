@@ -18,6 +18,7 @@ import type { CountdownTimer } from '@shared/timers'
 import { useAtomValue } from 'jotai'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { chip, fieldFixed } from '../../components/ui'
 import {
   contactsAtom,
@@ -123,12 +124,7 @@ function ItemPicker({
         {visible.slice(0, MAX_LISTED).map((i) => (
           <li key={i.id}>
             <label className="flex items-center gap-2 text-slate-300">
-              <input
-                type="checkbox"
-                className="accent-emerald-600"
-                checked={set.has(i.id)}
-                onChange={(e) => apply([i.id], e.target.checked)}
-              />
+              <Checkbox checked={set.has(i.id)} onChange={(v) => apply([i.id], v)} />
               <span className="min-w-0 flex-1 truncate">{i.label}</span>
               {i.hint && <span className="shrink-0 text-slate-500 text-xs">{i.hint}</span>}
             </label>
@@ -285,9 +281,7 @@ export function SourcesPicker({
             <div key={s.id}>
               <div className="flex items-center gap-2">
                 <label className="flex w-32 items-center gap-2 text-slate-300">
-                  <input
-                    type="checkbox"
-                    className="accent-emerald-600"
+                  <Checkbox
                     checked={sources[s.id]}
                     onChange={() => change({ sources: { ...sources, [s.id]: !sources[s.id] } })}
                   />

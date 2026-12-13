@@ -49,7 +49,10 @@ describe('conventional commits', () => {
   })
 
   it('divide e ripulisce il messaggio', () => {
-    expect(splitMessage('feat: uno\n\nCorpo\r\n')).toEqual({ subject: 'feat: uno', body: 'Corpo' })
+    expect(splitMessage('feat: uno\n\nCorpo\r\n')).toEqual({
+      subject: 'feat: uno',
+      body: 'Corpo',
+    })
     expect(cleanMessage('feat: uno  \r\n\r\nCorpo \n\n\n')).toBe('feat: uno\n\nCorpo\n')
   })
 })
@@ -61,15 +64,25 @@ describe('git: hook e impostazioni', () => {
       prePush: 'boh' as never,
     })
     expect(hooks.preCommit).toHaveLength(1)
-    expect(hooks.preCommit[0]).toMatchObject({ enabled: true, blocking: true, timeoutSec: 1800 })
+    expect(hooks.preCommit[0]).toMatchObject({
+      enabled: true,
+      blocking: true,
+      timeoutSec: 1800,
+    })
     expect(hooks.commitMsg).toEqual([])
     expect(hooks.prePush).toEqual([])
-    expect(normalizeHook({ command: 'x', timeoutSec: -3 }).timeoutSec).toBe(1)
+    expect(normalizeHook({ command: 'x', timeoutSec: -3 }).timeoutSec).toBe(30)
+    expect(normalizeHook({ command: 'x', timeoutSec: 163 }).timeoutSec).toBe(300)
+    expect(normalizeHook({ command: 'x', timeoutSec: 0 }).timeoutSec).toBe(0)
   })
 
   it('l’impronta cambia solo se cambiano i comandi attivi', () => {
-    const base = normalizeHooks({ preCommit: [{ id: 'a', label: 'Lint', command: 'pnpm lint' }] })
-    const renamed = normalizeHooks({ preCommit: [{ id: 'a', label: 'Altro nome', command: 'pnpm lint' }] })
+    const base = normalizeHooks({
+      preCommit: [{ id: 'a', label: 'Lint', command: 'pnpm lint' }],
+    })
+    const renamed = normalizeHooks({
+      preCommit: [{ id: 'a', label: 'Altro nome', command: 'pnpm lint' }],
+    })
     const changed = normalizeHooks({
       preCommit: [{ id: 'a', label: 'Lint', command: 'pnpm lint && rm -rf x' }],
     })

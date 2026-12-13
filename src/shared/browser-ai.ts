@@ -18,7 +18,6 @@ export interface BrowserAiRequest {
   kind: BrowserAiKind
   question: string
   history: BrowserAiTurn[]
-  engine?: import('./ai-engine').AiEngine
 }
 
 /** Ciò che partirebbe, mostrato prima dell'invio. */
@@ -70,7 +69,7 @@ export function parseBrowserAiRequest(input: unknown): BrowserAiRequest {
     )
     .map((t) => ({ role: t.role, text: t.text.slice(0, 20_000) }))
     .slice(-BROWSER_AI_MAX_TURNS * 2)
-  return { tabId, kind, question, history, engine: input.engine === 'claude-code' ? 'claude-code' : 'api' }
+  return { tabId, kind, question, history }
 }
 
 const SYSTEM = `Sei un assistente per sviluppatori dentro il browser di Dev Hub. Ricevi il testo di una pagina web.

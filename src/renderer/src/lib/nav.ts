@@ -55,9 +55,6 @@ export const NAV: NavEntry[] = [
   { id: 'settings', label: 'Impostazioni', icon: Settings },
 ]
 
-export const NAV_IDS: string[] = NAV.map((n) => n.id)
-export const NAV_BY_ID: Record<string, NavEntry | undefined> = Object.fromEntries(NAV.map((n) => [n.id, n]))
-
 /** Voce della sidebar: una sezione fissa o un sito fissato del browser. */
 export interface NavItem {
   id: string

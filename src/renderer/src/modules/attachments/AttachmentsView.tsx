@@ -15,6 +15,7 @@ import { ExternalLink, File as FileIcon, FolderOpen, Paperclip, Trash2 } from 'l
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Lightbox, useImageUrl } from '../../components/Attachments'
 import { CaptureMenu } from '../../components/CaptureMenu'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   Badge,
@@ -258,10 +259,9 @@ export function AttachmentsView() {
           <option value="name">Nome</option>
         </select>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={rows.length > 0 && chosen.length === rows.length}
-            onChange={(e) => setSelected(new Set(e.target.checked ? rows.map(key) : []))}
+            onChange={(v) => setSelected(new Set(v ? rows.map(key) : []))}
           />
           Seleziona tutti
         </label>
@@ -287,9 +287,8 @@ export function AttachmentsView() {
               key={key(f)}
               className={`flex items-center gap-3 border-slate-800 border-b px-3 py-2 last:border-b-0 ${f.id === focus ? 'bg-emerald-400/10' : 'hover:bg-slate-900'}`}
             >
-              <input
-                type="checkbox"
-                aria-label={`Seleziona ${f.name}`}
+              <Checkbox
+                label={`Seleziona ${f.name}`}
                 checked={selected.has(key(f))}
                 onChange={() =>
                   setSelected((s) => {

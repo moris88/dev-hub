@@ -1,6 +1,7 @@
 import { GCAL_INTERVALS, type GcalCalendar, icalUrlError } from '@shared/google-calendar'
 import { Pencil } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnPrimary,
@@ -89,11 +90,10 @@ export function GoogleCalendarSettings() {
         giornata intera non vengono importati.
       </p>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={state.enabled}
           disabled={busy}
-          onChange={(e) => setOptions(e.target.checked, state.intervalMinutes)}
+          onChange={(v) => setOptions(v, state.intervalMinutes)}
         />
         Sincronizza Google Calendar
       </label>
@@ -175,11 +175,7 @@ export function GoogleCalendarSettings() {
               </Label>
               {urlError && form.url.trim() && <p className="text-red-300 text-xs">{urlError}</p>}
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.enabled}
-                  onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                />
+                <Checkbox checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} />
                 Includi nella sincronizzazione
               </label>
               <div className="flex gap-2">

@@ -123,8 +123,6 @@ export async function dockerCompose(id: string, action: unknown): Promise<string
   return [r.out, r.err].filter(Boolean).join('\n')
 }
 
-export type ImageAction = 'remove' | 'pull' | 'prune'
-
 /** Elimina, scarica o ripulisce le immagini. `ref` è il nome (con tag) o l'id. */
 export async function dockerImage(action: unknown, ref: unknown): Promise<string> {
   if (action === 'prune') {

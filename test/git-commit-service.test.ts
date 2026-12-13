@@ -143,22 +143,40 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     )
     await git.stage(repo.id, ['config.ts'])
     try {
-      const blocked = await git.commit(repo.id, { message: 'feat: config', runId: 'r', skipHooks: false })
+      const blocked = await git.commit(repo.id, {
+        message: 'feat: config',
+        runId: 'r',
+        skipHooks: false,
+      })
       expect(blocked).toMatchObject({ ok: false, reason: 'secrets' })
       if (blocked.ok) throw new Error('il commit doveva essere bloccato')
       expect(blocked.secrets?.[0]?.excerpt).toBe('export const t = "••••••"')
       expect(JSON.stringify(blocked)).not.toContain('ghp_abcdef')
-      const skipped = await git.commit(repo.id, { message: 'feat: config', runId: 'r', skipHooks: true })
+      const skipped = await git.commit(repo.id, {
+        message: 'feat: config',
+        runId: 'r',
+        skipHooks: true,
+      })
       expect(skipped).toMatchObject({ ok: false, reason: 'secrets' })
       expect(headOf()).toBe(before)
       // Dopo la conferma del falso positivo il commit passa.
       const marks = blocked.secrets?.map((s) => s.mark) ?? []
-      store.repos.set(repo.id, { ...(store.repos.get(repo.id) as GitRepo), secretAllow: marks })
-      const ok = await git.commit(repo.id, { message: 'feat: config', runId: 'r', skipHooks: false })
+      store.repos.set(repo.id, {
+        ...(store.repos.get(repo.id) as GitRepo),
+        secretAllow: marks,
+      })
+      const ok = await git.commit(repo.id, {
+        message: 'feat: config',
+        runId: 'r',
+        skipHooks: false,
+      })
       expect(ok.ok).toBe(true)
     } finally {
       // Il commit di prova e il file non restano per i test successivi.
-      store.repos.set(repo.id, { ...(store.repos.get(repo.id) as GitRepo), secretAllow: [] })
+      store.repos.set(repo.id, {
+        ...(store.repos.get(repo.id) as GitRepo),
+        secretAllow: [],
+      })
       if (headOf() !== before) {
         if (before) sh(root, 'reset', '-q', '--hard', before)
         else sh(root, 'update-ref', '-d', 'HEAD')
@@ -322,12 +340,13 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
   })
 
   it('interrompe i comandi che superano il tempo massimo', async () => {
-    const sleeper = `${node} -e "setTimeout(()=>{},30000)"`
-    await git.saveHooks(repo.id, normalizeHooks({ prePush: [hook(sleeper, { timeoutSec: 1 })] }))
+    // Il minimo selezionabile è 30 s: il comando dorme più a lungo, così scatta il limite.
+    const sleeper = `${node} -e "setTimeout(()=>{},60000)"`
+    await git.saveHooks(repo.id, normalizeHooks({ prePush: [hook(sleeper, { timeoutSec: 30 })] }))
     const run = await git.testHooks(repo.id, 'prePush', 'prova-2')
     expect(run.ok).toBe(false)
     expect(run.results[0]?.status).toBe('timeout')
-  }, 15_000)
+  }, 45_000)
 
   it('si ferma se Git non conosce l’identità dell’utente', async () => {
     const other = path.join(tmp, 'senza-identita')

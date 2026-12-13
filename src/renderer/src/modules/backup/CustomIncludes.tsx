@@ -1,6 +1,7 @@
 import { CUSTOM_INCLUDE_MAX, type CustomInclude, normalizeCustomPattern } from '@shared/archive'
 import { FileText, Folder, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnSecondary, field, iconBtnDanger, useToast } from '../../components/ui'
 
 const KEY = 'devhub.backup.custom'
@@ -116,10 +117,8 @@ export function CustomIncludes({
               key={c.pattern}
               className="flex items-center gap-3 border-slate-800 border-b px-3 py-1.5 last:border-b-0"
             >
-              <input
-                type="checkbox"
-                className="accent-emerald-600"
-                aria-label={`Includi ${c.pattern}`}
+              <Checkbox
+                label={`Includi ${c.pattern}`}
                 checked={c.enabled}
                 onChange={() =>
                   onChange(value.map((x) => (x.pattern === c.pattern ? { ...x, enabled: !x.enabled } : x)))

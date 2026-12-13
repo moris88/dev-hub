@@ -1,17 +1,12 @@
-import type { IdeAiEngine } from '@shared/ide-ai'
 import { useAtomValue } from 'jotai'
 import { History, Pencil, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { Modal, Tabs } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { settingsAtom } from '../../store/atoms'
 import { IdeAiEdit } from './IdeAiEdit'
 import { IdeAiReview } from './IdeAiReview'
 import { IdeAiSaved } from './IdeAiSaved'
-
-/** Chiave del motore scelto per l'assistente dell'IDE (API o Claude Code), ricordata su questo computer. */
-export const IDE_ENGINE_KEY = 'devhub.ide.aiEngine'
 
 type Tab = 'edit' | 'review' | 'saved'
 
@@ -30,7 +25,7 @@ export function IdeAiPanel({
   onClose: () => void
 }) {
   const hasKey = useAtomValue(settingsAtom).ai.hasKey
-  const [engine, setEngine] = useAiEngineChoice(IDE_ENGINE_KEY)
+  const engine = useAiEngine()
   const [claude, setClaude] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('edit')
 
@@ -61,7 +56,6 @@ export function IdeAiPanel({
       }}
     >
       <div className="space-y-4">
-        <AiEngineSwitch engine={engine as IdeAiEngine} onChange={setEngine} />
         <p className="text-slate-500 text-xs">{note}</p>
         <Tabs<Tab>
           label="Sezioni dell'assistente"
@@ -79,7 +73,6 @@ export function IdeAiPanel({
             root={root}
             path={path}
             content={content}
-            engine={engine as IdeAiEngine}
             available={available}
             onApply={(text) => {
               onApply(text)
@@ -87,15 +80,7 @@ export function IdeAiPanel({
             }}
           />
         )}
-        {tab === 'review' && (
-          <IdeAiReview
-            root={root}
-            path={path}
-            content={content}
-            engine={engine as IdeAiEngine}
-            available={available}
-          />
-        )}
+        {tab === 'review' && <IdeAiReview root={root} path={path} content={content} available={available} />}
         {tab === 'saved' && <IdeAiSaved root={root} path={path} />}
       </div>
     </Modal>

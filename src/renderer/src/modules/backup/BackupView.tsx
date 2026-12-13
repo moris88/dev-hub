@@ -13,6 +13,7 @@ import {
   PackageOpen,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, Modal, PageHeader, Tabs, useToast } from '../../components/ui'
 import { useArchive } from '../../store/archive'
 import { CustomIncludes, loadCustomIncludes, saveCustomIncludes } from './CustomIncludes'
@@ -198,12 +199,7 @@ function PasswordModal({
           </button>
         </div>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input
-            type="checkbox"
-            className="accent-emerald-600"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
+          <Checkbox checked={confirmed} onChange={(v) => setConfirmed(v)} />
           Ho salvato la password
         </label>
       </div>
@@ -242,12 +238,7 @@ function DevFilters({
           {DEV_FILTERS.map((f) => (
             <li key={f.id}>
               <label className="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-slate-800">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-emerald-600"
-                  checked={!excluded.has(f.id)}
-                  onChange={() => onToggle(f.id)}
-                />
+                <Checkbox className="mt-1" checked={!excluded.has(f.id)} onChange={() => onToggle(f.id)} />
                 <span>
                   <span className="block text-slate-200 text-sm">{f.label}</span>
                   <span className="block text-slate-500 text-xs">{f.description}</span>
@@ -346,9 +337,7 @@ function CompressPanel() {
                 {entries.map((e) => (
                   <li key={e.name}>
                     <label className="flex cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-slate-800">
-                      <input
-                        type="checkbox"
-                        className="accent-emerald-600"
+                      <Checkbox
                         checked={selected.has(e.name)}
                         onChange={() => setSelected((s) => flip(s, e.name))}
                       />

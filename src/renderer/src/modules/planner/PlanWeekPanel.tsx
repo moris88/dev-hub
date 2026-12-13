@@ -2,6 +2,7 @@ import type { PlanWeekResult } from '@shared/ipc'
 import type { Task } from '@shared/types'
 import { Loader2, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, iconBtn } from '../../components/ui'
 
 export interface PlanSlotInfo {
@@ -62,14 +63,13 @@ export function PlanWeekPanel({
                 return (
                   <li key={a.slotId} className="border border-slate-800 p-3">
                     <label className="flex cursor-pointer items-start gap-3">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         className="mt-1"
                         checked={!skipped.has(a.slotId)}
-                        onChange={(e) =>
+                        onChange={(v) =>
                           setSkipped((current) => {
                             const next = new Set(current)
-                            if (e.target.checked) next.delete(a.slotId)
+                            if (v) next.delete(a.slotId)
                             else next.add(a.slotId)
                             return next
                           })

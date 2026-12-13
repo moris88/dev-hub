@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import {
   type BrowserAiResult,
   type BrowserPagePreview,
@@ -55,7 +54,6 @@ export async function runBrowserAi(win: BrowserWindow | undefined, input: unknow
     history: request.history.map((t) => ({ ...t, text: session.redact(t.text) })),
   })
   const out = await textWith(
-    parseAiEngine(request.engine),
     'browser',
     system,
     messages.map((m) => ({ role: m.role, content: m.text })),

@@ -60,6 +60,7 @@ import {
   Type,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { JsonTree } from '../../components/JsonTree'
 import {
   btnSecondary,
@@ -273,7 +274,7 @@ function Base64Tool() {
       {mode === 'file' && <Base64FileTool />}
       {mode === 'encode' && (
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={urlSafe} onChange={(e) => setUrlSafe(e.target.checked)} />
+          <Checkbox checked={urlSafe} onChange={(v) => setUrlSafe(v)} />
           Variante URL-safe (senza padding)
         </label>
       )}
@@ -496,11 +497,7 @@ function UuidTool() {
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={sets[key]}
-                onChange={(e) => setSets({ ...sets, [key]: e.target.checked })}
-              />
+              <Checkbox checked={sets[key]} onChange={(v) => setSets({ ...sets, [key]: v })} />
               {label}
             </label>
           ))}
@@ -1067,12 +1064,7 @@ function LoremTool() {
         )}
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="accent-emerald-600"
-          checked={classic}
-          onChange={(e) => setClassic(e.target.checked)}
-        />
+        <Checkbox checked={classic} onChange={(v) => setClassic(v)} />
         {language === 'latin' ? 'Comincia con «Lorem ipsum dolor sit amet…»' : "Comincia con l'incipit fisso"}
       </label>
       <div className="flex items-center gap-3">

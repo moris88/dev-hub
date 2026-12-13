@@ -96,7 +96,17 @@ export interface Task {
   noteId: string | null
   /** Stima AI da cui il task è nato. */
   estimateId: string | null
+  /** Issue GitHub da correggere (il ramo è `fix/issue-N-…`). */
+  githubIssue: IssueLink | null
   deletedAt: string | null
+}
+
+/** Issue collegata a un task: `repoId` è la repo Git locale in cui sta il ramo. */
+export interface IssueLink {
+  repoId: string
+  number: number
+  title: string
+  url: string
 }
 
 export interface Project {

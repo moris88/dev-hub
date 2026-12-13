@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnDanger,
@@ -27,12 +28,13 @@ import {
   SectionTitle,
   useToast,
 } from '../../components/ui'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { plannerDataAtom, type SettingsCategory, settingsAtom, settingsCategoryAtom } from '../../store/atoms'
 import { AttachmentsView } from '../attachments/AttachmentsView'
 import { BrowserSettings } from '../browser/BrowserSettings'
 import { CalendarSettings } from '../planner/ManagementViews'
 import { TrashView, useTrashCount } from '../trash/TrashView'
-import { AiEngineDefault, useDefaultEngine } from './AiEngineDefault'
+import { AiEngineDefault } from './AiEngineDefault'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
@@ -84,7 +86,7 @@ export function SettingsView({
   const toast = useToast()
   const [settings, setSettings] = useAtom(settingsAtom)
   const [plannerData, setPlannerData] = useAtom(plannerDataAtom)
-  const [defaultEngine, setDefaultEngine] = useDefaultEngine()
+  const defaultEngine = useAiEngine()
   const claudeModels = useClaudeModels(settings.ai.hasKey, settings.ai.model)
   const [key, setKey] = useState('')
   const [sysDraft, setSysDraft] = useState<string | null>(null)
@@ -260,14 +262,13 @@ export function SettingsView({
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
                     <label className="flex items-center gap-2 text-slate-300 text-sm">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={settings.autoUpdate}
-                        onChange={(e) =>
+                        onChange={(v) =>
                           void run('autoUpdate', async () =>
                             setSettings(
                               await window.desktop.data.saveSettings({
-                                autoUpdate: e.target.checked,
+                                autoUpdate: v,
                               }),
                             ),
                           )
@@ -345,7 +346,10 @@ export function SettingsView({
             )}
             {category === 'ai' && (
               <>
-                <AiEngineDefault engine={defaultEngine} onChange={setDefaultEngine} />
+                <AiEngineDefault
+                  engine={defaultEngine}
+                  onChange={(e) => void window.desktop.ai.setEngine(e)}
+                />
                 {defaultEngine === 'api' && (
                   <section className="space-y-3" aria-label="Anthropic">
                     <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>
@@ -555,10 +559,9 @@ export function SettingsView({
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={settings.reminders.enabled}
-                      onChange={(e) => saveReminders({ enabled: e.target.checked })}
+                      onChange={(v) => saveReminders({ enabled: v })}
                     />
                     Notifiche attive (scadenze di task e note, call)
                   </label>
@@ -591,10 +594,9 @@ export function SettingsView({
                     />
                   </Label>
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={settings.reminders.quickCapture}
-                      onChange={(e) => saveReminders({ quickCapture: e.target.checked })}
+                      onChange={(v) => saveReminders({ quickCapture: v })}
                     />
                     Cattura rapida con scorciatoia globale
                   </label>

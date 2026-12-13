@@ -79,6 +79,12 @@ export function normalizeUrl(input: string): string | null {
   return new URL(candidate).toString()
 }
 
+/** URL di una ricerca Google; null se la ricerca è vuota. */
+export function googleSearchUrl(query: string): string | null {
+  const q = String(query ?? '').trim()
+  return q ? `https://www.google.com/search?q=${encodeURIComponent(q)}` : null
+}
+
 /** Comando nella barra degli indirizzi: `/search testo` cerca su Google, `/ai testo` chiede all'assistente. */
 export type BarCommand =
   | { kind: 'url'; text: string }
@@ -94,7 +100,7 @@ export function parseBarCommand(input: string): BarCommand {
   const rest = (m[2] ?? '').trim()
   if (!rest) return { kind: 'empty', command }
   return command === 'search'
-    ? { kind: 'search', url: `https://www.google.com/search?q=${encodeURIComponent(rest)}` }
+    ? { kind: 'search', url: googleSearchUrl(rest) ?? '' }
     : { kind: 'ai', question: rest }
 }
 

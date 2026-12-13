@@ -1,4 +1,3 @@
-import type { AiEngine } from '@shared/ai-engine'
 import { withItalianHolidays } from '@shared/planner/italian-holidays'
 import type { EstimateComparison } from '@shared/planner/retro-stats'
 import {
@@ -17,9 +16,9 @@ import {
 } from '@shared/planner/scheduler'
 import { CalendarPlus, Copy, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { Switch } from '../../components/Switch'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { eventMinutes, formatDuration } from './duration'
 import { MeetingTitleField } from './MeetingTitleField'
 import type { Retrospective } from './plannerData'
@@ -832,11 +831,7 @@ export function CalendarSettings({
           {DAY_NAMES.map((name, day) => (
             <div key={name} className="flex items-center gap-2 border border-slate-800 px-3 py-2 text-sm">
               <label className="flex flex-1 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={draft.workDays.includes(day)}
-                  onChange={() => toggleDay(day)}
-                />
+                <Checkbox checked={draft.workDays.includes(day)} onChange={() => toggleDay(day)} />
                 {name}
               </label>
               <input
@@ -1019,7 +1014,7 @@ export function RetrospectiveView({
   showReport: boolean
   readOnly: boolean
   now: Date
-  onAiSummary?: (engine: AiEngine) => Promise<string>
+  onAiSummary?: () => Promise<string>
   /** false se manca la chiave API Anthropic: il pulsante AI resta visibile ma disabilitato. */
   aiEnabled?: boolean
   /** Task completati nella settimana mostrata. */
@@ -1031,7 +1026,7 @@ export function RetrospectiveView({
   onCreateDoc: () => void
 }) {
   const [copied, setCopied] = useState(false)
-  const [engine, setEngine] = useAiEngineChoice('devhub.retro.aiEngine')
+  const engine = useAiEngine()
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState('')
   const generate = async () => {
@@ -1039,7 +1034,7 @@ export function RetrospectiveView({
     setAiBusy(true)
     setAiError('')
     try {
-      const text = await onAiSummary(engine)
+      const text = await onAiSummary()
       onChange({
         ...value,
         nextWeek: [value.nextWeek.trim(), text].filter(Boolean).join('\n\n'),
@@ -1107,14 +1102,6 @@ export function RetrospectiveView({
           >
             {aiBusy ? 'Scrivo la retrospettiva…' : 'Riassumi la settimana con AI'}
           </button>
-          <span className="flex items-center gap-2 text-slate-400 text-xs">
-            <Switch
-              on={engine === 'claude-code'}
-              label="Usa Claude Code invece dell'API"
-              onChange={(on) => setEngine(on ? 'claude-code' : 'api')}
-            />
-            {engine === 'claude-code' ? 'Claude Code' : 'API Anthropic'}
-          </span>
           {aiError && <span className="text-red-300 text-xs">{aiError}</span>}
         </div>
       )}

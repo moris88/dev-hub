@@ -8,7 +8,6 @@ import {
 import { clientQuestionsMarkdown } from '@shared/client-questions'
 import { ArrowRight, Copy, FileText, Loader2, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import {
   askConfirm,
   btnPrimary,
@@ -18,7 +17,7 @@ import {
   SectionTitle,
   useToast,
 } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { ClientQuestionsSummary } from './ClientQuestions'
 
 /** Ultimo passo: classificazione, punti aperti, domande, note, riassunto AI e azioni finali. */
@@ -44,7 +43,7 @@ export function AnalysisSummary({
   onGoStep: (step: number) => void
 }) {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice('devhub.analysis.aiEngine')
+  const _engine = useAiEngine()
   const [busy, setBusy] = useState(false)
   const open = openQuestions(answers)
   const questions = clientQuestionsMarkdown(answers)
@@ -62,10 +61,7 @@ export function AnalysisSummary({
     setBusy(true)
     try {
       onSummary(
-        await window.desktop.ai.summarizeAnalysis(
-          analysisToMarkdown(title, answers, notes, questions),
-          engine,
-        ),
+        await window.desktop.ai.summarizeAnalysis(analysisToMarkdown(title, answers, notes, questions)),
       )
       toast('success', 'Analisi rielaborata.')
     } catch (e) {
@@ -142,13 +138,10 @@ export function AnalysisSummary({
             <Copy size={14} /> Copia domande
           </button>
         )}
-        <span className="inline-flex items-center gap-3 border border-slate-800 px-2 py-1">
-          <button type="button" className={btnSecondary} disabled={busy} onClick={() => void rewrite()}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-            {summary ? 'Rielabora di nuovo' : 'Rielabora con AI'}
-          </button>
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
-        </span>
+        <button type="button" className={btnSecondary} disabled={busy} onClick={() => void rewrite()}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+          {summary ? 'Rielabora di nuovo' : 'Rielabora con AI'}
+        </button>
         <button type="button" className={btnSecondary} onClick={onSaveDoc}>
           <FileText size={14} /> Salva come documento
         </button>

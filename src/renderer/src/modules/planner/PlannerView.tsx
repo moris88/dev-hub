@@ -1,4 +1,3 @@
-import type { AiEngine } from '@shared/ai-engine'
 import { gcalEventsInWeek } from '@shared/google-calendar'
 import { eventsToIcs, parseIcs } from '@shared/ics'
 import type { PlanWeekResult } from '@shared/ipc'
@@ -57,10 +56,9 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { Switch } from '../../components/Switch'
 import { askConfirm, btnPrimary, btnSecondary, Modal, showAlert, Tabs } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import {
   notesAtom,
   plannerDataAtom,
@@ -503,7 +501,7 @@ export function PlannerView() {
     isNew: boolean
   } | null>(null)
   const [notices, setNotices] = useState<string[]>([])
-  const [planEngine, setPlanEngine] = useAiEngineChoice('devhub.planner.aiEngine')
+  const planEngine = useAiEngine()
   const [proposal, setProposal] = useState<{
     result: PlanWeekResult | null
     slots: PlanSlotInfo[]
@@ -730,32 +728,29 @@ export function PlannerView() {
     }))
     setProposal({ result: null, slots: infos, tasks: candidates })
     try {
-      const result = await window.desktop.ai.planWeek(
-        {
-          today: now.toISOString().slice(0, 10),
-          slots: slots.map(({ event, projectId }) => ({
-            id: event.id,
-            label: event.title,
-            start: event.start,
-            end: event.end,
-            minutes: Math.round((new Date(event.end).getTime() - new Date(event.start).getTime()) / 60_000),
-            projectId,
-            projectName: projectNameOf(projectId),
-            priority: event.type.replace('PROJECT_', ''),
-          })),
-          tasks: candidates.map((task) => ({
-            id: task.id,
-            title: task.title,
-            projectId: task.projectId ?? '',
-            priority: task.priority,
-            status: task.status,
-            dueDate: task.dueDate,
-            estimateMinutes: task.estimateMinutes ?? DEFAULT_TASK_MINUTES,
-            tags: task.tags,
-          })),
-        },
-        planEngine,
-      )
+      const result = await window.desktop.ai.planWeek({
+        today: now.toISOString().slice(0, 10),
+        slots: slots.map(({ event, projectId }) => ({
+          id: event.id,
+          label: event.title,
+          start: event.start,
+          end: event.end,
+          minutes: Math.round((new Date(event.end).getTime() - new Date(event.start).getTime()) / 60_000),
+          projectId,
+          projectName: projectNameOf(projectId),
+          priority: event.type.replace('PROJECT_', ''),
+        })),
+        tasks: candidates.map((task) => ({
+          id: task.id,
+          title: task.title,
+          projectId: task.projectId ?? '',
+          priority: task.priority,
+          status: task.status,
+          dueDate: task.dueDate,
+          estimateMinutes: task.estimateMinutes ?? DEFAULT_TASK_MINUTES,
+          tags: task.tags,
+        })),
+      })
       setProposal({ result, slots: infos, tasks: candidates })
     } catch (e) {
       setProposal(null)
@@ -1287,24 +1282,21 @@ export function PlannerView() {
     ])
   }
 
-  const aiRetrospective = async (engine: AiEngine): Promise<string> =>
-    window.desktop.ai.retrospective(
-      {
-        weekLabel,
-        events: allEvents
-          .filter((event) => !event.display && !['BREAK', 'SETUP', 'HOLIDAY'].includes(event.type))
-          .map((event) => ({
-            title: event.title,
-            type: TYPE_LABELS[event.type],
-            start: event.start,
-            end: event.end,
-            declined: Boolean(event.declined),
-          })),
-        alerts: week.planAlerts,
-        notes: week.retrospective.nextWeek,
-      },
-      engine,
-    )
+  const aiRetrospective = async (): Promise<string> =>
+    window.desktop.ai.retrospective({
+      weekLabel,
+      events: allEvents
+        .filter((event) => !event.display && !['BREAK', 'SETUP', 'HOLIDAY'].includes(event.type))
+        .map((event) => ({
+          title: event.title,
+          type: TYPE_LABELS[event.type],
+          start: event.start,
+          end: event.end,
+          declined: Boolean(event.declined),
+        })),
+      alerts: week.planAlerts,
+      notes: week.retrospective.nextWeek,
+    })
 
   const openNew = (start: Date) => {
     const end = new Date(start.getTime() + 30 * 60_000)
@@ -1454,16 +1446,6 @@ export function PlannerView() {
               >
                 <Sparkles size={14} /> Proponi la settimana con AI
               </button>
-            )}
-            {activeView === 'calendar' && !readOnly && (
-              <span className="flex items-center gap-1.5 text-slate-400 text-xs">
-                <Switch
-                  on={planEngine === 'claude-code'}
-                  label="Usa Claude Code invece dell'API per la proposta"
-                  onChange={(on) => setPlanEngine(on ? 'claude-code' : 'api')}
-                />
-                {planEngine === 'claude-code' ? 'Claude Code' : 'API'}
-              </span>
             )}
             {activeView === 'calendar' && (
               <button

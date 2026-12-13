@@ -3,6 +3,7 @@ import { formatMinutes, isRunning, trackedMinutes } from '@shared/time'
 import type { Project, Status, Task } from '@shared/types'
 import { CalendarClock, Columns3, EyeOff, Paperclip, Play, Square, StickyNote } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { Badge, btnSecondary } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL, STATUS_LABEL } from '../../lib/labels'
 
@@ -65,7 +66,7 @@ export function KanbanBoard({
                 key={status}
                 className="flex cursor-pointer items-center gap-2 px-2 py-1 text-sm hover:bg-slate-800"
               >
-                <input type="checkbox" checked={!hidden.includes(status)} onChange={() => toggle(status)} />
+                <Checkbox checked={!hidden.includes(status)} onChange={() => toggle(status)} />
                 {STATUS_LABEL[status]}
                 <span className="ml-auto text-slate-500 text-xs">
                   {tasks.filter((t) => t.status === status).length}

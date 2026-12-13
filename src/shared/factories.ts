@@ -51,6 +51,7 @@ export function newTask(partial: Partial<Task> = {}): Task {
     estimateMinutes: null,
     noteId: null,
     estimateId: null,
+    githubIssue: null,
     deletedAt: null,
     ...partial,
   }
@@ -183,7 +184,14 @@ export function newApiCollection(partial: Partial<ApiCollection> = {}): ApiColle
 
 export function newApiEnvironment(partial: Partial<ApiEnvironment> = {}): ApiEnvironment {
   const now = nowIso()
-  return { id: newId(), name: '', variables: [], createdAt: now, updatedAt: now, ...partial }
+  return {
+    id: newId(),
+    name: '',
+    variables: [],
+    createdAt: now,
+    updatedAt: now,
+    ...partial,
+  }
 }
 
 export function newApiRequest(partial: Partial<ApiRequest> = {}): ApiRequest {

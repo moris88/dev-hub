@@ -1,10 +1,10 @@
 import type { ExecutionInfo, PlanningSession, ScriptsInfo } from '@shared/planning/types'
 import { ArrowRight, Loader2, Pause, Play, RefreshCw, Square } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 import { ChecksPanel, InstallsPanel } from './CommandPanels'
-import { ExecutorChoice } from './ExecutorChoice'
 import {
   abortExecution,
   clearExecutionResult,
@@ -28,7 +28,7 @@ interface Props {
 function PauseEach({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-center gap-2 text-slate-300 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <Checkbox checked={checked} onChange={(v) => onChange(v)} />
       Fermati dopo ogni task
     </label>
   )
@@ -89,7 +89,7 @@ function Start({
         <>
           <p className="text-slate-500 text-xs">Ramo corrente: {info.branch || 'nessuno (HEAD staccato)'}</p>
           <label className="flex items-center gap-2 text-slate-300">
-            <input type="checkbox" checked={newBranch} onChange={(e) => setNewBranch(e.target.checked)} />
+            <Checkbox checked={newBranch} onChange={(v) => setNewBranch(v)} />
             Lavora su un ramo nuovo
           </label>
           {newBranch && (
@@ -119,7 +119,6 @@ function Start({
         </p>
       )}
       <PauseEach checked={session.settings.pauseEachTask} onChange={onPauseEach} />
-      <ExecutorChoice folder={folder} session={session} keep={keep} locked={busy} />
       {children}
       <div className="flex flex-wrap gap-2">
         <button
@@ -294,7 +293,6 @@ export function ExecutionStep({ folder, session, keep }: Props) {
           {session.git.branch && <span className="text-slate-500"> · ramo {session.git.branch}</span>}
         </p>
         <PauseEach checked={session.settings.pauseEachTask} onChange={pauseEach} />
-        <ExecutorChoice folder={folder} session={session} keep={keep} locked={busy || running} />
         <div className="ml-auto flex flex-wrap gap-2">
           {running ? (
             <>

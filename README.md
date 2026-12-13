@@ -190,7 +190,7 @@ Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
 settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
 chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
 sqlqueries/  sqlconn/  sqlcsv/  browsersites/  browserbookmarks/  browser-history.json
-analyses/  calendar/  attachments/  backups/
+analyses/  jobdiagnoses/  calendar/  attachments/  backups/
 ```
 
 Il browser interno salva cookie e cache nella partizione `persist:browser` di Electron (cartella dell'app, non dei
@@ -239,7 +239,7 @@ Buon lavoro! 🎉
 
 ## Prompt (sezione)
 
-Libreria di prompt con generatore a domande, variabili `{{nome}}`, prova, miglioramento, «Controlla» (voto e consigli, tool `submit_prompt_check`) e «Rigenera». Controlla, Rigenera e Migliora passano da `callToolWith` (API o Claude Code, interruttore in `PromptAiCheck.tsx`). File coinvolti: `src/shared/prompts.ts` (tipi, variabili, normalizzazione), `src/shared/prompt-ai.ts` (prompt di sistema, tool `submit_prompt`/`submit_prompt_questions`/`submit_prompt_improve`, parser), `src/main/services/prompt-ai.ts` (chiamate AI, prova, contesto con oscuramento e filtri Git, `recordUsage('prompt')`), `src/main/services/storage.ts` (`prompts/<id>.json`), IPC `prompts:*`, UI `src/renderer/src/modules/prompts/PromptsView.tsx`. Test: `test/prompts.test.ts`, `test/prompt-service.test.ts`.
+Libreria di prompt con generatore a domande, variabili `{{nome}}`, prova, miglioramento, «Controlla» (voto e consigli, tool `submit_prompt_check`) e «Rigenera». Controlla, Rigenera e Migliora passano da `callToolWith` (API o Claude Code, secondo il motore predefinito). File coinvolti: `src/shared/prompts.ts` (tipi, variabili, normalizzazione), `src/shared/prompt-ai.ts` (prompt di sistema, tool `submit_prompt`/`submit_prompt_questions`/`submit_prompt_improve`, parser), `src/main/services/prompt-ai.ts` (chiamate AI, prova, contesto con oscuramento e filtri Git, `recordUsage('prompt')`), `src/main/services/storage.ts` (`prompts/<id>.json`), IPC `prompts:*`, UI `src/renderer/src/modules/prompts/PromptsView.tsx`. Test: `test/prompts.test.ts`, `test/prompt-service.test.ts`.
 
 ## Posta (sezione)
 
@@ -251,7 +251,7 @@ Siti in schede e siti fissati come sezioni della sidebar, con cookie e cache per
 
 ## Stime e Analisi (sezione)
 
-Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente. «Ambito del progetto» (frontend/backend/full-stack/script) apre i passi Frontend e Backend; le domande da fare al cliente stanno in `src/shared/client-questions.ts` (`CLIENT_QUESTIONS` per domanda e per voce) e si vedono con `ClientQuestions.tsx`. Logica pura in `src/shared/client-analysis.ts` (passi `ANALYSIS_STEPS` con domande condizionate `when`, `toggleAnswer`, `openQuestions`, `classify`, `analysisToMarkdown`/`analysisToRequirements`); salvataggio automatico in `analyses/<id>.json` (`normalizeAnalysis`, IPC `analyses:*`, incluso nel backup). UI `src/renderer/src/modules/estimator/` (`AnalysesPanel.tsx`, `ClientAnalysis.tsx`, `AnalysisStepper.tsx` che mostra solo i passi con domande visibili, `AnalysisNotes.tsx` = note a destra con la freccia che vi copia le domande, `AnalysisSummary.tsx` = riepilogo con punti aperti per passo (`openQuestionsByStep`)); alla fine documento con tag `analisi-cliente` o stima precompilata. «Rielabora con AI» (unica parte con AI, API o Claude Code): `src/shared/analysis-ai.ts` + `src/main/services/analysis-ai.ts`, IPC `ai:summarize-analysis`; il testo si salva in `ClientAnalysisRecord.summary` e sostituisce quello grezzo in documento e stima. Scheda **Stime**: stime AI e manuali (`src/shared/estimate-manual.ts`, `ManualEstimate.tsx`). Test: `test/client-analysis.test.ts`, `test/client-questions.test.ts`, `test/analysis-ai.test.ts`.
+Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente. «Ambito del progetto» (frontend/backend/full-stack/script) apre i passi Frontend e Backend; le domande da fare al cliente stanno in `src/shared/client-questions.ts` (`CLIENT_QUESTIONS` per domanda e per voce) e si vedono con `ClientQuestions.tsx`. Logica pura in `src/shared/client-analysis.ts` (passi `ANALYSIS_STEPS` con domande condizionate `when`, `toggleAnswer`, `openQuestions`, `classify`, `analysisToMarkdown`/`analysisToRequirements`); salvataggio automatico in `analyses/<id>.json` (`normalizeAnalysis`, IPC `analyses:*`, incluso nel backup). UI `src/renderer/src/modules/estimator/` (`AnalysesPanel.tsx`, `ClientAnalysis.tsx`, `AnalysisStepper.tsx` che mostra solo i passi con domande visibili, `AnalysisNotes.tsx` = note a destra con la freccia che vi copia le domande, `AnalysisSummary.tsx` = riepilogo con punti aperti per passo (`openQuestionsByStep`)); alla fine documento con tag `analisi-cliente` o stima precompilata. «Rielabora con AI» (unica parte con AI, API o Claude Code secondo il motore predefinito): `src/shared/analysis-ai.ts` + `src/main/services/analysis-ai.ts`, IPC `ai:summarize-analysis`; il testo si salva in `ClientAnalysisRecord.summary` e sostituisce quello grezzo in documento e stima. Scheda **Stime**: stime AI e manuali (`src/shared/estimate-manual.ts`, `ManualEstimate.tsx`). Test: `test/client-analysis.test.ts`, `test/client-questions.test.ts`, `test/analysis-ai.test.ts`.
 
 ## IDE (sezione)
 
@@ -286,11 +286,11 @@ Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su n
 
 ## Git: motore AI
 
-Tutte le funzioni AI della sezione Git passano da `gitCallTool` (`src/main/services/git-ai-engine.ts`, che delega a `callToolWith` di `ai-engine-call.ts`): con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. La scelta è l'interruttore «Usa Claude Code» nel menu «Altro» della repo (`useGitAiEngine.ts`, preferenza per computer). Test: `test/ai-engine.test.ts`.
+Le funzioni AI della sezione Git passano da `callToolWith` (`src/main/services/ai-engine-call.ts`), che sceglie il motore predefinito: con «API» è il normale `callTool`; con «Claude Code» lo stesso prompt va a `claude.exe` in modalità headless, in una cartella temporanea, senza strumenti né impostazioni del progetto, con lo schema del tool come `--json-schema`. Il motore si cambia solo in Impostazioni → Intelligenza artificiale. Test: `test/ai-engine.test.ts`.
 
 ## Git: vista, sezioni e nuova repo
 
-`GitView.tsx` ha due livelli; il merge locale guidato (ramo locale → ramo locale o remoto, push della sola destinazione) sta in `LocalMergeTab.tsx` con `services/git-local-merge.ts` e la logica pura in `shared/git-local-merge.ts`; fetch, pull, push e strategia di pull sono nel menu «Sincronizza» (`SyncMenu` di `SyncBar.tsx`, stato in `useSync`, avanzamento ed errori in `SyncStatus`). I livelli sono l'elenco delle repo (`RepoList.tsx`) e la repo aperta a tutta larghezza. Le 14 sezioni della repo sono definite in `src/shared/git-sections.ts` (gruppi, descrizioni, parole chiave e `searchSections`, puro e testato in `test/git-sections.test.ts`) e mostrate da `RepoSections.tsx` come menu verticale con ricerca; una sezione nuova va aggiunta lì (con l'icona in `RepoSections.tsx`). «Nuova repo» (`NewRepoModal.tsx`) porta a `CloneModal`, `InitModal` (anche con creazione su GitHub) o `GithubCreate.tsx`; la creazione su GitHub passa da `github:repo-create` → `githubRepoCreate` → `POST /user/repos` (logica pura in `src/shared/github-create.ts`, test `test/github-create.test.ts`).
+`GitView.tsx` ha due livelli; il merge locale guidato (ramo locale → ramo locale o remoto, push della sola destinazione) sta in `LocalMergeTab.tsx` con `services/git-local-merge.ts` e la logica pura in `shared/git-local-merge.ts`; fetch, pull, push e strategia di pull sono nel menu «Sincronizza» (`SyncMenu` di `SyncBar.tsx`, stato in `useSync`, avanzamento ed errori in `SyncStatus`; l'operazione in corso si legge da `lib/hook-runs.ts` con `action`, quindi sopravvive al cambio di scheda e blocca un secondo fetch/pull/push; la voce «Visualizza operazione in corso» scorre a `SyncStatus` con id `git-sync-status`). I livelli sono l'elenco delle repo (`RepoList.tsx`) e la repo aperta a tutta larghezza. Le 14 sezioni della repo sono definite in `src/shared/git-sections.ts` (gruppi, descrizioni, parole chiave e `searchSections`, puro e testato in `test/git-sections.test.ts`) e mostrate da `RepoSections.tsx` come menu verticale con ricerca; una sezione nuova va aggiunta lì (con l'icona in `RepoSections.tsx`). «Nuova repo» (`NewRepoModal.tsx`) porta a `CloneModal`, `InitModal` (anche con creazione su GitHub) o `GithubCreate.tsx`; la creazione su GitHub passa da `github:repo-create` → `githubRepoCreate` → `POST /user/repos` (logica pura in `src/shared/github-create.ts`, test `test/github-create.test.ts`). Dalla scheda Issue, «Crea ramo e task» usa `useIssueFix.ts` e `IssueFixButton.tsx`: crea il ramo `fix/issue-N-…`, apre la bozza del task in `WorkView` (`newTaskDraftAtom`) e la pull request da quel ramo aggiunge «Closes #N» (`shared/git-issue-link.ts`, test `test/git-issue-link.test.ts`).
 
 ## Git: etichette della cronologia
 
@@ -300,16 +300,10 @@ Le etichette di rami e tag accanto ai commit (`RefBadges` in `src/renderer/src/m
 
 - **Registra** (fine giornata): `DayLogBar.tsx` + `LogTasksModal.tsx` sotto il calendario; `logTasks(day, items)` in `store/work.ts` aggiunge un intervallo al task e, con «terminato», lo chiude. Logica pura in `src/shared/planner/retro-stats.ts`.
 - **Retrospettiva**: `RetroSection.tsx` (schede Settimana / Report salvati), stima vs reale con `compareEstimates`, «Salva report» in `retroreports/<id>.json` (IPC `retroReports:*`, nel backup), statistiche in `RetroReports.tsx`, «Crea documento» con `retroMarkdown`. Riassunto AI in `src/main/services/retrospective-ai.ts`.
-- **Proponi la settimana con AI**: proposta in un riquadro sopra il calendario (`PlanWeekPanel.tsx`), `ai.planWeek(input, engine)`.
+- **Proponi la settimana con AI**: proposta in un riquadro sopra il calendario (`PlanWeekPanel.tsx`), `ai.planWeek(input)`.
 - **Stima del task con AI**: `src/shared/task-estimate.ts` + `src/main/services/task-estimate.ts`, UI `TaskHoursFields.tsx`; la proposta è ridotta del 50% (`AI_ASSIST_FACTOR`).
 - Test: `test/retro-stats.test.ts`, `test/task-estimate.test.ts`.
 
-## Interruttore API / Claude Code
+## Motore AI unico
 
-Le funzioni AI fuori da Git scelgono il motore con `components/AiEngineSwitch.tsx` e `lib/useAiEngineChoice(key)` (preferenza per computer in localStorage) e lo passano al main, che usa `callToolWith` di `ai-engine-call.ts`: Prompt, stima del task, Proponi la settimana, Retrospettiva, Diagrammi e Documentazione OpenAPI. «Esegui» nei Prompt resta sull'API.
-
-## Licenza
-
-Dev Hub è open source con licenza [MIT](LICENSE): puoi usarlo, modificarlo, farne un fork e ridistribuirlo liberamente, anche per scopi commerciali, purché mantenga l'avviso di copyright e il testo della licenza. Il software è fornito «così com'è», senza garanzie.
-
-Codice e segnalazioni: [github.com/moris88/dev-hub](https://github.com/moris88/dev-hub) · [Issue](https://github.com/moris88/dev-hub/issues). Se ti è utile puoi sostenere lo sviluppo con una [donazione su PayPal](https://www.paypal.com/paypalme/MaurizioTolomeo).
+Il motore (API Anthropic o Claude Code installato sul computer) si sceglie una sola volta in Impostazioni → Intelligenza artificiale, con «Motore AI». Il valore è salvato nel processo principale (`src/main/services/ai-engine-default.ts`, file `userData/ai-engine.json`) e il renderer lo legge con `src/renderer/src/lib/useAiEngine.ts`. Le funzioni AI non ricevono più un parametro `engine`: passano da `callToolWith` e `textWith` di `ai-engine-call.ts`, che usano `defaultEngine()`. Non ci sono interruttori nelle singole sezioni. Senza chiave API, con Claude Code i pulsanti AI restano attivi.

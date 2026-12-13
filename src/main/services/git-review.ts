@@ -22,8 +22,8 @@ import {
   scopeLabel,
   sortFindings,
 } from '@shared/git-review'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 
 const str = (description: string) => ({ type: 'string', description })
@@ -253,7 +253,7 @@ export async function runReview(
   const findings: ReviewFinding[] = []
   const parts: ReviewVerdict[] = []
   for (const [i, chunk] of prepared.chunks.entries()) {
-    const { input } = await callTool(
+    const { input } = await callToolWith(
       REVIEW_SYSTEM,
       buildReviewPrompt({
         scopeLabel: label,
@@ -274,7 +274,7 @@ export async function runReview(
   }
   let verdict = parts[0] ?? { summary: '', verdict: '' }
   if (parts.length > 1) {
-    const { input } = await callTool(
+    const { input } = await callToolWith(
       SUMMARY_SYSTEM,
       buildSummaryPrompt(parts, findings.length, language),
       SUMMARY_TOOL,

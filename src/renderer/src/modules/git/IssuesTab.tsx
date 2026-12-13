@@ -1,8 +1,10 @@
 import type { GithubComment, GithubIssue, GithubMeta, IssueFilter, IssueStateFilter } from '@shared/github'
 import { ExternalLink, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { IssueFixButton } from './IssueFixButton'
 
 const dateIt = (iso: string) => (iso ? new Date(iso).toLocaleDateString('it-IT') : '')
 
@@ -24,7 +26,10 @@ function Labels({ issue }: { issue: GithubIssue }) {
 
 function Detail({ repoId, number, onChanged }: { repoId: string; number: number; onChanged: () => void }) {
   const toast = useToast()
-  const [data, setData] = useState<{ issue: GithubIssue; comments: GithubComment[] } | null>(null)
+  const [data, setData] = useState<{
+    issue: GithubIssue
+    comments: GithubComment[]
+  } | null>(null)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -88,6 +93,7 @@ function Detail({ repoId, number, onChanged }: { repoId: string; number: number;
         </p>
       </header>
       <div className="flex flex-wrap gap-2">
+        <IssueFixButton repoId={repoId} issue={issue} />
         {issue.state === 'open' ? (
           <>
             <button
@@ -273,12 +279,9 @@ function Composer({
           <legend className="mb-1 text-slate-400">Etichette</legend>
           {meta.labels.map((l) => (
             <label key={l.name} className="flex items-center gap-1">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={labels.includes(l.name)}
-                onChange={(e) =>
-                  setLabels(e.target.checked ? [...labels, l.name] : labels.filter((x) => x !== l.name))
-                }
+                onChange={(v) => setLabels(v ? [...labels, l.name] : labels.filter((x) => x !== l.name))}
               />
               {l.name}
             </label>
@@ -365,7 +368,13 @@ export function IssuesTab({ repoId }: { repoId: string }) {
 
   const load = useCallback(
     async (page: number) => {
-      const filter: IssueFilter = { state, label, assignee: '', text: applied, page }
+      const filter: IssueFilter = {
+        state,
+        label,
+        assignee: '',
+        text: applied,
+        page,
+      }
       try {
         const out = await window.desktop.git.github.issues.list(repoId, filter)
         setIssues((prev) => (page === 1 ? out.items : [...(prev ?? []), ...out.items]))

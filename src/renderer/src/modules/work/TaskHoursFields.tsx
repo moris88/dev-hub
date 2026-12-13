@@ -1,22 +1,11 @@
-import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
 import type { TaskEstimateInput, TaskEstimateResult } from '@shared/task-estimate'
 import { formatMinutes, minutesToHours } from '@shared/time'
 import { useAtomValue } from 'jotai'
 import { Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Switch } from '../../components/Switch'
+import { useState } from 'react'
 import { btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { settingsAtom } from '../../store/atoms'
-
-const ENGINE_KEY = 'devhub.tasks.aiEngine'
-
-const readEngine = (): AiEngine => {
-  try {
-    return parseAiEngine(localStorage.getItem(ENGINE_KEY))
-  } catch {
-    return 'api'
-  }
-}
 
 const errorText = (e: unknown) =>
   (e instanceof Error ? e.message : 'Stima non riuscita.').replace(
@@ -37,17 +26,9 @@ export function TaskHoursFields({
 }) {
   const toast = useToast()
   const hasKey = useAtomValue(settingsAtom).ai.hasKey
-  const [engine, setEngine] = useState<AiEngine>(readEngine)
+  const engine = useAiEngine()
   const [busy, setBusy] = useState(false)
   const [proposal, setProposal] = useState<TaskEstimateResult | null>(null)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ENGINE_KEY, engine)
-    } catch {
-      // senza localStorage la scelta vale solo per questa sessione
-    }
-  }, [engine])
 
   const input = aiInput()
   const blocked = !input.title || (engine === 'api' && !hasKey)
@@ -56,7 +37,7 @@ export function TaskHoursFields({
     setBusy(true)
     setProposal(null)
     try {
-      setProposal(await window.desktop.ai.estimateTask(input, engine))
+      setProposal(await window.desktop.ai.estimateTask(input))
     } catch (error) {
       toast('error', errorText(error))
     } finally {
@@ -69,14 +50,6 @@ export function TaskHoursFields({
       <div className="block font-medium text-slate-400 text-xs">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="task-estimate-hours">Ore stimate</label>
-          <span className="-my-1 flex shrink-0 items-center gap-1.5 font-normal text-slate-500">
-            {engine === 'claude-code' ? 'Claude Code' : 'API'}
-            <Switch
-              on={engine === 'claude-code'}
-              label="Usa Claude Code invece dell'API"
-              onChange={(on) => setEngine(on ? 'claude-code' : 'api')}
-            />
-          </span>
         </div>
         <div className="mt-1.5 flex gap-2 font-normal">
           <input
@@ -96,7 +69,7 @@ export function TaskHoursFields({
               !input.title
                 ? 'Scrivi prima il titolo del task'
                 : engine === 'api' && !hasKey
-                  ? 'Manca la chiave API: impostala o usa Claude Code'
+                  ? 'Manca la chiave API: impostala nelle Impostazioni o scegli Claude Code'
                   : 'Legge task, progetto ed eventuale stima collegata e propone le ore'
             }
           >

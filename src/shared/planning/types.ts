@@ -1,7 +1,4 @@
 /** Sezione Planning: tipi condivisi tra main e interfaccia. */
-import type { PlanningExecutor } from './claude-exec'
-
-export type { PlanningExecutor }
 
 export type Scenario = 'create' | 'modify' | 'bugfix'
 export type StepId = 'requirements' | 'survey' | 'plan' | 'todo' | 'execution' | 'closing'
@@ -93,8 +90,7 @@ export interface PlanningSession {
   recap: string
   /** Gli allegati da cui è stato scritto RECAP.md (per avvisare se sono cambiati). */
   recapOf: string[]
-  /** `executor`: chi scrive il codice dei task, l'API (predefinito) o Claude Code in background. */
-  settings: { checks: ApprovedScript[]; pauseEachTask: boolean; executor: PlanningExecutor }
+  settings: { checks: ApprovedScript[]; pauseEachTask: boolean }
   usage: { input: number; output: number }
   git: { branch: string | null; baseCommit: string | null }
   createdAt: string

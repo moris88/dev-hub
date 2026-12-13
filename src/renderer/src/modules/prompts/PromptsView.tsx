@@ -14,7 +14,6 @@ import type { Prompt, PromptKind } from '@shared/types'
 import { useAtom, useAtomValue } from 'jotai'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { TagInput } from '../../components/tags'
 import {
   askConfirm,
@@ -29,7 +28,7 @@ import {
 import { useAutosave } from '../../lib/useAutosave'
 import { docsAtom, focusPromptAtom, notesAtom, tasksAtom } from '../../store/atoms'
 import { usePrompts } from '../../store/codeApi'
-import { PromptAiCheck, usePromptAiEngine } from './PromptAiCheck'
+import { PromptAiCheck } from './PromptAiCheck'
 
 const pickPlaceholder = 'Scegli un prompt o creane uno nuovo.'
 
@@ -194,7 +193,6 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
   const [proposal, setProposal] = useState<{ text: string; variables: string[] } | null>(null)
   const [previous, setPrevious] = useState<{ text: string; variables: string[] } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [engine, setEngine] = usePromptAiEngine()
 
   const filled = fillVariables(prompt.text, values)
   const missing = filled.missing
@@ -205,7 +203,7 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
     setRunning(true)
     setResult(null)
     try {
-      const out = await window.desktop.prompts.run({ text: filled.text, engine })
+      const out = await window.desktop.prompts.run({ text: filled.text })
       if (current === runId.current) setResult(out)
     } catch (error) {
       toast('error', error instanceof Error ? error.message : 'Prova non riuscita.')
@@ -223,7 +221,7 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
   const improve = async () => {
     setBusy(true)
     try {
-      setProposal(await window.desktop.prompts.improve({ text: prompt.text, feedback, engine }))
+      setProposal(await window.desktop.prompts.improve({ text: prompt.text, feedback }))
     } catch (error) {
       toast('error', error instanceof Error ? error.message : 'Miglioramento non riuscito.')
     } finally {
@@ -325,7 +323,7 @@ function PromptTestPanel({ prompt }: { prompt: Prompt }) {
         )}
       </div>
 
-      <PromptAiCheck prompt={prompt} engine={engine} onEngine={setEngine} onProposal={setProposal} />
+      <PromptAiCheck prompt={prompt} onProposal={setProposal} />
 
       <div className="space-y-2">
         <h2 className="font-medium text-slate-200 text-sm">Migliora</h2>
@@ -416,7 +414,6 @@ function GenerateModal({
   const [step, setStep] = useState<PromptStep | null>(null)
   const [answers, setAnswers] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const [engine, setEngine] = usePromptAiEngine()
 
   const call = async (fn: () => Promise<PromptStep>) => {
     setBusy(true)
@@ -460,11 +457,10 @@ function GenerateModal({
               type="button"
               className={btnPrimary}
               disabled={busy || !goal.trim()}
-              onClick={() => void call(() => window.desktop.prompts.generate({ kind, goal, engine }))}
+              onClick={() => void call(() => window.desktop.prompts.generate({ kind, goal }))}
             >
               {busy ? 'Attendi…' : 'Avanti'}
             </button>
-            <AiEngineSwitch engine={engine} onChange={setEngine} />
           </div>
         )}
         {step?.kind === 'questions' && (
@@ -490,7 +486,6 @@ function GenerateModal({
                     goal,
                     questions: step.questions,
                     answers,
-                    engine,
                   }),
                 )
               }

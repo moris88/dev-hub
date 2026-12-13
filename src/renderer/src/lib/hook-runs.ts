@@ -8,6 +8,8 @@ import { useSyncExternalStore } from 'react'
  */
 export interface HookRunState {
   runId: string
+  /** Azione in corso (es. `push`), per ritrovarla quando si torna alla scheda. */
+  action?: string
   /** Output accumulato per id di hook (o per fase nativa). */
   live: Record<string, string>
 }
@@ -33,17 +35,25 @@ function ensureListening(): void {
     const text = stripAnsi((current.live[event.hookId] ?? '') + event.text)
     runs.set(scope, {
       runId: current.runId,
+      action: current.action,
       live: { ...current.live, [event.hookId]: text },
     })
     emit()
   })
 }
 
-/** Avvia un'operazione con output in diretta: `run` riceve il `runId` da passare al main. */
-export async function runWithOutput<T>(scope: string, run: (runId: string) => Promise<T>): Promise<T> {
+/**
+ * Avvia un'operazione con output in diretta: `run` riceve il `runId` da passare al main.
+ * `action` dice che cosa è in corso (es. `push`): chi torna alla scheda lo legge da qui.
+ */
+export async function runWithOutput<T>(
+  scope: string,
+  run: (runId: string) => Promise<T>,
+  action?: string,
+): Promise<T> {
   ensureListening()
   const runId = crypto.randomUUID()
-  runs.set(scope, { runId, live: {} })
+  runs.set(scope, { runId, action, live: {} })
   scopeOfRun.set(runId, scope)
   emit()
   try {

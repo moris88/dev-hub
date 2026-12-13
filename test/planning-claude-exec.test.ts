@@ -8,7 +8,6 @@ import {
   statusPaths,
   toolStatus,
 } from '../src/shared/planning/claude-exec'
-import { newSession, normalizeSession } from '../src/shared/planning/machine'
 
 describe('claudeArgs', () => {
   it('limita gli strumenti, ignora le impostazioni della repo e non usa MCP', () => {
@@ -109,17 +108,5 @@ describe('statusPaths', () => {
 describe('toolStatus', () => {
   it('descrive l’azione', () => {
     expect(toolStatus('Edit', 'a.ts')).toBe('Modifico a.ts…')
-  })
-})
-
-describe('executor nella sessione', () => {
-  it('è «api» di default e accetta solo valori noti', () => {
-    const s = newSession('modify', 's1', new Date(0))
-    expect(s.settings.executor).toBe('api')
-    const cc = { ...s, settings: { ...s.settings, executor: 'claude-code' } }
-    expect(normalizeSession(cc)?.settings.executor).toBe('claude-code')
-    expect(normalizeSession({ ...s, settings: { ...s.settings, executor: 'x' } })?.settings.executor).toBe(
-      'api',
-    )
   })
 })

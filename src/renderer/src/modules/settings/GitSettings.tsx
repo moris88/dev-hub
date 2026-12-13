@@ -3,6 +3,7 @@ import type { GithubTokenStatus } from '@shared/github'
 import { useAtom } from 'jotai'
 import { FolderOpen, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, iconBtn, SectionTitle, useToast } from '../../components/ui'
 import { settingsAtom } from '../../store/atoms'
 
@@ -279,10 +280,9 @@ export function GitSettingsPanel() {
           </select>
         </label>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={settings.git.verifyConventional}
-            onChange={(e) => void save({ ...settings.git, verifyConventional: e.target.checked })}
+            onChange={(v) => void save({ ...settings.git, verifyConventional: v })}
           />
           Verifica che i messaggi seguano le Conventional Commits
         </label>
@@ -304,7 +304,7 @@ export function GitSettingsPanel() {
             {repos.map((repo) => (
               <li key={repo.id} className="space-y-2 px-3 py-2">
                 <label className="flex items-center gap-3 text-sm">
-                  <input type="checkbox" checked={repo.aiBlocked} onChange={() => void toggleBlock(repo)} />
+                  <Checkbox checked={repo.aiBlocked} onChange={() => void toggleBlock(repo)} />
                   <span className="font-medium">{repo.name}</span>
                   <span className="truncate text-slate-500 text-xs">{repo.path}</span>
                 </label>

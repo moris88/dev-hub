@@ -18,6 +18,7 @@ import {
 } from '@shared/git-review'
 import { Copy, FileText, ShieldAlert, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, diffTone, Empty, field, Modal, useToast } from '../../components/ui'
 import { useDocs } from '../../store/documents'
 import { cleanError } from './HistoryTab'
@@ -343,11 +344,10 @@ export function ReviewTab({ repo, branches }: { repo: GitRepo; branches: string[
           </label>
         )}
         <label className="flex items-center gap-2 pb-2 text-slate-300 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={includeFiles}
-            onChange={(e) => {
-              setIncludeFiles(e.target.checked)
+            onChange={(v) => {
+              setIncludeFiles(v)
               setPreview(null)
             }}
           />

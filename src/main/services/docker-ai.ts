@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import {
   buildDockerPrompt,
   DOCKER_FILE_MAX,
@@ -49,7 +48,6 @@ export async function dockerFileAi(repoId: string, raw: unknown): Promise<Docker
   const existing = typeof o.current === 'string' ? o.current.slice(0, DOCKER_FILE_MAX) : ''
   const request = typeof o.request === 'string' ? o.request.slice(0, DOCKER_REQUEST_MAX) : ''
   const { input } = await callToolWith(
-    parseAiEngine(o.engine),
     DOCKER_SYSTEM[kind],
     buildDockerPrompt({ kind, request, context, existing }),
     DOCKER_TOOL,

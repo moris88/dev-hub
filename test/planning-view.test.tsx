@@ -35,7 +35,6 @@ function mount() {
     desktop: {
       planning: {
         pickFolder: async () => 'C:/app',
-        setAiEngine: async () => undefined,
         inspect: async (folder: string) => info(folder),
         overview: async () => [],
         start: async (_f: string, scenario: PlanningSession['scenario']) => {

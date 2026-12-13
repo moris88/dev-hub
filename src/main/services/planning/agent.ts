@@ -1,5 +1,5 @@
-import { textWith } from '../ai-engine-call'
-import { planningCallTool, planningEngine } from './engine'
+import { callToolWith, textWith } from '../ai-engine-call'
+import { defaultEngine } from '../ai-engine-default'
 /** Le chiamate a Claude del Planning: scelta dei file, sopralluogo e scrittura dei documenti. */
 
 import { applyEdits } from '@shared/planning/changes'
@@ -143,7 +143,7 @@ async function proposeUpdate(
   let error = ''
   for (let attempt = 0; attempt < 2; attempt++) {
     const { input: raw } = await unlessAborted(
-      planningCallTool(UPDATE_SYSTEM, updatePrompt({ ...input, error }), UPDATE_TOOL, DOC_TOKENS),
+      callToolWith(UPDATE_SYSTEM, updatePrompt({ ...input, error }), UPDATE_TOOL, DOC_TOKENS, 'planning'),
       signal,
     )
     const o = (raw ?? {}) as { edits?: unknown; append?: unknown }
@@ -172,9 +172,9 @@ async function streamDoc(
   signal: AbortSignal,
   onText: (delta: string) => void,
 ): Promise<{ text: string; truncated: boolean }> {
-  if (planningEngine() === 'claude-code') {
+  if (defaultEngine() === 'claude-code') {
     // Claude Code non trasmette il testo a pezzi: arriva tutto alla fine.
-    const out = await unlessAborted(textWith('claude-code', 'planning', system, prompt, DOC_TOKENS), signal)
+    const out = await unlessAborted(textWith('planning', system, prompt, DOC_TOKENS), signal)
     if (!out.text.trim()) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
     onText(out.text)
     return { text: cleanDoc(out.text), truncated: false }
@@ -281,7 +281,7 @@ export async function generate(
     if (!closing && kind !== 'TODO' && fresh && tree.length) {
       status('Scelgo i file da leggere…')
       const { input: chosen } = await unlessAborted(
-        planningCallTool(SELECT_SYSTEM, selectPrompt(session, tree, docs.files), SELECT_TOOL, 2000),
+        callToolWith(SELECT_SYSTEM, selectPrompt(session, tree, docs.files), SELECT_TOOL, 2000, 'planning'),
         abort.signal,
       )
       paths = strings((chosen as { paths?: unknown })?.paths).slice(0, MAX_SELECTED)
@@ -329,7 +329,7 @@ export async function generate(
       status(session.scenario === 'bugfix' ? 'Cerco le cause…' : 'Valuto fattibilità e rischi…')
       const system = session.scenario === 'bugfix' ? BUGFIX_SURVEY_SYSTEM : SURVEY_SYSTEM
       const { input: result } = await unlessAborted(
-        planningCallTool(system, prompt, SURVEY_TOOL, 4000),
+        callToolWith(system, prompt, SURVEY_TOOL, 4000, 'planning'),
         abort.signal,
       )
       const survey = parseSurvey(result)

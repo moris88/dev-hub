@@ -1,6 +1,7 @@
 import { autoSprints, emptyTask } from '@shared/estimate-manual'
 import type { EstimateSprint, EstimateTask } from '@shared/types'
 import { Plus, Trash2, Wand2 } from 'lucide-react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnSecondary, field, iconBtnDanger, SectionTitle } from '../../components/ui'
 
 const num = (v: string) => Math.max(0, Number(v) || 0)
@@ -174,11 +175,7 @@ export function ManualSprintList({
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {named.map((t) => (
                 <label key={t.id} className="flex items-center gap-1.5 text-slate-300 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={s.taskIds.includes(t.id)}
-                    onChange={() => toggleTask(i, t.id)}
-                  />
+                  <Checkbox checked={s.taskIds.includes(t.id)} onChange={() => toggleTask(i, t.id)} />
                   {t.title}
                 </label>
               ))}

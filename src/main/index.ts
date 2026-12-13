@@ -1,5 +1,6 @@
 import { app, type BrowserWindow, powerMonitor } from 'electron'
 import { registerIpcHandlers } from './ipc/register'
+import { loadAiEngine } from './services/ai-engine-default'
 import { migrateAiKey } from './services/ai-key'
 import { startAlarms, stopAlarms } from './services/alarms'
 import { stopMockServer } from './services/api-mock'
@@ -64,6 +65,7 @@ if (!gotLock) {
     powerMonitor.on('shutdown', markSessionEnding)
 
     await loadAppConfig()
+    await loadAiEngine()
     await loadWindowStates()
     registerIpcHandlers(showMainWindow)
     mainWindow = createMainWindow()

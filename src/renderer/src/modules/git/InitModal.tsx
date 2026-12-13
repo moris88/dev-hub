@@ -10,6 +10,7 @@ import {
 import { validateGithubRepoName } from '@shared/github-create'
 import { FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
 import { GithubRepoFields, GithubTokenHint, useGithubLogin } from './GithubCreate'
 import { cleanError } from './HistoryTab'
@@ -230,12 +231,7 @@ export function InitModal({
         <fieldset className="space-y-3 border border-slate-800 p-3">
           <legend className="px-1 text-slate-400 text-xs">GitHub (facoltativo)</legend>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              disabled={busy || !login}
-              checked={publish}
-              onChange={(e) => setPublish(e.target.checked)}
-            />
+            <Checkbox disabled={busy || !login} checked={publish} onChange={(v) => setPublish(v)} />
             Crea anche la repo su GitHub e collegala come «origin»
           </label>
           <GithubTokenHint login={login} />
@@ -256,12 +252,7 @@ export function InitModal({
         <fieldset className="space-y-3 border border-slate-800 p-3">
           <legend className="px-1 text-slate-400 text-xs">Progetto iniziale (facoltativo)</legend>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              disabled={busy}
-              checked={useScaffold}
-              onChange={(e) => setUseScaffold(e.target.checked)}
-            />
+            <Checkbox disabled={busy} checked={useScaffold} onChange={(v) => setUseScaffold(v)} />
             Crea un progetto TypeScript (Vite o Next.js) e installa le dipendenze
           </label>
           {useScaffold && (
@@ -318,11 +309,10 @@ export function InitModal({
               <div role="group" aria-label="Strumenti da includere" className="grid gap-2 sm:grid-cols-2">
                 {TOOLS.map((t) => (
                   <label key={t.key} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       disabled={busy}
                       checked={scaffold[t.key]}
-                      onChange={(e) => setScaffold({ ...scaffold, [t.key]: e.target.checked })}
+                      onChange={(v) => setScaffold({ ...scaffold, [t.key]: v })}
                     />
                     {t.label}
                   </label>

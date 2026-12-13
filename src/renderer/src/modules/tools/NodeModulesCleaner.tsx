@@ -6,6 +6,7 @@ import {
 } from '@shared/node-modules'
 import { Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnDanger, Empty, iconBtn, ListRow, listBox, useToast } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 
@@ -106,8 +107,7 @@ export function NodeModulesCleaner() {
         <>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-2 text-slate-300">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={allPicked}
                 onChange={() => setPicked(allPicked ? [] : sorted.map((i) => i.repoId))}
               />
@@ -137,10 +137,9 @@ export function NodeModulesCleaner() {
               <ListRow
                 key={it.repoId}
                 leading={
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     className="ml-3"
-                    aria-label={`Seleziona ${it.name}`}
+                    label={`Seleziona ${it.name}`}
                     checked={picked.includes(it.repoId)}
                     onChange={() =>
                       setPicked((p) =>
