@@ -1110,9 +1110,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     }
   }
   ipcMain.handle(IPC.terminal.shells, () => terminalShells())
-  ipcMain.handle(IPC.terminal.pickFolder, (event) =>
-    pickDirectory(event, 'Scegli la cartella di partenza del terminale'),
-  )
   ipcMain.handle(IPC.terminal.start, (event, input: unknown) => startTerminal(input, terminalOwner(event)))
   ipcMain.handle(IPC.git.packagesScript, async (event, id: string, name: unknown, input: unknown) =>
     startCommandTerminal(input, await packages.scriptCommand(gid(id), name), terminalOwner(event)),
@@ -1125,7 +1122,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     resizeTerminal(e.sender.id, id, cols, rows),
   )
   ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
-  ipcMain.handle(IPC.planning.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
   ipcMain.handle(IPC.planning.inspect, (_e, folder: unknown) => planning.inspectFolder(folder))
   ipcMain.handle(IPC.planning.attach, async (event, folder: unknown, id: unknown) => {
     const result = await showOpen(event, {
@@ -1255,7 +1251,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.approve, (_e, folder: unknown, id: unknown, name: unknown, over: unknown) =>
     planningDocs.approveDoc(folder, id, name, over),
   )
-  ipcMain.handle(IPC.ide.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella da aprire nell’IDE'))
+  ipcMain.handle(IPC.ide.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
   ipcMain.handle(IPC.ide.list, (_e, root: unknown, rel: unknown) => ideList(root, rel))
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
@@ -1288,9 +1284,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.claudeCode.session, (_e, id: unknown, sessionId: unknown) =>
     history.claudeSession(id, sessionId),
-  )
-  ipcMain.handle(IPC.claudeCode.pickFolder, (event) =>
-    pickDirectory(event, 'Scegli la cartella in cui avviare Claude Code'),
   )
   ipcMain.handle(IPC.nodePackages.install, (event, runId: string, spec: unknown) =>
     installGlobalPackage(String(runId ?? ''), spec, (out) => {

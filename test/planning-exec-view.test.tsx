@@ -6,7 +6,7 @@ import { createStore, Provider } from 'jotai'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DialogHost } from '../src/renderer/src/components/ui'
 import { PlanningView } from '../src/renderer/src/modules/planning/PlanningView'
-import { pendingPlanningDirAtom } from '../src/renderer/src/store/atoms'
+import { workFolderAtom } from '../src/renderer/src/store/workFolder'
 
 const calls: string[] = []
 let saved: PlanningSession
@@ -114,7 +114,7 @@ function mount() {
     },
   })
   const store = createStore()
-  store.set(pendingPlanningDirAtom, 'C:/app')
+  store.set(workFolderAtom, 'C:/app')
   return render(
     <Provider store={store}>
       <PlanningView />

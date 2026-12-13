@@ -1,7 +1,7 @@
 /** Tipi e funzioni pure della sezione Git (nessun accesso a disco o processi). */
 
 import { normalizePullStrategy, type PullStrategy } from './git-branch'
-import { normalizeSecretAllow } from './git-diff'
+import { normalizeSecretAllow, type SecretFinding } from './git-diff'
 
 import { normalizeScaffold, type ScaffoldOptions } from './git-scaffold'
 
@@ -46,6 +46,8 @@ export interface GitRepo {
   description: string
   /** Etichette per raggruppare e filtrare le repo. */
   tags: string[]
+  /** Progetto a cui si riferisce la repo (come «Progetti e task»), o `null`. */
+  projectId: string | null
   /** Se vero, nessun dato di questa repo viene mai inviato all'AI (progetti dei clienti). */
   aiBlocked: boolean
   /** Note per l'AI quando scrive i messaggi di commit (lingua, ambiti ammessi, ticket…). */
@@ -358,6 +360,7 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     lastOpenedAt: typeof raw.lastOpenedAt === 'string' ? raw.lastOpenedAt : null,
     description: text(raw.description, '').trim().slice(0, MAX_DESCRIPTION),
     tags: normalizeTags(raw.tags),
+    projectId: typeof raw.projectId === 'string' && raw.projectId ? raw.projectId : null,
     aiBlocked: raw.aiBlocked === true,
     commitInstructions: text(raw.commitInstructions, '').trim().slice(0, MAX_COMMIT_INSTRUCTIONS),
     aiExclude: normalizeGlobs(raw.aiExclude),
@@ -380,6 +383,7 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     lastOpenedAt: null,
     description: '',
     tags: [],
+    projectId: null,
     aiBlocked: false,
     commitInstructions: '',
     aiExclude: [],
@@ -561,11 +565,21 @@ export type CommitOutcome =
   | { ok: true; hash: string; subject: string; hooks: HookResult[] }
   | {
       ok: false
-      reason: 'empty' | 'nothing-staged' | 'validation' | 'untrusted' | 'hook' | 'git' | 'cancelled'
+      reason:
+        | 'empty'
+        | 'nothing-staged'
+        | 'validation'
+        | 'untrusted'
+        | 'hook'
+        | 'git'
+        | 'cancelled'
+        | 'secrets'
       message: string
       problems: string[]
       hooks: HookResult[]
       stage?: HookStage
+      /** Possibili segreti nei file in stage (solo con `reason: 'secrets'`), con la riga oscurata. */
+      secrets?: SecretFinding[]
     }
 
 export interface GitOutputEvent {

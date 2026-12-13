@@ -1,18 +1,14 @@
 import { ideLanguage } from '@shared/ide'
 import { insertDebuggerAt } from '@shared/ide-debugger'
 import type { Problem } from '@shared/ide-problems'
-import { useAtom } from 'jotai'
-import { FolderOpen, Maximize2, Minimize2 } from 'lucide-react'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { Maximize2, Minimize2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { ActiveFolder } from '../../components/ActiveFolder'
 import { CodeEditor } from '../../components/CodeEditor'
 import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
-import {
-  ideActiveAtom,
-  ideFilesAtom,
-  ideFullscreenAtom,
-  pendingIdeDirAtom,
-  pendingIdeOpenAtom,
-} from '../../store/atoms'
+import { ideActiveAtom, ideFilesAtom, ideFullscreenAtom, pendingIdeOpenAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 import { FindBar, selectInEditor } from './FindBar'
 import { IdeAiPanel } from './IdeAiPanel'
 import { IdeFileBar } from './IdeFileBar'
@@ -33,17 +29,6 @@ type OpenFile = {
   original: string
 }
 
-/** La cartella vale per questo computer, come il percorso a cui si riferisce. */
-const FOLDER_KEY = 'devhub.ide.dir'
-
-const readFolder = (): string => {
-  try {
-    return localStorage.getItem(FOLDER_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
 const cleanError = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).replace(
     /^Error invoking remote method '[^']+': (Error: )?/,
@@ -61,10 +46,12 @@ const confirmDiscard = (text: string) =>
 /** IDE minimale: albero dei file di una cartella e un editor per piccole correzioni, senza autocompletamento. */
 export function IdeView() {
   const toast = useToast()
-  const [root, setRoot] = useState(readFolder)
+  // La cartella dell'IDE è la cartella di lavoro della barra laterale: qui non si sceglie.
+  const workFolder = useAtomValue(workFolderAtom)
+  const setWorkFolder = useSetAtom(workFolderAtom)
+  const [root, setRoot] = useState(workFolder)
   const [files, setFiles] = useAtom(ideFilesAtom)
   const [active, setActive] = useAtom(ideActiveAtom)
-  const [pending, setPending] = useAtom(pendingIdeDirAtom)
   const [jumpTo, setJumpTo] = useAtom(pendingIdeOpenAtom)
   const [fullscreen, setFullscreen] = useAtom(ideFullscreenAtom)
   const [saving, setSaving] = useState(false)
@@ -125,11 +112,6 @@ export function IdeView() {
         !(await confirmDiscard(`${unsaved.length} file con modifiche non salvate verranno chiusi.`))
       )
         return false
-      try {
-        localStorage.setItem(FOLDER_KEY, dir)
-      } catch {
-        // senza localStorage la cartella vale solo per questa sessione
-      }
       setFiles([])
       setActive(null)
       setRoot(dir)
@@ -138,12 +120,17 @@ export function IdeView() {
     [root, files, setFiles, setActive],
   )
 
-  // «Apri nell'IDE» dalla sezione Git
+  // La cartella di lavoro cambia (barra laterale, Git, Claude): l'IDE la segue, dopo conferma se ci sono modifiche.
+  // Si reagisce solo al cambio dell'atomo: un file aperto in un'altra cartella da Ctrl+K non lo rovescia.
+  const seenWorkFolder = useRef(workFolder)
   useEffect(() => {
-    if (pending === null) return
-    setPending(null)
-    if (pending.trim()) void changeRoot(pending.trim())
-  }, [pending, setPending, changeRoot])
+    if (seenWorkFolder.current === workFolder) return
+    seenWorkFolder.current = workFolder
+    void changeRoot(workFolder).then((ok) => {
+      // rifiutato: la cartella di lavoro torna a quella dell'IDE
+      if (!ok) setWorkFolder(root)
+    })
+  }, [workFolder, root, changeRoot, setWorkFolder])
 
   // Un risultato di «Codice» in Ctrl+K apre il file nella sua cartella, sulla corrispondenza.
   useEffect(() => {
@@ -166,15 +153,6 @@ export function IdeView() {
       }
     })()
   }, [jumpTo, root, changeRoot, setFiles, setActive, setJumpTo, toast])
-
-  const pick = async () => {
-    try {
-      const chosen = await window.desktop.ide.pickFolder()
-      if (chosen) await changeRoot(chosen)
-    } catch (e) {
-      toast('error', cleanError(e))
-    }
-  }
 
   /** Un file già aperto diventa solo la scheda attiva; altrimenti si apre in una scheda nuova. */
   const open = async (path: string) => {
@@ -278,10 +256,8 @@ export function IdeView() {
         {root && <OpenInClaude dir={root} />}
         {root && <OpenInTerminal dir={root} />}
         {root && <OpenInGit dir={root} />}
-        <button type="button" className={btnSecondary} onClick={() => void pick()}>
-          <FolderOpen size={14} /> Scegli cartella
-        </button>
       </PageHeader>
+      <ActiveFolder folder={root} />
       {!root ? (
         <Empty>Scegli la cartella di una repo per vederne i file.</Empty>
       ) : (

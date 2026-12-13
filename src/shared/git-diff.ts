@@ -17,6 +17,8 @@ export interface SecretFinding {
   path: string
   kind: string
   line: number
+  /** La riga aggiunta con il valore del segreto oscurato: si può mostrare senza esporlo. */
+  excerpt: string
   /** Impronta di file, tipo e contenuto della riga: serve a ricordare i falsi positivi. */
   mark: string
 }
@@ -191,6 +193,27 @@ export function normalizeSecretAllow(raw: unknown): string[] {
 export const withoutAllowed = (found: SecretFinding[], allow: string[] = []): SecretFinding[] =>
   allow.length ? found.filter((f) => !allow.includes(f.mark)) : found
 
+const MASK = '••••••'
+const MAX_EXCERPT = 200
+
+/**
+ * Riga con ogni valore segreto sostituito da «••••••»: il testo attorno resta, così si capisce dove guardare.
+ * Per `chiave = "valore"` si oscura solo il valore tra virgolette.
+ */
+export function maskedExcerpt(text: string): string {
+  let out = text
+  for (const [, re] of SECRET_PATTERNS) {
+    if (!re.test(out)) continue
+    const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`
+    out = out.replace(new RegExp(re.source, flags), (match) => {
+      const quoted = /(['"])[^'"\s]{8,}\1$/.exec(match)
+      return quoted ? `${match.slice(0, quoted.index)}${quoted[1]}${MASK}${quoted[1]}` : MASK
+    })
+  }
+  const trimmed = out.trim()
+  return trimmed.length > MAX_EXCERPT ? `${trimmed.slice(0, MAX_EXCERPT)}…` : trimmed
+}
+
 /** Cerca segreti nelle sole righe aggiunte. Non restituisce mai il valore trovato. */
 export function scanSecrets(file: DiffFile): SecretFinding[] {
   const found: SecretFinding[] = []
@@ -205,7 +228,13 @@ export function scanSecrets(file: DiffFile): SecretFinding[] {
       line++
       for (const [kind, re] of SECRET_PATTERNS)
         if (re.test(raw) && !found.some((f) => f.line === line && f.kind === kind))
-          found.push({ path: file.path, kind, line, mark: secretMark(file.path, kind, raw.slice(1)) })
+          found.push({
+            path: file.path,
+            kind,
+            line,
+            excerpt: maskedExcerpt(raw.slice(1)),
+            mark: secretMark(file.path, kind, raw.slice(1)),
+          })
     } else if (!raw.startsWith('-')) line++
   }
   return found
@@ -231,7 +260,12 @@ export function cut(patch: string, maxChars: number): string {
  */
 export function prepareDiff(
   patch: string,
-  options: { aiExclude?: string[]; secretAllow?: string[]; excludePaths?: string[]; maxTokens?: number } = {},
+  options: {
+    aiExclude?: string[]
+    secretAllow?: string[]
+    excludePaths?: string[]
+    maxTokens?: number
+  } = {},
 ): PreparedDiff {
   const aiExclude = options.aiExclude ?? []
   const all = splitDiff(patch)

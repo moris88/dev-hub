@@ -56,7 +56,11 @@ function desktop() {
         deleteWeek: async () => undefined,
       },
       notes: { list: async () => [] },
-      analyses: { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined },
+      analyses: {
+        list: async () => [],
+        save: async (a: unknown) => a,
+        remove: async () => undefined,
+      },
       // I metodi dell'AI restano finti (undefined) come per le aree non simulate.
       ai: new Proxy({} as Record<string, unknown>, {
         get: (t, k: string) => (k in t ? t[k] : async () => undefined),
@@ -98,7 +102,9 @@ function desktop() {
         return () => undefined
       },
     },
-    { get: (t, k) => (k in t ? (t as never)[k] : new Proxy({}, { get: () => async () => undefined })) },
+    {
+      get: (t, k) => (k in t ? (t as never)[k] : new Proxy({}, { get: () => async () => undefined })),
+    },
   )
 }
 
@@ -175,7 +181,10 @@ async function oldFormatSnapshot() {
 }
 
 // La presentazione all'avvio (3,6 s) è disattivata nei test: l'app appare subito.
-vi.mock('../src/renderer/src/lib/startup', () => ({ INTRO_MS: 0, useIntroDone: () => true }))
+vi.mock('../src/renderer/src/lib/startup', () => ({
+  INTRO_MS: 0,
+  useIntroDone: () => true,
+}))
 
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
@@ -205,7 +214,11 @@ vi.mock('@xterm/addon-fit', () => ({
 async function pickSync(entry: RegExp) {
   await act(
     async () =>
-      void fireEvent.click(screen.getByRole('button', { name: /^Sincronizza|^(Fetch|Pull|Push)…/ })),
+      void fireEvent.click(
+        screen.getByRole('button', {
+          name: /^Sincronizza|^(Fetch|Pull|Push)…/,
+        }),
+      ),
   )
   await act(
     async () =>
@@ -220,6 +233,22 @@ async function pickSync(entry: RegExp) {
 async function githubEntry() {
   await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Apri in…/ })))
   return screen.getByRole('menuitem', { name: /^GitHub/ }) as HTMLButtonElement
+}
+
+/** Sceglie la cartella di lavoro dal popup della barra laterale («Sfoglia…»). */
+async function pickWorkFolder(dir: string) {
+  const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+  d.ide = { pickFolder: async () => dir }
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Cartella di lavoro' })))
+  await act(
+    async () =>
+      void fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Sfoglia…',
+        }),
+      ),
+  )
+  await act(async () => void (await new Promise((r) => setTimeout(r, 0))))
 }
 
 async function pickMenu(menu: string, entry: RegExp) {
@@ -286,7 +315,11 @@ describe('ferie inserite in anticipo', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /calendario/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /calendario/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /permessi e ferie/i }))
@@ -299,8 +332,12 @@ describe('ferie inserite in anticipo', () => {
     end.setDate(end.getDate() + 6)
     const dates = document.querySelectorAll('input[type="date"]')
     await act(async () => {
-      fireEvent.change(dates[0] as HTMLInputElement, { target: { value: iso(future) } })
-      fireEvent.change(dates[1] as HTMLInputElement, { target: { value: iso(end) } })
+      fireEvent.change(dates[0] as HTMLInputElement, {
+        target: { value: iso(future) },
+      })
+      fireEvent.change(dates[1] as HTMLInputElement, {
+        target: { value: iso(end) },
+      })
       fireEvent.change(screen.getByPlaceholderText(/vacanze di natale/i), {
         target: { value: 'Vacanze test' },
       })
@@ -330,7 +367,11 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /calendario/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /calendario/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: view }))
@@ -345,8 +386,12 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
   it('programma un meeting tra quattro settimane con un titolo libero', async () => {
     const iso = await setup(/^meeting/i)
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Giorno meeting'), { target: { value: iso } })
-      fireEvent.change(screen.getByLabelText('Titolo meeting'), { target: { value: '__altro__' } })
+      fireEvent.change(screen.getByLabelText('Giorno meeting'), {
+        target: { value: iso },
+      })
+      fireEvent.change(screen.getByLabelText('Titolo meeting'), {
+        target: { value: '__altro__' },
+      })
     })
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Titolo libero del meeting'), {
@@ -361,14 +406,19 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
   })
 
   it('il calendario non ha «Modifica con AI» e la proposta ha l’interruttore API / Claude Code', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date(2026, 11, 2, 10, 0, 0),
+    })
     await setup(/^priorità progetti/i)
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^calendario$/i }).at(-1) as HTMLElement)
     })
     expect(screen.queryByRole('button', { name: /modifica con ai/i })).toBeNull()
     expect(screen.getByRole('button', { name: /proponi la settimana con ai/i })).toBeTruthy()
-    const toggle = screen.getByRole('switch', { name: /claude code invece dell'api per la proposta/i })
+    const toggle = screen.getByRole('switch', {
+      name: /claude code invece dell'api per la proposta/i,
+    })
     await act(async () => {
       fireEvent.click(toggle)
     })
@@ -378,7 +428,10 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
 
   it('le emergenze sono una card della kanban con i loro task', async () => {
     // Un mercoledì mattina: la settimana corrente è modificabile.
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date(2026, 11, 2, 10, 0, 0),
+    })
     await setup(/^priorità progetti/i)
     expect(screen.queryByRole('button', { name: /^emergenze$/i })).toBeNull()
     await act(async () => {
@@ -388,7 +441,9 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
       fireEvent.change(screen.getByLabelText('Titolo del task di emergenza'), {
         target: { value: 'Server giù' },
       })
-      fireEvent.change(screen.getByLabelText('Ore del task di emergenza'), { target: { value: '1' } })
+      fireEvent.change(screen.getByLabelText('Ore del task di emergenza'), {
+        target: { value: '1' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Aggiungi il task di emergenza' }))
@@ -415,7 +470,11 @@ describe('priorità progetti', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /calendario/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /calendario/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /priorità progetti/i }))
@@ -434,14 +493,22 @@ describe('priorità progetti: scelta dei progetti', () => {
 
   it('qualsiasi progetto attivo è scegliibile in P1', async () => {
     // Il venerdì sera la settimana corrente si chiude (sola lettura): si fissa un mercoledì a metà mattina.
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 2, 10, 0, 0) })
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date(2026, 11, 2, 10, 0, 0),
+    })
     const { newProject, newTask } = await import('../src/shared/factories')
     const sito = { ...newProject({ name: 'Sito' }), status: 'active' as const }
     snap = {
       ...snapshot,
       projects: [sito],
       tasks: [
-        newTask({ title: 'Analisi', projectId: sito.id, estimateMinutes: 120, priority: 'low' }),
+        newTask({
+          title: 'Analisi',
+          projectId: sito.id,
+          estimateMinutes: 120,
+          priority: 'low',
+        }),
         newTask({ title: 'Bugfix', projectId: sito.id, priority: 'urgent' }),
       ],
     }
@@ -459,7 +526,11 @@ describe('priorità progetti: scelta dei progetti', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /calendario/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /calendario/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /priorità progetti/i }))
@@ -505,7 +576,11 @@ describe('form progetto', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /progetti e task/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /progetti e task/i,
+        })[0] as HTMLElement,
+      )
     })
     const tab =
       screen.queryByRole('tab', { name: /^progetti/i }) ??
@@ -545,7 +620,11 @@ describe('progetti salvati senza tag', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /progetti e task/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /progetti e task/i,
+        })[0] as HTMLElement,
+      )
     })
     const tab = screen.getAllByRole('button').find((button) => button.textContent?.trim() === 'Progetti')
     if (tab)
@@ -595,7 +674,10 @@ describe('note con scadenza nel calendario', () => {
     const wed = new Date()
     wed.setDate(wed.getDate() - ((wed.getDay() + 6) % 7) + 2)
     const iso = `${wed.getFullYear()}-${String(wed.getMonth() + 1).padStart(2, '0')}-${String(wed.getDate()).padStart(2, '0')}`
-    snap = { ...snapshot, notes: [newNote({ title: 'Da fare', dueDate: iso })] }
+    snap = {
+      ...snapshot,
+      notes: [newNote({ title: 'Da fare', dueDate: iso })],
+    }
     ;(window as unknown as { desktop: unknown }).desktop = desktop()
     window.matchMedia ??= (() => ({
       matches: false,
@@ -610,7 +692,11 @@ describe('note con scadenza nel calendario', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /calendario/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /calendario/i,
+        })[0] as HTMLElement,
+      )
     })
     expect(screen.getByRole('button', { name: `1 note in scadenza il ${iso}` })).toBeTruthy()
   })
@@ -639,10 +725,16 @@ describe('stime: nuovi campi', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Stime' }))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /nuova stima/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /nuova stima/i,
+        })[0] as HTMLElement,
+      )
     })
     expect(screen.getByRole('option', { name: 'Senior (−20%)' })).toBeTruthy()
-    const testing = screen.getByRole('checkbox', { name: /includi testing/i }) as HTMLInputElement
+    const testing = screen.getByRole('checkbox', {
+      name: /includi testing/i,
+    }) as HTMLInputElement
     expect(testing.checked).toBe(true)
     await act(async () => {
       fireEvent.click(testing)
@@ -673,7 +765,10 @@ describe('stime: elenco allineato alle altre sezioni', () => {
       appliedSprintIds: id === 'e1' ? ['s1'] : [],
       deletedAt: null,
     })
-    snap = { ...snapshot, estimates: [est('e1', 'Widget ordini Zoho', 120), est('e2', 'Sito vetrina', 40)] }
+    snap = {
+      ...snapshot,
+      estimates: [est('e1', 'Widget ordini Zoho', 120), est('e2', 'Sito vetrina', 40)],
+    }
     ;(window as unknown as { desktop: unknown }).desktop = desktop()
     window.matchMedia ??= (() => ({
       matches: false,
@@ -698,12 +793,16 @@ describe('stime: elenco allineato alle altre sezioni', () => {
     expect(within(list).getByText('Widget ordini Zoho')).toBeTruthy()
     expect(within(list).getByText(/120 h .* applicata/)).toBeTruthy()
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Cerca nelle stime'), { target: { value: 'vetrina' } })
+      fireEvent.change(screen.getByLabelText('Cerca nelle stime'), {
+        target: { value: 'vetrina' },
+      })
     })
     expect(within(list).queryByText('Widget ordini Zoho')).toBeNull()
     expect(within(list).getByText('Sito vetrina')).toBeTruthy()
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Cerca nelle stime'), { target: { value: 'zzz' } })
+      fireEvent.change(screen.getByLabelText('Cerca nelle stime'), {
+        target: { value: 'zzz' },
+      })
     })
     expect(within(list).getByText('Nessun risultato.')).toBeTruthy()
   })
@@ -726,7 +825,11 @@ describe('strumenti', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     for (const name of [
       /^base64/i,
@@ -744,7 +847,9 @@ describe('strumenti', () => {
         fireEvent.click(screen.getByRole('button', { name }))
       })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('JSON'), { target: { value: '{"a":{"b":[1,2,777]},"c":"x"}' } })
+      fireEvent.change(screen.getByLabelText('JSON'), {
+        target: { value: '{"a":{"b":[1,2,777]},"c":"x"}' },
+      })
     })
     // Di default c'è l'albero: i livelli profondi sono chiusi e si aprono a mano.
     const tree = screen.getByRole('region', { name: 'Albero JSON' })
@@ -786,7 +891,11 @@ describe('strumenti: validatori e generatore di testo', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name }))
@@ -829,15 +938,10 @@ describe('strumenti: validatori e generatore di testo', () => {
       )
     })
     await type('SQL', 'SELECT * FROM')
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 900))
-    })
-    expect(screen.getByText(/SQL non valido/)).toBeTruthy()
+    // Il parser SQL si carica alla prima richiesta: sotto carico può superare un’attesa fissa.
+    expect(await screen.findByText(/SQL non valido/, undefined, { timeout: 15_000 })).toBeTruthy()
     await type('SQL', 'SELECT 1 FROM utenti')
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 900))
-    })
-    expect(screen.getByText(/SQL valido/)).toBeTruthy()
+    expect(await screen.findByText(/SQL valido/, undefined, { timeout: 15_000 })).toBeTruthy()
     expect(screen.getByText(/tabelle: utenti/)).toBeTruthy()
   })
 
@@ -883,7 +987,11 @@ describe('strumenti: schedulazione AWS', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /schedulazione aws/i }))
@@ -896,7 +1004,9 @@ describe('strumenti: schedulazione AWS', () => {
     expect(screen.getByText(/^Nei giorni della settimana.*alle 07:30 UTC/)).toBeTruthy()
     expect(document.querySelectorAll('table[aria-label="Prossime esecuzioni"] tbody tr').length).toBe(10)
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Espressione AWS'), { target: { value: 'cron(0 8 * * * *)' } })
+      fireEvent.change(screen.getByLabelText('Espressione AWS'), {
+        target: { value: 'cron(0 8 * * * *)' },
+      })
     })
     expect(screen.getByRole('alert').textContent).toMatch(/uno dei due deve essere/)
   })
@@ -927,7 +1037,11 @@ describe('strumenti: contagocce colori', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^colori/i }))
@@ -985,7 +1099,11 @@ describe('sezione documenti', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^documenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^documenti/i,
+        })[0] as HTMLElement,
+      )
     })
   }
 
@@ -1012,7 +1130,9 @@ describe('sezione documenti', () => {
     })
     expect(screen.getByText('Testo beta')).toBeTruthy()
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Cerca nei documenti'), { target: { value: 'alfa' } })
+      fireEvent.change(screen.getByLabelText('Cerca nei documenti'), {
+        target: { value: 'alfa' },
+      })
     })
     expect(screen.queryByRole('button', { name: /^Beta/ })).toBeNull()
   })
@@ -1046,7 +1166,12 @@ describe('sezione documenti', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(aiCalls).toEqual([
-      { kind: 'summarize', text: 'Testo lungo da riassumere', hint: '', engine: 'api' },
+      {
+        kind: 'summarize',
+        text: 'Testo lungo da riassumere',
+        hint: '',
+        engine: 'api',
+      },
     ])
     const panel = screen.getByLabelText("Risultato dell'AI")
     expect(panel.textContent).toMatch(/Sintesi dei punti/)
@@ -1084,7 +1209,10 @@ describe('sezione documenti', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
     })
-    expect(aiCalls[0]).toMatchObject({ kind: 'rewrite', text: 'Seconda parte da migliorare.' })
+    expect(aiCalls[0]).toMatchObject({
+      kind: 'rewrite',
+      text: 'Seconda parte da migliorare.',
+    })
     expect(store).toHaveLength(1)
     // finché non scegli, la bozza in corso e l'originale restano come prima
     expect((screen.getByLabelText('Contenuto Markdown') as HTMLTextAreaElement).value).toBe(
@@ -1132,7 +1260,9 @@ describe('sezione documenti', () => {
       fireEvent.click(screen.getByRole('button', { name: /nuovo documento/i }))
     })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Titolo del documento'), { target: { value: 'Note riunione' } })
+      fireEvent.change(screen.getByLabelText('Titolo del documento'), {
+        target: { value: 'Note riunione' },
+      })
       fireEvent.change(screen.getByLabelText('Tag del documento'), {
         target: { value: 'team, riunione, team' },
       })
@@ -1145,7 +1275,11 @@ describe('sezione documenti', () => {
       fireEvent.click(screen.getByRole('button', { name: /^salva/i }))
     })
     expect(store).toHaveLength(1)
-    expect(store[0]).toMatchObject({ title: 'Note riunione', tags: ['team', 'riunione'], deletedAt: null })
+    expect(store[0]).toMatchObject({
+      title: 'Note riunione',
+      tags: ['team', 'riunione'],
+      deletedAt: null,
+    })
     expect(screen.getByRole('heading', { name: 'Note riunione' })).toBeTruthy()
   })
 
@@ -1155,7 +1289,9 @@ describe('sezione documenti', () => {
       fireEvent.click(screen.getByRole('button', { name: /modifica/i }))
     })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Contenuto Markdown'), { target: { value: 'Testo nuovo' } })
+      fireEvent.change(screen.getByLabelText('Contenuto Markdown'), {
+        target: { value: 'Testo nuovo' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^salva/i }))
@@ -1173,7 +1309,10 @@ describe('sezione documenti', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /importa \.md/i }))
     })
-    expect(store[0]).toMatchObject({ title: 'Guida import', content: '# Guida import\n\ntesto' })
+    expect(store[0]).toMatchObject({
+      title: 'Guida import',
+      content: '# Guida import\n\ntesto',
+    })
   })
 })
 
@@ -1202,7 +1341,10 @@ describe('sezione email', () => {
         if (req.kind === 'subject') return { text: 'Conferma riunione', redactions: {} }
         if (req.kind === 'title') return { text: 'Titolo AI', redactions: {} }
         if (req.kind === 'revise') return { text: 'Versione più breve', redactions: {} }
-        return { text: 'Buongiorno,\n\nconfermo la **riunione**.', redactions: { EMAIL: 1 } }
+        return {
+          text: 'Buongiorno,\n\nconfermo la **riunione**.',
+          redactions: { EMAIL: 1 },
+        }
       },
     }
     d.documents = { list: async () => [] }
@@ -1232,7 +1374,11 @@ describe('sezione email', () => {
 
   async function pick(title: string) {
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: new RegExp(title) })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: new RegExp(title),
+        })[0] as HTMLElement,
+      )
     })
   }
 
@@ -1281,7 +1427,11 @@ describe('sezione email', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(aiCalls.map((c) => c.kind)).toEqual(['generate', 'subject'])
-    expect(aiCalls[0]?.input).toMatchObject({ mode: 'refine', draft: 'Confermo la riunione', language: 'it' })
+    expect(aiCalls[0]?.input).toMatchObject({
+      mode: 'refine',
+      draft: 'Confermo la riunione',
+      language: 'it',
+    })
     expect(screen.getByText('riunione').tagName).toBe('STRONG')
     expect((screen.getByLabelText('Oggetto') as HTMLInputElement).value).toBe('Conferma riunione')
     expect(screen.getAllByRole('status').some((n) => /1 email/.test(n.textContent ?? ''))).toBe(true)
@@ -1290,14 +1440,28 @@ describe('sezione email', () => {
   it('senza chiave API non si può generare', async () => {
     await openEmail([email()], false)
     await pick('Risposta al cliente')
-    expect((screen.getByRole('button', { name: /genera email/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /genera email/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
   })
 
   it('modifica con istruzioni, annulla e controlla localmente', async () => {
-    await openEmail([email({ result: 'Testo originale', subject: 'Oggetto', resultSource: 'refine' })])
+    await openEmail([
+      email({
+        result: 'Testo originale',
+        subject: 'Oggetto',
+        resultSource: 'refine',
+      }),
+    ])
     await pick('Risposta al cliente')
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Istruzioni di modifica'), { target: { value: 'più breve' } })
+      fireEvent.change(screen.getByLabelText('Istruzioni di modifica'), {
+        target: { value: 'più breve' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /applica/i }))
@@ -1320,7 +1484,9 @@ describe('sezione email', () => {
     await openEmail([email()])
     await pick('Risposta al cliente')
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Bozza'), { target: { value: 'Testo nuovo della bozza' } })
+      fireEvent.change(screen.getByLabelText('Bozza'), {
+        target: { value: 'Testo nuovo della bozza' },
+      })
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 800))
@@ -1349,7 +1515,11 @@ describe('impostazioni per categorie e tema', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^impostazioni/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^impostazioni/i,
+        })[0] as HTMLElement,
+      )
     })
   }
 
@@ -1360,7 +1530,6 @@ describe('impostazioni per categorie e tema', () => {
     const stopped: string[] = []
     d.terminal = {
       shells: async () => [{ id: 'powershell', label: 'Windows PowerShell' }],
-      pickFolder: async () => null,
       start: async (input: { id: string }) => void started.push(input.id),
       write: async () => undefined,
       resize: async () => undefined,
@@ -1372,6 +1541,12 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
     })
     await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    // la sezione non avvia la shell da sola
+    expect(started).toHaveLength(0)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Avvia terminale/ }))
       await new Promise((r) => setTimeout(r, 50))
     })
     expect(started).toHaveLength(1)
@@ -1392,18 +1567,32 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^impostazioni/i }))
     })
-    const open = screen.getByRole('region', { name: 'Terminali in esecuzione' })
+    const open = screen.getByRole('region', {
+      name: 'Terminali in esecuzione',
+    })
     expect(open.textContent).toContain('1 terminale aperto')
     await act(async () => {
-      fireEvent.click(within(open).getByRole('button', { name: 'Vai a Terminale (cartella utente)' }))
+      fireEvent.click(
+        within(open).getByRole('button', {
+          name: 'Vai a Terminale (cartella utente)',
+        }),
+      )
     })
     expect(screen.getByLabelText('Shell')).toBeTruthy()
     expect(started).toHaveLength(1)
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Termina Terminale (cartella utente)' }))
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Termina Terminale (cartella utente)',
+        }),
+      )
     })
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Termina' }))
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Termina',
+        }),
+      )
     })
     expect(stopped).toHaveLength(1)
     expect(screen.queryByRole('region', { name: 'Terminali in esecuzione' })).toBeNull()
@@ -1415,7 +1604,6 @@ describe('impostazioni per categorie e tema', () => {
     const started: { shell: string; cwd: string }[] = []
     d.claudeCode = {
       state: async () => ({ installed: true, version: '2.1.0' }),
-      pickFolder: async () => 'E:/Progetti/app',
     }
     d.terminal = {
       start: async (input: { shell: string; cwd: string }) => void started.push(input),
@@ -1428,16 +1616,16 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
     })
-    const start = screen.getByRole('button', { name: /Avvia Claude Code/ }) as HTMLButtonElement
+    const start = screen.getByRole('button', {
+      name: /Avvia Claude Code/,
+    }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
     await act(async () => {
       fireEvent.submit(start.closest('form') as HTMLFormElement)
     })
     expect(started).toEqual([])
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Scegli cartella/ }))
-    })
-    // scegliere la cartella non avvia nulla: serve il pulsante
+    await pickWorkFolder('E:/Progetti/app')
+    // scegliere la cartella di lavoro non avvia nulla: serve il pulsante
     expect(started).toEqual([])
     await act(async () => {
       fireEvent.click(start)
@@ -1445,7 +1633,11 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(started).toMatchObject([{ shell: 'claude', cwd: 'E:/Progetti/app' }])
     expect(screen.getByRole('button', { name: /Riavvia Claude Code/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Vai a Claude Code (E:/Progetti/app)' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', {
+        name: 'Vai a Claude Code (E:/Progetti/app)',
+      }),
+    ).toBeTruthy()
   })
 
   it('Notifiche: il menu dell’icona si ordina, si toglie e si aggiunge', async () => {
@@ -1523,7 +1715,11 @@ describe('impostazioni per categorie e tema', () => {
       run: async (m: string, a: string, v: string) => void calls.push(`${m}:${a}:${v}`),
     }
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Node\.js/ }))
@@ -1531,7 +1727,9 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
     })
-    const card = screen.getByRole('region', { name: 'fnm (Fast Node Manager)' })
+    const card = screen.getByRole('region', {
+      name: 'fnm (Fast Node Manager)',
+    })
     expect(within(card).getByText('in uso')).toBeTruthy()
     await act(async () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Usa 18.19.1' }))
@@ -1552,7 +1750,11 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Rimuovi 18.19.1' }))
     })
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rimuovi' }))
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Rimuovi',
+        }),
+      )
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
@@ -1568,7 +1770,12 @@ describe('impostazioni per categorie e tema', () => {
       install: async (runId: string, spec: string) => {
         calls.push(`global:${spec}`)
         send({ runId, text: 'added 1 package\n' })
-        return { exitCode: 0, stopped: false, timedOut: false, durationMs: 1200 }
+        return {
+          exitCode: 0,
+          stopped: false,
+          timedOut: false,
+          durationMs: 1200,
+        }
       },
       stop: async () => undefined,
     }
@@ -1625,7 +1832,11 @@ describe('impostazioni per categorie e tema', () => {
       compose: async () => '',
     }
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^Docker/ }))
@@ -1649,7 +1860,11 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Elimina web' }))
     })
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }))
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Elimina',
+        }),
+      )
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
@@ -1665,7 +1880,11 @@ describe('impostazioni per categorie e tema', () => {
       ...snapshot,
       tasks: [newTask({ title: 'Chiamare il cliente', dueDate: today })],
       notes: [
-        newNote({ title: 'Rinnovo dominio', content: 'entro stasera', dueDate: today }),
+        newNote({
+          title: 'Rinnovo dominio',
+          content: 'entro stasera',
+          dueDate: today,
+        }),
         newNote({ title: 'Senza scadenza' }),
       ],
     }
@@ -1677,7 +1896,9 @@ describe('impostazioni per categorie e tema', () => {
     expect(
       within(screen.getByRole('region', { name: 'Task di oggi' })).getByText('Chiamare il cliente'),
     ).toBeTruthy()
-    const sticky = screen.getByRole('article', { name: 'Post-it Rinnovo dominio' })
+    const sticky = screen.getByRole('article', {
+      name: 'Post-it Rinnovo dominio',
+    })
     expect(screen.queryByText('Senza scadenza')).toBeNull()
     const before = sticky.style.left
     const handle = within(sticky).getByText('Rinnovo dominio').closest('header') as HTMLElement
@@ -1689,7 +1910,9 @@ describe('impostazioni per categorie e tema', () => {
       ptr('pointermove', 60, 40)
       ptr('pointerup', 60, 40)
     })
-    const after = screen.getByRole('article', { name: 'Post-it Rinnovo dominio' }).style.left
+    const after = screen.getByRole('article', {
+      name: 'Post-it Rinnovo dominio',
+    }).style.left
     expect(after).not.toBe(before)
     expect(window.localStorage.getItem('dev-hub:board-layout')).toContain('"x"')
   })
@@ -1704,7 +1927,11 @@ describe('impostazioni per categorie e tema', () => {
     }
     await act(async () => {
       fireEvent.click(
-        within(screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })).getByRole('button', {
+        within(
+          screen.getByRole('navigation', {
+            name: 'Categorie delle impostazioni',
+          }),
+        ).getByRole('button', {
           name: /^calendario/i,
         }),
       )
@@ -1735,7 +1962,15 @@ describe('impostazioni per categorie e tema', () => {
       usage: async () => ({
         schemaVersion: 1,
         days: {
-          [day]: { 'modello-x|chat': { calls: 3, input: 1000, output: 500, cacheWrite: 0, cacheRead: 9000 } },
+          [day]: {
+            'modello-x|chat': {
+              calls: 3,
+              input: 1000,
+              output: 500,
+              cacheWrite: 0,
+              cacheRead: 9000,
+            },
+          },
         },
       }),
     }
@@ -1755,7 +1990,9 @@ describe('impostazioni per categorie e tema', () => {
     expect(within(panel).getByText('Assistente AI')).toBeTruthy()
     expect(within(panel).getByText('modello-x')).toBeTruthy()
     await act(async () => {
-      fireEvent.change(within(panel).getByRole('textbox'), { target: { value: '2000' } })
+      fireEvent.change(within(panel).getByRole('textbox'), {
+        target: { value: '2000' },
+      })
     })
     await act(async () => {
       fireEvent.click(within(panel).getByRole('button', { name: 'Salva tetto' }))
@@ -1774,7 +2011,9 @@ describe('impostazioni per categorie e tema', () => {
     expect(names.findIndex((n) => n.startsWith('Dashboard'))).toBeLessThan(
       names.findIndex((n) => n.startsWith('Stime e Analisi')),
     )
-    const bottom = within(nav).getByRole('list', { name: 'Sezioni fisse in fondo' })
+    const bottom = within(nav).getByRole('list', {
+      name: 'Sezioni fisse in fondo',
+    })
     expect(within(bottom).getAllByRole('button')).toHaveLength(1)
   })
 
@@ -1790,7 +2029,9 @@ describe('impostazioni per categorie e tema', () => {
 
   it('mostra le categorie e cambia contenuto', async () => {
     await openSettings()
-    const nav = screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })
+    const nav = screen.getByRole('navigation', {
+      name: 'Categorie delle impostazioni',
+    })
     expect(nav.querySelectorAll('button')).toHaveLength(10)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
@@ -1812,15 +2053,31 @@ describe('impostazioni per categorie e tema', () => {
       repos: { list: async () => [], update: async (r: unknown) => r },
       github: {
         token: {
-          status: async () => ({ available: true, configured: false, login: null }),
-          save: async () => ({ available: true, configured: true, login: 'maurizio' }),
-          clear: async () => ({ available: true, configured: false, login: null }),
+          status: async () => ({
+            available: true,
+            configured: false,
+            login: null,
+          }),
+          save: async () => ({
+            available: true,
+            configured: true,
+            login: 'maurizio',
+          }),
+          clear: async () => ({
+            available: true,
+            configured: false,
+            login: null,
+          }),
         },
       },
     }
     await act(async () => {
       fireEvent.click(
-        within(screen.getByRole('navigation', { name: 'Categorie delle impostazioni' })).getByRole('button', {
+        within(
+          screen.getByRole('navigation', {
+            name: 'Categorie delle impostazioni',
+          }),
+        ).getByRole('button', {
           name: /^git/i,
         }),
       )
@@ -1858,7 +2115,9 @@ describe('impostazioni per categorie e tema', () => {
     )
     expect(
       screen
-        .getByRole('link', { name: 'sostieni lo sviluppo con una donazione su PayPal' })
+        .getByRole('link', {
+          name: 'sostieni lo sviluppo con una donazione su PayPal',
+        })
         .getAttribute('href'),
     ).toBe('https://www.paypal.com/paypalme/MaurizioTolomeo')
   })
@@ -1913,8 +2172,18 @@ describe('assistente AI', () => {
     const d = desktop() as unknown as Record<string, unknown>
     d.chat = {
       list: async () => [
-        { id: 'c1', title: 'Prima', updatedAt: '2026-12-03T10:00:00.000Z', messageCount: 0 },
-        { id: 'c2', title: 'Seconda', updatedAt: '2026-12-02T10:00:00.000Z', messageCount: 2 },
+        {
+          id: 'c1',
+          title: 'Prima',
+          updatedAt: '2026-12-03T10:00:00.000Z',
+          messageCount: 0,
+        },
+        {
+          id: 'c2',
+          title: 'Seconda',
+          updatedAt: '2026-12-02T10:00:00.000Z',
+          messageCount: 2,
+        },
       ],
       create: async () => state({ id: 'c3' }),
       remove: async () => undefined,
@@ -1935,7 +2204,11 @@ describe('assistente AI', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^assistente ai/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^assistente ai/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
@@ -1951,13 +2224,20 @@ describe('assistente AI', () => {
         return state({
           messages: [
             { id: '1', role: 'user', content: t, createdAt: '' },
-            { id: '2', role: 'assistant', content: 'Hai 3 task aperti', createdAt: '' },
+            {
+              id: '2',
+              role: 'assistant',
+              content: 'Hai 3 task aperti',
+              createdAt: '',
+            },
           ],
         })
       },
     })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Messaggio'), { target: { value: 'Quanti task ho?' } })
+      fireEvent.change(screen.getByLabelText('Messaggio'), {
+        target: { value: 'Quanti task ho?' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
@@ -1968,8 +2248,14 @@ describe('assistente AI', () => {
 
   it('sceglie singoli elementi e gruppi di elementi nel contesto', async () => {
     const calls: { sources: unknown; picks: Record<string, string[]> }[] = []
-    const t1 = { ...newTask({ title: 'Scrivere API', tags: ['ops'] }), id: 'tk1' }
-    const t2 = { ...newTask({ title: 'Fare grafica', tags: ['ui'] }), id: 'tk2' }
+    const t1 = {
+      ...newTask({ title: 'Scrivere API', tags: ['ops'] }),
+      id: 'tk1',
+    }
+    const t2 = {
+      ...newTask({ title: 'Fare grafica', tags: ['ui'] }),
+      id: 'tk2',
+    }
     const t3 = { ...newTask({ title: 'Deploy', tags: ['ops'] }), id: 'tk3' }
     await openChat(
       {
@@ -2016,7 +2302,14 @@ describe('assistente AI', () => {
         loaded.push(id)
         return state({
           id,
-          messages: [{ id: 'm', role: 'assistant', content: `Contenuto di ${id}`, createdAt: '' }],
+          messages: [
+            {
+              id: 'm',
+              role: 'assistant',
+              content: `Contenuto di ${id}`,
+              createdAt: '',
+            },
+          ],
         })
       },
       remove: async (id) => {
@@ -2037,7 +2330,9 @@ describe('assistente AI', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Elimina: Seconda' }))
     })
     expect(removed).toEqual([])
-    const dialog = screen.getByRole('dialog', { name: 'Elimina conversazione' })
+    const dialog = screen.getByRole('dialog', {
+      name: 'Elimina conversazione',
+    })
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }))
     })
@@ -2047,7 +2342,9 @@ describe('assistente AI', () => {
   it('suggerisce i comandi scrivendo /', async () => {
     await openChat({ load: async () => state(), send: async () => state() })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Messaggio'), { target: { value: '/co' } })
+      fireEvent.change(screen.getByLabelText('Messaggio'), {
+        target: { value: '/co' },
+      })
     })
     expect(screen.getByText('/compact')).toBeTruthy()
     expect(screen.queryByText('/clear')).toBeNull()
@@ -2147,7 +2444,11 @@ describe('assistente AI', () => {
 describe('sezioni Snippets e API', () => {
   const snippetStore: Record<string, unknown>[] = []
   const requestStore: Record<string, unknown>[] = []
-  const calls: { run: string[]; send: Record<string, unknown>[]; stop: number } = {
+  const calls: {
+    run: string[]
+    send: Record<string, unknown>[]
+    stop: number
+  } = {
     run: [],
     send: [],
     stop: 0,
@@ -2186,7 +2487,13 @@ describe('sezioni Snippets e API', () => {
       run: async (runId: string, code: string) => {
         calls.run.push(code)
         outputListener?.({ runId, stream: 'stdout', text: 'ciao dal nodo\n' })
-        return { exitCode: 0, timedOut: false, stopped: false, truncated: false, durationMs: 12 }
+        return {
+          exitCode: 0,
+          timedOut: false,
+          stopped: false,
+          truncated: false,
+          durationMs: 12,
+        }
       },
       stop: async () => {
         calls.stop++
@@ -2233,7 +2540,11 @@ describe('sezioni Snippets e API', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
@@ -2337,7 +2648,11 @@ describe('sezioni Snippets e API', () => {
       fireEvent.click(screen.getByRole('button', { name: /^invia/i }))
     })
     await wait()
-    expect(calls.send[0]).toMatchObject({ method: 'POST', url: 'https://api.test/x', body: '{"a":1}' })
+    expect(calls.send[0]).toMatchObject({
+      method: 'POST',
+      url: 'https://api.test/x',
+      body: '{"a":1}',
+    })
     expect(screen.getByText(/201 Created/)).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Corpo della risposta' }).textContent).toContain('"ok": true')
     await act(async () => {
@@ -2352,7 +2667,9 @@ describe('sezioni Snippets e API', () => {
       fireEvent.click(screen.getByRole('button', { name: /aggiungi riga/i }))
     })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Parametri: chiave 1'), { target: { value: 'page' } })
+      fireEvent.change(screen.getByLabelText('Parametri: chiave 1'), {
+        target: { value: 'page' },
+      })
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 800))
@@ -2376,13 +2693,17 @@ describe('sezioni Snippets e API', () => {
       ],
     )
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Valore di :id'), { target: { value: '9' } })
+      fireEvent.change(screen.getByLabelText('Valore di :id'), {
+        target: { value: '9' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^invia/i }))
     })
     await wait()
-    const sent = calls.send[0] as { pathVars: { key: string; value: string }[] }
+    const sent = calls.send[0] as {
+      pathVars: { key: string; value: string }[]
+    }
     expect(sent.pathVars[0]).toMatchObject({ key: 'id', value: '9' })
   })
 
@@ -2504,7 +2825,11 @@ describe('sezione SQL', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /^strumenti/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
@@ -2572,7 +2897,11 @@ describe('sezione SQL', () => {
       fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
     })
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^esegui/i }))
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: /^esegui/i,
+        }),
+      )
     })
     await wait()
     expect(runs).toEqual([{ source: 'csv', sql: 'DELETE FROM vendite', allowWrite: true }])
@@ -2615,7 +2944,11 @@ describe('sezione SQL', () => {
       fireEvent.click(screen.getByRole('button', { name: /^Elimina:/ }))
     })
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^elimina/i }))
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: /^elimina/i,
+        }),
+      )
     })
     await wait()
     expect(queries).toHaveLength(0)
@@ -2623,7 +2956,10 @@ describe('sezione SQL', () => {
 })
 
 describe('sezione Backup', () => {
-  const calls: { compress: Record<string, unknown>[]; extract: Record<string, unknown>[] } = {
+  const calls: {
+    compress: Record<string, unknown>[]
+    extract: Record<string, unknown>[]
+  } = {
     compress: [],
     extract: [],
   }
@@ -2644,7 +2980,12 @@ describe('sezione Backup', () => {
       ],
       compress: async (req: Record<string, unknown>) => {
         calls.compress.push(req)
-        return { outputPath: req.outputPath, password: 'Pa55!word#xyz12', sizeBytes: 2048, fileCount: 3 }
+        return {
+          outputPath: req.outputPath,
+          password: 'Pa55!word#xyz12',
+          sizeBytes: 2048,
+          fileCount: 3,
+        }
       },
       extract: async (req: Record<string, unknown>) => {
         calls.extract.push(req)
@@ -2694,7 +3035,13 @@ describe('sezione Backup', () => {
     expect(
       within(screen.getByRole('region', { name: 'Elementi da archiviare' })).getByRole('status').textContent,
     ).toBe('0 di 3 selezionati')
-    expect((screen.getByRole('button', { name: /crea backup/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /crea backup/i,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /seleziona tutto/i }))
     })
@@ -2724,7 +3071,11 @@ describe('sezione Backup', () => {
       .at(-1) as HTMLButtonElement
     expect(close.disabled).toBe(true)
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('checkbox', { name: /ho salvato la password/i }))
+      fireEvent.click(
+        within(dialog).getByRole('checkbox', {
+          name: /ho salvato la password/i,
+        }),
+      )
     })
     await act(async () => {
       fireEvent.click(close)
@@ -2747,7 +3098,9 @@ describe('sezione Backup', () => {
     })
     await wait()
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'segreta' } })
+      fireEvent.change(screen.getByLabelText('Password'), {
+        target: { value: 'segreta' },
+      })
     })
     await act(async () => {
       fireEvent.click(go())
@@ -2775,7 +3128,9 @@ describe('sezione Backup', () => {
     })
     await wait()
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'no' } })
+      fireEvent.change(screen.getByLabelText('Password'), {
+        target: { value: 'no' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /decomprimi/i }))
@@ -2807,7 +3162,10 @@ describe('cattura rapida', () => {
     render(<QuickCapture />)
     return calls
   }
-  const type = (text: string) => fireEvent.change(screen.getByLabelText('Testo'), { target: { value: text } })
+  const type = (text: string) =>
+    fireEvent.change(screen.getByLabelText('Testo'), {
+      target: { value: text },
+    })
   const enter = () => fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Enter' })
 
   it('offre sette tipi e Tab li scorre', () => {
@@ -2817,8 +3175,14 @@ describe('cattura rapida', () => {
     expect(screen.getByRole('button', { name: /Nota/ }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab' })
     expect(screen.getByRole('button', { name: /Task/ }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab', shiftKey: true })
-    fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab', shiftKey: true })
+    fireEvent.keyDown(screen.getByLabelText('Testo'), {
+      key: 'Tab',
+      shiftKey: true,
+    })
+    fireEvent.keyDown(screen.getByLabelText('Testo'), {
+      key: 'Tab',
+      shiftKey: true,
+    })
     expect(screen.getByRole('button', { name: /AI/ }).getAttribute('aria-pressed')).toBe('true')
   })
 
@@ -2827,7 +3191,10 @@ describe('cattura rapida', () => {
       cleanup() // la finestra vera si chiude dopo il salvataggio: ne apro una nuova per ogni caso
       const calls = setup()
       fireEvent.click(screen.getByRole('button', { name: kind }))
-      if (method) fireEvent.change(screen.getByLabelText('Metodo HTTP'), { target: { value: method } })
+      if (method)
+        fireEvent.change(screen.getByLabelText('Metodo HTTP'), {
+          target: { value: method },
+        })
       type(text)
       await act(async () => enter())
       return calls[0]
@@ -2965,10 +3332,16 @@ describe('sezione Allarmi', () => {
     await openAlarms([])
     expect(screen.getByText(/Premi «Nuova sveglia»/)).toBeTruthy()
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: /nuova sveglia/i })[0] as HTMLElement)
+      fireEvent.click(
+        screen.getAllByRole('button', {
+          name: /nuova sveglia/i,
+        })[0] as HTMLElement,
+      )
     })
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Orario'), { target: { value: '06:45' } })
+      fireEvent.change(screen.getByLabelText('Orario'), {
+        target: { value: '06:45' },
+      })
       fireEvent.click(screen.getByRole('button', { name: 'Lun–Ven' }))
     })
     await act(async () => {
@@ -2999,12 +3372,20 @@ describe('sezione Allarmi', () => {
 
   it('avvia un countdown personalizzato con nome e lo elimina', async () => {
     await openAlarms([])
-    const start = screen.getByRole('button', { name: /Avvia/ }) as HTMLButtonElement
+    const start = screen.getByRole('button', {
+      name: /Avvia/,
+    }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Minuti'), { target: { value: '2' } })
-      fireEvent.change(screen.getByLabelText('Secondi'), { target: { value: '30' } })
-      fireEvent.change(screen.getByLabelText('Nome del countdown'), { target: { value: 'Pizza' } })
+      fireEvent.change(screen.getByLabelText('Minuti'), {
+        target: { value: '2' },
+      })
+      fireEvent.change(screen.getByLabelText('Secondi'), {
+        target: { value: '30' },
+      })
+      fireEvent.change(screen.getByLabelText('Nome del countdown'), {
+        target: { value: 'Pizza' },
+      })
     })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Avvia/ }))
@@ -3058,7 +3439,12 @@ describe('sezione Git', () => {
     files: [
       { path: 'src/a.ts', index: null, worktree: 'modified', conflict: false },
       { path: 'src/b.ts', index: 'added', worktree: null, conflict: false },
-      { path: 'nuovo.txt', index: null, worktree: 'untracked', conflict: false },
+      {
+        path: 'nuovo.txt',
+        index: null,
+        worktree: 'untracked',
+        conflict: false,
+      },
     ],
   }
 
@@ -3090,11 +3476,25 @@ describe('sezione Git', () => {
     if (repos[0] && !options.showList) localStorage.setItem('devhub.git.repo', String(repos[0].id))
     const d = desktop() as unknown as Record<string, unknown>
     // La vista aperta in precedenza (atomi condivisi tra i test) può essere Allarmi: servono i suoi dati.
-    d.timers = { list: async () => [], save: async (t: unknown) => t, remove: async () => undefined }
-    d.alarms = { list: async () => [], save: async (a: unknown) => a, remove: async () => undefined }
+    d.timers = {
+      list: async () => [],
+      save: async (t: unknown) => t,
+      remove: async () => undefined,
+    }
+    d.alarms = {
+      list: async () => [],
+      save: async (a: unknown) => a,
+      remove: async () => undefined,
+    }
     d.git = {
       setAiEngine: async () => undefined,
-      info: async () => options.info ?? { available: true, version: '2.43.0', supported: true, problem: '' },
+      info: async () =>
+        options.info ?? {
+          available: true,
+          version: '2.43.0',
+          supported: true,
+          problem: '',
+        },
       repos: {
         list: async () => [...repos],
         add: async () => {
@@ -3132,7 +3532,10 @@ describe('sezione Git', () => {
               }
             : options.readme
         },
-        globalIdentity: async () => ({ name: 'Maurizio', email: 'm@example.it' }),
+        globalIdentity: async () => ({
+          name: 'Maurizio',
+          email: 'm@example.it',
+        }),
         openTerminal: async (id: string) => void calls.push(`terminal:${id}`),
         openVscode: async (id: string) => void calls.push(`vscode:${id}`),
       },
@@ -3145,7 +3548,11 @@ describe('sezione Git', () => {
       branches: async () => ['main', 'feature/x'],
       fileDiff: async (_id: string, req: Record<string, unknown>) => {
         calls.push(`diff:${req.kind}:${req.path}`)
-        return { patch: '@@ -1 +1 @@\n-prima\n+dopo', truncated: false, binary: false }
+        return {
+          patch: '@@ -1 +1 @@\n-prima\n+dopo',
+          truncated: false,
+          binary: false,
+        }
       },
       stage: async (_id: string, paths: string[] | null) => {
         calls.push(`stage:${paths ? paths.join(',') : '*'}`)
@@ -3227,7 +3634,11 @@ describe('sezione Git', () => {
         },
         switch: async (_id: string, i: Record<string, unknown>) => {
           calls.push(`branch-switch:${i.name}:${i.stash}:${i.reapply}`)
-          return { branch: i.name, stashKept: false, message: `Ora sei su «${i.name}».` }
+          return {
+            branch: i.name,
+            stashKept: false,
+            message: `Ora sei su «${i.name}».`,
+          }
         },
         rename: async (_id: string, from: string, to: string) =>
           void calls.push(`branch-rename:${from}:${to}`),
@@ -3245,7 +3656,11 @@ describe('sezione Git', () => {
         }),
         merge: async (_id: string, i: Record<string, unknown>) => {
           calls.push(`branch-merge:${i.source}:${i.mode}`)
-          return { ok: true, fastForward: true, message: `«${i.source}» integrato in «main».` }
+          return {
+            ok: true,
+            fastForward: true,
+            message: `«${i.source}» integrato in «main».`,
+          }
         },
         mergeAbort: async () => void calls.push('branch-merge-abort'),
         remove: async (_id: string, name: string, force: boolean) => {
@@ -3311,10 +3726,18 @@ describe('sezione Git', () => {
         },
         state: async () => ({
           remote: options.ghRemote === false ? null : { owner: 'o', repo: 'r' },
-          token: { available: true, configured: options.ghToken !== false, login: 'maurizio' },
+          token: {
+            available: true,
+            configured: options.ghToken !== false,
+            login: 'maurizio',
+          },
         }),
         token: {
-          status: async () => ({ available: true, configured: false, login: null }),
+          status: async () => ({
+            available: true,
+            configured: false,
+            login: null,
+          }),
           save: async (t: string) => {
             calls.push(`gh-token-save:${t}`)
             return { available: true, configured: true, login: 'maurizio' }
@@ -3405,7 +3828,14 @@ describe('sezione Git', () => {
           preview: async (_id: string, base: string) => {
             calls.push(`pr-preview:${base}`)
             return {
-              included: [{ path: 'src/a.ts', additions: 3, deletions: 1, truncated: false }],
+              included: [
+                {
+                  path: 'src/a.ts',
+                  additions: 3,
+                  deletions: 1,
+                  truncated: false,
+                },
+              ],
               excluded: [],
               secrets: [],
               tokens: 800,
@@ -3485,7 +3915,14 @@ describe('sezione Git', () => {
               createdAt: '2026-12-01T10:00:00Z',
               updatedAt: '',
             },
-            comments: [{ id: 1, author: 'bob', body: 'Confermo', createdAt: '2026-12-02T10:00:00Z' }],
+            comments: [
+              {
+                id: 1,
+                author: 'bob',
+                body: 'Confermo',
+                createdAt: '2026-12-02T10:00:00Z',
+              },
+            ],
           }),
           create: async (_id: string, input: Record<string, unknown>) => {
             calls.push(
@@ -3589,7 +4026,14 @@ describe('sezione Git', () => {
           defaultBranch: 'main',
           lastTag: 'v1.0.0',
           prefix: 'v',
-          commits: [{ hash: 'a'.repeat(40), shortHash: 'aaaaaaa', subject: 'feat: form', body: '' }],
+          commits: [
+            {
+              hash: 'a'.repeat(40),
+              shortHash: 'aaaaaaa',
+              subject: 'feat: form',
+              body: '',
+            },
+          ],
           truncated: false,
           suggestion: {
             version: 'v1.1.0',
@@ -3607,7 +4051,14 @@ describe('sezione Git', () => {
           return {
             commits: 1,
             withDiff: 0,
-            included: [{ path: 'src/form.tsx', additions: 2, deletions: 0, truncated: false }],
+            included: [
+              {
+                path: 'src/form.tsx',
+                additions: 2,
+                deletions: 0,
+                truncated: false,
+              },
+            ],
             excluded: [],
             secrets: [],
             tokens: 300,
@@ -3632,12 +4083,25 @@ describe('sezione Git', () => {
         },
         aiVersion: async () => {
           calls.push('release-ai-version')
-          return { version: 'v1.2.0', reason: 'Nuova funzione senza rotture.', message: 'v1.2.0 — form' }
+          return {
+            version: 'v1.2.0',
+            reason: 'Nuova funzione senza rotture.',
+            message: 'v1.2.0 — form',
+          }
         },
-        changelogInfo: async () => ({ exists: true, duplicate: false, entry: '' }),
+        changelogInfo: async () => ({
+          exists: true,
+          duplicate: false,
+          entry: '',
+        }),
         step: async (
           _id: string,
-          i: { step: string; version: string; changelogEntry: string; updatePackageJson: boolean },
+          i: {
+            step: string
+            version: string
+            changelogEntry: string
+            updatePackageJson: boolean
+          },
         ) => {
           calls.push(
             `release-step:${i.step}:${i.version}:${i.changelogEntry ? 'cl' : 'nocl'}:${i.updatePackageJson}`,
@@ -3652,8 +4116,16 @@ describe('sezione Git', () => {
             branch: 'feature/x',
             base,
             commits: [
-              { hash: 'a'.repeat(40), shortHash: 'aaaaaaa', subject: 'feat: form' },
-              { hash: 'b'.repeat(40), shortHash: 'bbbbbbb', subject: 'fix typo' },
+              {
+                hash: 'a'.repeat(40),
+                shortHash: 'aaaaaaa',
+                subject: 'feat: form',
+              },
+              {
+                hash: 'b'.repeat(40),
+                shortHash: 'bbbbbbb',
+                subject: 'fix typo',
+              },
             ],
             behind: 3,
             upToDate: false,
@@ -3692,7 +4164,14 @@ describe('sezione Git', () => {
         aiPreview: async (_id: string, _range: unknown, ex: string[]) => {
           calls.push(`rebase-ai-preview:${ex.join(',')}`)
           return {
-            included: [{ path: 'src/form.tsx', additions: 3, deletions: 0, truncated: false }],
+            included: [
+              {
+                path: 'src/form.tsx',
+                additions: 3,
+                deletions: 0,
+                truncated: false,
+              },
+            ],
             excluded: [],
             secrets: [],
             tokens: 500,
@@ -3721,10 +4200,21 @@ describe('sezione Git', () => {
           }
         },
         state: async () =>
-          options.rebaseState ?? { inProgress: false, step: 0, total: 0, conflicts: [], backups: [] },
+          options.rebaseState ?? {
+            inProgress: false,
+            step: 0,
+            total: 0,
+            conflicts: [],
+            backups: [],
+          },
         continue: async () => {
           calls.push('rebase-continue')
-          return { done: true, conflicts: [], message: 'Rebase completato.', backupRef: null }
+          return {
+            done: true,
+            conflicts: [],
+            message: 'Rebase completato.',
+            backupRef: null,
+          }
         },
         skip: async () => {
           calls.push('rebase-skip')
@@ -3732,7 +4222,12 @@ describe('sezione Git', () => {
         },
         abort: async () => {
           calls.push('rebase-abort')
-          return { done: true, conflicts: [], message: 'Annullato', backupRef: null }
+          return {
+            done: true,
+            conflicts: [],
+            message: 'Annullato',
+            backupRef: null,
+          }
         },
         openFile: async (_id: string, f: string) => void calls.push(`rebase-open:${f}`),
       },
@@ -3740,7 +4235,14 @@ describe('sezione Git', () => {
         preview: async (_id: string, scope: Record<string, unknown>, o: Record<string, unknown>) => {
           calls.push(`review-preview:${scope.kind}:${scope.base ?? scope.hash ?? ''}:${o.includeFiles}`)
           return {
-            included: [{ path: 'src/a.tsx', additions: 4, deletions: 1, truncated: false }],
+            included: [
+              {
+                path: 'src/a.tsx',
+                additions: 4,
+                deletions: 1,
+                truncated: false,
+              },
+            ],
             excluded: [],
             secrets: [],
             tokens: 900,
@@ -3785,7 +4287,14 @@ describe('sezione Git', () => {
         preview: async (_id: string, ex: string[]) => {
           calls.push(`ai-preview:${ex.join(',')}`)
           return {
-            included: [{ path: 'src/b.ts', additions: 2, deletions: 0, truncated: false }],
+            included: [
+              {
+                path: 'src/b.ts',
+                additions: 2,
+                deletions: 0,
+                truncated: false,
+              },
+            ],
             excluded: [{ path: 'pnpm-lock.yaml', reason: 'lockfile' }],
             secrets: [],
             tokens: 1234,
@@ -3853,38 +4362,21 @@ describe('sezione Git', () => {
 
   it('senza repo invita ad aggiungerne una', async () => {
     await openGit({ repos: [] })
-    expect(screen.getByText(/Nessuna repo: crea o clona la prima/)).toBeTruthy()
+    expect(screen.getByText(/Nessuna repo: aggiungine una/)).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Aggiungi repository/ }))
     })
     expect(calls).toContain('add')
   })
 
-  it('mostra stato e file della repo attiva e ci si sposta tra le repo', async () => {
+  it('mostra stato e file della repo attiva', async () => {
     await openGit()
-    expect(screen.getByRole('combobox', { name: 'Cambia repo' })).toHaveProperty('value', 'r1')
     expect(screen.getByText('main')).toBeTruthy()
     expect(screen.getByText(/origin\/main: ↑2 ↓0/)).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'In stage' })).getByText('src/b.ts')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Modificati' })).getByText('src/a.ts')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Non tracciati' })).getByText('nuovo.txt')).toBeTruthy()
     expect(calls).toContain('status:r1')
-    await act(async () => {
-      fireEvent.change(screen.getByRole('combobox', { name: 'Cambia repo' }), { target: { value: 'r2' } })
-    })
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
-    expect(calls).toContain('status:r2')
-    expect(screen.getByRole('combobox', { name: 'Cambia repo' })).toHaveProperty('value', 'r2')
-  })
-
-  it('ricorda l’ultima repo scelta', async () => {
-    await openGit()
-    await act(async () => {
-      fireEvent.change(screen.getByRole('combobox', { name: 'Cambia repo' }), { target: { value: 'r2' } })
-    })
-    expect(localStorage.getItem('devhub.git.repo')).toBe('r2')
   })
 
   it('mostra la cronologia, cerca e apre il dettaglio di un commit', async () => {
@@ -3911,14 +4403,18 @@ describe('sezione Git', () => {
     // il dettaglio occupa lo spazio: si torna alla lista per cercare
     await click(screen.getByRole('button', { name: 'Torna alla cronologia' }))
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Cerca nei messaggi'), { target: { value: 'fix' } })
+      fireEvent.change(screen.getByLabelText('Cerca nei messaggi'), {
+        target: { value: 'fix' },
+      })
       await new Promise((r) => setTimeout(r, 400))
     })
     // di default tutti i rami (come git log --all); con la ricerca niente ordine topologico
     expect(calls).toContain('log:r1:fix:all')
     expect(calls).toContain('topo:false')
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Ramo'), { target: { value: '' } })
+      fireEvent.change(screen.getByLabelText('Ramo'), {
+        target: { value: '' },
+      })
       await new Promise((r) => setTimeout(r, 400))
     })
     expect(calls).toContain('log:r1:fix:')
@@ -3962,7 +4458,9 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('revert:aaa')
     await click(within(actions).getByRole('button', { name: /Crea ramo qui/ }))
-    const dlg = screen.getByRole('dialog', { name: 'Crea un ramo da questo commit' })
+    const dlg = screen.getByRole('dialog', {
+      name: 'Crea un ramo da questo commit',
+    })
     await act(
       async () =>
         void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), {
@@ -3973,10 +4471,14 @@ describe('sezione Git', () => {
     await tick()
     expect(calls.some((c) => c.startsWith('branch-create:fix/da-qui:aaa'))).toBe(true)
     await click(within(actions).getByRole('button', { name: /Crea tag qui/ }))
-    const tdlg = screen.getByRole('dialog', { name: 'Crea un tag su questo commit' })
+    const tdlg = screen.getByRole('dialog', {
+      name: 'Crea un tag su questo commit',
+    })
     await act(
       async () =>
-        void fireEvent.change(within(tdlg).getByLabelText(/Nome del tag/), { target: { value: 'v9.0.0' } }),
+        void fireEvent.change(within(tdlg).getByLabelText(/Nome del tag/), {
+          target: { value: 'v9.0.0' },
+        }),
     )
     await click(within(tdlg).getByRole('button', { name: 'Crea tag' }))
     await tick()
@@ -3989,7 +4491,13 @@ describe('sezione Git', () => {
     const saved: Record<string, unknown>[] = []
     d.git.claude = {
       list: async () => [
-        { kind: 'claude-md', name: '', path: 'CLAUDE.md', exists: false, size: 0 },
+        {
+          kind: 'claude-md',
+          name: '',
+          path: 'CLAUDE.md',
+          exists: false,
+          size: 0,
+        },
         { kind: 'plan', name: '', path: 'PLAN.md', exists: false, size: 0 },
       ],
       read: async (_id: string, kind: string) => ({
@@ -4004,17 +4512,26 @@ describe('sezione Git', () => {
         saved.push(i)
         return { path: 'CLAUDE.md', warning: '' }
       },
-      preview: async () => ({ files: [{ path: 'README.md', chars: 10 }], excluded: [], tree: 3, tokens: 20 }),
-      generate: async () => ({ content: '# Generato\n', notes: '', problem: null }),
+      preview: async () => ({
+        files: [{ path: 'README.md', chars: 10 }],
+        excluded: [],
+        tree: 3,
+        tokens: 20,
+      }),
+      generate: async () => ({
+        content: '# Generato\n',
+        notes: '',
+        problem: null,
+      }),
       plan: async (_id: string, i: { round: number }) =>
         i.round === 1
           ? { kind: 'questions', questions: ['Quale database?'] }
           : { kind: 'document', content: '# Piano finito\n', notes: '' },
     }
-    localStorage.setItem('devhub.claude.dir', 'C:\\repo\\dev-hub\\src')
+    await pickWorkFolder('C:\\repo\\dev-hub\\src')
     await openTab('Claude')
     await openTab('Impostazioni repo')
-    await screen.findByText(/dalla cartella scelta in Claude Code/)
+    await screen.findByText(/dalla cartella di lavoro/)
     await tick()
     await click(await screen.findByRole('button', { name: /CLAUDE\.md/ }))
     await tick()
@@ -4037,7 +4554,13 @@ describe('sezione Git', () => {
     const saved: Record<string, unknown>[] = []
     d.git.claude = {
       list: async () => [
-        { kind: 'settings', name: '', path: '.claude/settings.json', exists: false, size: 0 },
+        {
+          kind: 'settings',
+          name: '',
+          path: '.claude/settings.json',
+          exists: false,
+          size: 0,
+        },
       ],
       read: async () => ({
         kind: 'settings',
@@ -4053,7 +4576,11 @@ describe('sezione Git', () => {
       },
       preview: async () => ({ files: [], excluded: [], tree: 0, tokens: 0 }),
       hookScripts: async () => [
-        { name: 'formatFile.mjs', place: 'user', command: 'node "C:/u/.claude/hooks/formatFile.mjs"' },
+        {
+          name: 'formatFile.mjs',
+          place: 'user',
+          command: 'node "C:/u/.claude/hooks/formatFile.mjs"',
+        },
       ],
       permissionsAi: async () => ({
         allow: ['Bash(pnpm test *)'],
@@ -4063,10 +4590,10 @@ describe('sezione Git', () => {
         rejected: [],
       }),
     }
-    localStorage.setItem('devhub.claude.dir', 'C:\\repo\\dev-hub\\src')
+    await pickWorkFolder('C:\\repo\\dev-hub\\src')
     await openTab('Claude')
     await openTab('Impostazioni repo')
-    await screen.findByText(/dalla cartella scelta in Claude Code/)
+    await screen.findByText(/dalla cartella di lavoro/)
     await tick()
     await click(await screen.findByRole('button', { name: /settings\.json/ }))
     await tick()
@@ -4091,7 +4618,12 @@ describe('sezione Git', () => {
     expect(body.permissions.deny).toEqual(['Bash(npx cdk deploy *)', 'Read(./.env)'])
     expect(body.hooks.PostToolUse[0]).toEqual({
       matcher: 'Edit|Write|MultiEdit',
-      hooks: [{ type: 'command', command: 'node "C:/u/.claude/hooks/formatFile.mjs"' }],
+      hooks: [
+        {
+          type: 'command',
+          command: 'node "C:/u/.claude/hooks/formatFile.mjs"',
+        },
+      ],
     })
     await click(screen.getByRole('button', { name: 'JSON' }))
     expect((screen.getByLabelText('Contenuto del file') as HTMLTextAreaElement).value).toContain(
@@ -4130,10 +4662,19 @@ describe('sezione Git', () => {
       vulns: [vuln('alfa', 'critical', 'safe'), vuln('beta', 'high', 'major')],
       ranAt: '',
     }
-    const after = { ...before, counts: counts({ high: 1 }), total: 1, vulns: [vuln('beta', 'high', 'major')] }
+    const after = {
+      ...before,
+      counts: counts({ high: 1 }),
+      total: 1,
+      vulns: [vuln('beta', 'high', 'major')],
+    }
     const migrated: Record<string, unknown>[] = []
     d.git.audit = {
-      run: async () => ({ report: before, lockfile: 'package-lock.json', fixAvailable: true }),
+      run: async () => ({
+        report: before,
+        lockfile: 'package-lock.json',
+        fixAvailable: true,
+      }),
       fix: async () => ({ before, after, ok: true, note: '' }),
       migrate: async (_id: string, i: Record<string, unknown>) => {
         migrated.push(i)
@@ -4160,7 +4701,12 @@ describe('sezione Git', () => {
     )
     await click(screen.getByRole('button', { name: /Guida alla migrazione/ }))
     await tick()
-    expect(migrated[0]).toMatchObject({ name: 'beta', from: '1.0.0', to: '2.0.0', direct: true })
+    expect(migrated[0]).toMatchObject({
+      name: 'beta',
+      from: '1.0.0',
+      to: '2.0.0',
+      direct: true,
+    })
     expect(screen.getByText('Guida per beta')).toBeTruthy()
   })
 
@@ -4179,7 +4725,9 @@ describe('sezione Git', () => {
     await click(screen.getByRole('button', { name: /Prepara la revisione/ }))
     await tick()
     expect(calls).toContain('review-preview:staged::false')
-    const sent = screen.getByRole('region', { name: 'Cosa viene inviato all’AI' })
+    const sent = screen.getByRole('region', {
+      name: 'Cosa viene inviato all’AI',
+    })
     expect(within(sent).getByText('src/a.tsx')).toBeTruthy()
     expect(calls.some((c) => c.startsWith('review-run'))).toBe(false)
     await click(within(sent).getByRole('button', { name: /Invia all’AI e rivedi/ }))
@@ -4190,16 +4738,25 @@ describe('sezione Git', () => {
     expect(within(list).getAllByRole('article')).toHaveLength(2)
     await act(
       async () =>
-        void fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'duplication' } }),
+        void fireEvent.change(screen.getByLabelText('Categoria'), {
+          target: { value: 'duplication' },
+        }),
     )
     expect(within(screen.getByRole('list', { name: 'Segnalazioni' })).getAllByRole('article')).toHaveLength(1)
     expect(screen.getByText('Blocco ripetuto')).toBeTruthy()
     await act(
-      async () => void fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: '' } }),
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Categoria'), {
+          target: { value: '' },
+        }),
     )
     await click(screen.getByRole('button', { name: 'src/a.tsx:3' }))
     expect(screen.getByText('+<input id="x">')).toBeTruthy()
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: /Chiudi/ }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /Chiudi/,
+      }),
+    )
     await click(screen.getByRole('button', { name: /Salva come documento/ }))
     await tick()
     expect(saved).toHaveLength(1)
@@ -4228,12 +4785,16 @@ describe('sezione Git', () => {
     expect((within(dlg).getByLabelText('Nome del tag') as HTMLInputElement).value).toBe('v1.2.0')
     await act(
       async () =>
-        void fireEvent.change(within(dlg).getByLabelText('Nome del tag'), { target: { value: 'a b' } }),
+        void fireEvent.change(within(dlg).getByLabelText('Nome del tag'), {
+          target: { value: 'a b' },
+        }),
     )
     expect(within(dlg).getByText(/caratteri non ammessi/)).toBeTruthy()
     await act(
       async () =>
-        void fireEvent.change(within(dlg).getByLabelText('Nome del tag'), { target: { value: 'v1.2.0' } }),
+        void fireEvent.change(within(dlg).getByLabelText('Nome del tag'), {
+          target: { value: 'v1.2.0' },
+        }),
     )
     await click(within(dlg).getByRole('button', { name: 'Crea tag' }))
     await tick()
@@ -4241,7 +4802,11 @@ describe('sezione Git', () => {
     expect(calls).toContain('tag-push:v1.2.0')
     await click(screen.getByRole('button', { name: 'Elimina v1.0.0 dal remoto' }))
     expect(screen.getByText(/chi l'ha già scaricato/)).toBeTruthy()
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Elimina' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Elimina',
+      }),
+    )
     await tick()
     expect(calls).toContain('tag-delete:v1.0.0:true')
     await click(screen.getByRole('button', { name: 'Pubblica bozza' }))
@@ -4277,7 +4842,11 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('release-ai-preview:')
     expect(calls.some((c) => c.startsWith('release-notes'))).toBe(false)
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Invia e scrivi le note' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Invia e scrivi le note',
+      }),
+    )
     await tick()
     expect(calls).toContain('release-notes:v1.1.0')
     expect(screen.getByDisplayValue(/v1\.1\.0 — Nuovo form/)).toBeTruthy()
@@ -4287,19 +4856,35 @@ describe('sezione Git', () => {
       ),
     ).toBeTruthy()
     // senza il commit del changelog il tag non parte
-    expect((screen.getByRole('button', { name: /2\. Tag annotato/ }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /2\. Tag annotato/,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
     await click(screen.getByRole('button', { name: /1\. Commit di CHANGELOG/ }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Esegui' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Esegui',
+      }),
+    )
     await tick()
     expect(calls).toContain('release-step:changelog:v1.1.0:cl:false')
     await click(screen.getByRole('button', { name: /2\. Tag annotato/ }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Esegui' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Esegui',
+      }),
+    )
     await tick()
     expect(calls).toContain('release-step:tag:v1.1.0:cl:false')
     await click(screen.getByRole('button', { name: /3\. Pubblica/ }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Esegui' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Esegui',
+      }),
+    )
     await tick()
     expect(calls).toContain('release-step:push:v1.1.0:cl:false')
     expect(screen.getAllByText('fatto')).toHaveLength(3)
@@ -4334,9 +4919,13 @@ describe('sezione Git', () => {
     expect(calls).toContain('rebase-list:count:5')
     expect(screen.getByText('wip')).toBeTruthy()
     // senza modifiche il piano non parte
-    expect((screen.getByRole('button', { name: 'Riscrivi la storia' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Riscrivi la storia',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
     await click(screen.getByRole('button', { name: /Proponi con l’AI/ }))
     await tick()
     expect(calls).toContain('rebase-ai-preview:')
@@ -4348,7 +4937,11 @@ describe('sezione Git', () => {
     expect(calls).toContain('rebase-propose')
     expect(screen.getByText('Unisco il fix e tolgo il wip')).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Riscrivi la storia' }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Riscrivi' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Riscrivi',
+      }),
+    )
     await tick()
     expect(calls).toContain('rebase-start:pick,drop,fixup:false')
     expect(screen.getByText(/git reset --hard refs\/devhub\/backup\/feature-x-1/)).toBeTruthy()
@@ -4362,11 +4955,17 @@ describe('sezione Git', () => {
     await tick()
     await act(
       async () =>
-        void fireEvent.change(screen.getByLabelText('Azione per bbbbbbb'), { target: { value: 'drop' } }),
+        void fireEvent.change(screen.getByLabelText('Azione per bbbbbbb'), {
+          target: { value: 'drop' },
+        }),
     )
     await click(screen.getByRole('button', { name: 'Sposta su ccccccc' }))
     await click(screen.getByRole('button', { name: 'Riscrivi la storia' }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Riscrivi' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Riscrivi',
+      }),
+    )
     await tick()
     expect(calls).toContain('rebase-start:pick,pick,drop:false')
   })
@@ -4375,7 +4974,9 @@ describe('sezione Git', () => {
     await openGit()
     await click(screen.getByRole('button', { name: 'Rebase' }))
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Ramo su cui fare il rebase'), { target: { value: 'main' } })
+      fireEvent.change(screen.getByLabelText('Ramo su cui fare il rebase'), {
+        target: { value: 'main' },
+      })
     })
     await tick()
     expect(calls).toContain('rebase-onto-preview:main')
@@ -4384,7 +4985,11 @@ describe('sezione Git', () => {
     expect(within(pre).getByText('fix typo')).toBeTruthy()
     expect(within(pre).getByText(/1 commit sono già pubblicati/)).toBeTruthy()
     await click(within(pre).getByRole('button', { name: 'Rebase su main' }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Avvia il rebase' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Avvia il rebase',
+      }),
+    )
     await tick()
     expect(calls).toContain('rebase-onto:main:true')
     expect(screen.getByText(/git reset --hard refs\/devhub\/backup\/x/)).toBeTruthy()
@@ -4393,7 +4998,13 @@ describe('sezione Git', () => {
 
   it('rebase: con un rebase in corso mostra i conflitti e permette di continuare, saltare o annullare', async () => {
     await openGit({
-      rebaseState: { inProgress: true, step: 2, total: 3, conflicts: ['src/form.tsx'], backups: [] },
+      rebaseState: {
+        inProgress: true,
+        step: 2,
+        total: 3,
+        conflicts: ['src/form.tsx'],
+        backups: [],
+      },
     })
     await click(screen.getByRole('button', { name: 'Rebase' }))
     await tick()
@@ -4404,7 +5015,11 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('rebase-continue')
     await click(screen.getByRole('button', { name: 'Annulla rebase' }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla rebase' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Annulla rebase',
+      }),
+    )
     await tick()
     expect(calls).toContain('rebase-abort')
   })
@@ -4442,7 +5057,12 @@ describe('sezione Git', () => {
     expect(screen.getByText('Mancano i test')).toBeTruthy()
     const title = screen.getByLabelText('Titolo') as HTMLInputElement
     expect(title.value).toBe('feat(ui): aggiunge il form')
-    await act(async () => void fireEvent.change(title, { target: { value: 'feat(ui): form nuovo' } }))
+    await act(
+      async () =>
+        void fireEvent.change(title, {
+          target: { value: 'feat(ui): form nuovo' },
+        }),
+    )
     await click(screen.getByLabelText('bug'))
     await click(screen.getByLabelText('Crea come bozza'))
     await click(screen.getByRole('button', { name: /Crea pull request/ }))
@@ -4472,7 +5092,10 @@ describe('sezione Git', () => {
     expect(screen.getByText('in sospeso')).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Rispondi alla conversazione' }))
     await act(
-      async () => void fireEvent.change(screen.getByLabelText('Risposta'), { target: { value: 'Giusto' } }),
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Risposta'), {
+          target: { value: 'Giusto' },
+        }),
     )
     await click(screen.getByRole('button', { name: 'Rispondi' }))
     await tick()
@@ -4489,7 +5112,10 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('issues:open::')
     await act(
-      async () => void fireEvent.change(screen.getByLabelText('Etichetta'), { target: { value: 'bug' } }),
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Etichetta'), {
+          target: { value: 'bug' },
+        }),
     )
     await tick()
     expect(calls).toContain('issues:open:bug:')
@@ -4547,23 +5173,10 @@ describe('sezione Git', () => {
     expect(calls).toContain('relink:r1')
   })
 
-  it('blocca l’AI per una repo e rimuove una repo dall’elenco con conferma', async () => {
+  it('blocca l’AI per una repo', async () => {
     await openGit()
     await pickMenu('Altro', /Blocca AI/)
     expect(calls).toContain('update:r1:true')
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: "Torna all'elenco delle repo" }))
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Rimuovi altro dall'elenco/ }))
-    })
-    expect(calls.some((c) => c.startsWith('remove:'))).toBe(false)
-    await act(async () => {
-      fireEvent.click(
-        within(screen.getByRole('dialog', { name: 'Rimuovi repo' })).getByRole('button', { name: 'Rimuovi' }),
-      )
-    })
-    expect(calls).toContain('remove:r2')
   })
 
   const tick = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))))
@@ -4596,7 +5209,9 @@ describe('sezione Git', () => {
     await click(screen.getByRole('button', { name: /Nuova repo/ }))
     await click(screen.getByRole('button', { name: /Clona una repo esistente/ }))
     const dialog = screen.getByRole('dialog', { name: 'Clona una repo' })
-    const go = within(dialog).getByRole('button', { name: 'Clona' }) as HTMLButtonElement
+    const go = within(dialog).getByRole('button', {
+      name: 'Clona',
+    }) as HTMLButtonElement
     expect(go.disabled).toBe(true)
     await act(
       async () =>
@@ -4615,6 +5230,31 @@ describe('sezione Git', () => {
     expect(screen.queryByRole('dialog', { name: 'Clona una repo' })).toBeNull()
   })
 
+  it('clonando, la nuova repo sostituisce la cartella di lavoro solo dopo conferma', async () => {
+    await openGit()
+    await pickWorkFolder('C:/vecchia')
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    ;(d.git.repos as Record<string, unknown>).clone = async (r: Record<string, unknown>) =>
+      repo('r10', String(r.name))
+    await click(screen.getByRole('button', { name: /Nuova repo/ }))
+    await click(screen.getByRole('button', { name: /Clona una repo esistente/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Clona una repo' })
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'https://github.com/u/progetto.git' },
+        }),
+    )
+    d.archive = { pickFolder: async () => 'C:/progetti' }
+    await click(within(dialog).getByRole('button', { name: /Scegli/ }))
+    await click(within(dialog).getByRole('button', { name: 'Clona' }))
+    // la domanda compare a clone finito, con la finestra già chiusa
+    await click(await screen.findByRole('button', { name: 'Sostituisci' }))
+    expect(screen.getByRole('button', { name: 'Cartella di lavoro' }).getAttribute('title')).toContain(
+      'C:/repo/progetto',
+    )
+  })
+
   it('nuova repo: propone l’autore globale, valida e crea con git init', async () => {
     await openGit()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
@@ -4626,8 +5266,12 @@ describe('sezione Git', () => {
     await click(screen.getByRole('button', { name: /Nuova repo/ }))
     await click(screen.getByRole('button', { name: /Crea una repo nuova sul computer/ }))
     await tick()
-    const dialog = screen.getByRole('dialog', { name: 'Nuova repo sul computer' })
-    const go = within(dialog).getByRole('button', { name: 'Crea repo' }) as HTMLButtonElement
+    const dialog = screen.getByRole('dialog', {
+      name: 'Nuova repo sul computer',
+    })
+    const go = within(dialog).getByRole('button', {
+      name: 'Crea repo',
+    }) as HTMLButtonElement
     expect(go.disabled).toBe(true)
     expect((within(dialog).getByLabelText('Nome autore') as HTMLInputElement).value).toBe('Maurizio')
     expect((within(dialog).getByLabelText('Email autore') as HTMLInputElement).value).toBe('m@example.it')
@@ -4666,7 +5310,9 @@ describe('sezione Git', () => {
     await click(within(dialog).getByLabelText(/Crea un progetto TypeScript/))
     await act(
       async () =>
-        void fireEvent.change(within(dialog).getByLabelText('Modello'), { target: { value: 'vanilla' } }),
+        void fireEvent.change(within(dialog).getByLabelText('Modello'), {
+          target: { value: 'vanilla' },
+        }),
     )
     await act(
       async () =>
@@ -4696,7 +5342,9 @@ describe('sezione Git', () => {
     await openGit()
     await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
     await tick()
-    const dialog = screen.getByRole('dialog', { name: 'Cosa viene inviato all’AI' })
+    const dialog = screen.getByRole('dialog', {
+      name: 'Cosa viene inviato all’AI',
+    })
     expect(within(dialog).getByText('pnpm-lock.yaml')).toBeTruthy()
     expect(within(dialog).getByText('lockfile')).toBeTruthy()
     expect(calls.some((c) => c.startsWith('ai-suggest'))).toBe(false)
@@ -4717,31 +5365,55 @@ describe('sezione Git', () => {
 
   it('con segreti sospetti esclude i file prima di inviare', async () => {
     await openGit({
-      aiPreview: { secrets: [{ path: 'src/b.ts', kind: 'token GitHub', line: 4 }] },
+      aiPreview: {
+        secrets: [{ path: 'src/b.ts', kind: 'token GitHub', line: 4 }],
+      },
     })
     await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
     await tick()
-    const dialog = screen.getByRole('dialog', { name: 'Cosa viene inviato all’AI' })
+    const dialog = screen.getByRole('dialog', {
+      name: 'Cosa viene inviato all’AI',
+    })
     expect(within(dialog).getByText(/token GitHub/)).toBeTruthy()
-    await click(within(dialog).getByRole('button', { name: 'Escludi questi file e invia' }))
+    await click(
+      within(dialog).getByRole('button', {
+        name: 'Escludi questi file e invia',
+      }),
+    )
     await tick()
     expect(calls).toContain('ai-suggest:src/b.ts')
   })
 
   it('un segreto segnalato come falso positivo, dopo conferma, rientra nell’invio', async () => {
     await openGit({
-      aiPreview: { secrets: [{ path: 'src/b.ts', kind: 'chiave privata', line: 4, mark: '0000abcd' }] },
+      aiPreview: {
+        secrets: [
+          {
+            path: 'src/b.ts',
+            kind: 'chiave privata',
+            line: 4,
+            mark: '0000abcd',
+          },
+        ],
+      },
     })
     const allowed: string[] = []
     window.desktop.git.repos.allowSecrets = async (_id, marks) => {
       allowed.push(...marks)
       const preview = window.desktop.git.commitAi.preview
-      window.desktop.git.commitAi.preview = async (...args) => ({ ...(await preview(...args)), secrets: [] })
+      window.desktop.git.commitAi.preview = async (...args) => ({
+        ...(await preview(...args)),
+        secrets: [],
+      })
       return {} as never
     }
     await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
     await tick()
-    await click(screen.getByRole('button', { name: 'Falso positivo: src/b.ts riga 4, chiave privata' }))
+    await click(
+      screen.getByRole('button', {
+        name: 'Falso positivo: src/b.ts riga 4, chiave privata',
+      }),
+    )
     expect(allowed).toEqual([])
     await click(screen.getByRole('button', { name: 'È un falso positivo' }))
     await tick()
@@ -4749,65 +5421,6 @@ describe('sezione Git', () => {
     await click(screen.getByRole('button', { name: 'Invia e suggerisci' }))
     await tick()
     expect(calls).toContain('ai-suggest:')
-  })
-
-  it('elenco repo: ricerca per testo e filtro per tag', async () => {
-    await openGit({
-      repos: [
-        repo('r1', 'dev-hub', { description: 'App desktop personale', tags: ['personale'] }),
-        repo('r2', 'widget-zoho', { description: 'Widget per il cliente', tags: ['cliente', 'zoho'] }),
-        repo('r3', 'altro'),
-      ],
-      showList: true,
-    })
-    // l'elenco si ricrea quando i filtri lo svuotano: va cercato ogni volta
-    const nav = () => screen.getByRole('list', { name: 'Repository' })
-    expect(within(nav()).getByText('altro')).toBeTruthy()
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'cliente' } }),
-    )
-    expect(within(nav()).queryByText('dev-hub')).toBeNull()
-    expect(within(nav()).getByText('widget-zoho')).toBeTruthy()
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'zzz' } }),
-    )
-    expect(screen.getByText('Nessuna repo corrisponde ai filtri.')).toBeTruthy()
-    await act(
-      async () => void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: '' } }),
-    )
-    await click(
-      within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
-    )
-    expect(within(nav()).getByText('dev-hub')).toBeTruthy()
-    expect(within(nav()).queryByText('altro')).toBeNull()
-    await click(
-      within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
-    )
-    expect(within(nav()).getByText('altro')).toBeTruthy()
-  })
-
-  it('descrizione e tag di una repo si modificano e si salvano', async () => {
-    await openGit({ showList: true })
-    await click(screen.getByRole('button', { name: 'Descrizione e tag di dev-hub' }))
-    const dlg = screen.getByRole('dialog')
-    await act(
-      async () =>
-        void fireEvent.change(within(dlg).getByRole('textbox', { name: 'Descrizione' }), {
-          target: { value: 'App desktop' },
-        }),
-    )
-    await act(
-      async () =>
-        void fireEvent.change(within(dlg).getByLabelText('Nuovo tag'), {
-          target: { value: '#personale, Cliente' },
-        }),
-    )
-    await click(within(dlg).getByRole('button', { name: 'Salva' }))
-    await tick()
-    expect(calls).toContain('details:r1:App desktop:personale|Cliente')
-    expect(within(screen.getByRole('list', { name: 'Repository' })).getByText('App desktop')).toBeTruthy()
   })
 
   it('apre terminale e VS Code nella repo attiva e il pulsante GitHub dipende dal remote', async () => {
@@ -4827,7 +5440,6 @@ describe('sezione Git', () => {
     const started: { shell: string; cwd: string }[] = []
     d.claudeCode = {
       state: async () => ({ installed: true, version: '2.1.0' }),
-      pickFolder: async () => null,
     }
     d.terminal = {
       start: async (input: { shell: string; cwd: string }) => void started.push(input),
@@ -4839,15 +5451,22 @@ describe('sezione Git', () => {
     }
     await pickMenu('Apri in…', /Claude Code/)
     await tick()
-    // una sessione rimasta aperta altrove chiede conferma prima di essere sostituita
+    // la sezione si apre sulla repo, ma Claude Code parte solo con «Avvia»
+    expect(started).toHaveLength(0)
+    await click(
+      screen.getByRole('button', {
+        name: /Avvia Claude Code|Riavvia Claude Code/,
+      }),
+    )
+    // una sessione rimasta aperta da un test precedente chiede conferma prima di riavviare
     const confirm = screen.queryByRole('button', { name: 'Riavviare' })
     if (confirm) await click(confirm)
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
     })
-    const input = screen.getByRole('textbox', { name: 'Cartella di avvio' }) as HTMLInputElement
-    expect(input.value).not.toBe('')
-    expect(started).toMatchObject([{ shell: 'claude', cwd: input.value }])
+    // la cartella di lavoro è quella della repo: Claude Code parte lì
+    expect(started).toMatchObject([{ shell: 'claude' }])
+    expect(started[0]?.cwd).toBeTruthy()
   })
 
   it('scheda Pacchetti: mostra gestore e dipendenze, aggiunge col tipo scelto e salva package.json', async () => {
@@ -4863,7 +5482,14 @@ describe('sezione Git', () => {
         lockfile: 'pnpm-lock.yaml',
         declared: '',
         hasNodeModules: true,
-        packages: [{ name: 'react', type: 'dependencies', range: '^19', installed: '19.0.0' }],
+        packages: [
+          {
+            name: 'react',
+            type: 'dependencies',
+            range: '^19',
+            installed: '19.0.0',
+          },
+        ],
         content: '{ "name": "x" }',
         scripts: [{ name: 'dev', command: 'vite' }],
       }),
@@ -4925,7 +5551,9 @@ describe('sezione Git', () => {
     const git = (window as unknown as { desktop: { git: Record<string, unknown> } }).desktop.git
     const staged: unknown[] = []
     git.stage = async (_id: string, paths: string[] | null) => void staged.push(paths)
-    const all = screen.getByRole('button', { name: /Inserisci tutto in stage \(\d+\)/ })
+    const all = screen.getByRole('button', {
+      name: /Inserisci tutto in stage \(\d+\)/,
+    })
     const list = screen.getByRole('region', { name: 'Non tracciati' })
     const commit = screen.getByRole('region', { name: 'Commit' })
     expect(commit.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -4972,8 +5600,12 @@ describe('sezione Git', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mostra o nascondi API_KEY' }))
     expect(value.type).toBe('text')
     fireEvent.change(value, { target: { value: 'nuovo' } })
-    fireEvent.change(screen.getByLabelText('Nome della nuova variabile'), { target: { value: 'PORT' } })
-    fireEvent.change(screen.getByLabelText('Valore della nuova variabile'), { target: { value: '3000' } })
+    fireEvent.change(screen.getByLabelText('Nome della nuova variabile'), {
+      target: { value: 'PORT' },
+    })
+    fireEvent.change(screen.getByLabelText('Valore della nuova variabile'), {
+      target: { value: '3000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }))
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
     await tick()
@@ -4987,10 +5619,20 @@ describe('sezione Git', () => {
     await openGit()
     const saved: string[] = []
     ;(window.desktop.git as unknown as Record<string, unknown>).ignore = {
-      info: async () => ({ exists: true, content: 'dist/\n', untracked: ['note.txt'], trackedIgnored: [] }),
+      info: async () => ({
+        exists: true,
+        content: 'dist/\n',
+        untracked: ['note.txt'],
+        trackedIgnored: [],
+      }),
       save: async (_id: string, content: string) => void saved.push(content),
       untrack: async () => undefined,
-      check: async () => ({ ignored: true, source: '.gitignore', line: 1, pattern: 'dist/' }),
+      check: async () => ({
+        ignored: true,
+        source: '.gitignore',
+        line: 1,
+        pattern: 'dist/',
+      }),
     }
     await openTab('.gitignore')
     expect(screen.getByText('dist/')).toBeTruthy()
@@ -5008,22 +5650,32 @@ describe('sezione Git', () => {
   it('il conteggio delle modifiche è una pillola accessibile accanto alla scheda', async () => {
     await openGit()
     await tick()
-    const section = screen.getByRole('button', { name: /^Modifiche, \d+ file modific/ })
+    const section = screen.getByRole('button', {
+      name: /^Modifiche, \d+ file modific/,
+    })
     expect(section.textContent).toMatch(/Modifiche\d+$/)
   })
 
   it('con la repo bloccata il suggerimento AI è disattivato', async () => {
     await openGit({ repos: [repo('r1', 'dev-hub', { aiBlocked: true })] })
-    expect((screen.getByRole('button', { name: /Suggerisci con AI/ }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect(
+      (
+        screen.getByRole('button', {
+          name: /Suggerisci con AI/,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
   })
 
   it('prepara i commit di una divisione proposta dall’AI', async () => {
     await openGit({
       aiSuggest: {
         split: [
-          { files: ['src/b.ts'], message: 'feat(ui): b', reason: 'interfaccia' },
+          {
+            files: ['src/b.ts'],
+            message: 'feat(ui): b',
+            reason: 'interfaccia',
+          },
           { files: ['src/a.ts'], message: 'fix(api): a', reason: 'correzione' },
         ],
       },
@@ -5056,7 +5708,12 @@ describe('sezione Git', () => {
       pull: async (input) => {
         if (first && !input.autostash) {
           first = false
-          return { ok: false, reason: 'dirty', message: 'Ci sono modifiche non committate.', hooks: [] }
+          return {
+            ok: false,
+            reason: 'dirty',
+            message: 'Ci sono modifiche non committate.',
+            hooks: [],
+          }
         }
         return { ok: true, message: 'Pull completato.', hooks: [] }
       },
@@ -5091,7 +5748,9 @@ describe('sezione Git', () => {
         }),
     })
     await pickSync(/^Push/)
-    const panel = await screen.findByRole('region', { name: 'Avanzamento del push' })
+    const panel = await screen.findByRole('region', {
+      name: 'Avanzamento del push',
+    })
     expect(within(panel).getByRole('status').textContent).toContain('hook pre-push')
     expect(within(panel).getByRole('log').textContent).toContain('eseguo i test')
     await act(async () => finish())
@@ -5165,7 +5824,9 @@ describe('sezione Git', () => {
     expect([...disk.keys()]).toEqual(['pullrequest.yml'])
     await act(
       async () =>
-        void fireEvent.change(screen.getByLabelText('Richiesta per l’AI'), { target: { value: 'deploy' } }),
+        void fireEvent.change(screen.getByLabelText('Richiesta per l’AI'), {
+          target: { value: 'deploy' },
+        }),
     )
     await click(screen.getByRole('button', { name: 'Crea con l’AI' }))
     await tick()
@@ -5178,11 +5839,24 @@ describe('sezione Git', () => {
   it('Actions: esecuzioni, job, log e rilancio dei falliti con conferma', async () => {
     await openGit()
     const done: string[] = []
-    const d = window.desktop.git as unknown as { github: Record<string, unknown> } & Record<string, unknown>
-    d.workflows = { list: async () => [], read: async () => null, save: async () => undefined }
+    const d = window.desktop.git as unknown as {
+      github: Record<string, unknown>
+    } & Record<string, unknown>
+    d.workflows = {
+      list: async () => [],
+      read: async () => null,
+      save: async () => undefined,
+    }
     d.packages = { info: async () => ({ pm: 'npm' }) }
     d.github.actions = {
-      workflows: async () => [{ id: 7, name: 'CI', path: '.github/workflows/ci.yml', state: 'active' }],
+      workflows: async () => [
+        {
+          id: 7,
+          name: 'CI',
+          path: '.github/workflows/ci.yml',
+          state: 'active',
+        },
+      ],
       runs: async () => ({
         hasMore: false,
         items: [
@@ -5226,12 +5900,24 @@ describe('sezione Git', () => {
           ],
         },
       ],
-      log: async () => ({ truncated: false, lines: [{ text: 'tutto rotto', kind: 'error' }] }),
+      log: async () => ({
+        truncated: false,
+        lines: [{ text: 'tutto rotto', kind: 'error' }],
+      }),
       control: async (_id: string, runId: number, action: string) => void done.push(`${action}:${runId}`),
-      explainPreview: async () => ({ payload: 'estratto', logLines: 3, omitted: 1, workflowIncluded: false }),
+      explainPreview: async () => ({
+        payload: 'estratto',
+        logLines: 3,
+        omitted: 1,
+        workflowIncluded: false,
+      }),
       explain: async (_id: string, i: { jobId: number }) => {
         done.push(`explain:${i.jobId}`)
-        return { summary: 'Un test non passa', cause: 'vedi riga', fix: 'correggi' }
+        return {
+          summary: 'Un test non passa',
+          cause: 'vedi riga',
+          fix: 'correggi',
+        }
       },
       dispatch: async (_id: string, r: { workflowId: number; ref: string }) =>
         void done.push(`dispatch:${r.workflowId}:${r.ref}`),
@@ -5254,11 +5940,18 @@ describe('sezione Git', () => {
     expect(screen.getByText('Un test non passa')).toBeTruthy()
     expect(done.splice(0)).toEqual(['explain:9'])
     await click(screen.getByRole('button', { name: 'Rilancia i falliti' }))
-    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rilancia' }))
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Rilancia',
+      }),
+    )
     await tick()
     expect(done).toEqual(['rerun-failed:5'])
     await act(
-      async () => void fireEvent.change(screen.getByLabelText('Workflow'), { target: { value: '7' } }),
+      async () =>
+        void fireEvent.change(screen.getByLabelText('Workflow'), {
+          target: { value: '7' },
+        }),
     )
     await tick()
     await click(screen.getByRole('button', { name: 'Avvia' }))
@@ -5276,10 +5969,14 @@ describe('sezione Git', () => {
 
     await click(screen.getByRole('button', { name: /Nuovo ramo/ }))
     const dlg = screen.getByRole('dialog', { name: 'Nuovo ramo' })
-    const create = within(dlg).getByRole('button', { name: 'Crea' }) as HTMLButtonElement
+    const create = within(dlg).getByRole('button', {
+      name: 'Crea',
+    }) as HTMLButtonElement
     await act(
       async () =>
-        void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), { target: { value: 'a b' } }),
+        void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), {
+          target: { value: 'a b' },
+        }),
     )
     expect(create.disabled).toBe(true)
     await act(
@@ -5297,7 +5994,9 @@ describe('sezione Git', () => {
     const ren = screen.getByRole('dialog', { name: 'Rinomina ramo' })
     await act(
       async () =>
-        void fireEvent.change(within(ren).getByLabelText('Nuovo nome'), { target: { value: 'feature/y' } }),
+        void fireEvent.change(within(ren).getByLabelText('Nuovo nome'), {
+          target: { value: 'feature/y' },
+        }),
     )
     await click(within(ren).getByRole('button', { name: 'Rinomina' }))
     await tick()
@@ -5309,8 +6008,14 @@ describe('sezione Git', () => {
         name: 'Passa a',
       })[0] as HTMLElement,
     )
-    const choice = screen.getByRole('dialog', { name: 'Modifiche non committate' })
-    await click(within(choice).getByRole('button', { name: 'Accantona, cambia e riapplica' }))
+    const choice = screen.getByRole('dialog', {
+      name: 'Modifiche non committate',
+    })
+    await click(
+      within(choice).getByRole('button', {
+        name: 'Accantona, cambia e riapplica',
+      }),
+    )
     await tick()
     expect(calls).toContain('branch-switch:feature/x:true:true')
   })
@@ -5327,7 +6032,9 @@ describe('sezione Git', () => {
       configurable: true,
       value: { writeText: async (t: string) => void written.push(t) },
     })
-    await openGit({ status: async () => ({ ...baseStatus, branch: 'feature/y' }) })
+    await openGit({
+      status: async () => ({ ...baseStatus, branch: 'feature/y' }),
+    })
     await openTab('Rami')
     await click(screen.getByRole('button', { name: 'Copia il nome di feature/x' }))
     expect(written).toEqual(['feature/x'])
@@ -5393,7 +6100,9 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('stash-pop:0')
     await click(
-      within(screen.getByRole('list', { name: 'Stash' })).getByRole('button', { name: /Elimina lo stash/ }),
+      within(screen.getByRole('list', { name: 'Stash' })).getByRole('button', {
+        name: /Elimina lo stash/,
+      }),
     )
     expect(calls).not.toContain('stash-drop:0')
     await click(
@@ -5424,7 +6133,12 @@ describe('sezione Git', () => {
     expect(button().disabled).toBe(true)
     // La verifica del messaggio parte dopo una breve pausa nella digitazione (debounce).
     expect(await screen.findByText(/La prima riga deve essere/)).toBeTruthy()
-    await act(async () => void fireEvent.change(box, { target: { value: 'feat(git): aggiunge il commit' } }))
+    await act(
+      async () =>
+        void fireEvent.change(box, {
+          target: { value: 'feat(git): aggiunge il commit' },
+        }),
+    )
     expect(button().disabled).toBe(false)
     await click(button())
     await tick()
@@ -5456,7 +6170,9 @@ describe('sezione Git', () => {
     })
     await act(
       async () =>
-        void fireEvent.change(screen.getByLabelText('Messaggio del commit'), { target: { value: 'fix: x' } }),
+        void fireEvent.change(screen.getByLabelText('Messaggio del commit'), {
+          target: { value: 'fix: x' },
+        }),
     )
     await click(screen.getByRole('button', { name: /^Committa/ }))
     await tick()
@@ -5468,7 +6184,11 @@ describe('sezione Git', () => {
     await openGit()
     await pickMenu('Altro', /Hook/)
     const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
-    await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
+    await click(
+      within(dialog).getAllByRole('button', {
+        name: /Aggiungi comando/,
+      })[0] as HTMLElement,
+    )
     await act(
       async () =>
         void fireEvent.change(within(dialog).getByLabelText(/^Comando 1 di pre-commit/), {
@@ -5484,14 +6204,22 @@ describe('sezione Git', () => {
 
   it('hook: «Salva e prova» salva ed esegue senza chiudere la finestra', async () => {
     await openGit()
-    const d = (window as unknown as { desktop: { git: { hooks: Record<string, unknown> } } }).desktop
+    const d = (
+      window as unknown as {
+        desktop: { git: { hooks: Record<string, unknown> } }
+      }
+    ).desktop
     d.git.hooks.test = async (_id: string, stage: string) => {
       calls.push(`hooks-test:${stage}`)
       return { stage, ok: true, results: [] }
     }
     await pickMenu('Altro', /Hook/)
     const dialog = screen.getByRole('dialog', { name: /Hook di dev-hub/ })
-    await click(within(dialog).getAllByRole('button', { name: /Aggiungi comando/ })[0] as HTMLElement)
+    await click(
+      within(dialog).getAllByRole('button', {
+        name: /Aggiungi comando/,
+      })[0] as HTMLElement,
+    )
     await act(
       async () =>
         void fireEvent.change(within(dialog).getByLabelText(/^Comando 1 di pre-commit/), {
@@ -5510,7 +6238,12 @@ describe('sezione Git', () => {
 
   it('avvisa se git non è installato', async () => {
     await openGit({
-      info: { available: false, version: '', supported: false, problem: 'Git non è installato.' },
+      info: {
+        available: false,
+        version: '',
+        supported: false,
+        problem: 'Git non è installato.',
+      },
     })
     expect(screen.getByText('Git non è installato.')).toBeTruthy()
   })
@@ -5578,9 +6311,19 @@ describe('sezione Allegati e task in nota adesiva', () => {
   })
 
   it('un task si copia in una nota adesiva con i suoi allegati', async () => {
-    const att = { id: 'a1', name: 'x.txt', mime: 'text/plain', size: 1, addedAt: '' }
+    const att = {
+      id: 'a1',
+      name: 'x.txt',
+      mime: 'text/plain',
+      size: 1,
+      addedAt: '',
+    }
     const task = newTask({ title: 'Da copiare', attachments: [att] })
-    const saved: { title: string; taskId: string | null; attachments: unknown[] }[] = []
+    const saved: {
+      title: string
+      taskId: string | null
+      attachments: unknown[]
+    }[] = []
     const calls: string[] = []
     await start(
       { tasks: [task] },
@@ -5601,12 +6344,24 @@ describe('sezione Allegati e task in nota adesiva', () => {
         sticky: { open: async () => void calls.push('sticky') },
       },
     )
-    await click(screen.getAllByRole('button', { name: /progetti|task/i })[0] as HTMLElement)
-    await click(screen.getByRole('button', { name: 'Copia Da copiare in una nota adesiva' }))
+    await click(
+      screen.getAllByRole('button', {
+        name: /progetti|task/i,
+      })[0] as HTMLElement,
+    )
+    await click(
+      screen.getByRole('button', {
+        name: 'Copia Da copiare in una nota adesiva',
+      }),
+    )
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20))
     })
     expect(calls).toEqual([`copy:${task.id}`, 'sticky'])
-    expect(saved.at(-1)).toMatchObject({ title: 'Da copiare', taskId: task.id, attachments: [{ id: 'a2' }] })
+    expect(saved.at(-1)).toMatchObject({
+      title: 'Da copiare',
+      taskId: task.id,
+      attachments: [{ id: 'a2' }],
+    })
   })
 })

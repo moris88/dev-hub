@@ -108,6 +108,8 @@ export interface Project {
   tags: string[]
   /** Cartella della repo Git collegata: i task del progetto la aprono in Git. */
   repoPath?: string | null
+  /** Stima da cui nasce il progetto (se è stato creato o collegato da «Stime e Analisi»). */
+  estimateId?: string | null
   createdAt: string
   updatedAt: string | null
   deletedAt: string | null

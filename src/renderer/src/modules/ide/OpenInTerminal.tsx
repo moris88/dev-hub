@@ -1,18 +1,19 @@
 import { useSetAtom } from 'jotai'
 import { TerminalSquare } from 'lucide-react'
 import { btnSecondary } from '../../components/ui'
-import { pendingTerminalDirAtom, viewAtom } from '../../store/atoms'
+import { viewAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 
-/** Apre la sezione Terminale con la cartella dell'IDE come cartella di partenza (senza avviarlo da solo). */
+/** Apre la sezione Terminale con la cartella come cartella di lavoro (senza avviarlo da solo). */
 export function OpenInTerminal({ dir }: { dir: string }) {
   const setView = useSetAtom(viewAtom)
-  const setTerminalDir = useSetAtom(pendingTerminalDirAtom)
+  const setWorkFolder = useSetAtom(workFolderAtom)
   return (
     <button
       type="button"
       className={btnSecondary}
       onClick={() => {
-        setTerminalDir(dir)
+        setWorkFolder(dir)
         setView('terminal')
       }}
     >

@@ -576,7 +576,6 @@ const api: DesktopApi = {
   },
   terminal: {
     shells: () => invoke(IPC.terminal.shells),
-    pickFolder: () => invoke(IPC.terminal.pickFolder),
     start: (input) => invoke(IPC.terminal.start, input),
     write: (id, data) => invoke(IPC.terminal.write, id, data),
     resize: (id, cols, rows) => invoke(IPC.terminal.resize, id, cols, rows),
@@ -603,7 +602,6 @@ const api: DesktopApi = {
     },
   },
   planning: {
-    pickFolder: () => invoke(IPC.planning.pickFolder),
     inspect: (folder) => invoke(IPC.planning.inspect, folder),
     setAiEngine: (engine) => invoke(IPC.planning.aiEngine, engine),
     overview: (folders) => invoke(IPC.planning.overview, folders),
@@ -697,7 +695,6 @@ const api: DesktopApi = {
   },
   claudeCode: {
     state: () => invoke(IPC.claudeCode.state),
-    pickFolder: () => invoke(IPC.claudeCode.pickFolder),
     projects: () => invoke(IPC.claudeCode.projects),
     memory: (id) => invoke(IPC.claudeCode.memory, id),
     sessions: (id) => invoke(IPC.claudeCode.sessions, id),

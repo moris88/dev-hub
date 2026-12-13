@@ -26,7 +26,11 @@ describe('git-diff: divisione ed esclusioni', () => {
     const patch = file('src/a.ts', ['uno', 'due'], ['vecchio']) + file('doc/b md.md', ['x'])
     const files = splitDiff(patch)
     expect(files.map((f) => f.path)).toEqual(['src/a.ts', 'doc/b md.md'])
-    expect(files[0]).toMatchObject({ additions: 2, deletions: 1, binary: false })
+    expect(files[0]).toMatchObject({
+      additions: 2,
+      deletions: 1,
+      binary: false,
+    })
   })
 
   it('riconosce file eliminati, rinominati e binari', () => {
@@ -96,6 +100,13 @@ describe('git-diff: segreti', () => {
       'diff --git a/c.ts b/c.ts\n--- a/c.ts\n+++ b/c.ts\n@@ -1,2 +10,3 @@\n a\n+b\n+token = "abcdefgh1234"\n'
     expect(scanSecrets(splitDiff(patch)[0] as never)[0]?.line).toBe(12)
   })
+  it('mostra la riga con il valore oscurato, senza perdere il contesto', () => {
+    const [token] = secret('t = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"')
+    expect(token?.excerpt).toBe('t = "••••••"')
+    const [pwd] = secret('const password = "supersegreta1"')
+    expect(pwd?.excerpt).toBe('const password = "••••••"')
+    expect(pwd?.excerpt).not.toContain('supersegreta')
+  })
 })
 
 describe('git-diff: budget', () => {
@@ -108,7 +119,9 @@ describe('git-diff: budget', () => {
   })
   it('tronca i file grandi, tenendo le intestazioni di tutti', () => {
     const big = Array.from({ length: 2000 }, (_, i) => `riga ${i}`)
-    const p = prepareDiff(file('grande.ts', big) + file('piccolo.ts', ['ok']), { maxTokens: 500 })
+    const p = prepareDiff(file('grande.ts', big) + file('piccolo.ts', ['ok']), {
+      maxTokens: 500,
+    })
     const g = p.included.find((f) => f.path === 'grande.ts')
     expect(g?.truncated).toBe(true)
     expect(p.text).toContain('righe omesse')
@@ -128,7 +141,9 @@ describe('git-diff: budget', () => {
     expect(p.text).toContain('contenuto omesso')
   })
   it('non invia i file esclusi a mano', () => {
-    const p = prepareDiff(file('a.ts', ['x']) + file('b.ts', ['y']), { excludePaths: ['b.ts'] })
+    const p = prepareDiff(file('a.ts', ['x']) + file('b.ts', ['y']), {
+      excludePaths: ['b.ts'],
+    })
     expect(p.text).not.toContain('+y')
     expect(p.secrets).toEqual([])
   })
@@ -171,7 +186,15 @@ describe('git-commit-prompt: stile, prompt e risposta', () => {
   })
   it('compone il messaggio e toglie le firme', () => {
     expect(
-      composeMessage({ type: 'feat', scope: 'git', subject: 'aggiunge X.', body: 'Perché sì' }, true),
+      composeMessage(
+        {
+          type: 'feat',
+          scope: 'git',
+          subject: 'aggiunge X.',
+          body: 'Perché sì',
+        },
+        true,
+      ),
     ).toBe('feat(git): aggiunge X\n\nPerché sì')
     expect(composeMessage({ type: 'fix', subject: 'x', breaking: true }, true)).toBe('fix!: x')
     expect(composeMessage({ type: 'strano', subject: 'x' }, true)).toBe('x')
@@ -179,7 +202,11 @@ describe('git-commit-prompt: stile, prompt e risposta', () => {
     expect(stripSignatures('feat: x\n\nCorpo\n\nCo-Authored-By: Claude <a@b.c>')).toBe('feat: x\n\nCorpo')
   })
   it('accetta la divisione solo con almeno due gruppi', () => {
-    const g = (f: string) => ({ files: [f], message: `fix: ${f}`, reason: 'r' })
+    const g = (f: string) => ({
+      files: [f],
+      message: `fix: ${f}`,
+      reason: 'r',
+    })
     expect(parseSplit({ split: [g('a')] }, true)).toEqual([])
     expect(parseSplit({ split: [g('a'), g('b')] }, true)).toHaveLength(2)
     expect(parseSplit({}, true)).toEqual([])

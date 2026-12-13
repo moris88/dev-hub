@@ -14,7 +14,7 @@ import { createStore, Provider } from 'jotai'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DialogHost } from '../src/renderer/src/components/ui'
 import { PlanningView } from '../src/renderer/src/modules/planning/PlanningView'
-import { pendingPlanningDirAtom } from '../src/renderer/src/store/atoms'
+import { workFolderAtom } from '../src/renderer/src/store/workFolder'
 
 const calls: string[] = []
 let progress: (p: PlanningProgress) => void = () => {}
@@ -87,7 +87,7 @@ function mount() {
     },
   })
   const store = createStore()
-  store.set(pendingPlanningDirAtom, 'C:/da-git')
+  store.set(workFolderAtom, 'C:/da-git')
   return render(
     <Provider store={store}>
       <PlanningView />
@@ -113,7 +113,7 @@ describe('sezione Planning', () => {
   it('parte con la cartella arrivata da Git, raccoglie i requisiti, si ferma e riprende', async () => {
     mount()
     await tick()
-    expect((screen.getByLabelText('Cartella di lavoro') as HTMLInputElement).value).toBe('C:/da-git')
+    expect(screen.getByText('C:/da-git')).toBeTruthy()
     await click(/Modifica implementazione/)
     expect(screen.getByRole('button', { name: /Continua/ })).toHaveProperty('disabled', true)
     await act(

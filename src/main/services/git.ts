@@ -25,6 +25,7 @@ import {
   MAX_PATCH_BYTES,
   newGitRepo,
   normalizeBranchNames,
+  normalizeGitRepo,
   normalizeHooks,
   pathKey,
   validateCloneUrl,
@@ -48,7 +49,13 @@ import {
 } from '@shared/git-branch'
 import { cleanMessage, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSuggestion } from '@shared/git-commit-prompt'
-import { normalizeSecretAllow } from '@shared/git-diff'
+import {
+  normalizeSecretAllow,
+  type SecretFinding,
+  scanSecrets,
+  splitDiff,
+  withoutAllowed,
+} from '@shared/git-diff'
 import { parseLocalMergeInput } from '@shared/git-local-merge'
 import {
   explainGitError,
@@ -359,7 +366,7 @@ export async function relinkRepo(id: string, dir: string): Promise<GitRepo> {
   return getStorage().saveGitRepo({ ...repo, path: root })
 }
 
-/** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome, descrizione, tag e blocco AI. */
+/** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome, descrizione, tag, progetto e blocco AI. */
 export async function updateRepo(input: GitRepo): Promise<GitRepo> {
   const repo = await findRepo(input.id)
   return getStorage().saveGitRepo({
@@ -367,6 +374,7 @@ export async function updateRepo(input: GitRepo): Promise<GitRepo> {
     name: input.name,
     description: input.description,
     tags: input.tags,
+    projectId: normalizeGitRepo({ ...repo, projectId: input.projectId }).projectId,
     aiBlocked: input.aiBlocked,
     commitInstructions: input.commitInstructions,
     aiExclude: input.aiExclude,
@@ -630,6 +638,23 @@ export async function testHooks(id: string, stage: HookStage, runId: string): Pr
 
 // ───────── Commit ─────────
 
+/**
+ * Segreti nelle righe in stage, tolti i falsi positivi confermati. `null` se il diff è troppo grande per leggerlo tutto.
+ * Non restituisce mai il valore trovato (solo la riga oscurata).
+ */
+async function stagedSecrets(cwd: string, allow: string[]): Promise<SecretFinding[] | null> {
+  const patch = await runGit(
+    cwd,
+    ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--no-textconv'],
+    {
+      timeoutMs: 60_000,
+    },
+  )
+  if (patch.code !== 0) throw new Error(explainGitError(patch.stderr))
+  if (patch.truncated) return null
+  return withoutAllowed(splitDiff(patch.stdout).flatMap(scanSecrets), allow)
+}
+
 /** Commit fermato dall'utente durante gli hook: non si crea nulla. */
 const cancelledCommit = (hooks: HookRun['results']): CommitOutcome =>
   fail('cancelled', 'Operazione interrotta: il commit non è stato creato.', { hooks })
@@ -664,6 +689,17 @@ export async function commit(id: string, input: CommitInput): Promise<CommitOutc
         problems: check.problems,
       })
   }
+
+  // Il controllo dei segreti non si salta con «salta gli hook»: si toglie solo segnalando un falso positivo.
+  const secrets = await stagedSecrets(cwd, repo.secretAllow)
+  if (secrets === null)
+    return fail('secrets', 'Il diff in stage è troppo grande per controllare i segreti: separa il commit.')
+  if (secrets.length)
+    return fail(
+      'secrets',
+      'Nel commit ci sono possibili segreti: rimuovili dallo stage, oppure segnala un falso positivo.',
+      { secrets },
+    )
 
   const skip = input.skipHooks === true
   const hooks: HookRun['results'] = []

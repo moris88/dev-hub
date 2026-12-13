@@ -128,6 +128,46 @@ describe.skipIf(!hasGit)('git: stage, commit e hook con una repo vera', () => {
     await expect(git.fileDiff(repo.id, { path: '../x', kind: 'staged' })).rejects.toThrow(/non valido/)
   })
 
+  it('un segreto nello stage blocca il commit, anche con «salta gli hook», finché non è un falso positivo', async () => {
+    const headOf = () => {
+      try {
+        return sh(root, 'rev-parse', '-q', '--verify', 'HEAD').trim()
+      } catch {
+        return ''
+      }
+    }
+    const before = headOf()
+    await fs.writeFile(
+      path.join(root, 'config.ts'),
+      'export const t = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"\n',
+    )
+    await git.stage(repo.id, ['config.ts'])
+    try {
+      const blocked = await git.commit(repo.id, { message: 'feat: config', runId: 'r', skipHooks: false })
+      expect(blocked).toMatchObject({ ok: false, reason: 'secrets' })
+      if (blocked.ok) throw new Error('il commit doveva essere bloccato')
+      expect(blocked.secrets?.[0]?.excerpt).toBe('export const t = "••••••"')
+      expect(JSON.stringify(blocked)).not.toContain('ghp_abcdef')
+      const skipped = await git.commit(repo.id, { message: 'feat: config', runId: 'r', skipHooks: true })
+      expect(skipped).toMatchObject({ ok: false, reason: 'secrets' })
+      expect(headOf()).toBe(before)
+      // Dopo la conferma del falso positivo il commit passa.
+      const marks = blocked.secrets?.map((s) => s.mark) ?? []
+      store.repos.set(repo.id, { ...(store.repos.get(repo.id) as GitRepo), secretAllow: marks })
+      const ok = await git.commit(repo.id, { message: 'feat: config', runId: 'r', skipHooks: false })
+      expect(ok.ok).toBe(true)
+    } finally {
+      // Il commit di prova e il file non restano per i test successivi.
+      store.repos.set(repo.id, { ...(store.repos.get(repo.id) as GitRepo), secretAllow: [] })
+      if (headOf() !== before) {
+        if (before) sh(root, 'reset', '-q', '--hard', before)
+        else sh(root, 'update-ref', '-d', 'HEAD')
+      }
+      sh(root, 'rm', '--cached', '-q', '--ignore-unmatch', 'config.ts')
+      await fs.rm(path.join(root, 'config.ts'), { force: true })
+    }
+  })
+
   it('non committa senza messaggio, senza file in stage o con messaggio fuori standard', async () => {
     expect(
       await git.commit(repo.id, {

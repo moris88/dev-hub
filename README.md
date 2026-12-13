@@ -257,8 +257,8 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 
 - **Repository** (in Documenti): elenca i file `.md` della cartella di lavoro e li modifica nel file stesso, separati dai documenti dell'app.
 - **Schermata di avvio** (`StartupScreen.tsx`): presentazione animata dell'app e del suo pubblico, firma dell'autore; durata minima in `lib/startup.ts`.
-- **Cartella di lavoro** (`WorkFolderButton.tsx`, barra laterale; il nome della cartella scelta è in un badge; il clic apre un popup con le cartelle già aperte): sceglie una cartella e la imposta in IDE, Claude, Git, Planning e Terminale tramite gli atomi `pending*` (`pendingIdeDirAtom`, `pendingClaudeFolderAtom`, `pendingGitDirAtom`, `pendingPlanningDirAtom`, `pendingTerminalDirAtom`); Claude riceve solo il percorso e non avvia Claude Code.
-- **Apri terminale** (`OpenInTerminal.tsx`): apre la sezione Terminale con la cartella dell'IDE (`devhub.terminal.dir`); il terminale non parte da solo.
+- **Cartella di lavoro** (`WorkFolderButton.tsx`, `store/workFolder.ts`): unica scelta di cartella, letta da IDE, Claude, Terminale, Git, Planning e Documenti (riga «Cartella attiva»). Il popup cerca per nome, descrizione e tag, e modifica descrizione, tag e progetto collegato della repo. Clone, creazione o aggiunta di una repo chiedono conferma per sostituirla.
+- **Apri terminale** (`OpenInTerminal.tsx`): apre la sezione Terminale con la cartella di lavoro; il terminale non parte da solo.
 - **Ricerca nel codice** (Ctrl+K, gruppo «Codice», `useCodeHits.ts`): cerca nei file della repo aperta nella sezione corrente (IDE, Claude o Git) e apre il file nell'IDE alla riga (`pendingIdeOpenAtom`).
 - **Repo collegata ai progetti** (`shared/project-repo.ts`): un progetto può avere una cartella Git; i task la aprono in Git da Task, Progetti e Calendario («Apri repo»).
 

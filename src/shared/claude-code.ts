@@ -7,4 +7,4 @@ export interface ClaudeCodeState {
   home?: string
 }
 
-export const NO_FOLDER_MESSAGE = 'Imposta prima la cartella in cui avviare Claude Code.'
+export const NO_FOLDER_MESSAGE = 'Scegli la cartella di lavoro nella barra laterale per avviare Claude Code.'
