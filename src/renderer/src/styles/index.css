@@ -936,3 +936,63 @@ html.light {
     animation: none;
   }
 }
+
+/* Schermata di avvio: le tessere entrano in sequenza, il logo compare, la barra segna la durata minima. */
+@keyframes splash-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes splash-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes splash-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.splash-tile {
+  animation: splash-tile-in 600ms ease-out both;
+}
+
+.splash-logo {
+  animation: splash-logo-in 700ms ease-out 400ms both;
+}
+
+.splash-bar {
+  width: 0;
+  animation: splash-fill linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-tile,
+  .splash-logo {
+    animation: none;
+  }
+  .splash-bar {
+    animation: none;
+    width: 100%;
+  }
+}

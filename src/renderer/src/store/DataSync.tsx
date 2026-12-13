@@ -1,6 +1,7 @@
 import type { CollectionMap, CollectionName, PlannerData, WeekPlannerData } from '@shared/types'
 import { type PrimitiveAtom, useAtom, useSetAtom } from 'jotai'
 import { useEffect, useRef } from 'react'
+import { StartupScreen } from '../components/StartupScreen'
 import {
   contactsAtom,
   docsAtom,
@@ -196,7 +197,6 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer)
   }, [planner, loaded, reportError])
 
-  if (!loaded)
-    return <div className="grid h-full place-items-center text-slate-400 text-sm">Caricamento dati…</div>
+  if (!loaded) return <StartupScreen busy />
   return <>{children}</>
 }
