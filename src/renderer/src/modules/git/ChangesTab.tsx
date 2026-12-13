@@ -15,6 +15,7 @@ import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   askConfirm,
+  BackToList,
   btnPrimary,
   btnSecondary,
   diffTone,
@@ -313,6 +314,59 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     }
   }
 
+  // Crea in fila tutti i commit proposti dall'AI: ognuno mette in stage solo i suoi file. Si ferma al primo errore.
+  const commitAll = async (groups: CommitSplit[]) => {
+    const bad = settings.verifyConventional ? groups.filter((g) => !validateConventional(g.message).ok) : []
+    if (bad.length > 0) {
+      toast('error', `Messaggi non validi: ${bad.map((g) => g.message.split('\n')[0]).join('; ')}`)
+      return
+    }
+    if (!skip && hooksNeedTrust(repo)) {
+      toast('info', 'Prima approva i comandi degli hook: fai un commit normale, poi riprova.')
+      return
+    }
+    const ok = await askConfirm({
+      title: `Creare ${groups.length} commit?`,
+      text: 'Ogni gruppo viene messo in stage e committato in ordine. Se un commit fallisce ci si ferma lì, e i gruppi restanti restano da fare.',
+      confirmLabel: `Crea ${groups.length} commit`,
+    })
+    if (!ok) return
+    setFailure(null)
+    setLastHooks([])
+    setBusy(true)
+    let done = 0
+    try {
+      for (const g of groups) {
+        await window.desktop.git.unstage(repo.id, null)
+        await window.desktop.git.stage(repo.id, g.files)
+        const outcome = await window.desktop.git.commit(repo.id, {
+          message: g.message,
+          skipHooks: skip,
+          runId: begin(),
+        })
+        setLastHooks(outcome.hooks)
+        if (!outcome.ok) {
+          setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
+          break
+        }
+        done += 1
+        setSuggestion((s) => (s ? { ...s, split: s.split.filter((x) => x !== g) } : s))
+      }
+    } catch (e) {
+      setFailure({ message: cleanError(e), problems: [], hooks: [] })
+    } finally {
+      setBusy(false)
+    }
+    if (done > 0) {
+      toast('success', `${done} ${done === 1 ? 'commit creato' : 'commit creati'}.`)
+      onMessage('')
+      setPrepared(null)
+      setSkip(false)
+      setSuggestion((s) => (s && s.split.length === 0 ? null : s))
+    }
+    onDone()
+  }
+
   const subject = splitMessage(message).subject
   const textRef = useRef<HTMLTextAreaElement>(null)
 
@@ -445,6 +499,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           suggestion={suggestion}
           busy={busy || aiBusy}
           onUseGroup={(g) => void prepareGroup(g)}
+          onCommitAll={(groups) => void commitAll(groups)}
         />
       )}
       {pending && (
@@ -525,6 +580,8 @@ export function ChangesTab({
 }) {
   const toast = useToast()
   const [selection, setSelection] = useState<Selection | null>(null)
+  // Dopo il clic sul nome del file il diff va a tutta larghezza; «Torna alle modifiche» riapre la lista.
+  const [wide, setWide] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const conflicts = status.files.filter((f) => f.conflict)
@@ -584,13 +641,23 @@ export function ChangesTab({
       if (ok) void act(() => window.desktop.git.discard(repo.id, [file.path]))
     })
 
-  const select = (group: Group, file: FileChange) => setSelection({ group, path: file.path })
+  const select = (group: Group, file: FileChange) => {
+    setSelection({ group, path: file.path })
+    setWide(true)
+  }
   const isSel = (group: Group, file: FileChange) => selection?.group === group && selection.path === file.path
   const version = status.files.map((f) => `${f.path}:${f.index}:${f.worktree}`).join('|')
 
+  if (wide && selection)
+    return (
+      <div className="min-w-0 space-y-3">
+        <BackToList label="Torna alle modifiche" onClick={() => setWide(false)} />
+        <DiffPane repoId={repo.id} selection={selection} version={version} />
+      </div>
+    )
   return (
-    <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-4">
+      <div className="space-y-4">
         {status.operation && (
           <p
             role="status"
@@ -708,9 +775,6 @@ export function ChangesTab({
         {status.truncated && (
           <p className="text-slate-500 text-xs">Elenco tagliato: ci sono più di 5000 file modificati.</p>
         )}
-      </div>
-      <div className="min-w-0">
-        <DiffPane repoId={repo.id} selection={selection} version={version} />
       </div>
     </div>
   )

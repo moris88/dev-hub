@@ -97,10 +97,12 @@ export function AiSuggestionInfo({
   suggestion,
   busy,
   onUseGroup,
+  onCommitAll,
 }: {
   suggestion: CommitSuggestion
   busy: boolean
   onUseGroup: (group: CommitSplit) => void
+  onCommitAll: (groups: CommitSplit[]) => void
 }) {
   const { notes, warnings, split, sent } = suggestion
   return (
@@ -145,10 +147,15 @@ export function AiSuggestionInfo({
               </li>
             ))}
           </ol>
-          <p className="text-slate-500 text-xs">
-            «Prepara» lascia in stage solo i file del gruppo e ne scrive il messaggio; gli altri restano
-            modificati.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-slate-500 text-xs">
+              «Prepara» lascia in stage solo i file del gruppo e ne scrive il messaggio; gli altri restano
+              modificati.
+            </p>
+            <button type="button" className={btnPrimary} disabled={busy} onClick={() => onCommitAll(split)}>
+              Crea tutti i {split.length} commit
+            </button>
+          </div>
         </div>
       )}
     </section>
