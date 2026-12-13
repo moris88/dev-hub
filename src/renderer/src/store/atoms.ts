@@ -88,6 +88,9 @@ export const viewAtom = atom<View>('dashboard')
 /** Quando impostato, la vista "work" apre quel task. */
 export const focusTaskAtom = atom<string | null>(null)
 
+/** Bozza di task nuovo da aprire nel form (es. dalla scheda Issue): la consuma WorkView, non viene salvata da sola. */
+export const newTaskDraftAtom = atom<Task | null>(null)
+
 /** Aperture richieste dalla ricerca globale (le consumano le rispettive viste). */
 export const focusNoteAtom = atom<string | null>(null)
 export const focusDocAtom = atom<string | null>(null)

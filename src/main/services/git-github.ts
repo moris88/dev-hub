@@ -12,6 +12,7 @@ import {
   parseRunsQuery,
 } from '@shared/git-actions'
 import { prepareDiff, toSummary } from '@shared/git-diff'
+import { issueFromBranch, withClosingKeyword } from '@shared/git-issue-link'
 import {
   buildIssuePrompt,
   buildPrPrompt,
@@ -141,7 +142,9 @@ export async function githubOpen(url: unknown, win?: BrowserWindow | null): Prom
 // ───────── Contesto della repo ─────────
 
 async function remoteOf(cwd: string): Promise<GithubRemote | null> {
-  let r = await runGit(cwd, ['remote', 'get-url', 'origin'], { timeoutMs: 10_000 })
+  let r = await runGit(cwd, ['remote', 'get-url', 'origin'], {
+    timeoutMs: 10_000,
+  })
   if (r.code !== 0) {
     const names = await runGit(cwd, ['remote'], { timeoutMs: 10_000 })
     const first = names.stdout.split('\n').find(Boolean)
@@ -348,7 +351,13 @@ export async function githubPrDraft(id: string, base: unknown, excludePaths: unk
   )
   const draft = parsePrDraft(input)
   if (!draft.title) throw new Error('L’AI non ha proposto un titolo: riprova.')
-  return draft
+  return { ...draft, body: closeIssueIn(src.head, draft.body) }
+}
+
+/** Sui rami `fix/issue-N-…` la PR chiude la issue N al merge. */
+function closeIssueIn(branch: string, body: string): string {
+  const number = issueFromBranch(branch)
+  return number === null ? body : withClosingKeyword(body, number)
 }
 
 /** Crea la PR dal ramo corrente, che deve essere già pubblicato. */
@@ -361,7 +370,10 @@ export async function githubPrCreate(id: string, raw: unknown): Promise<PullCrea
   if (!st.upstream) throw new Error('Il ramo non è ancora pubblicato: fai Push e riprova.')
   if (st.ahead > 0)
     throw new Error(`Hai ${st.ahead} commit non pubblicati: fai Push per includerli nella pull request.`)
-  return api.createPull(gh, st.branch, input)
+  return api.createPull(gh, st.branch, {
+    ...input,
+    body: closeIssueIn(st.branch, input.body),
+  })
 }
 
 // ───────── Review di una pull request ─────────
@@ -433,7 +445,11 @@ export async function githubIssueDraft(id: string, text: unknown): Promise<Issue
   const settings = await getStorage().readSettings()
   const { input: raw } = await callToolWith(
     ISSUE_SYSTEM,
-    buildIssuePrompt({ language: settings.git.commitLanguage, text: input.slice(0, 8000), labels }),
+    buildIssuePrompt({
+      language: settings.git.commitLanguage,
+      text: input.slice(0, 8000),
+      labels,
+    }),
     ISSUE_TOOL,
     2_000,
   )

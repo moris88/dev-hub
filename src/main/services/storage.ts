@@ -79,7 +79,12 @@ const todayKey = (): string => new Date().toISOString().slice(0, 10)
 
 export const defaultSettings = (): AppSettings => ({
   schemaVersion: SCHEMA_VERSION,
-  ai: { apiKey: '', model: DEFAULT_MODEL, systemPrompt: '', monthlyTokenBudget: 0 },
+  ai: {
+    apiKey: '',
+    model: DEFAULT_MODEL,
+    systemPrompt: '',
+    monthlyTokenBudget: 0,
+  },
   git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
   reminders: { ...DEFAULT_REMINDERS },
@@ -197,7 +202,10 @@ export class DataStorage {
     try {
       for (const name of await fs.readdir(this.file('backups'))) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(name) && name < limit) {
-          await fs.rm(this.file('backups', name), { recursive: true, force: true })
+          await fs.rm(this.file('backups', name), {
+            recursive: true,
+            force: true,
+          })
         }
       }
     } catch {
@@ -241,6 +249,7 @@ export class DataStorage {
         subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
         tags: Array.isArray(t.tags) ? t.tags : [],
         comments: Array.isArray(t.comments) ? t.comments : [],
+        githubIssue: t.githubIssue ?? null,
       })) as CollectionMap[K][]
     }
     if (name === 'projects') {
@@ -255,7 +264,10 @@ export class DataStorage {
   async writeCollection<K extends CollectionName>(name: K, items: CollectionMap[K][]): Promise<void> {
     if (!COLLECTIONS.includes(name)) throw new Error(`Collezione non valida: ${name}`)
     if (!Array.isArray(items)) throw new Error('items deve essere un array')
-    await this.writeJson(this.file(`${name}.json`), { schemaVersion: SCHEMA_VERSION, items })
+    await this.writeJson(this.file(`${name}.json`), {
+      schemaVersion: SCHEMA_VERSION,
+      items,
+    })
   }
 
   // ───────── Consumo di token ─────────
@@ -349,7 +361,10 @@ export class DataStorage {
 
   async saveWeek(key: string, week: WeekPlannerData): Promise<void> {
     if (!WEEK_PATTERN.test(key)) throw new Error(`Settimana non valida: ${key}`)
-    await this.writeJson(this.file('calendar', `${key}.json`), { schemaVersion: SCHEMA_VERSION, ...week })
+    await this.writeJson(this.file('calendar', `${key}.json`), {
+      schemaVersion: SCHEMA_VERSION,
+      ...week,
+    })
   }
 
   async deleteWeek(key: string): Promise<void> {
@@ -494,7 +509,10 @@ export class DataStorage {
   }
 
   async saveEmail(email: EmailDraft): Promise<EmailDraft> {
-    const saved = { ...this.normalizeEmail(email), updatedAt: new Date().toISOString() }
+    const saved = {
+      ...this.normalizeEmail(email),
+      updatedAt: new Date().toISOString(),
+    }
     const target = this.emailPath(email.id)
     await this.backupOnce(target)
     await this.writeAtomic(target, `${JSON.stringify(saved, null, 2)}\n`)
@@ -690,7 +708,10 @@ export class DataStorage {
     const old = this.normalizeChat(raw, newId())
     if (old.messages.length > 0 || old.summary) {
       const first = old.messages.find((m) => m.role === 'user')
-      await this.writeChat({ ...old, title: first ? chatTitle(first.content) : 'Conversazione precedente' })
+      await this.writeChat({
+        ...old,
+        title: first ? chatTitle(first.content) : 'Conversazione precedente',
+      })
     }
     await this.backupOnce(legacy)
     await fs.rm(legacy, { force: true })

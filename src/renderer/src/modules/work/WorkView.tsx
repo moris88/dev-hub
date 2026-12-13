@@ -47,7 +47,13 @@ import {
   STATUS_LABEL,
   STATUSES,
 } from '../../lib/labels'
-import { focusProjectAtom, focusTaskAtom, projectsAtom, sprintsAtom } from '../../store/atoms'
+import {
+  focusProjectAtom,
+  focusTaskAtom,
+  newTaskDraftAtom,
+  projectsAtom,
+  sprintsAtom,
+} from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
 import { KanbanBoard } from './KanbanBoard'
@@ -99,6 +105,7 @@ function TasksTab() {
   const toNote = useTaskToNote()
   const [focus, setFocus] = useAtom(focusTaskAtom)
   const [focusProject, setFocusProject] = useAtom(focusProjectAtom)
+  const [draftTask, setDraftTask] = useAtom(newTaskDraftAtom)
   const [search, setSearch] = useState('')
   const [projectId, setProjectId] = useState('')
   const [sprintId, setSprintId] = useState('')
@@ -115,6 +122,13 @@ function TasksTab() {
     if (task) setEditing({ task, isNew: false })
     setFocus(null)
   }, [focus, setFocus, work.tasks])
+
+  // Bozza di task nuovo (es. dalla scheda Issue): si apre nel form, salvata solo alla conferma.
+  useEffect(() => {
+    if (!draftTask) return
+    setEditing({ task: draftTask, isNew: true })
+    setDraftTask(null)
+  }, [draftTask, setDraftTask])
 
   useEffect(() => {
     if (!focusProject) return
