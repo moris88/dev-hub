@@ -43,6 +43,38 @@ export interface Diagnosis {
   fix: string
 }
 
+/** Diagnosi salvata (`jobdiagnoses/job-<id>.json`): una per job, sostituita se si chiede di nuovo. */
+export interface JobDiagnosisRecord extends Diagnosis {
+  id: string
+  repoId: string
+  runId: number
+  jobId: number
+  jobName: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** Un job di GitHub ha un id unico, quindi basta quello per il nome del file. */
+export const diagnosisId = (jobId: number): string => `job-${jobId}`
+
+export function normalizeDiagnosisRecord(raw: unknown): JobDiagnosisRecord {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : 0)
+  const jobId = num(o.jobId)
+  return {
+    id: diagnosisId(jobId),
+    repoId: field(o, 'repoId'),
+    runId: num(o.runId),
+    jobId,
+    jobName: field(o, 'jobName'),
+    summary: field(o, 'summary'),
+    cause: field(o, 'cause'),
+    fix: field(o, 'fix'),
+    createdAt: field(o, 'createdAt'),
+    updatedAt: field(o, 'updatedAt'),
+  }
+}
+
 /** Toglie le righe che sembrano contenere un segreto, compresi i blocchi di chiavi private. */
 export function maskSecrets(lines: string[]): { lines: string[]; omitted: number } {
   // lo spazio dopo «+» evita che una riga che inizia con «++» sembri l'intestazione di un diff

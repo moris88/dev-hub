@@ -66,6 +66,7 @@ import type {
   Diagnosis,
   ExplainInput,
   ExplainPreview,
+  JobDiagnosisRecord,
   WorkflowAiInput,
   WorkflowDraft,
 } from './git-actions-ai'
@@ -369,6 +370,7 @@ export const IPC = {
     workflowGenerate: 'git:workflow-generate',
     jobExplainPreview: 'git:job-explain-preview',
     jobExplain: 'git:job-explain',
+    jobDiagnosis: 'git:job-diagnosis',
     envList: 'git:env-list',
     envRead: 'git:env-read',
     envSave: 'git:env-save',
@@ -1253,6 +1255,8 @@ export interface DesktopApi {
         /** Cosa partirebbe verso l'AI per spiegare un job. */
         explainPreview(id: string, input: ExplainInput): Promise<ExplainPreview>
         explain(id: string, input: ExplainInput): Promise<Diagnosis>
+        /** Diagnosi già salvata per il job, senza richiamare l'AI. */
+        diagnosis(id: string, jobId: number): Promise<JobDiagnosisRecord | null>
         /** Avvio manuale (`workflow_dispatch`). */
         dispatch(id: string, request: DispatchRequest): Promise<void>
       }

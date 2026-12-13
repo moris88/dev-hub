@@ -3,7 +3,7 @@ import { Loader2, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { btnPrimary, iconBtn } from '../../components/ui'
+import { btnPrimary, btnSecondary, iconBtn } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 
 /** Perché un job è fallito: prima si vede cosa parte, poi la spiegazione dell'AI. */
@@ -22,7 +22,26 @@ export function JobDiagnosis({
   const [result, setResult] = useState<Diagnosis | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /** Data della diagnosi salvata mostrata ora; vuota se è appena arrivata dall'AI. */
+  const [savedAt, setSavedAt] = useState('')
   const { runId, jobId, workflowFile } = input
+
+  // la diagnosi già salvata si mostra subito, senza chiamare l'AI
+  useEffect(() => {
+    let live = true
+    window.desktop.git.github.actions
+      .diagnosis(repoId, jobId)
+      .then((d) => {
+        if (live && d) {
+          setResult(d)
+          setSavedAt(d.updatedAt)
+        }
+      })
+      .catch((e) => live && setError(cleanError(e)))
+    return () => {
+      live = false
+    }
+  }, [repoId, jobId])
 
   useEffect(() => {
     let live = true
@@ -40,6 +59,7 @@ export function JobDiagnosis({
     setError('')
     try {
       setResult(await window.desktop.git.github.actions.explain(repoId, { runId, jobId, workflowFile }))
+      setSavedAt('')
     } catch (e) {
       setError(cleanError(e))
     } finally {
@@ -116,6 +136,22 @@ export function JobDiagnosis({
                 </ReactMarkdown>
               </div>
             ))}
+          {savedAt && (
+            <p className="text-slate-500 text-xs">
+              Diagnosi salvata il {new Date(savedAt).toLocaleString('it-IT')}.
+            </p>
+          )}
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy}
+            onClick={() => {
+              setResult(null)
+              setSavedAt('')
+            }}
+          >
+            Chiedi di nuovo all’AI
+          </button>
         </div>
       )}
     </section>

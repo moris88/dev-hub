@@ -303,6 +303,7 @@ const api: DesktopApi = {
         control: (id, runId, action) => invoke(IPC.git.ghRunControl, id, runId, action),
         explainPreview: (id, input) => invoke(IPC.git.jobExplainPreview, id, input),
         explain: (id, input) => invoke(IPC.git.jobExplain, id, input),
+        diagnosis: (id, jobId) => invoke(IPC.git.jobDiagnosis, id, jobId),
         dispatch: (id, request) => invoke(IPC.git.ghDispatch, id, request),
       },
       releases: {

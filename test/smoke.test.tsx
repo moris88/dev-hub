@@ -5913,6 +5913,7 @@ describe('sezione Git', () => {
           fix: 'correggi',
         }
       },
+      diagnosis: async () => null,
       dispatch: async (_id: string, r: { workflowId: number; ref: string }) =>
         void done.push(`dispatch:${r.workflowId}:${r.ref}`),
     }

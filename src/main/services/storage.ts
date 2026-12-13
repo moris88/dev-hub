@@ -21,6 +21,7 @@ import { normalizeContact } from '@shared/contacts'
 import { type Diagram, normalizeDiagram } from '@shared/diagram'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
+import { diagnosisId, type JobDiagnosisRecord, normalizeDiagnosisRecord } from '@shared/git-actions-ai'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MODEL } from '@shared/models'
 import { normalizeRetroReport, type RetroReport } from '@shared/planner/retro-stats'
@@ -142,6 +143,7 @@ export class DataStorage {
     await fs.mkdir(this.file('diagrams'), { recursive: true })
     await fs.mkdir(this.file('analyses'), { recursive: true })
     await fs.mkdir(this.file('retroreports'), { recursive: true })
+    await fs.mkdir(this.file('jobdiagnoses'), { recursive: true })
     await fs.mkdir(this.file('requests'), { recursive: true })
     await fs.mkdir(this.file('apicollections'), { recursive: true })
     await fs.mkdir(this.file('apienvs'), { recursive: true })
@@ -553,6 +555,15 @@ export class DataStorage {
   saveRetroReport = (r: RetroReport): Promise<RetroReport> =>
     this.saveInDir('retroreports', r, normalizeRetroReport)
   removeRetroReport = (id: string): Promise<void> => this.removeFromDir('retroreports', id)
+  /** Diagnosi AI di un job, salvata per poterla rivedere senza richiamare l'AI. */
+  getJobDiagnosis = async (jobId: number): Promise<JobDiagnosisRecord | null> => {
+    const raw = await this.readJson<Partial<JobDiagnosisRecord>>(
+      this.file('jobdiagnoses', `${diagnosisId(jobId)}.json`),
+    )
+    return raw ? normalizeDiagnosisRecord(raw) : null
+  }
+  saveJobDiagnosis = (d: JobDiagnosisRecord): Promise<JobDiagnosisRecord> =>
+    this.saveInDir('jobdiagnoses', d, normalizeDiagnosisRecord)
   listDiagrams = (): Promise<Diagram[]> => this.listDir('diagrams', normalizeDiagram)
   saveDiagram = (diagram: Diagram): Promise<Diagram> => this.saveInDir('diagrams', diagram, normalizeDiagram)
   removeDiagram = (id: string): Promise<void> => this.removeFromDir('diagrams', id)

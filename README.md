@@ -190,7 +190,7 @@ Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
 settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
 chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
 sqlqueries/  sqlconn/  sqlcsv/  browsersites/  browserbookmarks/  browser-history.json
-analyses/  calendar/  attachments/  backups/
+analyses/  jobdiagnoses/  calendar/  attachments/  backups/
 ```
 
 Il browser interno salva cookie e cache nella partizione `persist:browser` di Electron (cartella dell'app, non dei

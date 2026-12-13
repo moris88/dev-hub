@@ -617,6 +617,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     actionsAi.explainPreview(gid(id), input),
   )
   ipcMain.handle(IPC.git.jobExplain, (_e, id: string, input: unknown) => actionsAi.explainJob(gid(id), input))
+  ipcMain.handle(IPC.git.jobDiagnosis, (_e, id: string, jobId: unknown) =>
+    actionsAi.savedDiagnosis(gid(id), jobId),
+  )
   ipcMain.handle(IPC.git.ghWorkflows, (_e, id: string) => ghub.githubWorkflows(gid(id)))
   ipcMain.handle(IPC.git.ghRuns, (_e, id: string, query: unknown) => ghub.githubRuns(gid(id), query))
   ipcMain.handle(IPC.git.ghJobs, (_e, id: string, runId: unknown) => ghub.githubJobs(gid(id), runId))
