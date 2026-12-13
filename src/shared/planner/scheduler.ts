@@ -29,6 +29,8 @@ export interface CalendarEvent {
   taskId?: string
   /** Link della call (Meet, Teams, Zoom...) per gli slot meeting. */
   meetLink?: string
+  /** Email dei colleghi invitati (scelti dalla rubrica), solo per gli slot meeting. */
+  attendees?: string[]
   declined?: boolean
   display?: 'background'
   /** Evento importato da un calendario esterno: sola lettura, non salvato nella settimana. */

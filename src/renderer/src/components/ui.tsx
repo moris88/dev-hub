@@ -456,7 +456,7 @@ export function Toaster({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: st
     return () => timers.forEach(clearTimeout)
   }, [toasts, dismiss])
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-96 max-w-[90vw] flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-4 z-60 flex w-96 max-w-[90vw] flex-col gap-2">
       {toasts.map((t) => (
         <div
           key={t.id}

@@ -11,6 +11,7 @@ import {
   WEEKDAYS_ONLY,
   WEEKEND_ONLY,
 } from '@shared/alarms'
+import { useAtom } from 'jotai'
 import { AlarmClock, Bell, BellOff, Pencil, Plus, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
@@ -29,6 +30,7 @@ import {
   PageHeader,
   useToast,
 } from '../../components/ui'
+import { pendingCreateAtom } from '../../store/atoms'
 import { CountdownSection } from './CountdownSection'
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
@@ -435,6 +437,19 @@ export function AlarmsView() {
       .test(alarm)
       .then(() => toast('success', 'Notifica inviata: controlla il centro notifiche del sistema.'))
       .catch(() => toast('error', 'Impossibile mostrare la notifica.'))
+
+  // «Nuovo allarme» dal «+» della sidebar: apre subito la sveglia nuova.
+  const [pendingCreate, setPendingCreate] = useAtom(pendingCreateAtom)
+  useEffect(() => {
+    if (pendingCreate !== 'alarm') return
+    setPendingCreate(null)
+    setEditing({
+      alarm: newAlarm({
+        time: new Date(Date.now() + 3_600_000).toTimeString().slice(0, 5),
+      }),
+      isNew: true,
+    })
+  }, [pendingCreate, setPendingCreate])
 
   const startNew = () =>
     setEditing({

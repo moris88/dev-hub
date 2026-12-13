@@ -23,6 +23,7 @@ import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { diagnosisId, type JobDiagnosisRecord, normalizeDiagnosisRecord } from '@shared/git-actions-ai'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
+import { normalizeProjectMeetings, type ProjectMeetings } from '@shared/meetings'
 import { DEFAULT_MODEL } from '@shared/models'
 import { normalizeRetroReport, type RetroReport } from '@shared/planner/retro-stats'
 import { DEFAULT_SETTINGS, normalizeTaskIds, normalizeWeekItems } from '@shared/planner/scheduler'
@@ -145,6 +146,7 @@ export class DataStorage {
     await fs.mkdir(this.file('mailaccounts'), { recursive: true })
     await fs.mkdir(this.file('mailmessages'), { recursive: true })
     await fs.mkdir(this.file('contacts'), { recursive: true })
+    await fs.mkdir(this.file('meetingprojects'), { recursive: true })
     await fs.mkdir(this.file('diagrams'), { recursive: true })
     await fs.mkdir(this.file('analyses'), { recursive: true })
     await fs.mkdir(this.file('retroreports'), { recursive: true })
@@ -626,6 +628,11 @@ export class DataStorage {
   listContacts = (): Promise<Contact[]> => this.listDir('contacts', normalizeContact)
   saveContact = (contact: Contact): Promise<Contact> => this.saveInDir('contacts', contact, normalizeContact)
   removeContact = (id: string): Promise<void> => this.removeFromDir('contacts', id)
+
+  listMeetingProjects = (): Promise<ProjectMeetings[]> =>
+    this.listDir('meetingprojects', normalizeProjectMeetings)
+  saveMeetingProject = (pm: ProjectMeetings): Promise<ProjectMeetings> =>
+    this.saveInDir('meetingprojects', pm, normalizeProjectMeetings)
 
   listRequests = (): Promise<ApiRequest[]> => this.listDir('requests', normalizeApiRequest)
   saveRequest = (request: ApiRequest): Promise<ApiRequest> =>

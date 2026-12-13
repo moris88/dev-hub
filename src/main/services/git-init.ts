@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,6 +6,7 @@ import { formatCommand, installCommands, pmArgs, scaffoldFiles, scaffoldPackages
 import { addRepo } from './git'
 import { emitOutput } from './git-hooks'
 import { runGit, runGitOk } from './git-run'
+import { spawnPackageManager } from './spawn-package-manager'
 
 const INSTALL_TIMEOUT = 10 * 60_000
 
@@ -18,9 +18,8 @@ function runPm(
   onData: (text: string, stream: 'stdout' | 'stderr') => void,
 ): Promise<{ code: number | null; missing: boolean }> {
   return new Promise((resolve) => {
-    const child = spawn(pm, args, {
+    const child = spawnPackageManager(pm, args, {
       cwd,
-      shell: process.platform === 'win32',
       windowsHide: true,
       env: { ...process.env, CI: '1' },
     })

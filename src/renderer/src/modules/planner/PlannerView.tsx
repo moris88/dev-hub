@@ -1,6 +1,7 @@
 import { gcalEventsInWeek } from '@shared/google-calendar'
 import { eventsToIcs, parseIcs } from '@shared/ics'
 import type { PlanWeekResult } from '@shared/ipc'
+import { normalizeMeetLink } from '@shared/meet-link'
 import {
   displaceCustom,
   findConflicts,
@@ -35,6 +36,7 @@ import {
   weekLockTime,
 } from '@shared/planner/scheduler'
 import { repoPathOfProject, repoPathOfTask } from '@shared/project-repo'
+import { dueSprintsByDay } from '@shared/sprint-gantt'
 import {
   DEFAULT_TASK_MINUTES,
   type OverflowTask,
@@ -56,11 +58,12 @@ import {
   X,
 } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, Modal, showAlert, Tabs } from '../../components/ui'
+import { askConfirm, btnPrimary, btnSecondary, Modal, showAlert, Tabs, useToast } from '../../components/ui'
 import { PRIORITY_LABEL } from '../../lib/labels'
 import { useAiEngine } from '../../lib/useAiEngine'
 import {
   notesAtom,
+  pendingCreateAtom,
   plannerDataAtom,
   projectsAtom,
   settingsAtom,
@@ -74,22 +77,22 @@ import { OpenInGit } from '../ide/OpenInGit'
 import { CustomCalendarView } from './CustomCalendarView'
 import { DayLogBar } from './DayLogBar'
 import { GcalSyncButton } from './GcalSyncButton'
-import type { GoogleCopyType } from './GoogleEventBlock'
 import {
   AbsencesView,
   type CompletedRow,
   DurationSelect,
   fieldClass,
   MeetingsView,
-  ProjectSelect,
   type SlotRequest,
 } from './ManagementViews'
-import { MeetingTitleField } from './MeetingTitleField'
+import { MeetingForm } from './MeetingForm'
+import { type MeetingDraft, meetingInputOf } from './meetingDraft'
 import { type PlanSlotInfo, PlanWeekPanel } from './PlanWeekPanel'
 import { PriorityBoard } from './PriorityBoard'
 import { EMPTY_WEEK_DATA, type WeekPlannerData } from './plannerData'
 import { RetroSection } from './RetroSection'
 import { useGcal } from './useGcal'
+import { useMeetingScheduling } from './useMeetingScheduling'
 
 const GCAL_VISIBLE_KEY = 'devhub.planner.showGoogle'
 
@@ -119,7 +122,6 @@ function EventEditor({
   event,
   isNew,
   projects,
-  otherProjects,
   openTasks,
   autoLabel,
   settings,
@@ -135,7 +137,6 @@ function EventEditor({
   isNew: boolean
   projects: PlannerProject[]
   /** Progetti dell'app non in priorità, collegabili a un meeting. */
-  otherProjects: { id: string; name: string }[]
   openTasks: (weekProjectId: string) => Task[]
   /** Cosa propone il piano automatico per questo slot. */
   autoLabel: (eventId: string) => string
@@ -154,9 +155,30 @@ function EventEditor({
   const [projectId, setProjectId] = useState(event.projectId ?? '')
   const [taskId, setTaskId] = useState(event.taskId ?? '')
   const [meetLink, setMeetLink] = useState(event.meetLink ?? '')
+  const [attendees, setAttendees] = useState<string[]>(event.attendees ?? [])
   const [day, setDay] = useState(event.start.slice(0, 10))
   const [start, setStart] = useState(event.start.slice(11, 16))
   const [end, setEnd] = useState(event.end.slice(11, 16))
+  const meetings = useMeetingScheduling()
+  const toast = useToast()
+  const meetingDraft: MeetingDraft = {
+    title,
+    projectId,
+    date: day,
+    start,
+    end,
+    meetLink,
+    attendees,
+  }
+  const patchMeeting = (patch: Partial<MeetingDraft>) => {
+    if (patch.title !== undefined) setTitle(patch.title)
+    if (patch.projectId !== undefined) setProjectId(patch.projectId)
+    if (patch.date !== undefined) setDay(patch.date)
+    if (patch.start !== undefined) setStart(patch.start)
+    if (patch.end !== undefined) setEnd(patch.end)
+    if (patch.meetLink !== undefined) setMeetLink(patch.meetLink)
+    if (patch.attendees !== undefined) setAttendees(patch.attendees)
+  }
   const [duration, setDuration] = useState(() => {
     const value = durationOf(event)
     return DURATION_OPTIONS.includes(value) ? value : 60
@@ -171,15 +193,52 @@ function EventEditor({
   const endTime = usesDuration
     ? localDateTime(new Date(new Date(`${day}T${start}:00`).getTime() + duration * 60_000)).slice(11, 16)
     : end
+  const meetingInput =
+    type === 'MEETING' ? meetingInputOf(meetingDraft, meetings.appProjects, meetings.projectsForDate) : null
   const canSave =
     !readOnly &&
-    (type === 'VACATION' || endTime > start) &&
-    (priority
-      ? Boolean(options.find((item) => item.id === projectId))
-      : title.trim().length > 0 || type === 'LEAVE')
+    (type === 'MEETING'
+      ? meetingInput !== null
+      : (type === 'VACATION' || endTime > start) &&
+        (priority
+          ? Boolean(options.find((item) => item.id === projectId))
+          : title.trim().length > 0 || type === 'LEAVE'))
+
+  /** Riunione: nuova → inserita nel Planner dal form condiviso; esistente → aggiornata nello slot. */
+  const submitMeeting = () => {
+    if (!meetingInput) return
+    if (isNew) {
+      const result = meetings.schedule(meetingInput)
+      if (!result.eventId) {
+        toast('error', result.messages.join(' ') || 'Meeting non inserito.')
+        return
+      }
+      if (result.messages.length) toast('info', result.messages.join(' '))
+      else toast('success', 'Meeting inserito nel Planner.')
+      onClose()
+      return
+    }
+    const date = new Date(`${day}T00:00:00`)
+    onSave({
+      ...event,
+      title: meetingInput.title,
+      type: 'MEETING',
+      projectId: meetingInput.projectId,
+      taskId: undefined,
+      meetLink: normalizeMeetLink(meetLink),
+      source: 'manual',
+      declined: event.declined,
+      start: localDateTime(atTime(date, start)),
+      end: localDateTime(atTime(date, end)),
+    })
+  }
 
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault()
+    if (type === 'MEETING') {
+      submitMeeting()
+      return
+    }
     if (!canSave) return
     const date = new Date(`${day}T00:00:00`)
     const interval =
@@ -190,11 +249,11 @@ function EventEditor({
       ...event,
       title: priority ? (selectedProject?.name ?? title) : title.trim() || TYPE_LABELS[type],
       type,
-      projectId: priority || type === 'MEETING' ? selectedProject?.id : undefined,
+      projectId: priority ? selectedProject?.id : undefined,
       taskId: priority && taskId ? taskId : undefined,
-      meetLink: type === 'MEETING' && /^https?:\/\//.test(meetLink.trim()) ? meetLink.trim() : undefined,
+      meetLink: undefined,
       source: 'manual',
-      declined: type === 'MEETING' ? event.declined : undefined,
+      declined: undefined,
       start: localDateTime(interval.start),
       end: localDateTime(interval.end),
     })
@@ -301,14 +360,11 @@ function EventEditor({
                 </select>
               </label>
             )}
-            {!priority && (
+            {type === 'MEETING' ? (
+              <MeetingForm embedded value={meetingDraft} onChange={patchMeeting} />
+            ) : (
               <>
-                {type === 'MEETING' ? (
-                  <div className="block text-slate-300 text-sm">
-                    Titolo
-                    <MeetingTitleField className="mt-1" value={title} onChange={setTitle} />
-                  </div>
-                ) : (
+                {!priority && (
                   <label className="block text-slate-300 text-sm">
                     Titolo
                     <input
@@ -318,78 +374,56 @@ function EventEditor({
                     />
                   </label>
                 )}
-                {type === 'MEETING' && (
-                  <label className="block text-slate-300 text-sm">
-                    Link della call (Meet, Teams, Zoom…)
-                    <input
-                      value={meetLink}
-                      onChange={(inputEvent) => setMeetLink(inputEvent.target.value)}
-                      placeholder="https://meet.google.com/…"
-                      className={`${fieldClass} mt-1`}
-                    />
-                  </label>
-                )}
-                {type === 'MEETING' && (
-                  <div className="block text-slate-300 text-sm">
-                    Meeting relativo a
-                    <ProjectSelect
-                      projects={projects}
-                      others={otherProjects}
-                      value={projectId}
-                      onChange={setProjectId}
-                    />
+                <label className="block text-slate-300 text-sm">
+                  Giorno
+                  <select
+                    value={day}
+                    onChange={(inputEvent) => setDay(inputEvent.target.value)}
+                    className={`${fieldClass} mt-1`}
+                  >
+                    {days.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.name}{' '}
+                        {item.date.toLocaleDateString('it-IT', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {type !== 'VACATION' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block text-slate-300 text-sm">
+                      Dalle
+                      <input
+                        type="time"
+                        step={900}
+                        value={start}
+                        onChange={(inputEvent) => setStart(inputEvent.target.value)}
+                        className={`${fieldClass} mt-1`}
+                      />
+                    </label>
+                    {usesDuration ? (
+                      <div className="block text-slate-300 text-sm">
+                        Durata (max 2 h)
+                        <DurationSelect value={duration} onChange={setDuration} />
+                      </div>
+                    ) : (
+                      <label className="block text-slate-300 text-sm">
+                        Alle
+                        <input
+                          type="time"
+                          step={900}
+                          value={end}
+                          onChange={(inputEvent) => setEnd(inputEvent.target.value)}
+                          className={`${fieldClass} mt-1`}
+                        />
+                      </label>
+                    )}
                   </div>
                 )}
               </>
-            )}
-            <label className="block text-slate-300 text-sm">
-              Giorno
-              <select
-                value={day}
-                onChange={(inputEvent) => setDay(inputEvent.target.value)}
-                className={`${fieldClass} mt-1`}
-              >
-                {days.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.name}{' '}
-                    {item.date.toLocaleDateString('it-IT', {
-                      day: '2-digit',
-                      month: 'short',
-                    })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {type !== 'VACATION' && (
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-slate-300 text-sm">
-                  Dalle
-                  <input
-                    type="time"
-                    step={900}
-                    value={start}
-                    onChange={(inputEvent) => setStart(inputEvent.target.value)}
-                    className={`${fieldClass} mt-1`}
-                  />
-                </label>
-                {usesDuration ? (
-                  <div className="block text-slate-300 text-sm">
-                    Durata (max 2 h)
-                    <DurationSelect value={duration} onChange={setDuration} />
-                  </div>
-                ) : (
-                  <label className="block text-slate-300 text-sm">
-                    Alle
-                    <input
-                      type="time"
-                      step={900}
-                      value={end}
-                      onChange={(inputEvent) => setEnd(inputEvent.target.value)}
-                      className={`${fieldClass} mt-1`}
-                    />
-                  </label>
-                )}
-              </div>
             )}
           </fieldset>
           <div className="-mx-5 -mb-4 mt-4 flex items-center justify-between border-slate-800 border-t px-5 py-3">
@@ -524,6 +558,8 @@ export function PlannerView() {
     return map
   }, [allNotes])
   const sprints = useAtomValue(sprintsAtom)
+  /** Scadenze degli sprint attivi o in pianificazione (non chiusi), per giorno: indicatore nel calendario. */
+  const dueSprints = useMemo(() => dueSprintsByDay(sprints, appProjects), [sprints, appProjects])
   const aiSettings = useAtomValue(settingsAtom).ai
   const currentKey = weekKey(weekStart)
   const week = plannerData.weeks[currentKey] ?? EMPTY_WEEK_DATA
@@ -642,10 +678,7 @@ export function PlannerView() {
       ]),
     [taskPlan, week.events, week.projects, appProjects],
   )
-  /** Progetti dell'app collegabili a un meeting, anche se non sono in priorità. */
-  const meetingProjects = appProjects
-    .filter((item) => !item.deletedAt && item.status !== 'archived')
-    .map((item) => ({ id: item.id, name: item.name }))
+
   const projectNameOf = (id: string) => appProjects.find((item) => item.id === id)?.name ?? 'Progetto'
   const completedRows = useMemo<CompletedRow[]>(() => {
     const from = weekStart.getTime()
@@ -694,7 +727,11 @@ export function PlannerView() {
     if (readOnly) return
     // Stesse regole di «Genera piano»: prima si rigenerano gli slot, poi l'AI sceglie i task da fissarci.
     const generated = regeneratePlan(week, frame, settings, weekStart, now)
-    updateWeek((current) => ({ ...current, events: generated.events, planAlerts: generated.alerts }))
+    updateWeek((current) => ({
+      ...current,
+      events: generated.events,
+      planAlerts: generated.alerts,
+    }))
     if (generated.alerts.length) notify(generated.alerts)
     const pinnedElsewhere = new Set(generated.events.flatMap((event) => (event.taskId ? [event.taskId] : [])))
     const slots = generated.events
@@ -829,109 +866,6 @@ export function PlannerView() {
       .sort((a, b) => a.event.start.localeCompare(b.event.start))
   const upcomingAbsences = upcomingOf(['LEAVE', 'VACATION'])
   const upcomingMeetings = upcomingOf(['MEETING'])
-
-  const openWeekOf = (isoDate: string) => {
-    setWeekStart(getMonday(new Date(`${isoDate}T00:00`)))
-    setActiveView('calendar')
-  }
-
-  /** Progetti della settimana che contiene la data indicata. */
-  const projectsForDate = (isoDate: string): PlannerProject[] => {
-    const day = new Date(`${isoDate}T00:00`)
-    if (Number.isNaN(day.getTime())) return []
-    return (plannerData.weeks[weekKey(getMonday(day))] ?? EMPTY_WEEK_DATA).projects
-  }
-
-  /** Inserisce un meeting in una data futura, con ripetizione settimanale facoltativa. */
-  const scheduleMeeting = (
-    title: string,
-    projectId: string | undefined,
-    from: string,
-    start: string,
-    end: string,
-    repeatWeeks = 0,
-  ): boolean => {
-    const first = new Date(`${from}T00:00`)
-    if (Number.isNaN(first.getTime())) {
-      notify(['Data non valida.'])
-      return false
-    }
-    if (end <= start) {
-      notify(["L'ora di fine deve essere successiva a quella di inizio."])
-      return false
-    }
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    const sourceProject = projectsForDate(from).find((item) => item.id === projectId)
-    // Progetto dell'app non in priorità: il meeting lo collega direttamente (id del progetto dell'app).
-    const appProjectId =
-      sourceProject?.linkedProjectId ?? meetingProjects.find((item) => item.id === projectId)?.id
-    const weeks = { ...plannerData.weeks }
-    const messages: string[] = []
-    let added = 0
-    for (let index = 0; index <= repeatWeeks; index += 1) {
-      const day = addDays(first, index * 7)
-      const label = day.toLocaleDateString('it-IT', {
-        weekday: 'short',
-        day: '2-digit',
-        month: '2-digit',
-      })
-      if (day < todayStart) {
-        messages.push(`${label}: giorno già passato.`)
-        continue
-      }
-      if (!isWorkingDay(settings, day)) {
-        messages.push(`${label}: giorno non lavorativo o festivo, saltato.`)
-        continue
-      }
-      const monday = getMonday(day)
-      const key = weekKey(monday)
-      if (monday <= currentMonday && now >= weekLockTime(settings, currentMonday)) {
-        messages.push(`${label}: la settimana è chiusa.`)
-        continue
-      }
-      const data = weeks[key] ?? EMPTY_WEEK_DATA
-      // Il progetto è per-settimana: nelle settimane successive lo si ritrova per id o per nome e priorità.
-      const linked = sourceProject
-        ? (data.projects.find((item) => item.id === sourceProject.id) ??
-          data.projects.find(
-            (item) => item.name === sourceProject.name && item.priority === sourceProject.priority,
-          ))
-        : undefined
-      if (sourceProject && !linked && !appProjectId)
-        messages.push(
-          `${label}: il progetto "${sourceProject.name}" non è in questa settimana, meeting generico.`,
-        )
-      const event: CalendarEvent = {
-        id: `meeting-${crypto.randomUUID()}`,
-        title,
-        type: 'MEETING',
-        source: 'manual',
-        projectId: linked?.id ?? appProjectId,
-        start: localDateTime(atTime(day, start)),
-        end: localDateTime(atTime(day, end)),
-      }
-      const weekFrame = frameEvents(monday, settings, data.declinedFixed)
-      const error = validateManual(event, [...weekFrame, ...data.events], settings)
-      if (error) {
-        messages.push(`${label}: ${error}`)
-        continue
-      }
-      const result = displaceCustom(event, [...data.events, event], weekFrame, settings, monday, now)
-      weeks[key] = { ...data, events: result.events }
-      messages.push(...result.messages)
-      added += 1
-    }
-    if (!added) {
-      notify(messages.length ? messages : ['Nessun meeting inserito.'])
-      return false
-    }
-    setPlannerData((current) => ({
-      ...current,
-      weeks: { ...current.weeks, ...weeks },
-    }))
-    notify([`Meeting inserito in ${added} ${added === 1 ? 'giorno' : 'giorni'}.`, ...messages])
-    return true
-  }
 
   /** Inserisce ferie o permessi in anticipo, in una data o in un intervallo, in qualsiasi settimana futura. */
   const scheduleAbsence = (
@@ -1298,6 +1232,28 @@ export function PlannerView() {
       notes: week.retrospective.nextWeek,
     })
 
+  // «Nuovo evento» dal «+» della sidebar: il form parte dalla prossima mezz'ora.
+  const [pendingCreate, setPendingCreate] = useAtom(pendingCreateAtom)
+  useEffect(() => {
+    if (pendingCreate !== 'event') return
+    setPendingCreate(null)
+    setActiveView('calendar')
+    const start = new Date()
+    start.setMinutes(start.getMinutes() < 30 ? 30 : 60, 0, 0)
+    const end = new Date(start.getTime() + 30 * 60_000)
+    setEditing({
+      isNew: true,
+      event: {
+        id: `custom-${crypto.randomUUID()}`,
+        title: '',
+        type: 'CUSTOM',
+        source: 'manual',
+        start: localDateTime(start),
+        end: localDateTime(end),
+      },
+    })
+  }, [pendingCreate, setPendingCreate])
+
   const openNew = (start: Date) => {
     const end = new Date(start.getTime() + 30 * 60_000)
     setEditing({
@@ -1312,21 +1268,20 @@ export function PlannerView() {
       },
     })
   }
-  /** Copia nel Planner un evento di Google Calendar, solo come Meeting o Emergenza. */
-  const copyGoogleEvent = (event: CalendarEvent, type: GoogleCopyType) => {
-    const prefix = type === 'MEETING' ? 'meeting' : 'emergency'
-    if (
-      saveEvent({
-        id: `${prefix}-${crypto.randomUUID()}`,
+  /** Da un evento di Google Calendar apre il form Meeting precompilato: si può cambiare prima di salvare. */
+  const copyGoogleEvent = (event: CalendarEvent) => {
+    setEditing({
+      isNew: true,
+      event: {
+        id: `meeting-${crypto.randomUUID()}`,
         title: event.title,
-        type,
+        type: 'MEETING',
         source: 'manual',
         start: event.start,
         end: event.end,
         meetLink: event.meetLink,
-      })
-    )
-      notify([`«${event.title}» copiato nel Planner come ${type === 'MEETING' ? 'meeting' : 'emergenza'}.`])
+      },
+    })
   }
   const openEvent = (event: CalendarEvent) => {
     // Gli eventi di Google Calendar sono in sola lettura: si cambiano su Google e si risincronizza.
@@ -1610,6 +1565,7 @@ export function PlannerView() {
             onEventMove={saveEvent}
             taskTitles={isPastWeek ? {} : taskTitles}
             dueNotes={dueNotes}
+            dueSprints={dueSprints}
             onOpenNotes={() => setAppView('notes')}
           />
         )}
@@ -1639,25 +1595,14 @@ export function PlannerView() {
           />
         )}
         {activeView === 'absences' && (
-          <AbsencesView
-            absences={upcomingAbsences}
-            onSchedule={scheduleAbsence}
-            onDelete={deleteUpcoming}
-            onOpenWeek={(isoDate) => {
-              setWeekStart(getMonday(new Date(`${isoDate}T00:00`)))
-              setActiveView('calendar')
-            }}
-          />
+          <AbsencesView absences={upcomingAbsences} onSchedule={scheduleAbsence} onDelete={deleteUpcoming} />
         )}
         {activeView === 'meetings' && (
           <MeetingsView
-            fixedEvents={allEvents.filter((event) => event.type === 'FIXED')}
+            settings={settings}
+            onSettingsChange={(next) => setPlannerData((current) => ({ ...current, settings: next }))}
             upcoming={upcomingMeetings}
-            projectsForDate={projectsForDate}
-            appProjects={meetingProjects}
-            onSchedule={scheduleMeeting}
             onDelete={deleteUpcoming}
-            onOpenWeek={openWeekOf}
           />
         )}
         {activeView === 'retrospective' && (
@@ -1686,9 +1631,6 @@ export function PlannerView() {
           event={editing.event}
           isNew={editing.isNew}
           projects={week.projects}
-          otherProjects={meetingProjects.filter(
-            (item) => !week.projects.some((project) => project.linkedProjectId === item.id),
-          )}
           openTasks={openTasksFor}
           autoLabel={(id) => (taskTitles[id]?.startsWith('📌') ? '' : (taskTitles[id] ?? ''))}
           settings={settings}

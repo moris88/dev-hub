@@ -48,6 +48,7 @@ export const FEATURE_LABEL: Record<string, string> = {
   migration: 'Git: guida alla migrazione',
   ide: 'IDE: modifica con AI',
   'task-estimate': 'Task: stima con AI',
+  meetings: 'Riunioni: riassunti e avvisi',
   'client-analysis': 'Analisi: riassunto AI',
   assist: 'Tasto destro: traduci e chiedi all’AI',
   other: 'Altro',
@@ -96,6 +97,8 @@ const TOOL_FEATURE: Record<string, string> = {
   submit_prompt_check: 'prompt',
   submit_aws_schedule: 'tools',
   submit_regex: 'tools',
+  submit_meeting_summary: 'meetings',
+  submit_meeting_warnings: 'meetings',
 }
 
 /** Funzione (per il riepilogo) a partire dal nome dello strumento forzato della chiamata. */
@@ -113,7 +116,13 @@ export function splitUsageKey(key: string): { model: string; feature: string } {
 const count = (v: unknown): number =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0
 
-export const emptyCounts = (): UsageCounts => ({ calls: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0 })
+export const emptyCounts = (): UsageCounts => ({
+  calls: 0,
+  input: 0,
+  output: 0,
+  cacheWrite: 0,
+  cacheRead: 0,
+})
 export const emptyUsage = (): UsageData => ({ schemaVersion: 1, days: {} })
 
 /** Token di una risposta dell'API (`message.usage`); `null` se la risposta non li riporta. */
@@ -158,7 +167,12 @@ export function normalizeUsage(raw: unknown): UsageData {
 /** Aggiunge una chiamata al giorno indicato (non modifica `data`). */
 export function addUsage(
   data: UsageData,
-  entry: { day: string; model: string; feature: string; tokens: Omit<UsageCounts, 'calls'> },
+  entry: {
+    day: string
+    model: string
+    feature: string
+    tokens: Omit<UsageCounts, 'calls'>
+  },
 ): UsageData {
   const key = usageKey(entry.model || 'sconosciuto', entry.feature || 'other')
   const day = data.days[entry.day] ?? {}
@@ -186,7 +200,10 @@ export function pruneUsage(data: UsageData, today: string, keep = USAGE_KEEP_DAY
   const limit = new Date(`${today}T00:00:00Z`)
   limit.setUTCDate(limit.getUTCDate() - keep)
   const min = limit.toISOString().slice(0, 10)
-  return { ...data, days: Object.fromEntries(Object.entries(data.days).filter(([d]) => d >= min)) }
+  return {
+    ...data,
+    days: Object.fromEntries(Object.entries(data.days).filter(([d]) => d >= min)),
+  }
 }
 
 /** Token usati: input + scrittura in cache + output. La lettura dalla cache non conta (si mostra a parte). */

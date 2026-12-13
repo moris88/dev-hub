@@ -401,7 +401,7 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     })
     expect(screen.queryByLabelText('Ripetizioni settimanali')).toBeNull()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^aggiungi/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^aggiungi$/i }))
     })
     expect(screen.getAllByText('Meeting futuro').length).toBe(1)
   })
@@ -946,7 +946,7 @@ describe('strumenti: validatori e generatore di testo', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Parole' }))
     })
     await type('Quantità', '12')
-    expect(screen.getByRole('status').textContent).toMatch(/^12 parole/)
+    expect(screen.getByText(/^12 parole/)).toBeTruthy()
     const out = (screen.getByLabelText('Testo generato') as HTMLTextAreaElement).value
     expect(out.startsWith('Lorem ipsum dolor sit amet')).toBe(true)
     await act(async () => {

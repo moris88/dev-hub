@@ -40,6 +40,7 @@ import {
   type QuickOpenTarget,
 } from '@shared/ipc'
 import type { MailAccountInput, MailReplyInput, MailSendInput, ReportKind } from '@shared/mail'
+import type { MeetingRef } from '@shared/meetings'
 import type { NodeVersionAction } from '@shared/node-versions'
 import { normalizeRetroReport } from '@shared/planner/retro-stats'
 import type { PlanningProgress } from '@shared/planning/types'
@@ -168,6 +169,7 @@ import {
 } from '../services/google-calendar'
 import { cancelRequest, sendRequest } from '../services/http'
 import {
+  ideCreate,
   ideList,
   ideRead,
   ideReplace,
@@ -194,6 +196,25 @@ import {
   mailTest,
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
+import {
+  meetingsAddAction,
+  meetingsAddManual,
+  meetingsAddTranscript,
+  meetingsAddWarning,
+  meetingsFindWarnings,
+  meetingsList,
+  meetingsRemove,
+  meetingsRemoveAction,
+  meetingsRemoveTranscript,
+  meetingsRemoveWarning,
+  meetingsResolveWarning,
+  meetingsResummarize,
+  meetingsSaveAliases,
+  meetingsSetActionStatus,
+  meetingsSetSummaryOn,
+  meetingsUpdateAction,
+  meetingsUpdateWarning,
+} from '../services/meetings'
 import { nodeModulesList, nodeModulesRemove, nodeModulesSize } from '../services/node-modules'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
@@ -288,6 +309,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.emails.ai, (_event, request: EmailAiRequest) => runEmailAi(request))
   // ───── Codice (snippet JavaScript) e API (richieste HTTP) ─────
   const notifyData = () => broadcast(IPC.events.dataDirChanged)
+  // Le riunioni le legge solo la sezione Riunioni: il broadcast globale ricaricherebbe l'app e la vista tornerebbe alla prima scheda.
+  const notifyMeetings = () => undefined
   ipcMain.handle(IPC.mail.test, (_event, input: MailAccountInput & { password: string }) => mailTest(input))
   ipcMain.handle(IPC.mail.accountSave, (_event, input: MailAccountInput & { password: string | null }) =>
     mailAccountSave(input, notifyData),
@@ -314,6 +337,150 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.meetings.list, () => meetingsList())
+  ipcMain.handle(IPC.meetings.saveAliases, (_event, key: string, aliases: unknown) =>
+    meetingsSaveAliases(String(key ?? ''), aliases, notifyMeetings),
+  )
+  ipcMain.handle(IPC.meetings.addManual, (_event, key: string, input: { title: string; date: string }) =>
+    meetingsAddManual(
+      String(key ?? ''),
+      { title: String(input?.title ?? ''), date: String(input?.date ?? '') },
+      notifyMeetings,
+    ),
+  )
+  ipcMain.handle(IPC.meetings.remove, (_event, key: string, meetingId: string) =>
+    meetingsRemove(String(key ?? ''), String(meetingId ?? ''), notifyMeetings),
+  )
+  ipcMain.handle(
+    IPC.meetings.addTranscript,
+    (_event, key: string, meeting: MeetingRef, fileName: string, data: unknown, summaryOn: boolean) => {
+      if (!(data instanceof Uint8Array)) throw new Error('File non valido.')
+      return meetingsAddTranscript(
+        String(key ?? ''),
+        {
+          id: String(meeting?.id ?? ''),
+          source: meeting?.source === 'manual' ? 'manual' : 'planner',
+          title: String(meeting?.title ?? ''),
+          date: String(meeting?.date ?? ''),
+        },
+        String(fileName ?? ''),
+        data,
+        summaryOn === true,
+        notifyMeetings,
+      )
+    },
+  )
+  ipcMain.handle(
+    IPC.meetings.setSummaryOn,
+    (_event, key: string, meetingId: string, transcriptId: string, on: boolean) =>
+      meetingsSetSummaryOn(
+        String(key ?? ''),
+        String(meetingId ?? ''),
+        String(transcriptId ?? ''),
+        on === true,
+        notifyMeetings,
+      ),
+  )
+  ipcMain.handle(IPC.meetings.resummarize, (_event, key: string, meetingId: string, transcriptId: string) =>
+    meetingsResummarize(
+      String(key ?? ''),
+      String(meetingId ?? ''),
+      String(transcriptId ?? ''),
+      notifyMeetings,
+    ),
+  )
+  ipcMain.handle(
+    IPC.meetings.removeTranscript,
+    (_event, key: string, meetingId: string, transcriptId: string) =>
+      meetingsRemoveTranscript(
+        String(key ?? ''),
+        String(meetingId ?? ''),
+        String(transcriptId ?? ''),
+        notifyMeetings,
+      ),
+  )
+  ipcMain.handle(
+    IPC.meetings.addAction,
+    (_event, key: string, meeting: MeetingRef, input: { text: string; owner: string; due: string }) =>
+      meetingsAddAction(
+        String(key ?? ''),
+        {
+          id: String(meeting?.id ?? ''),
+          source: meeting?.source === 'manual' ? 'manual' : 'planner',
+          title: String(meeting?.title ?? ''),
+          date: String(meeting?.date ?? ''),
+        },
+        {
+          text: String(input?.text ?? ''),
+          owner: String(input?.owner ?? ''),
+          due: String(input?.due ?? ''),
+        },
+        notifyMeetings,
+      ),
+  )
+  ipcMain.handle(
+    IPC.meetings.setActionStatus,
+    (
+      _event,
+      key: string,
+      meetingId: string,
+      transcriptId: string,
+      actionId: string,
+      patch: { status: 'open' | 'task' | 'dismissed'; taskId: string | null },
+    ) =>
+      meetingsSetActionStatus(
+        String(key ?? ''),
+        String(meetingId ?? ''),
+        String(transcriptId ?? ''),
+        String(actionId ?? ''),
+        { status: patch.status, taskId: patch.taskId ?? null },
+        notifyMeetings,
+      ),
+  )
+  ipcMain.handle(
+    IPC.meetings.updateAction,
+    (_event, key: string, meetingId: string, actionId: string, text: string) =>
+      meetingsUpdateAction(
+        String(key ?? ''),
+        String(meetingId ?? ''),
+        String(actionId ?? ''),
+        String(text ?? ''),
+        notifyMeetings,
+      ),
+  )
+  ipcMain.handle(IPC.meetings.removeAction, (_event, key: string, meetingId: string, actionId: string) =>
+    meetingsRemoveAction(String(key ?? ''), String(meetingId ?? ''), String(actionId ?? ''), notifyMeetings),
+  )
+  ipcMain.handle(IPC.meetings.findWarnings, (_event, key: string, meetingId: string, transcriptId: string) =>
+    meetingsFindWarnings(
+      String(key ?? ''),
+      String(meetingId ?? ''),
+      String(transcriptId ?? ''),
+      notifyMeetings,
+    ),
+  )
+  ipcMain.handle(IPC.meetings.addWarning, (_event, key: string, transcriptId: string, text: string) =>
+    meetingsAddWarning(String(key ?? ''), String(transcriptId ?? ''), String(text ?? ''), notifyMeetings),
+  )
+  ipcMain.handle(IPC.meetings.updateWarning, (_event, key: string, warningId: string, text: string) =>
+    meetingsUpdateWarning(String(key ?? ''), String(warningId ?? ''), String(text ?? ''), notifyMeetings),
+  )
+  ipcMain.handle(IPC.meetings.removeWarning, (_event, key: string, warningId: string) =>
+    meetingsRemoveWarning(String(key ?? ''), String(warningId ?? ''), notifyMeetings),
+  )
+  ipcMain.handle(
+    IPC.meetings.resolveWarning,
+    (_event, key: string, warningId: string, patch: { resolved: boolean; comment: string }) =>
+      meetingsResolveWarning(
+        String(key ?? ''),
+        String(warningId ?? ''),
+        {
+          resolved: patch.resolved === true,
+          comment: String(patch.comment ?? ''),
+        },
+        notifyMeetings,
+      ),
+  )
   ipcMain.handle(IPC.contacts.bulk, (_event, input: unknown) => contactBulk(input, notifyData))
   ipcMain.handle(IPC.contacts.import, (_event, fileName: string, text: string) =>
     contactImport(String(fileName ?? ''), String(text ?? ''), notifyData),
@@ -1263,6 +1430,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.ide.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
   ipcMain.handle(IPC.ide.list, (_e, root: unknown, rel: unknown) => ideList(root, rel))
+  ipcMain.handle(IPC.ide.create, (_e, root: unknown, parentRel: unknown, name: unknown, kind: unknown) =>
+    ideCreate(root, parentRel, name, kind),
+  )
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>

@@ -15,13 +15,14 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Flag,
   GripVertical,
   Lock,
   Plus,
   StickyNote,
 } from 'lucide-react'
 import { useState } from 'react'
-import { type GoogleCopyType, GoogleEventBlock } from './GoogleEventBlock'
+import { GoogleEventBlock } from './GoogleEventBlock'
 
 const copyKey = (event: CalendarEvent) => `${event.title}|${event.start}|${event.end}`
 
@@ -39,12 +40,14 @@ interface CalendarViewProps {
   onSelect: (start: Date) => void
   onEventClick: (event: CalendarEvent) => void
   /** Copia un evento di Google Calendar nel Planner (solo Meeting o Emergenza). */
-  onCopyGoogle?: (event: CalendarEvent, type: GoogleCopyType) => void
+  onCopyGoogle?: (event: CalendarEvent) => void
   onEventMove: (event: CalendarEvent) => void
   /** Titolo del task su cui si lavora in ogni slot (id slot → titolo). */
   taskTitles?: Record<string, string>
   /** Note adesive con scadenza, per giorno (AAAA-MM-GG). */
   dueNotes?: Record<string, { id: string; title: string }[]>
+  /** Scadenze degli sprint attivi o in pianificazione, per giorno (AAAA-MM-GG). */
+  dueSprints?: Record<string, { id: string; label: string; color: string }[]>
   onOpenNotes?: () => void
 }
 
@@ -127,6 +130,7 @@ export function CustomCalendarView({
   onEventMove,
   taskTitles = {},
   dueNotes = {},
+  dueSprints = {},
   onOpenNotes,
 }: CalendarViewProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null)
@@ -222,6 +226,18 @@ export function CustomCalendarView({
                   <StickyNote size={11} />
                   {dueNotes[key]?.length}
                 </button>
+              )}
+              {(dueSprints[key]?.length ?? 0) > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 border border-slate-400 px-1 py-0.5 font-semibold text-[10px] text-slate-200"
+                  title={`Scadenza sprint:\n${dueSprints[key]?.map((sprint) => sprint.label).join('\n')}`}
+                  role="img"
+                  aria-label={`${dueSprints[key]?.length} scadenze di sprint il ${key}`}
+                >
+                  <span className="h-2 w-2" style={{ background: dueSprints[key]?.[0]?.color }} />
+                  <Flag size={11} />
+                  {dueSprints[key]?.length}
+                </span>
               )}
               <time dateTime={key}>
                 {date.toLocaleDateString('it-IT', {
@@ -342,7 +358,7 @@ export function CustomCalendarView({
                         event={event}
                         readOnly={readOnly}
                         copied={copiedKeys.has(copyKey(event))}
-                        onCopy={(item, type) => onCopyGoogle?.(item, type)}
+                        onCopy={(item) => onCopyGoogle?.(item)}
                         style={{
                           top,
                           height,

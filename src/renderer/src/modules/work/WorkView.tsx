@@ -52,6 +52,7 @@ import {
   focusProjectAtom,
   focusTaskAtom,
   newTaskDraftAtom,
+  pendingCreateAtom,
   projectsAtom,
   sprintsAtom,
 } from '../../store/atoms'
@@ -59,6 +60,7 @@ import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
 import { KanbanBoard } from './KanbanBoard'
 import { OpenProjectRepo } from './OpenProjectRepo'
+import { SprintGantt } from './SprintGantt'
 import { TaskEditor } from './TaskEditor'
 import { useTaskToNote } from './useTaskToNote'
 
@@ -74,10 +76,17 @@ export function WorkView() {
   const _work = useWork()
   const focusTask = useAtomValue(focusTaskAtom)
   const focusProject = useAtomValue(focusProjectAtom)
+  const pendingCreate = useAtomValue(pendingCreateAtom)
   // Dalla ricerca globale: porta sempre alla scheda dei task.
   useEffect(() => {
     if (focusTask || focusProject) setTab('tasks')
   }, [focusTask, focusProject])
+  // Dal «+» della sidebar: porta alla scheda dell'elemento da creare (la scheda lo apre).
+  useEffect(() => {
+    if (pendingCreate === 'task') setTab('tasks')
+    if (pendingCreate === 'project') setTab('projects')
+    if (pendingCreate === 'sprint') setTab('sprints')
+  }, [pendingCreate])
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Sezioni" />
@@ -130,6 +139,19 @@ function TasksTab() {
     setEditing({ task: draftTask, isNew: true })
     setDraftTask(null)
   }, [draftTask, setDraftTask])
+
+  // «Nuovo task» dal «+» della sidebar: apre subito il form, senza filtri attivi.
+  const [pendingCreate, setPendingCreate] = useAtom(pendingCreateAtom)
+  useEffect(() => {
+    if (pendingCreate !== 'task') return
+    setPendingCreate(null)
+    setEditing({
+      task: work.newTask({ projectId: null, sprintId: null }),
+      isNew: true,
+    })
+  }, [pendingCreate, setPendingCreate, work])
+
+  // Azione di una riunione trasformata in task: si chiude quando il task viene salvato.
 
   useEffect(() => {
     if (!focusProject) return
@@ -414,6 +436,17 @@ function ProjectsTab() {
   const [deleting, setDeleting] = useState<Project | null>(null)
   const projects = work.projects.filter((p) => !p.deletedAt)
 
+  // «Nuovo progetto» dal «+» della sidebar.
+  const [pendingCreate, setPendingCreate] = useAtom(pendingCreateAtom)
+  useEffect(() => {
+    if (pendingCreate !== 'project') return
+    setPendingCreate(null)
+    setEditing({
+      project: newProject({ color: PALETTE[projects.length % PALETTE.length] }),
+      isNew: true,
+    })
+  }, [pendingCreate, setPendingCreate, projects.length])
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -673,6 +706,25 @@ function SprintsTab() {
   const [deleting, setDeleting] = useState<Sprint | null>(null)
   const projects = work.projects.filter((p) => !p.deletedAt)
   const sprints = work.sprints.filter((s) => !s.deletedAt)
+  const toast = useToast()
+
+  // «Nuovo sprint» dal «+» della sidebar: serve almeno un progetto.
+  const [pendingCreate, setPendingCreate] = useAtom(pendingCreateAtom)
+  useEffect(() => {
+    if (pendingCreate !== 'sprint') return
+    setPendingCreate(null)
+    const first = projects[0]
+    if (!first) {
+      toast('error', 'Crea prima un progetto.')
+      return
+    }
+    setEditing({
+      sprint: newSprint(first.id, {
+        color: PALETTE[(sprints.length + 1) % PALETTE.length],
+      }),
+      isNew: true,
+    })
+  }, [pendingCreate, setPendingCreate, projects, sprints.length, toast])
 
   return (
     <div className="space-y-5">
@@ -698,6 +750,11 @@ function SprintsTab() {
           <Plus size={16} /> Nuovo sprint
         </button>
       </PageHeader>
+      <SprintGantt
+        projects={projects}
+        sprints={sprints}
+        tasks={work.tasks.filter((task) => !task.deletedAt)}
+      />
       {sprints.length === 0 && <Empty>Nessuno sprint.</Empty>}
       {projects.map((p) => {
         const list = sprints

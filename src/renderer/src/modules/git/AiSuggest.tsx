@@ -1,6 +1,6 @@
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
-import { Sparkles } from 'lucide-react'
-import { btnPrimary, btnSecondary, Modal } from '../../components/ui'
+import { Sparkles, X } from 'lucide-react'
+import { btnPrimary, btnSecondary, iconBtn, Modal } from '../../components/ui'
 import { SecretFindings } from './SecretFindings'
 
 /** Riepilogo di ciò che sta per andare all'AI: si mostra la prima volta per repo e ogni volta che ci sono segreti. */
@@ -98,11 +98,14 @@ export function AiSuggestionInfo({
   busy,
   onUseGroup,
   onCommitAll,
+  onDismiss,
 }: {
   suggestion: CommitSuggestion
   busy: boolean
   onUseGroup: (group: CommitSplit) => void
   onCommitAll: (groups: CommitSplit[]) => void
+  /** Toglie la proposta: il messaggio e i gruppi restano solo in ciò che hai già committato o scritto. */
+  onDismiss: () => void
 }) {
   const { notes, warnings, split, sent } = suggestion
   return (
@@ -110,10 +113,15 @@ export function AiSuggestionInfo({
       className="space-y-2 border border-sky-400/30 bg-sky-950/20 p-3 text-sm"
       aria-label="Suggerimento AI"
     >
-      <p className="flex items-center gap-2 text-sky-200 text-xs">
-        <Sparkles size={13} /> Proposta dell’AI su {sent.files} file (~{sent.tokens.toLocaleString('it-IT')}{' '}
-        token): controllala e modificala prima di committare.
-      </p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="flex items-center gap-2 text-sky-200 text-xs">
+          <Sparkles size={13} aria-hidden="true" /> Proposta dell’AI su {sent.files} file (~
+          {sent.tokens.toLocaleString('it-IT')} token): controllala e modificala prima di committare.
+        </p>
+        <button type="button" className={iconBtn} aria-label="Togli la proposta dell’AI" onClick={onDismiss}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
       {warnings.length > 0 && (
         <ul className="list-disc pl-5 text-amber-200 text-xs">
           {warnings.map((w) => (

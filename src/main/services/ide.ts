@@ -6,6 +6,7 @@ import {
   IDE_MAX_BYTES,
   IDE_MAX_ENTRIES,
   type IdeEntry,
+  ideEntryName,
   looksBinary,
   safeIdePath,
   sortEntries,
@@ -86,6 +87,25 @@ export async function ideSave(
     await fs.rm(tmp, { force: true })
     throw e
   }
+}
+
+/** Crea un file vuoto o una cartella dentro `parentRel` («' '» = radice); non sovrascrive nulla. Ritorna il percorso relativo creato. */
+export async function ideCreate(
+  root: unknown,
+  parentRel: unknown,
+  name: unknown,
+  kind: unknown,
+): Promise<string> {
+  if (kind !== 'file' && kind !== 'dir') throw new Error('Tipo non valido.')
+  const entry = ideEntryName(name)
+  const parent = await resolveInside(root, parentRel)
+  if (!parent.stat?.isDirectory()) throw new Error('La cartella di destinazione non esiste più.')
+  const rel = parent.rel ? `${parent.rel}/${entry}` : entry
+  const target = await resolveInside(root, rel)
+  if (target.stat) throw new Error(`«${entry}» esiste già in questa cartella.`)
+  if (kind === 'dir') await fs.mkdir(target.full)
+  else await fs.writeFile(target.full, '', { encoding: 'utf-8', flag: 'wx' })
+  return rel
 }
 
 /** package.json della radice letto senza seguire link; `null` se manca o non è valido. */
