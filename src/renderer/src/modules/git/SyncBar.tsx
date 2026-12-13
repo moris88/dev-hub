@@ -131,8 +131,10 @@ export function useSync({
   // un ramo mai pubblicato non ha upstream: si contano i commit che il remoto non ha
   const unpublished = status && !status.upstream ? status.unpublished : undefined
   const ahead = unpublished ?? status?.ahead ?? 0
-  const pushHint =
-    unpublished !== undefined
+  const pushBlocked = Boolean(repo && status?.branch && repo.pushBlockedBranches.includes(status.branch))
+  const pushHint = pushBlocked
+    ? `Push bloccato su «${status?.branch}»: passa da una pull request`
+    : unpublished !== undefined
       ? `Ramo non ancora pubblicato: ${ahead} commit da inviare`
       : ahead > 0
         ? `${ahead} commit da inviare`
@@ -149,6 +151,7 @@ export function useSync({
     behind,
     unpublished,
     pushHint,
+    pushBlocked,
     disabled: busy !== null || !status,
     fetchAll,
     pull,
@@ -208,7 +211,7 @@ export function SyncMenu({ sync }: { sync: SyncState }) {
               icon: ArrowUp,
               hint: sync.pushHint,
               extra: ahead > 0 ? <span className="text-emerald-300 text-xs">↑{ahead}</span> : undefined,
-              disabled: sync.disabled,
+              disabled: sync.disabled || sync.pushBlocked,
               onSelect: () => void sync.push(),
             },
           ],

@@ -56,6 +56,8 @@ export interface GitRepo {
   secretAllow: string[]
   /** Come si aggiorna il ramo con «Pull». */
   pullStrategy: PullStrategy
+  /** Rami su cui il push diretto è vietato: si passa da una pull request. */
+  pushBlockedBranches: string[]
   hooks: GitHooks
   /** Impronta dei comandi degli hook approvata dall'utente: se non coincide, vanno riconfermati. */
   hooksTrust: string
@@ -330,6 +332,21 @@ export function hooksNeedTrust(repo: Pick<GitRepo, 'hooks' | 'hooksTrust'>): boo
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback)
 
+export const MAX_PUSH_BLOCKED = 100
+
+/** Nomi di rami unici e senza spazi, come li ha scelti l'utente; i valori scartati spariscono. */
+export function normalizeBranchNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  for (const v of raw) {
+    if (typeof v !== 'string') continue
+    const name = v.trim()
+    if (name && name.length <= 200 && !/\s/.test(name) && !out.includes(name)) out.push(name)
+    if (out.length >= MAX_PUSH_BLOCKED) break
+  }
+  return out
+}
+
 /** File vecchi o modificati a mano: i campi mancanti o sbagliati tornano ai valori predefiniti. */
 export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
   const created = text(raw.createdAt, new Date(0).toISOString())
@@ -346,6 +363,7 @@ export function normalizeGitRepo(raw: Partial<GitRepo>): GitRepo {
     aiExclude: normalizeGlobs(raw.aiExclude),
     secretAllow: normalizeSecretAllow(raw.secretAllow),
     pullStrategy: normalizePullStrategy(raw.pullStrategy),
+    pushBlockedBranches: normalizeBranchNames(raw.pushBlockedBranches),
     hooks: normalizeHooks(raw.hooks),
     hooksTrust: text(raw.hooksTrust, ''),
     createdAt: created,
@@ -367,6 +385,7 @@ export function newGitRepo(path: string, now: Date, name = ''): GitRepo {
     aiExclude: [],
     secretAllow: [],
     pullStrategy: 'ff-only',
+    pushBlockedBranches: [],
     hooks: emptyHooks(),
     hooksTrust: '',
     createdAt: at,

@@ -24,6 +24,7 @@ import {
   type LogQuery,
   MAX_PATCH_BYTES,
   newGitRepo,
+  normalizeBranchNames,
   normalizeHooks,
   pathKey,
   validateCloneUrl,
@@ -370,6 +371,7 @@ export async function updateRepo(input: GitRepo): Promise<GitRepo> {
     commitInstructions: input.commitInstructions,
     aiExclude: input.aiExclude,
     pullStrategy: normalizePullStrategy(input.pullStrategy),
+    pushBlockedBranches: normalizeBranchNames(input.pushBlockedBranches),
   })
 }
 

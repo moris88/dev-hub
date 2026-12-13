@@ -85,6 +85,18 @@ describe.skipIf(!hasGit)('git: fetch, pull, push, rami e stash con un remoto ver
     expect(again).toMatchObject({ ok: true, message: expect.stringMatching(/già tutto/) })
   })
 
+  it('push: sui rami scelti come bloccati non si invia, finché non si toglie il blocco', async () => {
+    await commitIn(a, 'z.txt', 'z\n', 'feat: z')
+    setRepo('A', { pushBlockedBranches: ['feature/x'] })
+    const blocked = await git.pushRepo('A', { ...run, forceWithLease: false, skipHooks: false })
+    expect(blocked).toMatchObject({ ok: false, reason: 'protected' })
+    expect(blocked.message).toContain('pull request')
+    setRepo('A', { pushBlockedBranches: [] })
+    expect(await git.pushRepo('A', { ...run, forceWithLease: false, skipHooks: false })).toMatchObject({
+      ok: true,
+    })
+  })
+
   it('push: un hook pre-push bloccante ferma l’invio, e si può saltare', async () => {
     await commitIn(a, 'y.txt', 'y\n', 'feat: y')
     const node = q(process.execPath)

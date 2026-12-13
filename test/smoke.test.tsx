@@ -3013,6 +3013,7 @@ describe('sezione Git', () => {
     commitInstructions: '',
     aiExclude: [],
     pullStrategy: 'ff-only',
+    pushBlockedBranches: [],
     hooks: { preCommit: [], commitMsg: [], prePush: [] },
     hooksTrust: '',
     createdAt: '',

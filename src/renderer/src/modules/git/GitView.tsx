@@ -4,6 +4,7 @@ import type { GithubRemote } from '@shared/github'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   ArrowLeft,
+  Ban,
   BookOpen,
   Bot,
   ChevronDown,
@@ -60,6 +61,7 @@ import { LocalMergeTab } from './LocalMergeTab'
 import { NewRepoModal } from './NewRepoModal'
 import { PackagesTab } from './PackagesTab'
 import { PullRequestTab } from './PullRequestTab'
+import { PushBlockModal } from './PushBlockModal'
 import { ReadmeModal } from './ReadmeModal'
 import { RebaseTab } from './RebaseTab'
 import { ReleaseTab } from './ReleaseTab'
@@ -108,6 +110,7 @@ export function GitView() {
   const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
+  const [pushBlockOpen, setPushBlockOpen] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [cloneUrl, setCloneUrl] = useState<string | null>(null)
   const [ghOpen, setGhOpen] = useState(false)
@@ -490,6 +493,16 @@ export function GitView() {
                         onSelect: () => setHooksOpen(true),
                       },
                       {
+                        label: 'Push bloccati',
+                        icon: Ban,
+                        hint: 'Rami su cui non si può fare il push diretto',
+                        extra:
+                          active.pushBlockedBranches.length > 0 ? (
+                            <Badge>{active.pushBlockedBranches.length}</Badge>
+                          ) : undefined,
+                        onSelect: () => setPushBlockOpen(true),
+                      },
+                      {
                         label: active.aiBlocked ? 'Sblocca AI' : 'Blocca AI',
                         icon: ShieldOff,
                         hint: active.aiBlocked
@@ -666,6 +679,13 @@ export function GitView() {
       )}
       {hooksOpen && active && (
         <HooksModal repo={active} onClose={() => setHooksOpen(false)} onSaved={() => void loadRepos()} />
+      )}
+      {pushBlockOpen && active && (
+        <PushBlockModal
+          repo={active}
+          onClose={() => setPushBlockOpen(false)}
+          onSaved={() => void loadRepos()}
+        />
       )}
     </div>
   )

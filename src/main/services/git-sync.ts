@@ -356,6 +356,11 @@ export async function push(repo: GitRepo, input: PushInput): Promise<SyncOutcome
   const cwd = repo.path
   const branch = await currentBranch(cwd)
   if (!branch) return failed('git', 'Sei su un HEAD staccato: passa a un ramo per fare il push.')
+  if (repo.pushBlockedBranches.includes(branch))
+    return failed(
+      'protected',
+      `Il push diretto su «${branch}» è bloccato per questa repo: passa da una pull request.`,
+    )
   if (input.forceWithLease && isProtectedBranch(branch, await defaultBranch(cwd)))
     return failed('protected', `Il push forzato su «${branch}» non è consentito.`)
 
