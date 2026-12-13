@@ -11,7 +11,7 @@ import {
   type RunTone,
   runState,
 } from '@shared/git-actions'
-import { ExternalLink, FileText, Play, RefreshCw, RotateCcw, Sparkles, Square } from 'lucide-react'
+import { ExternalLink, FileText, Loader2, Play, RefreshCw, RotateCcw, Sparkles, Square } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import {
   askConfirm,
@@ -25,6 +25,7 @@ import {
   SectionTitle,
   useToast,
 } from '../../components/ui'
+import { JobsSkeleton, RunProgress } from './ActionsProgress'
 import { cleanError } from './HistoryTab'
 import { JobDiagnosis } from './JobDiagnosis'
 
@@ -40,7 +41,12 @@ const TONE: Record<RunTone, string> = {
 
 function State({ status, conclusion }: { status: string; conclusion: string }) {
   const s = runState(status, conclusion)
-  return <span className={`shrink-0 font-medium text-xs ${TONE[s.tone]}`}>{s.label}</span>
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 font-medium text-xs ${TONE[s.tone]}`}>
+      {status === 'in_progress' && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
+      {s.label}
+    </span>
+  )
 }
 
 export function ActionsRuns({
@@ -323,8 +329,9 @@ export function ActionsRuns({
               </button>
             </span>
           </div>
+          {jobs && jobs.length > 0 && <RunProgress jobs={jobs} active={isActive(run.status)} />}
           {!jobs ? (
-            <p className="text-slate-500 text-sm">Leggo i job…</p>
+            <JobsSkeleton />
           ) : jobs.length === 0 ? (
             <p className="text-slate-500 text-sm">Nessun job ancora.</p>
           ) : (
