@@ -28,7 +28,6 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                             |
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, cattura rapida `Ctrl+Alt+N`, cattura dello schermo               |
 
-Il comportamento di ogni sezione, limiti compresi, è raccontato in **[FUNZIONALITA.md](FUNZIONALITA.md)**.
 Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[STYLE.md](STYLE.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
 
 ## 🚀 Avvio rapido
@@ -113,18 +112,21 @@ Mettiamo di voler contare le note. È un esempio, non c'è nel codice: servono q
 
 ```ts
 // 1. src/shared/ipc.ts: il canale e il contratto
-export const IPC = { notes: { count: 'notes:count' /* … */ } }
+export const IPC = { notes: { count: "notes:count" /* … */ } };
 export interface DesktopApi {
-  notes: { count(): Promise<number> /* … */ }
+  notes: { count(): Promise<number> /* … */ };
 }
 
 // 2. src/preload/index.ts: il ponte
-count: () => invoke(IPC.notes.count),
+count: (() => invoke(IPC.notes.count),
   // 3. src/main/ipc/register.ts: il lavoro (la logica non banale va in services/)
-  ipcMain.handle(IPC.notes.count, async () => (await getStorage().listNotes()).length)
+  ipcMain.handle(
+    IPC.notes.count,
+    async () => (await getStorage().listNotes()).length,
+  ));
 
 // 4. nel renderer
-const total = await window.desktop.notes.count()
+const total = await window.desktop.notes.count();
 ```
 
 Poi riavvia `pnpm dev`, aggiungi un test e passa le [verifiche](#-test-e-verifiche).
@@ -259,6 +261,7 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 - **Schermata di avvio** (`StartupScreen.tsx`): presentazione animata dell'app e del suo pubblico, firma dell'autore; durata minima in `lib/startup.ts`.
 - **Cartella di lavoro** (`WorkFolderButton.tsx`, `store/workFolder.ts`): unica scelta di cartella, letta da IDE, Claude, Terminale, Git, Planning e Documenti (riga «Cartella attiva»). Il popup cerca per nome, descrizione e tag, e modifica descrizione, tag e progetto collegato della repo. Clone, creazione o aggiunta di una repo chiedono conferma per sostituirla.
 - **Apri terminale** (`OpenInTerminal.tsx`): apre la sezione Terminale con la cartella di lavoro; il terminale non parte da solo.
+- **Nuovo file / Nuova cartella** (`FileTree.tsx`, `NewEntryForm.tsx`): i pulsanti sopra l'albero creano nella cartella indicata (ultima cliccata, o radice). Il nome passa da `ideEntryName` (`shared/ide.ts`) e il main `ideCreate` (`services/ide.ts`, IPC `ide:create`) rifiuta nomi già presenti e percorsi fuori dalla radice; i file vuoti si aprono subito.
 - **Ricerca nel codice** (Ctrl+K, gruppo «Codice», `useCodeHits.ts`): cerca nei file della repo aperta nella sezione corrente (IDE, Claude o Git) e apre il file nell'IDE alla riga (`pendingIdeOpenAtom`).
 - **Repo collegata ai progetti** (`shared/project-repo.ts`): un progetto può avere una cartella Git; i task la aprono in Git da Task, Progetti e Calendario («Apri repo»).
 - **Link della call nei meeting** (`shared/meet-link.ts`): campo nel form Meeting e nell'editor dello slot; il link cliccabile apre il browser interno.
@@ -311,4 +314,4 @@ Il motore (API Anthropic o Claude Code installato sul computer) si sceglie una s
 
 ## Riunioni (sezione)
 
-Le riunioni per progetto (eventi Meeting del Calendario e riunioni a mano) hanno i PDF di trascrizione, i riassunti AI con le azioni, gli avvisi sulle incongruenze e gli alias dei clienti. Dati in `meetingprojects/`, logica in `src/shared/meetings*.ts`, servizio `src/main/services/meetings.ts`, UI `src/renderer/src/modules/meetings/`. Dettagli in [FUNZIONALITA.md](FUNZIONALITA.md#riunioni).
+Le riunioni per progetto (eventi Meeting del Calendario e riunioni a mano) hanno i PDF di trascrizione, i riassunti AI con le azioni, gli avvisi sulle incongruenze e gli alias dei clienti. Dati in `meetingprojects/`, logica in `src/shared/meetings*.ts`, servizio `src/main/services/meetings.ts`, UI `src/renderer/src/modules/meetings/`.

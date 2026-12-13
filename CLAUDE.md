@@ -4,9 +4,9 @@ App desktop per Windows e Linux (Electron + React 19 + Tailwind v4 + TypeScript 
 
 ## Struttura
 
-Documentazione: `README.md` (per chi sviluppa), `.claude/rules/style.md` (stile, layout delle sezioni e uso dei componenti: da seguire per ogni sezione nuova; ogni scheda di `Tabs` ha un'icona), `FUNZIONALITA.md` (comportamento e limiti di ogni sezione, per chi usa l'app). Una funzione nuova o cambiata va riportata anche lì.
+Documentazione: `README.md` (per chi sviluppa), `.claude/rules/style.md` (stile, layout delle sezioni e uso dei componenti: da seguire per ogni sezione nuova; ogni scheda di `Tabs` ha un'icona).
 
-**A ogni modifica** (funzione nuova, cambiata o fix) aggiorna sempre, nello stesso lavoro: `CLAUDE.md`, `README.md`, `FUNZIONALITA.md`, la voce della versione in `siteweb/public/index.html` (vedi sotto) e il campo `version` di `package.json`, che deve coincidere con la versione «Corrente» del sito.
+**A ogni modifica** (funzione nuova, cambiata o fix) aggiorna sempre, nello stesso lavoro: `CLAUDE.md`, `README.md`, la voce della versione in `siteweb/public/index.html` (vedi sotto) e il campo `version` di `package.json`, che deve coincidere con la versione «Corrente» del sito.
 
 Sito (`siteweb/public/index.html`, sezione «Novità e versioni»): a ogni nuova versione, con funzioni introdotte o fix rilasciati, aggiungi in cima una voce `<li class="current">` con il numero di versione e il badge «Corrente», scritta per chi usa l'app (cosa cambia, non come è fatto). Alla versione precedente togli `current` e il badge, e metti la data di rilascio in `<span class="mist">`.
 
