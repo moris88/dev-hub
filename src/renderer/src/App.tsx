@@ -14,6 +14,7 @@ import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
 import { StartupScreen } from './components/StartupScreen'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
+import { useGitChangeCount } from './components/useGitChangeCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
 import { useNavItems } from './lib/nav'
 import { useIntroDone } from './lib/startup'
@@ -183,6 +184,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const [toasts, setToasts] = useAtom(toastsAtom)
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
+  const gitChanges = useGitChangeCount()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
   const setFocusSnippet = useSetAtom(focusSnippetAtom)
   const setFocusPrompt = useSetAtom(focusPromptAtom)
@@ -310,6 +312,17 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                   )}
                   {collapsed && n.id === 'settings' && trashCount > 0 && (
                     <span className="sr-only">{trashCount}</span>
+                  )}
+                  {!collapsed && n.id === 'git' && gitChanges > 0 && (
+                    <span
+                      className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+                      title={`${gitChanges} file modificati`}
+                    >
+                      {gitChanges}
+                    </span>
+                  )}
+                  {collapsed && n.id === 'git' && gitChanges > 0 && (
+                    <span className="sr-only">{gitChanges} file modificati</span>
                   )}
                 </button>
               </li>

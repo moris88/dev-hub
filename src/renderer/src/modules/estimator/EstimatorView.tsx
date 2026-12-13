@@ -894,6 +894,8 @@ function ApplyEstimate({ estimate, onClose }: { estimate: Estimate; onClose: () 
   const projects = work.projects.filter((p) => !p.deletedAt && p.status !== 'archived')
   const [projectId, setProjectId] = useState<string>(estimate.projectId ?? 'new')
   const [projectName, setProjectName] = useState(estimate.name)
+  // il progetto nuovo nasce da questa stima; per uno esistente si sceglie
+  const [fromEstimate, setFromEstimate] = useState(true)
   const nextMonday = addDaysToKey(mondayKeyOf(localDateKey()), 7)
   const [startDate, setStartDate] = useState(nextMonday)
   const asMonday = mondayKeyOf(startDate)
@@ -909,9 +911,13 @@ function ApplyEstimate({ estimate, onClose }: { estimate: Estimate; onClose: () 
       const project = newProject({
         name: projectName.trim() || estimate.name,
         description: estimate.result.objective,
+        estimateId: fromEstimate ? estimate.id : null,
       })
       work.saveProject(project)
       targetId = project.id
+    } else {
+      const existing = projects.find((p) => p.id === projectId)
+      if (existing) work.saveProject({ ...existing, estimateId: fromEstimate ? estimate.id : null })
     }
     const { sprints, tasks } = planFromEstimate(estimate, { projectId: targetId, startDate: asMonday })
     work.addSprints(sprints)
@@ -967,6 +973,10 @@ function ApplyEstimate({ estimate, onClose }: { estimate: Estimate; onClose: () 
             />
           </Label>
         )}
+        <label className="flex items-center gap-2 text-slate-300 text-sm">
+          <input type="checkbox" checked={fromEstimate} onChange={(e) => setFromEstimate(e.target.checked)} />
+          Il progetto arriva da questa stima
+        </label>
         <Label text="Inizio della prima settimana">
           <input
             type="date"

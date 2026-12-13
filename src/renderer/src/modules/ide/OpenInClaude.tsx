@@ -1,18 +1,19 @@
 import { useSetAtom } from 'jotai'
 import { Terminal } from 'lucide-react'
 import { btnSecondary } from '../../components/ui'
-import { pendingClaudeDirAtom, viewAtom } from '../../store/atoms'
+import { viewAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 
-/** Apre la sezione Claude sulla stessa cartella dell'IDE (come «Apri in Claude» di Git). */
+/** Apre la sezione Claude sulla cartella, che diventa quella di lavoro. Claude Code si avvia con «Avvia». */
 export function OpenInClaude({ dir }: { dir: string }) {
   const setView = useSetAtom(viewAtom)
-  const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
+  const setWorkFolder = useSetAtom(workFolderAtom)
   return (
     <button
       type="button"
       className={btnSecondary}
       onClick={() => {
-        setClaudeDir(dir)
+        setWorkFolder(dir)
         setView('claude')
       }}
     >

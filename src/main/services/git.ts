@@ -25,6 +25,7 @@ import {
   MAX_PATCH_BYTES,
   newGitRepo,
   normalizeBranchNames,
+  normalizeGitRepo,
   normalizeHooks,
   pathKey,
   validateCloneUrl,
@@ -359,7 +360,7 @@ export async function relinkRepo(id: string, dir: string): Promise<GitRepo> {
   return getStorage().saveGitRepo({ ...repo, path: root })
 }
 
-/** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome, descrizione, tag e blocco AI. */
+/** Aggiorna solo ciò che l'utente può cambiare dall'interfaccia: nome, descrizione, tag, progetto e blocco AI. */
 export async function updateRepo(input: GitRepo): Promise<GitRepo> {
   const repo = await findRepo(input.id)
   return getStorage().saveGitRepo({
@@ -367,6 +368,7 @@ export async function updateRepo(input: GitRepo): Promise<GitRepo> {
     name: input.name,
     description: input.description,
     tags: input.tags,
+    projectId: normalizeGitRepo({ ...repo, projectId: input.projectId }).projectId,
     aiBlocked: input.aiBlocked,
     commitInstructions: input.commitInstructions,
     aiExclude: input.aiExclude,

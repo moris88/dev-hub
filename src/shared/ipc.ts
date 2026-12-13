@@ -669,14 +669,12 @@ export const IPC = {
   },
   terminal: {
     shells: 'terminal:shells',
-    pickFolder: 'terminal:pick-folder',
     start: 'terminal:start',
     write: 'terminal:write',
     resize: 'terminal:resize',
     stop: 'terminal:stop',
   },
   planning: {
-    pickFolder: 'planning:pick-folder',
     inspect: 'planning:inspect',
     aiEngine: 'planning:ai-engine',
     overview: 'planning:overview',
@@ -741,7 +739,6 @@ export const IPC = {
   },
   claudeCode: {
     state: 'claude-code:state',
-    pickFolder: 'claude-code:pick-folder',
     projects: 'claude-code:projects',
     memory: 'claude-code:memory',
     sessions: 'claude-code:sessions',
@@ -1744,7 +1741,6 @@ export interface DesktopApi {
   }
   terminal: {
     shells(): Promise<TerminalShell[]>
-    pickFolder(): Promise<string | null>
     start(input: TerminalStartInput): Promise<void>
     write(id: string, data: string): Promise<void>
     resize(id: string, cols: number, rows: number): Promise<void>
@@ -1753,7 +1749,6 @@ export interface DesktopApi {
     onExit(listener: (event: TerminalExit) => void): () => void
   }
   planning: {
-    pickFolder(): Promise<string | null>
     inspect(folder: string): Promise<PlanningFolderInfo>
     /** Motore delle funzioni AI del Planning (requisiti, recap, documenti); non dell'esecuzione. */
     setAiEngine(engine: import('./ai-engine').AiEngine): Promise<void>
@@ -1863,7 +1858,6 @@ export interface DesktopApi {
   }
   claudeCode: {
     state(): Promise<ClaudeCodeState>
-    pickFolder(): Promise<string | null>
     /** Progetti di ~/.claude/projects (sola lettura). */
     projects(): Promise<ClaudeProjectInfo[]>
     /** File di memoria di un progetto. */

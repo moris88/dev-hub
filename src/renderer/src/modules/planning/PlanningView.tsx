@@ -6,20 +6,22 @@ import type {
   Requirements,
   Scenario,
 } from '@shared/planning/types'
-import { useAtom } from 'jotai'
-import { FolderOpen, Play, ShieldOff, Trash2 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { sameFolder } from '@shared/work-folder'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { Play, ShieldOff, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AiEngineSwitch } from '../../components/AiEngineSwitch'
-import { askConfirm, btnPrimary, btnSecondary, field, PageHeader, useToast } from '../../components/ui'
+import { askConfirm, btnPrimary, btnSecondary, PageHeader, useToast } from '../../components/ui'
 import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
-import { openPlanningAtom, pendingPlanningDirAtom } from '../../store/atoms'
+import { openPlanningAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 import { cleanError } from '../git/HistoryTab'
 import { ClosingStep } from './ClosingStep'
 import { DocStep } from './DocStep'
 import type { Flushers } from './DraftEditor'
 import { ExecutionStep } from './ExecutionStep'
 import { abortExecution, useExecution } from './execStore'
-import { readFolder, rememberFolder } from './folders'
+import { rememberFolder } from './folders'
 import { PlanningList } from './PlanningList'
 import { RequirementsStep } from './RequirementsStep'
 import { cancelRun, clearRun, startRun, usePlanningRun } from './runStore'
@@ -29,20 +31,23 @@ import { SurveyStep } from './SurveyStep'
 import type { StepActions } from './steps'
 import { WritingPane } from './WritingPane'
 
-/** Sezione Planning: scelta di cartella e scenario, poi il percorso a passi salvato nella cartella. */
+/** Sezione Planning: sulla cartella di lavoro si sceglie lo scenario, poi il percorso a passi salvato nella cartella. */
 export function PlanningView() {
   const toast = useToast()
   const [engine, setEngine] = useAiEngineChoice('devhub.planning.aiEngine')
   useEffect(() => {
     void window.desktop.planning.setAiEngine(engine)
   }, [engine])
-  const [folder, setFolder] = useState(readFolder)
+  // La cartella è quella di lavoro della barra laterale: qui non si sceglie.
+  const workFolder = useAtomValue(workFolderAtom)
+  const setWorkFolder = useSetAtom(workFolderAtom)
+  // cartella già mostrata: il cambio della cartella di lavoro la ricarica, il resto no
+  const shown = useRef<string | null>(null)
   const [info, setInfo] = useState<PlanningFolderInfo | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [session, setSession] = useState<PlanningSession | null>(null)
   const [openFolder, setOpenFolder] = useAtom(openPlanningAtom)
-  const [pending, setPending] = useAtom(pendingPlanningDirAtom)
   const draft = useRef<Requirements | null>(null)
   const latest = useRef(0)
   const flushers = useRef<Flushers>(new Set()).current
@@ -58,7 +63,6 @@ export function PlanningView() {
     try {
       const next = await window.desktop.planning.inspect(target.trim())
       if (turn !== latest.current) return
-      setFolder(next.folder)
       rememberFolder(next.folder)
       setInfo(next)
       if (reopen && next.session) setSession(next.session)
@@ -67,21 +71,15 @@ export function PlanningView() {
     }
   }, [])
 
-  // all'ingresso: la cartella arrivata da Git, altrimenti il planning rimasto aperto o l'ultima cartella
-  const started = useRef(false)
+  // all'ingresso e a ogni cambio della cartella di lavoro: si legge il planning di quella cartella
+  // (se è quello rimasto aperto nella sezione, si riprende com'era)
   useEffect(() => {
-    if (pending !== null) {
-      started.current = true
-      setPending(null)
-      const reopen = pending === openFolder
-      if (!reopen) setOpenFolder(null)
-      setFolder(pending)
-      void inspect(pending, reopen)
-    } else if (!started.current) {
-      started.current = true
-      void inspect(openFolder ?? readFolder(), openFolder !== null)
-    }
-  }, [pending, openFolder, inspect, setPending, setOpenFolder])
+    if (shown.current === workFolder) return
+    const reopen = shown.current === null && openFolder !== null && sameFolder(openFolder, workFolder)
+    shown.current = workFolder
+    if (openFolder !== null && !reopen) setOpenFolder(null)
+    void inspect(workFolder, reopen)
+  }, [workFolder, openFolder, inspect, setOpenFolder])
 
   // la scrittura è finita (anche mentre si era altrove): si mostra l'esito
   useEffect(() => {
@@ -141,12 +139,14 @@ export function PlanningView() {
       enter(await window.desktop.planning.setPaused(info.folder, info.session.id, false), info.folder)
     })
 
-  /** Dall'elenco: apre la cartella e riprende il suo planning. */
+  /** Dall'elenco: la cartella diventa quella di lavoro e ne riprende il planning. */
   const resumeAt = (target: string) =>
     run(async () => {
       latest.current++
       const next = await window.desktop.planning.inspect(target)
-      setFolder(next.folder)
+      // il cambio della cartella di lavoro non deve ricaricare quanto mostrato qui sotto
+      shown.current = next.folder
+      setWorkFolder(next.folder)
       rememberFolder(next.folder)
       setInfo(next)
       if (!next.session) throw new Error('In questa cartella non c’è più un planning in corso.')
@@ -280,11 +280,6 @@ export function PlanningView() {
     )
   }
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    setOpenFolder(null)
-    void inspect(folder)
-  }
   const saved = info?.session
 
   return (
@@ -297,39 +292,6 @@ export function PlanningView() {
           <AiEngineSwitch engine={engine} onChange={setEngine} />
         </span>
       </PageHeader>
-      <form className="flex flex-wrap items-center gap-2" onSubmit={submit}>
-        <input
-          aria-label="Cartella di lavoro"
-          className={`${field} min-w-48 flex-1 font-mono`}
-          placeholder="Cartella di lavoro, es. E:\\Progetti\\mia-app"
-          spellCheck={false}
-          value={folder}
-          onChange={(e) => {
-            // finché il percorso non viene riletto, le informazioni mostrate non valgono più
-            latest.current++
-            setFolder(e.target.value)
-            setInfo(null)
-            setError('')
-          }}
-        />
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() =>
-            void run(async () => {
-              const chosen = await window.desktop.planning.pickFolder()
-              if (!chosen) return
-              setOpenFolder(null)
-              await inspect(chosen)
-            })
-          }
-        >
-          <FolderOpen size={15} /> Scegli cartella…
-        </button>
-        <button type="submit" className={btnSecondary} disabled={!folder.trim()}>
-          Apri
-        </button>
-      </form>
       {error && (
         <p role="alert" className="text-amber-300 text-sm">
           {error}
@@ -352,7 +314,11 @@ export function PlanningView() {
           )}
         </section>
       ) : (
-        !error && <p className="text-slate-500 text-sm">Scegli una cartella e premi «Apri».</p>
+        !error && (
+          <p className="text-slate-500 text-sm">
+            {workFolder ? 'Carico il planning…' : 'Scegli la cartella di lavoro dalla barra laterale.'}
+          </p>
+        )
       )}
       {saved && (
         <section aria-label="Sessione salvata" className="space-y-2 border border-emerald-400/50 p-4 text-sm">

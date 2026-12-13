@@ -1,13 +1,12 @@
-import { type GitInfo, type GitRepo, type GitStatus, repoForFolder, tagCounts } from '@shared/git'
+import { type GitInfo, type GitRepo, type GitStatus, repoForFolder } from '@shared/git'
 import { type GitSection, isGitSection } from '@shared/git-sections'
 import type { GithubRemote } from '@shared/github'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { folderName, sameFolder } from '@shared/work-folder'
+import { useAtomValue, useSetAtom } from 'jotai'
 import {
-  ArrowLeft,
   Ban,
   BookOpen,
   Bot,
-  ChevronDown,
   Code2,
   ExternalLink,
   FileCode2,
@@ -23,7 +22,8 @@ import {
   SquareTerminal,
   Terminal,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActiveFolder } from '../../components/ActiveFolder'
 import { MenuButton } from '../../components/MenuButton'
 import {
   askConfirm,
@@ -35,15 +35,8 @@ import {
   PageHeader,
   useToast,
 } from '../../components/ui'
-import {
-  pendingClaudeDirAtom,
-  pendingGitDirAtom,
-  pendingIdeDirAtom,
-  pendingPlanningDirAtom,
-  pendingScriptsAtom,
-  settingsAtom,
-  viewAtom,
-} from '../../store/atoms'
+import { pendingScriptsAtom, settingsAtom, viewAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 import { ActionsTab } from './ActionsTab'
 import { AuditTab } from './AuditTab'
 import { BranchesTab } from './BranchesTab'
@@ -65,8 +58,6 @@ import { PushBlockModal } from './PushBlockModal'
 import { ReadmeModal } from './ReadmeModal'
 import { RebaseTab } from './RebaseTab'
 import { ReleaseTab } from './ReleaseTab'
-import { RepoDetailsModal } from './RepoDetailsModal'
-import { RepoList } from './RepoList'
 import { RepoSections } from './RepoSections'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
@@ -103,21 +94,18 @@ export function GitView() {
   const toast = useToast()
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
-  const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
   const [aiEngine, setAiEngine] = useGitAiEngine()
-  const setIdeDir = useSetAtom(pendingIdeDirAtom)
-  const [pendingGit, setPendingGit] = useAtom(pendingGitDirAtom)
-  const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
+  // La cartella di lavoro è la repo mostrata da Git all'arrivo di una scelta fatta altrove.
+  const workFolder = useAtomValue(workFolderAtom)
+  const setWorkFolder = useSetAtom(workFolderAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
   const [pushBlockOpen, setPushBlockOpen] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [cloneUrl, setCloneUrl] = useState<string | null>(null)
   const [ghOpen, setGhOpen] = useState(false)
-  const [listOpen, setListOpen] = useState(() => readLast() === null)
   const [initOpen, setInitOpen] = useState(false)
   const [readmeOpen, setReadmeOpen] = useState(false)
-  const [detailsFor, setDetailsFor] = useState<GitRepo | null>(null)
   const [remote, setRemote] = useState<GithubRemote | null>(null)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
@@ -164,14 +152,35 @@ export function GitView() {
     }
   }, [])
 
-  // Da IDE o Claude: apre la repo che contiene la cartella, se è tra quelle salvate.
+  // Cambiata la cartella di lavoro (barra laterale, IDE, Claude): apre la repo che la contiene, se è tra quelle salvate.
+  const seenWorkFolder = useRef(workFolder)
   useEffect(() => {
-    if (!pendingGit || !repos) return
-    const repo = repoForFolder(repos, pendingGit)
-    setPendingGit(null)
+    if (!repos || seenWorkFolder.current === workFolder) return
+    seenWorkFolder.current = workFolder
+    const repo = repoForFolder(repos, workFolder)
     if (repo) select(repo.id)
     else toast('info', 'Questa cartella non è in una repo salvata: aggiungila con «Aggiungi repository».')
-  }, [pendingGit, repos, setPendingGit, toast, select])
+  }, [workFolder, repos, toast, select])
+
+  /** Dopo clone o creazione la nuova repo diventa la cartella di lavoro, dopo conferma se ce n'è già una diversa. */
+  const adoptWorkFolder = async (dir: string) => {
+    if (sameFolder(workFolder, dir)) return
+    const confirmed =
+      !workFolder ||
+      (await askConfirm({
+        title: 'Sostituire la cartella di lavoro?',
+        text: `Ora è «${folderName(workFolder)}». Con la nuova repo diventa «${folderName(dir)}»: IDE, Claude, Terminale e Planning lavoreranno lì.`,
+        confirmLabel: 'Sostituisci',
+        danger: true,
+      }))
+    if (confirmed) {
+      setWorkFolder(dir)
+      return
+    }
+    // annullato (Annulla o X): Git torna sulla repo della cartella di lavoro attuale
+    const current = repoForFolder(await window.desktop.git.repos.list().catch(() => []), workFolder)
+    if (current) select(current.id)
+  }
 
   // Se la repo ricordata non esiste più si passa alla prima disponibile.
   useEffect(() => {
@@ -238,31 +247,9 @@ export function GitView() {
       if (!repo) return
       await loadRepos()
       select(repo.id)
-      setListOpen(false)
       await window.desktop.git.repos.open(repo.id)
-    })
-
-  const choose = (repo: GitRepo) => {
-    select(repo.id)
-    setListOpen(false)
-    void run(async () => {
-      await window.desktop.git.repos.open(repo.id)
-      await loadRepos()
-    })
-  }
-
-  const remove = (repo: GitRepo) =>
-    void askConfirm({
-      title: 'Rimuovi repo',
-      text: `Togliere «${repo.name}» dall'elenco? La cartella e i suoi file non vengono toccati.`,
-      confirmLabel: 'Rimuovi',
-      danger: true,
-    }).then((ok) => {
-      if (ok)
-        void run(async () => {
-          await window.desktop.git.repos.remove(repo.id)
-          await loadRepos()
-        })
+      // la repo aggiunta diventa la cartella di lavoro, dopo conferma se ce n'è già una diversa
+      void adoptWorkFolder(repo.path)
     })
 
   const relink = (repo: GitRepo) =>
@@ -307,7 +294,6 @@ export function GitView() {
     )
 
   const changes = status?.files.length ?? 0
-  const tags = tagCounts(repos ?? [])
   const hookCount = active
     ? Object.values(active.hooks).reduce((n, list) => n + list.filter((h) => h.enabled).length, 0)
     : 0
@@ -322,56 +308,22 @@ export function GitView() {
           <Plus size={15} /> Nuova repo
         </button>
       </PageHeader>
-      {listOpen || !active ? (
-        <div className="mt-4 flex min-h-0 flex-1 flex-col">
-          <RepoList
-            repos={repos}
-            activeId={activeId}
-            onOpen={choose}
-            onEdit={setDetailsFor}
-            onRemove={remove}
-          />
+      <div className="mt-4">
+        <ActiveFolder folder={workFolder} />
+      </div>
+      {!active ? (
+        <div className="mt-4">
+          <Empty>
+            Nessuna repo: aggiungine una con «Aggiungi repository» o «Nuova repo». Diventa la cartella di
+            lavoro.
+          </Empty>
         </div>
       ) : (
         <section aria-label="Repo attiva" className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2">
-              <button
-                type="button"
-                className={`${iconBtn} mt-0.5`}
-                title="Tutte le repo"
-                aria-label="Torna all'elenco delle repo"
-                onClick={() => setListOpen(true)}
-              >
-                <ArrowLeft size={16} />
-              </button>
               <div className="min-w-0">
-                {(repos?.length ?? 0) > 1 ? (
-                  <div className="relative inline-flex max-w-full items-center">
-                    <select
-                      aria-label="Cambia repo"
-                      title="Cambia repo"
-                      className="max-w-full cursor-pointer appearance-none truncate border border-transparent bg-transparent py-0.5 pr-7 pl-1 font-semibold text-lg hover:border-slate-700 hover:bg-panel focus:border-emerald-500 focus:outline-none"
-                      value={active.id}
-                      onChange={(e) => {
-                        const next = repos?.find((r) => r.id === e.target.value)
-                        if (next) choose(next)
-                      }}
-                    >
-                      {repos?.map((r) => (
-                        <option key={r.id} value={r.id} className="bg-panel font-normal text-sm">
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      size={16}
-                      className="pointer-events-none absolute right-1.5 text-slate-400"
-                    />
-                  </div>
-                ) : (
-                  <h2 className="truncate font-semibold text-lg">{active.name}</h2>
-                )}
+                <h2 className="truncate font-semibold text-lg">{active.name}</h2>
                 <p className="flex flex-wrap items-center gap-2 text-slate-400 text-sm">
                   <GitBranch size={14} />
                   <span className="font-mono">
@@ -407,7 +359,7 @@ export function GitView() {
                         icon: FileCode2,
                         hint: 'Esplora e correggi i file',
                         onSelect: () => {
-                          setIdeDir(active.path)
+                          setWorkFolder(active.path)
                           setView('ide')
                         },
                       },
@@ -416,7 +368,7 @@ export function GitView() {
                         icon: Bot,
                         hint: 'Avvia Claude Code nella repo',
                         onSelect: () => {
-                          setClaudeDir(active.path)
+                          setWorkFolder(active.path)
                           setView('claude')
                         },
                       },
@@ -476,7 +428,7 @@ export function GitView() {
                         icon: ListChecks,
                         hint: 'Pianifica un lavoro su questa repo',
                         onSelect: () => {
-                          setPlanningDir(active.path)
+                          setWorkFolder(active.path)
                           setView('planning')
                         },
                       },
@@ -618,8 +570,9 @@ export function GitView() {
           onCreated={async (repo) => {
             await loadRepos()
             select(repo.id)
-            setListOpen(false)
             await window.desktop.git.repos.open(repo.id)
+            // la domanda compare dopo la chiusura della finestra di clone o creazione
+            void adoptWorkFolder(repo.path)
           }}
         />
       )}
@@ -651,26 +604,9 @@ export function GitView() {
           onCloned={async (repo) => {
             await loadRepos()
             select(repo.id)
-            setListOpen(false)
             await window.desktop.git.repos.open(repo.id)
-          }}
-        />
-      )}
-      {detailsFor && (
-        <RepoDetailsModal
-          repo={detailsFor}
-          known={tags.map((t) => t.tag)}
-          onClose={() => setDetailsFor(null)}
-          onSave={async (description, newTags) => {
-            await run(async () => {
-              await window.desktop.git.repos.update({
-                ...detailsFor,
-                description,
-                tags: newTags,
-              })
-              await loadRepos()
-              setDetailsFor(null)
-            })
+            // la domanda compare dopo la chiusura della finestra di clone o creazione
+            void adoptWorkFolder(repo.path)
           }}
         />
       )}

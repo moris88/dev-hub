@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnSecondary, iconBtn, SectionTitle, useToast } from '../../components/ui'
 import { DEFAULT_ENGINE_KEY, readDefaultEngine, storeEngine } from '../../lib/aiEngineDefault'
-import { pendingClaudeDirAtom, viewAtom } from '../../store/atoms'
+import { viewAtom } from '../../store/atoms'
 
 const DOWNLOAD_URL = 'https://docs.anthropic.com/en/docs/claude-code/setup'
 
@@ -14,13 +14,11 @@ const DOWNLOAD_URL = 'https://docs.anthropic.com/en/docs/claude-code/setup'
 export function AiEngineDefault({ engine, onChange }: { engine: AiEngine; onChange: (e: AiEngine) => void }) {
   const [state, setState] = useState<ClaudeCodeState | null>(null)
   const [checking, setChecking] = useState(false)
-  const setPendingDir = useSetAtom(pendingClaudeDirAtom)
   const setView = useSetAtom(viewAtom)
   const toast = useToast()
 
   const openClaude = (command: string) => {
     if (!state?.home) return
-    setPendingDir(state.home)
     setView('claude')
     toast('info', `Nel terminale di Claude Code scrivi ${command} e segui le istruzioni.`)
   }

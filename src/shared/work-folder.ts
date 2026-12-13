@@ -49,3 +49,8 @@ export function removeRecentFolder(list: string[], dir: string): string[] {
   const key = folderKey(dir)
   return list.filter((d) => folderKey(d) !== key)
 }
+
+/** Stessa cartella? Confronto come per la cronologia (su Windows le maiuscole non contano). */
+export function sameFolder(a: string, b: string): boolean {
+  return folderKey(a) === folderKey(b)
+}

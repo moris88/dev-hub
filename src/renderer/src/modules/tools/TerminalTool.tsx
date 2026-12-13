@@ -1,11 +1,12 @@
 import type { TerminalShell, TerminalShellId } from '@shared/terminal'
-import { useAtom } from 'jotai'
-import { FolderOpen, Play, RotateCcw, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useAtomValue } from 'jotai'
+import { Play, RotateCcw, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ActiveFolder } from '../../components/ActiveFolder'
 import { TerminalPane } from '../../components/TerminalPane'
-import { askConfirm, btnPrimary, btnSecondary, field, fieldFixed, useToast } from '../../components/ui'
+import { askConfirm, btnPrimary, btnSecondary, fieldFixed, useToast } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
-import { pendingTerminalDirAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 
 const terminal = createTerminalController({
   info: {
@@ -14,8 +15,6 @@ const terminal = createTerminalController({
   },
 })
 
-/** Cartella del terminale: anche «Apri terminale» dell'IDE la imposta prima di aprire lo strumento. */
-export const FOLDER_KEY = 'devhub.terminal.dir'
 const SHELL_KEY = 'devhub.terminal.shell'
 
 const read = (key: string): string => {
@@ -40,16 +39,8 @@ export function TerminalTool() {
   const { status, error } = terminal.useState()
   const [shells, setShells] = useState<TerminalShell[]>([])
   const [shell, setShell] = useState<TerminalShellId | ''>('')
-  const [folder, setFolder] = useState(() => read(FOLDER_KEY))
-  const autoStarted = useRef(false)
-  // Cartella arrivata dal Worktree o dall'IDE: si imposta, il terminale non parte da solo.
-  const [wantedDir, setWantedDir] = useAtom(pendingTerminalDirAtom)
-  useEffect(() => {
-    if (wantedDir === null) return
-    setWantedDir(null)
-    setFolder(wantedDir)
-    write(FOLDER_KEY, wantedDir)
-  }, [wantedDir, setWantedDir])
+  // La cartella di partenza è la cartella di lavoro della barra laterale.
+  const folder = useAtomValue(workFolderAtom)
   const open = status !== 'idle'
 
   useEffect(() => {
@@ -68,18 +59,6 @@ export function TerminalTool() {
     }
   }, [toast])
 
-  // entrando la prima volta il terminale parte da solo; se è già aperto si ritrova com'era
-  useEffect(() => {
-    if (!shell || autoStarted.current) return
-    autoStarted.current = true
-    if (status === 'idle') void terminal.start(shell, folder.trim())
-  }, [shell, status, folder])
-
-  const changeFolder = (value: string) => {
-    setFolder(value)
-    write(FOLDER_KEY, value)
-  }
-
   const confirmEnd = async (action: string) =>
     status !== 'running' ||
     (await askConfirm({
@@ -89,20 +68,8 @@ export function TerminalTool() {
       danger: true,
     }))
 
-  const pick = async () => {
-    try {
-      const chosen = await window.desktop.terminal.pickFolder()
-      if (!chosen) return
-      changeFolder(chosen)
-      // la cartella scelta vale subito: la shell riparte da lì
-      if (shell && (await confirmEnd('Riavviare'))) await terminal.start(shell, chosen)
-    } catch {
-      toast('error', 'Non riesco ad aprire la scelta della cartella.')
-    }
-  }
-
   const start = async () => {
-    if (shell && (await confirmEnd('Riavviare'))) await terminal.start(shell, folder.trim())
+    if (shell && (await confirmEnd('Riavviare'))) await terminal.start(shell, folder)
   }
 
   return (
@@ -123,17 +90,7 @@ export function TerminalTool() {
             </option>
           ))}
         </select>
-        <input
-          aria-label="Cartella di partenza"
-          className={`${field} min-w-48 flex-1 font-mono`}
-          placeholder="Cartella di partenza (vuota = cartella utente)"
-          spellCheck={false}
-          value={folder}
-          onChange={(e) => changeFolder(e.target.value)}
-        />
-        <button type="button" className={btnSecondary} onClick={() => void pick()}>
-          <FolderOpen size={15} /> Scegli cartella…
-        </button>
+        <ActiveFolder folder={folder} empty="cartella utente" />
         <button
           type="button"
           className={btnPrimary}

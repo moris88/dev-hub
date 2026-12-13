@@ -50,8 +50,8 @@ import {
 import { focusProjectAtom, focusTaskAtom, projectsAtom, sprintsAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
-import { OpenInGit } from '../ide/OpenInGit'
 import { KanbanBoard } from './KanbanBoard'
+import { OpenProjectRepo } from './OpenProjectRepo'
 import { TaskEditor } from './TaskEditor'
 import { useTaskToNote } from './useTaskToNote'
 
@@ -392,6 +392,8 @@ function TasksTab() {
 
 function ProjectsTab() {
   const work = useWork()
+  /** La stima da cui nasce il progetto, se ancora presente. */
+  const estimateOf = (p: Project) => work.estimates.find((e) => e.id === p.estimateId) ?? null
   const [editing, setEditing] = useState<{
     project: Project
     isNew: boolean
@@ -441,8 +443,9 @@ function ProjectsTab() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate font-semibold">{p.name}</h3>
-                    <div className="mt-1 flex gap-1.5">
+                    <div className="mt-1 flex flex-wrap gap-1.5">
                       <Badge color={PROJECT_STATUS_COLOR[p.status]}>{PROJECT_STATUS_LABEL[p.status]}</Badge>
+                      {estimateOf(p) && <Badge>Da stima: {estimateOf(p)?.name}</Badge>}
                       {(p.tags ?? []).map((tag) => (
                         <Tag key={tag}>#{tag}</Tag>
                       ))}
@@ -470,7 +473,7 @@ function ProjectsTab() {
                 {p.description && <p className="mt-2 line-clamp-2 text-slate-400 text-sm">{p.description}</p>}
                 {p.repoPath && (
                   <div className="mt-2">
-                    <OpenInGit dir={p.repoPath} label="Apri repo" />
+                    <OpenProjectRepo dir={p.repoPath} />
                   </div>
                 )}
                 <div className="mt-3 h-1.5 bg-slate-800">

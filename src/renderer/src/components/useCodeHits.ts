@@ -2,6 +2,7 @@ import { CODE_HITS_MAX, codeQueryOk, codeScopeRoot } from '@shared/code-scope'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { FileCode } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { readWorkFolder } from '../lib/workFolder'
 import { pendingIdeOpenAtom, viewAtom } from '../store/atoms'
 import type { Hit } from './searchTypes'
 
@@ -43,8 +44,9 @@ export function useCodeHits(query: string, open: boolean): Hit[] {
     const timer = setTimeout(() => {
       void (async () => {
         const root = codeScopeRoot(view, {
-          ideDir: readKey('devhub.ide.dir'),
-          claudeDir: readKey('devhub.claude.dir'),
+          // IDE e Claude lavorano sulla cartella di lavoro
+          ideDir: readWorkFolder(),
+          claudeDir: readWorkFolder(),
           gitRepoPath: view === 'git' ? await gitRepoPath() : '',
         })
         if (!root) {

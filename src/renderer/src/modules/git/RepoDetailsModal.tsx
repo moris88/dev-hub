@@ -7,15 +7,18 @@ import { btnPrimary, btnSecondary, field, Label, Modal } from '../../components/
 export function RepoDetailsModal({
   repo,
   known,
+  projects,
   onClose,
   onSave,
 }: {
   repo: GitRepo
   known: string[]
+  projects: { id: string; name: string }[]
   onClose: () => void
-  onSave: (description: string, tags: string[]) => void | Promise<void>
+  onSave: (description: string, tags: string[], projectId: string | null) => void | Promise<void>
 }) {
   const [description, setDescription] = useState(repo.description)
+  const [projectId, setProjectId] = useState(repo.projectId ?? '')
   const [tags, setTags] = useState(repo.tags)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,7 +31,7 @@ export function RepoDetailsModal({
   const save = async () => {
     setBusy(true)
     try {
-      await onSave(description, normalizeTags([...tags, ...draft.split(',')]))
+      await onSave(description, normalizeTags([...tags, ...draft.split(',')]), projectId || null)
     } finally {
       setBusy(false)
     }
@@ -50,6 +53,21 @@ export function RepoDetailsModal({
       }
     >
       <div className="space-y-4">
+        <Label text="Progetto collegato">
+          <select
+            className={field}
+            aria-label="Progetto collegato"
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            <option value="">Nessun progetto</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Label>
         <Label text="Descrizione">
           <textarea
             className={`${field} min-h-20`}

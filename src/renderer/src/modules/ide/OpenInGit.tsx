@@ -1,18 +1,19 @@
 import { useSetAtom } from 'jotai'
 import { GitBranch } from 'lucide-react'
 import { btnSecondary } from '../../components/ui'
-import { pendingGitDirAtom, viewAtom } from '../../store/atoms'
+import { viewAtom } from '../../store/atoms'
+import { workFolderAtom } from '../../store/workFolder'
 
-/** Apre la sezione Git sulla repo che contiene la cartella (come «Apri nell'IDE» di Git). */
+/** Apre la sezione Git sulla repo che contiene la cartella: la cartella diventa quella di lavoro. */
 export function OpenInGit({ dir, label = 'Apri in Git' }: { dir: string; label?: string }) {
   const setView = useSetAtom(viewAtom)
-  const setGitDir = useSetAtom(pendingGitDirAtom)
+  const setWorkFolder = useSetAtom(workFolderAtom)
   return (
     <button
       type="button"
       className={btnSecondary}
       onClick={() => {
-        setGitDir(dir)
+        setWorkFolder(dir)
         setView('git')
       }}
     >

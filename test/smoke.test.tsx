@@ -222,6 +222,18 @@ async function githubEntry() {
   return screen.getByRole('menuitem', { name: /^GitHub/ }) as HTMLButtonElement
 }
 
+/** Sceglie la cartella di lavoro dal popup della barra laterale («Sfoglia…»). */
+async function pickWorkFolder(dir: string) {
+  const d = (window as unknown as { desktop: Record<string, unknown> }).desktop
+  d.ide = { pickFolder: async () => dir }
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Cartella di lavoro' })))
+  await act(
+    async () =>
+      void fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sfoglia…' })),
+  )
+  await act(async () => void (await new Promise((r) => setTimeout(r, 0))))
+}
+
 async function pickMenu(menu: string, entry: RegExp) {
   await act(async () => void fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${menu}`) })))
   await act(async () => void fireEvent.click(screen.getByRole('menuitem', { name: entry })))
@@ -1360,7 +1372,6 @@ describe('impostazioni per categorie e tema', () => {
     const stopped: string[] = []
     d.terminal = {
       shells: async () => [{ id: 'powershell', label: 'Windows PowerShell' }],
-      pickFolder: async () => null,
       start: async (input: { id: string }) => void started.push(input.id),
       write: async () => undefined,
       resize: async () => undefined,
@@ -1372,6 +1383,12 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
     })
     await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    // la sezione non avvia la shell da sola
+    expect(started).toHaveLength(0)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Avvia terminale/ }))
       await new Promise((r) => setTimeout(r, 50))
     })
     expect(started).toHaveLength(1)
@@ -1415,7 +1432,6 @@ describe('impostazioni per categorie e tema', () => {
     const started: { shell: string; cwd: string }[] = []
     d.claudeCode = {
       state: async () => ({ installed: true, version: '2.1.0' }),
-      pickFolder: async () => 'E:/Progetti/app',
     }
     d.terminal = {
       start: async (input: { shell: string; cwd: string }) => void started.push(input),
@@ -1434,10 +1450,8 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.submit(start.closest('form') as HTMLFormElement)
     })
     expect(started).toEqual([])
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Scegli cartella/ }))
-    })
-    // scegliere la cartella non avvia nulla: serve il pulsante
+    await pickWorkFolder('E:/Progetti/app')
+    // scegliere la cartella di lavoro non avvia nulla: serve il pulsante
     expect(started).toEqual([])
     await act(async () => {
       fireEvent.click(start)
@@ -3853,38 +3867,21 @@ describe('sezione Git', () => {
 
   it('senza repo invita ad aggiungerne una', async () => {
     await openGit({ repos: [] })
-    expect(screen.getByText(/Nessuna repo: crea o clona la prima/)).toBeTruthy()
+    expect(screen.getByText(/Nessuna repo: aggiungine una/)).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Aggiungi repository/ }))
     })
     expect(calls).toContain('add')
   })
 
-  it('mostra stato e file della repo attiva e ci si sposta tra le repo', async () => {
+  it('mostra stato e file della repo attiva', async () => {
     await openGit()
-    expect(screen.getByRole('combobox', { name: 'Cambia repo' })).toHaveProperty('value', 'r1')
     expect(screen.getByText('main')).toBeTruthy()
     expect(screen.getByText(/origin\/main: ↑2 ↓0/)).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'In stage' })).getByText('src/b.ts')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Modificati' })).getByText('src/a.ts')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Non tracciati' })).getByText('nuovo.txt')).toBeTruthy()
     expect(calls).toContain('status:r1')
-    await act(async () => {
-      fireEvent.change(screen.getByRole('combobox', { name: 'Cambia repo' }), { target: { value: 'r2' } })
-    })
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 30))
-    })
-    expect(calls).toContain('status:r2')
-    expect(screen.getByRole('combobox', { name: 'Cambia repo' })).toHaveProperty('value', 'r2')
-  })
-
-  it('ricorda l’ultima repo scelta', async () => {
-    await openGit()
-    await act(async () => {
-      fireEvent.change(screen.getByRole('combobox', { name: 'Cambia repo' }), { target: { value: 'r2' } })
-    })
-    expect(localStorage.getItem('devhub.git.repo')).toBe('r2')
   })
 
   it('mostra la cronologia, cerca e apre il dettaglio di un commit', async () => {
@@ -4011,10 +4008,10 @@ describe('sezione Git', () => {
           ? { kind: 'questions', questions: ['Quale database?'] }
           : { kind: 'document', content: '# Piano finito\n', notes: '' },
     }
-    localStorage.setItem('devhub.claude.dir', 'C:\\repo\\dev-hub\\src')
+    await pickWorkFolder('C:\\repo\\dev-hub\\src')
     await openTab('Claude')
     await openTab('Impostazioni repo')
-    await screen.findByText(/dalla cartella scelta in Claude Code/)
+    await screen.findByText(/dalla cartella di lavoro/)
     await tick()
     await click(await screen.findByRole('button', { name: /CLAUDE\.md/ }))
     await tick()
@@ -4063,10 +4060,10 @@ describe('sezione Git', () => {
         rejected: [],
       }),
     }
-    localStorage.setItem('devhub.claude.dir', 'C:\\repo\\dev-hub\\src')
+    await pickWorkFolder('C:\\repo\\dev-hub\\src')
     await openTab('Claude')
     await openTab('Impostazioni repo')
-    await screen.findByText(/dalla cartella scelta in Claude Code/)
+    await screen.findByText(/dalla cartella di lavoro/)
     await tick()
     await click(await screen.findByRole('button', { name: /settings\.json/ }))
     await tick()
@@ -4547,23 +4544,10 @@ describe('sezione Git', () => {
     expect(calls).toContain('relink:r1')
   })
 
-  it('blocca l’AI per una repo e rimuove una repo dall’elenco con conferma', async () => {
+  it('blocca l’AI per una repo', async () => {
     await openGit()
     await pickMenu('Altro', /Blocca AI/)
     expect(calls).toContain('update:r1:true')
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: "Torna all'elenco delle repo" }))
-    })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Rimuovi altro dall'elenco/ }))
-    })
-    expect(calls.some((c) => c.startsWith('remove:'))).toBe(false)
-    await act(async () => {
-      fireEvent.click(
-        within(screen.getByRole('dialog', { name: 'Rimuovi repo' })).getByRole('button', { name: 'Rimuovi' }),
-      )
-    })
-    expect(calls).toContain('remove:r2')
   })
 
   const tick = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))))
@@ -4613,6 +4597,31 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('clone:https://github.com/u/progetto.git:C:/progetti:progetto')
     expect(screen.queryByRole('dialog', { name: 'Clona una repo' })).toBeNull()
+  })
+
+  it('clonando, la nuova repo sostituisce la cartella di lavoro solo dopo conferma', async () => {
+    await openGit()
+    await pickWorkFolder('C:/vecchia')
+    const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
+    ;(d.git.repos as Record<string, unknown>).clone = async (r: Record<string, unknown>) =>
+      repo('r10', String(r.name))
+    await click(screen.getByRole('button', { name: /Nuova repo/ }))
+    await click(screen.getByRole('button', { name: /Clona una repo esistente/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Clona una repo' })
+    await act(
+      async () =>
+        void fireEvent.change(within(dialog).getByPlaceholderText(/github\.com/), {
+          target: { value: 'https://github.com/u/progetto.git' },
+        }),
+    )
+    d.archive = { pickFolder: async () => 'C:/progetti' }
+    await click(within(dialog).getByRole('button', { name: /Scegli/ }))
+    await click(within(dialog).getByRole('button', { name: 'Clona' }))
+    // la domanda compare a clone finito, con la finestra già chiusa
+    await click(await screen.findByRole('button', { name: 'Sostituisci' }))
+    expect(screen.getByRole('button', { name: 'Cartella di lavoro' }).getAttribute('title')).toContain(
+      'C:/repo/progetto',
+    )
   })
 
   it('nuova repo: propone l’autore globale, valida e crea con git init', async () => {
@@ -4751,65 +4760,6 @@ describe('sezione Git', () => {
     expect(calls).toContain('ai-suggest:')
   })
 
-  it('elenco repo: ricerca per testo e filtro per tag', async () => {
-    await openGit({
-      repos: [
-        repo('r1', 'dev-hub', { description: 'App desktop personale', tags: ['personale'] }),
-        repo('r2', 'widget-zoho', { description: 'Widget per il cliente', tags: ['cliente', 'zoho'] }),
-        repo('r3', 'altro'),
-      ],
-      showList: true,
-    })
-    // l'elenco si ricrea quando i filtri lo svuotano: va cercato ogni volta
-    const nav = () => screen.getByRole('list', { name: 'Repository' })
-    expect(within(nav()).getByText('altro')).toBeTruthy()
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'cliente' } }),
-    )
-    expect(within(nav()).queryByText('dev-hub')).toBeNull()
-    expect(within(nav()).getByText('widget-zoho')).toBeTruthy()
-    await act(
-      async () =>
-        void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: 'zzz' } }),
-    )
-    expect(screen.getByText('Nessuna repo corrisponde ai filtri.')).toBeTruthy()
-    await act(
-      async () => void fireEvent.change(screen.getByLabelText('Cerca repository'), { target: { value: '' } }),
-    )
-    await click(
-      within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
-    )
-    expect(within(nav()).getByText('dev-hub')).toBeTruthy()
-    expect(within(nav()).queryByText('altro')).toBeNull()
-    await click(
-      within(screen.getByRole('list', { name: 'Filtra per tag' })).getByRole('button', { name: /personale/ }),
-    )
-    expect(within(nav()).getByText('altro')).toBeTruthy()
-  })
-
-  it('descrizione e tag di una repo si modificano e si salvano', async () => {
-    await openGit({ showList: true })
-    await click(screen.getByRole('button', { name: 'Descrizione e tag di dev-hub' }))
-    const dlg = screen.getByRole('dialog')
-    await act(
-      async () =>
-        void fireEvent.change(within(dlg).getByRole('textbox', { name: 'Descrizione' }), {
-          target: { value: 'App desktop' },
-        }),
-    )
-    await act(
-      async () =>
-        void fireEvent.change(within(dlg).getByLabelText('Nuovo tag'), {
-          target: { value: '#personale, Cliente' },
-        }),
-    )
-    await click(within(dlg).getByRole('button', { name: 'Salva' }))
-    await tick()
-    expect(calls).toContain('details:r1:App desktop:personale|Cliente')
-    expect(within(screen.getByRole('list', { name: 'Repository' })).getByText('App desktop')).toBeTruthy()
-  })
-
   it('apre terminale e VS Code nella repo attiva e il pulsante GitHub dipende dal remote', async () => {
     await openGit()
     await tick()
@@ -4827,7 +4777,6 @@ describe('sezione Git', () => {
     const started: { shell: string; cwd: string }[] = []
     d.claudeCode = {
       state: async () => ({ installed: true, version: '2.1.0' }),
-      pickFolder: async () => null,
     }
     d.terminal = {
       start: async (input: { shell: string; cwd: string }) => void started.push(input),
@@ -4839,15 +4788,18 @@ describe('sezione Git', () => {
     }
     await pickMenu('Apri in…', /Claude Code/)
     await tick()
-    // una sessione rimasta aperta altrove chiede conferma prima di essere sostituita
+    // la sezione si apre sulla repo, ma Claude Code parte solo con «Avvia»
+    expect(started).toHaveLength(0)
+    await click(screen.getByRole('button', { name: /Avvia Claude Code|Riavvia Claude Code/ }))
+    // una sessione rimasta aperta da un test precedente chiede conferma prima di riavviare
     const confirm = screen.queryByRole('button', { name: 'Riavviare' })
     if (confirm) await click(confirm)
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
     })
-    const input = screen.getByRole('textbox', { name: 'Cartella di avvio' }) as HTMLInputElement
-    expect(input.value).not.toBe('')
-    expect(started).toMatchObject([{ shell: 'claude', cwd: input.value }])
+    // la cartella di lavoro è quella della repo: Claude Code parte lì
+    expect(started).toMatchObject([{ shell: 'claude' }])
+    expect(started[0]?.cwd).toBeTruthy()
   })
 
   it('scheda Pacchetti: mostra gestore e dipendenze, aggiunge col tipo scelto e salva package.json', async () => {

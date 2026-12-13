@@ -119,15 +119,6 @@ export const focusSnippetAtom = atom<string | null>(null)
 export const focusRequestAtom = atom<string | null>(null)
 /** Domanda arrivata dalla cattura rapida: l'assistente la invia in una nuova conversazione. */
 export const pendingAskAtom = atom<string | null>(null)
-/** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
-export const pendingClaudeDirAtom = atom<string | null>(null)
-/** Cartella di lavoro dalla barra laterale: la sezione Claude la mostra senza avviare Claude Code. */
-export const pendingClaudeFolderAtom = atom<string | null>(null)
-
-/** Cartella arrivata da «Apri nell'IDE» (sezione Git): la sezione IDE la apre e azzera l'atomo. */
-export const pendingIdeDirAtom = atom<string | null>(null)
-/** Cartella da cui aprire la repo Git corrispondente (da IDE o Claude). */
-export const pendingGitDirAtom = atom<string | null>(null)
 
 /** Un risultato di «Codice» in Ctrl+K: l'IDE apre il file in quella cartella e seleziona la corrispondenza. */
 export const pendingIdeOpenAtom = atom<{
@@ -144,14 +135,10 @@ export const ideFilesAtom = atom<{ root: string; path: string; content: string; 
 export const ideActiveAtom = atom<string | null>(null)
 /** IDE a schermo intero: nasconde la barra delle sezioni e lascia tutto lo spazio all'editor. */
 export const ideFullscreenAtom = atom(false)
-/** Cartella arrivata dal pulsante «Planning» di Git: la sezione la compila e azzera l'atomo. */
-export const pendingPlanningDirAtom = atom<string | null>(null)
 /** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */
 export const openPlanningAtom = atom<string | null>(null)
 /** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */
 export const pendingToolAtom = atom<string | null>(null)
-/** Cartella dal Worktree o dall'IDE: lo strumento Terminale la usa al prossimo uso (senza avviarlo da solo). */
-export const pendingTerminalDirAtom = atom<string | null>(null)
 /** Repo di cui mostrare gli script entrando in Git (dall'elenco dei terminali aperti). */
 export const pendingScriptsAtom = atom<string | null>(null)
 export const focusEstimateAtom = atom<string | null>(null)
