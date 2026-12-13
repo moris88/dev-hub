@@ -235,6 +235,9 @@ const api: DesktopApi = {
     unstage: (id, paths) => invoke(IPC.git.unstage, id, paths),
     discard: (id, paths) => invoke(IPC.git.discard, id, paths),
     discardHunk: (id, path, index) => invoke(IPC.git.discardHunk, id, path, index),
+    patchPick: () => invoke(IPC.git.patchPick),
+    patchPreview: (id, text, stage) => invoke(IPC.git.patchPreview, id, text, stage),
+    patchApply: (id, text, stage) => invoke(IPC.git.patchApply, id, text, stage),
     commit: (id, input) => invoke(IPC.git.commit, id, input),
     cancelRun: (runId) => invoke(IPC.git.cancelRun, runId),
     commitOps: {
@@ -340,6 +343,8 @@ const api: DesktopApi = {
       run: (id, runId, action) => invoke(IPC.git.packagesRun, id, runId, action),
       stop: (id) => invoke(IPC.git.packagesStop, id),
       script: (id, name, terminal) => invoke(IPC.git.packagesScript, id, name, terminal),
+      outdated: (id) => invoke(IPC.git.packagesOutdated, id),
+      updateAssessment: (id, pkg) => invoke(IPC.git.packagesUpdateAi, id, pkg),
     },
     audit: {
       run: (id) => invoke(IPC.git.auditRun, id),

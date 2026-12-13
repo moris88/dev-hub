@@ -1,4 +1,5 @@
 import type { GitRepo } from '@shared/git'
+import type { OutdatedPackage } from '@shared/git-outdated'
 import {
   DEP_TYPE_LABEL,
   DEP_TYPES,
@@ -39,6 +40,7 @@ import { pendingScriptsAtom } from '../../store/atoms'
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
 import { PackageScripts } from './PackageScripts'
+import { PackageUpdates } from './PackageUpdates'
 
 const problem = (check: () => unknown): string => {
   try {
@@ -106,11 +108,13 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
   // con modifiche non salvate i comandi riscriverebbero il file sotto l'editor
   const blocked = !!busy || dirty
 
-  const run = async (action: PackageAction, label: string) => {
+  const run = async (action: PackageAction, label: string): Promise<boolean> => {
     setBusy(label)
     setNote('')
+    let ok = false
     try {
       const r = await window.desktop.git.packages.run(repo.id, begin(), action)
+      ok = r.ok
       setNote(r.note)
       if (r.ok) {
         toast('success', 'Operazione completata.')
@@ -123,6 +127,7 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
     } finally {
       setBusy('')
     }
+    return ok
   }
 
   const install = async () => {
@@ -148,6 +153,17 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
       danger: true,
     })
     if (ok) await run({ kind: 'remove', name }, `Rimozione di ${name}…`)
+  }
+
+  const update = async (p: OutdatedPackage): Promise<boolean> => {
+    if (!p.type) return false
+    const ok = await askConfirm({
+      title: `Aggiornare ${p.name}?`,
+      text: `Porto ${p.name} alla versione ${p.latest} con ${info.pm}, mantenendo la sezione del package.json. Cambiano package.json, lockfile e node_modules: un salto di versione maggiore può richiedere modifiche al codice.`,
+      confirmLabel: 'Aggiorna',
+    })
+    if (!ok) return false
+    return run({ kind: 'add', specs: [`${p.name}@latest`], type: p.type }, `Aggiornamento di ${p.name}…`)
   }
 
   const save = async () => {
@@ -243,6 +259,7 @@ export function PackagesTab({ repo, onChanged }: { repo: GitRepo; onChanged: () 
           Il package.json ha modifiche non salvate: salvale o annullale prima di usare i comandi.
         </p>
       )}
+      {view === 'list' && <PackageUpdates repoId={repo.id} disabled={blocked} onUpdate={update} />}
 
       {(busy || live.packages) && (
         <div className="border border-slate-800 text-sm">

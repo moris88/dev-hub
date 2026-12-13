@@ -152,7 +152,9 @@ import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitIdentity from '../services/git-identity'
 import * as gitInit from '../services/git-init'
 import * as gitOpen from '../services/git-open'
+import * as outdated from '../services/git-outdated'
 import * as packages from '../services/git-packages'
+import * as gitPatch from '../services/git-patch'
 import * as gitReadme from '../services/git-readme'
 import * as rebase from '../services/git-rebase'
 import * as release from '../services/git-release'
@@ -655,6 +657,25 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     packages.packagesRun(gid(id), runId, action),
   )
   ipcMain.handle(IPC.git.packagesStop, (_e, id: string) => packages.packagesStop(gid(id)))
+  ipcMain.handle(IPC.git.packagesOutdated, (_e, id: string) => outdated.packagesOutdated(gid(id)))
+  ipcMain.handle(IPC.git.packagesUpdateAi, (_e, id: string, pkg: unknown) =>
+    outdated.packageUpdateAssessment(gid(id), pkg),
+  )
+  ipcMain.handle(IPC.git.patchPick, async (event) => {
+    const result = await showOpen(event, {
+      title: 'Scegli un file di patch',
+      properties: ['openFile'],
+      filters: [{ name: 'Patch', extensions: ['patch', 'diff'] }],
+    })
+    const file = result.filePaths[0]
+    return result.canceled || !file ? null : gitPatch.readPatchFile(file)
+  })
+  ipcMain.handle(IPC.git.patchPreview, (_e, id: string, text: unknown, stage: unknown) =>
+    gitPatch.patchPreview(gid(id), text, stage),
+  )
+  ipcMain.handle(IPC.git.patchApply, (_e, id: string, text: unknown, stage: unknown) =>
+    gitPatch.patchApply(gid(id), text, stage),
+  )
   ipcMain.handle(IPC.git.auditRun, (_e, id: string) => audit.auditRun(gid(id)))
   ipcMain.handle(IPC.git.auditFix, (_e, id: string, runId: unknown, force: unknown) =>
     audit.auditFix(gid(id), runId, force === true),

@@ -236,7 +236,7 @@ const NOISE = /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.loc
 const cut = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
 
 /** Dove il pacchetto è importato nel codice (solo righe che lo citano come modulo); esclusi segreti e file riservati. */
-async function findUsages(root: string, name: string, aiExclude: string[]): Promise<UsageSite[]> {
+export async function findUsages(root: string, name: string, aiExclude: string[]): Promise<UsageSite[]> {
   const r = await runGit(
     root,
     [

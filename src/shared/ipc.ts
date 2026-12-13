@@ -99,7 +99,9 @@ import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { EnvFileInfo } from './git-env'
 import type { IgnoreCheck, IgnoreInfo } from './git-ignore'
 import type { LocalMergeInput, LocalMergeOutcome, LocalMergePreview } from './git-local-merge'
+import type { OutdatedPackage, PackagesOutdated } from './git-outdated'
 import type { PackageAction, PackageScript, PackagesInfo, PackagesRunResult } from './git-packages'
+import type { PatchFile, PatchPreview } from './git-patch'
 import type {
   ParsedRebasePlan,
   RebaseAiPreview,
@@ -124,6 +126,7 @@ import type {
   TagInfo,
 } from './git-release'
 import type { ReviewOptions, ReviewPreview, ReviewResult, ReviewScope } from './git-review'
+import type { UpdateAssessment } from './git-update-ai'
 import type {
   GithubComment,
   GithubIssue,
@@ -385,6 +388,11 @@ export const IPC = {
     packagesRun: 'git:packages-run',
     packagesStop: 'git:packages-stop',
     packagesScript: 'git:packages-script',
+    packagesOutdated: 'git:packages-outdated',
+    packagesUpdateAi: 'git:packages-update-ai',
+    patchPick: 'git:patch-pick',
+    patchPreview: 'git:patch-preview',
+    patchApply: 'git:patch-apply',
     auditRun: 'git:audit-run',
     auditFix: 'git:audit-fix',
     auditMigrate: 'git:audit-migrate',
@@ -1167,6 +1175,12 @@ export interface DesktopApi {
     discard(id: string, paths: string[]): Promise<void>
     /** Scarta un solo blocco (per indice) delle modifiche non in stage di un file. */
     discardHunk(id: string, path: string, index: number): Promise<void>
+    /** Sceglie un file di patch nella finestra e lo legge; null se annullato. */
+    patchPick(): Promise<{ name: string; text: string } | null>
+    /** Anteprima di una patch: file cambiati e se si applica. Non modifica nulla. */
+    patchPreview(id: string, text: string, stage: boolean): Promise<PatchPreview>
+    /** Applica la patch alla repo; con `stage` anche in stage. */
+    patchApply(id: string, text: string, stage: boolean): Promise<PatchFile[]>
     commit(id: string, input: CommitInput): Promise<CommitOutcome>
     /** Interrompe un'operazione (commit, push, hook) con il suo `runId`: ferma i comandi in corso. */
     cancelRun(runId: string): Promise<void>
@@ -1314,6 +1328,10 @@ export interface DesktopApi {
       stop(id: string): Promise<void>
       /** Avvia uno script del package.json in un terminale; input e output come per `terminal`. */
       script(id: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
+      /** Pacchetti con una versione più recente (solo lettura; npm o pnpm). */
+      outdated(id: string): Promise<PackagesOutdated>
+      /** Valutazione AI di un aggiornamento: impegno, rischi per la repo e passi. */
+      updateAssessment(id: string, pkg: OutdatedPackage): Promise<UpdateAssessment>
     }
     audit: {
       /** Audit delle dipendenze col gestore rilevato dal lockfile (serve la rete). */

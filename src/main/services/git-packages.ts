@@ -22,7 +22,7 @@ import { killTree } from './git-run'
 const TIMEOUT = 10 * 60_000
 
 /** Il package.json della radice: un link simbolico non si legge né si scrive. */
-async function packageFile(id: string): Promise<{ root: string; file: string; content: string }> {
+export async function packageFile(id: string): Promise<{ root: string; file: string; content: string }> {
   const root = await fs.realpath(await repoPath(id))
   const file = path.join(root, 'package.json')
   const stat = await fs.lstat(file).catch(() => null)
