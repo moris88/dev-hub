@@ -57,7 +57,9 @@ jobs:
             --clobber --repo "$GITHUB_REPOSITORY"
 
   linux:
-    runs-on: ubuntu-latest
+    # Versione fissa e vecchia di proposito: node-pty si compila qui, e il pty.node richiede la glibc
+    # del runner. Con ubuntu-latest (glibc 2.42) il terminale non partiva su Linux Mint 22 / Ubuntu 24.04.
+    runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -81,6 +83,13 @@ jobs:
 
       - name: Version from release tag
         run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --allow-same-version
+
+      # Blocca la release se il modulo nativo chiede una glibc più nuova di Ubuntu 22.04 (2.35).
+      - name: Check node-pty glibc
+        run: |
+          need=$(objdump -T node_modules/node-pty/build/Release/pty.node | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+          echo "pty.node richiede glibc $need"
+          [ "$(printf '%s\n2.35\n' "$need" | sort -V | tail -1)" = "2.35" ]
 
       - name: Build AppImage and deb
         run: pnpm exec electron-vite build && pnpm exec electron-builder --linux AppImage deb --publish never
