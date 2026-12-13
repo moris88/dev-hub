@@ -26,6 +26,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
+import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { EmojiPicker } from './EmojiPicker'
 import { HookResults } from './HookOutput'
@@ -138,21 +139,33 @@ function Row({ file, state, selected, busy, onSelect, actions }: RowProps) {
   )
 }
 
+/** Colori di ogni lista di file: barra a sinistra, intestazione tinta e titolo. */
+const GROUP_TONE = {
+  conflict: { bar: 'border-l-red-400', head: 'bg-red-950/30', text: 'text-red-200' },
+  staged: { bar: 'border-l-green-400', head: 'bg-green-950/25', text: 'text-green-200' },
+  worktree: { bar: 'border-l-amber-400', head: 'bg-amber-950/25', text: 'text-amber-200' },
+  untracked: { bar: 'border-l-sky-400', head: 'bg-sky-950/25', text: 'text-sky-200' },
+} as const
+
 function FileGroup({
   title,
   count,
   bulk,
+  tone,
   children,
 }: {
   title: string
   count: number
   bulk?: { label: string; run: () => void; disabled: boolean }
+  tone: keyof typeof GROUP_TONE
   children: React.ReactNode
 }) {
   return (
-    <section aria-label={title} className="border border-slate-800">
-      <div className="flex items-center justify-between border-slate-800 border-b bg-slate-900 px-3 py-1.5">
-        <h3 className="font-semibold text-slate-300 text-xs uppercase">
+    <section aria-label={title} className={`border border-slate-800 border-l-4 ${GROUP_TONE[tone].bar}`}>
+      <div
+        className={`flex items-center justify-between border-slate-800 border-b px-3 py-1.5 ${GROUP_TONE[tone].head}`}
+      >
+        <h3 className={`font-semibold text-xs uppercase ${GROUP_TONE[tone].text}`}>
           {title} <span className="font-normal text-slate-500">({count})</span>
         </h3>
         {bulk && (
@@ -396,6 +409,11 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     })
   }
   const check = settings.verifyConventional && message.trim() ? validateConventional(message) : null
+  // La verifica mostrata parte dopo una breve pausa nella digitazione; Committa usa sempre `check`.
+  const settledMessage = useDebouncedValue(message, 300)
+  const checkPending = settings.verifyConventional && settledMessage !== message
+  const shownCheck =
+    settings.verifyConventional && settledMessage.trim() ? validateConventional(settledMessage) : null
   const canCommit = !busyNow && stagedCount > 0 && message.trim() !== '' && (!check || check.ok)
 
   const submit = async () => {
@@ -505,7 +523,10 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           <EmojiPicker onPick={insertEmoji} disabled={busyNow} />
         </span>
         {settings.verifyConventional ? (
-          <span className="text-slate-500">Conventional Commits verificate</span>
+          <span className="flex items-center gap-1.5 text-slate-500">
+            {checkPending && <span aria-hidden="true" className="size-1.5 animate-pulse bg-sky-300" />}
+            {checkPending ? 'Verifica in corso…' : 'Conventional Commits verificate'}
+          </span>
         ) : (
           <span className="text-amber-200">Verifica dei messaggi disattivata (Impostazioni → Git)</span>
         )}
@@ -537,12 +558,20 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           }}
         />
       )}
-      {check && !check.ok && (
-        <ul role="status" className="list-disc space-y-0.5 pl-5 text-amber-200 text-xs">
-          {check.problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
+      {shownCheck && (
+        <div key={settledMessage} className="animate-check-in">
+          {shownCheck.ok ? (
+            <p role="status" className="text-green-300 text-xs">
+              Messaggio conforme alle Conventional Commits.
+            </p>
+          ) : (
+            <ul role="status" className="list-disc space-y-0.5 pl-5 text-amber-200 text-xs">
+              {shownCheck.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-slate-400 text-xs">
@@ -722,7 +751,7 @@ export function ChangesTab({
         ) : (
           <>
             {conflicts.length > 0 && (
-              <FileGroup title="Conflitti" count={conflicts.length}>
+              <FileGroup title="Conflitti" count={conflicts.length} tone="conflict">
                 {conflicts.map((f) => (
                   <Row
                     key={f.path}
@@ -740,6 +769,7 @@ export function ChangesTab({
               <FileGroup
                 title="In stage"
                 count={staged.length}
+                tone="staged"
                 bulk={{ label: 'Togli tutto dallo stage', disabled: busy, run: () => void unstage(null) }}
               >
                 {staged.map((f) => (
@@ -759,6 +789,7 @@ export function ChangesTab({
               <FileGroup
                 title="Modificati"
                 count={unstaged.length}
+                tone="worktree"
                 bulk={{
                   label: 'Metti tutto in stage',
                   disabled: busy,
@@ -785,6 +816,7 @@ export function ChangesTab({
               <FileGroup
                 title="Non tracciati"
                 count={untracked.length}
+                tone="untracked"
                 bulk={{
                   label: 'Metti tutto in stage',
                   disabled: busy,
