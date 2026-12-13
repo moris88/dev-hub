@@ -169,6 +169,7 @@ import {
 } from '../services/google-calendar'
 import { cancelRequest, sendRequest } from '../services/http'
 import {
+  ideCreate,
   ideList,
   ideRead,
   ideReplace,
@@ -409,7 +410,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
           title: String(meeting?.title ?? ''),
           date: String(meeting?.date ?? ''),
         },
-        { text: String(input?.text ?? ''), owner: String(input?.owner ?? ''), due: String(input?.due ?? '') },
+        {
+          text: String(input?.text ?? ''),
+          owner: String(input?.owner ?? ''),
+          due: String(input?.due ?? ''),
+        },
         notifyMeetings,
       ),
   )
@@ -1425,6 +1430,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.ide.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella di lavoro'))
   ipcMain.handle(IPC.ide.list, (_e, root: unknown, rel: unknown) => ideList(root, rel))
+  ipcMain.handle(IPC.ide.create, (_e, root: unknown, parentRel: unknown, name: unknown, kind: unknown) =>
+    ideCreate(root, parentRel, name, kind),
+  )
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>

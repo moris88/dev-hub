@@ -31,6 +31,19 @@ export function safeIdePath(input: unknown): string {
   return parts.join('/')
 }
 
+/** Nome di un file o di una cartella nuova: un solo livello, senza caratteri vietati su Windows e Linux. */
+export function ideEntryName(input: unknown): string {
+  if (typeof input !== 'string') throw new Error('Nome non valido.')
+  const name = input.trim()
+  if (!name || name === '.' || name === '..') throw new Error('Inserisci un nome.')
+  if (name.length > 255) throw new Error('Il nome è troppo lungo.')
+  const hasControl = [...name].some((c) => c.charCodeAt(0) < 32)
+  if (/[\\/:*?"<>|]/.test(name) || hasControl)
+    throw new Error('Il nome contiene caratteri non ammessi: \\ / : * ? " < > |')
+  if (IDE_HIDDEN.has(name)) throw new Error('Questo nome è riservato.')
+  return name
+}
+
 /** Prima le cartelle, poi i file, in ordine alfabetico senza maiuscole. */
 export function sortEntries(list: IdeEntry[]): IdeEntry[] {
   return [...list].sort(

@@ -748,6 +748,7 @@ export const IPC = {
   ide: {
     pickFolder: 'ide:pick-folder',
     list: 'ide:list',
+    create: 'ide:create',
     read: 'ide:read',
     save: 'ide:save',
     scripts: 'ide:scripts',
@@ -1874,6 +1875,8 @@ export interface DesktopApi {
     pickFolder(): Promise<string | null>
     /** Un livello della cartella `root` (percorso relativo `rel`, `''` = radice). */
     list(root: string, rel: string): Promise<IdeEntry[]>
+    /** Crea un file vuoto o una cartella chiamata `name` dentro `parentRel`; ritorna il percorso creato. */
+    create(root: string, parentRel: string, name: string, kind: 'file' | 'dir'): Promise<string>
     read(root: string, rel: string): Promise<string>
     /** Rifiuta se il file su disco non è più `expected`. */
     save(root: string, rel: string, content: string, expected: string): Promise<void>
