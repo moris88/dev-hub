@@ -200,6 +200,7 @@ import type {
   PromptStep,
 } from './prompt-ai'
 import type { RemoteFile, RemoteStartInput, RemoteState } from './remote'
+import type { RepoDoc } from './repo-docs'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
 import type { TaskEstimateInput, TaskEstimateResult } from './task-estimate'
@@ -572,6 +573,7 @@ export const IPC = {
     stop: 'remote:stop',
     revoke: 'remote:revoke',
     files: 'remote:files',
+    readText: 'remote:read-text',
     addFiles: 'remote:add-files',
     removeFile: 'remote:remove-file',
     openFolder: 'remote:open-folder',
@@ -733,6 +735,9 @@ export const IPC = {
     aiCancel: 'ide:ai-cancel',
     claudeState: 'ide:claude-state',
     script: 'ide:script',
+  },
+  repoDocs: {
+    list: 'repo-docs:list',
   },
   claudeCode: {
     state: 'claude-code:state',
@@ -1497,6 +1502,10 @@ export interface DesktopApi {
     remove(id: string): Promise<void>
     ai(input: DiagramAiInput, engine?: AiEngine): Promise<DiagramDraft>
   }
+  /** Markdown nella cartella di lavoro: solo l'elenco (il testo si legge e salva con `ide`). */
+  repoDocs: {
+    list(root: string): Promise<RepoDoc[]>
+  }
   /** Accesso remoto dalla rete locale (Strumenti → Accesso remoto). */
   remote: {
     state(): Promise<RemoteState>
@@ -1506,6 +1515,8 @@ export interface DesktopApi {
     revoke(ip: string): Promise<RemoteState>
     /** File nella cartella di scambio (ricevuti dal dispositivo o messi a disposizione dal PC). */
     files(): Promise<RemoteFile[]>
+    /** Testo di un file .txt ricevuto dal dispositivo (per «Copia testo»). */
+    readText(name: string): Promise<string>
     /** Sceglie file dal PC e li copia nella cartella di scambio. */
     addFiles(): Promise<RemoteFile[]>
     removeFile(name: string): Promise<RemoteFile[]>

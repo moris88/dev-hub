@@ -132,12 +132,16 @@ const api: DesktopApi = {
     save: (timer) => invoke(IPC.timers.save, timer),
     remove: (id) => invoke(IPC.timers.remove, id),
   },
+  repoDocs: {
+    list: (root) => invoke(IPC.repoDocs.list, root),
+  },
   remote: {
     state: () => invoke(IPC.remote.state),
     start: (input) => invoke(IPC.remote.start, input),
     stop: () => invoke(IPC.remote.stop),
     revoke: (ip) => invoke(IPC.remote.revoke, ip),
     files: () => invoke(IPC.remote.files),
+    readText: (name) => invoke(IPC.remote.readText, name),
     addFiles: () => invoke(IPC.remote.addFiles),
     removeFile: (name) => invoke(IPC.remote.removeFile, name),
     openFolder: () => invoke(IPC.remote.openFolder),
