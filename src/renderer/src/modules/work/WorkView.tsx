@@ -34,6 +34,7 @@ import {
   PageHeader,
   Tabs,
   Tag,
+  useToast,
 } from '../../components/ui'
 import {
   formatHours,
@@ -48,6 +49,8 @@ import {
 } from '../../lib/labels'
 import { focusProjectAtom, focusTaskAtom, projectsAtom, sprintsAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
+import { cleanError } from '../git/HistoryTab'
+import { OpenInGit } from '../ide/OpenInGit'
 import { KanbanBoard } from './KanbanBoard'
 import { TaskEditor } from './TaskEditor'
 import { useTaskToNote } from './useTaskToNote'
@@ -82,7 +85,12 @@ export function WorkView() {
 
 /* ───────────────────────────── Task ───────────────────────────── */
 
-const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3 }
+const PRIORITY_RANK: Record<Priority, number> = {
+  urgent: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
 
 function TasksTab() {
   const work = useWork()
@@ -175,7 +183,10 @@ function TasksTab() {
           className={btnPrimary}
           onClick={() =>
             setEditing({
-              task: work.newTask({ projectId: projectId || null, sprintId: sprintId || null }),
+              task: work.newTask({
+                projectId: projectId || null,
+                sprintId: sprintId || null,
+              }),
               isNew: true,
             })
           }
@@ -381,7 +392,10 @@ function TasksTab() {
 
 function ProjectsTab() {
   const work = useWork()
-  const [editing, setEditing] = useState<{ project: Project; isNew: boolean } | null>(null)
+  const [editing, setEditing] = useState<{
+    project: Project
+    isNew: boolean
+  } | null>(null)
   const [deleting, setDeleting] = useState<Project | null>(null)
   const projects = work.projects.filter((p) => !p.deletedAt)
 
@@ -396,7 +410,9 @@ function ProjectsTab() {
           className={btnPrimary}
           onClick={() =>
             setEditing({
-              project: newProject({ color: PALETTE[projects.length % PALETTE.length] }),
+              project: newProject({
+                color: PALETTE[projects.length % PALETTE.length],
+              }),
               isNew: true,
             })
           }
@@ -452,6 +468,11 @@ function ProjectsTab() {
                   </div>
                 </div>
                 {p.description && <p className="mt-2 line-clamp-2 text-slate-400 text-sm">{p.description}</p>}
+                {p.repoPath && (
+                  <div className="mt-2">
+                    <OpenInGit dir={p.repoPath} label="Apri repo" />
+                  </div>
+                )}
                 <div className="mt-3 h-1.5 bg-slate-800">
                   <div className="h-full" style={{ width: `${pct}%`, background: p.color }} />
                 </div>
@@ -517,6 +538,17 @@ function ProjectEditor({
 }) {
   const [draft, setDraft] = useState(project)
   const [tags, setTags] = useState((project.tags ?? []).join(', '))
+  const toast = useToast()
+
+  /** Sceglie la cartella con il selettore delle repo Git (la repo viene registrata anche lì). */
+  const pickRepo = async () => {
+    try {
+      const repo = await window.desktop.git.repos.add()
+      if (repo) setDraft((d) => ({ ...d, repoPath: repo.path }))
+    } catch (e) {
+      toast('error', cleanError(e))
+    }
+  }
   return (
     <Modal
       title={isNew ? 'Nuovo progetto' : 'Modifica progetto'}
@@ -587,6 +619,28 @@ function ProjectEditor({
         <Label text="Colore">
           <ColorPicker value={draft.color} onChange={(color) => setDraft({ ...draft, color })} />
         </Label>
+        <Label text="Repo Git collegata">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="min-w-0 flex-1 truncate font-mono text-slate-400 text-xs"
+              title={draft.repoPath ?? ''}
+            >
+              {draft.repoPath || 'Nessuna repo collegata'}
+            </span>
+            <button type="button" className={btnSecondary} onClick={() => void pickRepo()}>
+              Scegli repo…
+            </button>
+            {draft.repoPath && (
+              <button
+                type="button"
+                className={btnSecondary}
+                onClick={() => setDraft((d) => ({ ...d, repoPath: null }))}
+              >
+                Togli
+              </button>
+            )}
+          </div>
+        </Label>
       </div>
     </Modal>
   )
@@ -596,7 +650,10 @@ function ProjectEditor({
 
 function SprintsTab() {
   const work = useWork()
-  const [editing, setEditing] = useState<{ sprint: Sprint; isNew: boolean } | null>(null)
+  const [editing, setEditing] = useState<{
+    sprint: Sprint
+    isNew: boolean
+  } | null>(null)
   const [deleting, setDeleting] = useState<Sprint | null>(null)
   const projects = work.projects.filter((p) => !p.deletedAt)
   const sprints = work.sprints.filter((s) => !s.deletedAt)
@@ -615,7 +672,9 @@ function SprintsTab() {
           onClick={() =>
             projects[0] &&
             setEditing({
-              sprint: newSprint(projects[0].id, { color: PALETTE[(sprints.length + 1) % PALETTE.length] }),
+              sprint: newSprint(projects[0].id, {
+                color: PALETTE[(sprints.length + 1) % PALETTE.length],
+              }),
               isNew: true,
             })
           }
@@ -660,7 +719,12 @@ function SprintsTab() {
                         borderColor: `${SPRINT_STATUS_COLOR[s.status]}88`,
                       }}
                       aria-label={`Stato di ${s.name}`}
-                      onChange={(e) => work.saveSprint({ ...s, status: e.target.value as SprintStatus })}
+                      onChange={(e) =>
+                        work.saveSprint({
+                          ...s,
+                          status: e.target.value as SprintStatus,
+                        })
+                      }
                     >
                       {(Object.keys(SPRINT_STATUS_LABEL) as SprintStatus[]).map((st) => (
                         <option key={st} value={st}>

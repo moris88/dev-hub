@@ -35,6 +35,7 @@ import {
   weekKey,
   weekLockTime,
 } from '@shared/planner/scheduler'
+import { repoPathOfProject, repoPathOfTask } from '@shared/project-repo'
 import {
   DEFAULT_TASK_MINUTES,
   type OverflowTask,
@@ -71,6 +72,7 @@ import {
 } from '../../store/atoms'
 import { displayTitle } from '../../store/notes'
 import { useWork } from '../../store/work'
+import { OpenInGit } from '../ide/OpenInGit'
 import { CustomCalendarView } from './CustomCalendarView'
 import { DayLogBar } from './DayLogBar'
 import { GcalSyncButton } from './GcalSyncButton'
@@ -125,6 +127,7 @@ function EventEditor({
   settings,
   weekStart,
   readOnly,
+  repoPath,
   onClose,
   onSave,
   onDelete,
@@ -141,6 +144,8 @@ function EventEditor({
   settings: Settings
   weekStart: Date
   readOnly: boolean
+  /** Repo Git del progetto o del task dell'evento: «Apri repo». */
+  repoPath: string | null
   onClose: () => void
   onSave: (event: CalendarEvent) => void
   onDelete: (event: CalendarEvent) => void
@@ -411,6 +416,7 @@ function EventEditor({
               )}
             </div>
             <div className="flex gap-2">
+              {repoPath && <OpenInGit dir={repoPath} label="Apri repo" />}
               <button
                 type="button"
                 onClick={onClose}
@@ -523,6 +529,16 @@ export function PlannerView() {
   const aiSettings = useAtomValue(settingsAtom).ai
   const currentKey = weekKey(weekStart)
   const week = plannerData.weeks[currentKey] ?? EMPTY_WEEK_DATA
+  /** Repo dell'evento: quella del task, altrimenti quella del progetto collegato (meeting o priorità). */
+  const repoOfEvent = (event: CalendarEvent): string | null => {
+    const fromTask = repoPathOfTask(
+      appProjects,
+      tasks.find((t) => t.id === event.taskId),
+    )
+    if (fromTask) return fromTask
+    const linked = week.projects.find((p) => p.id === event.projectId)?.linkedProjectId ?? event.projectId
+    return repoPathOfProject(appProjects, linked)
+  }
 
   const currentMonday = getMonday(now)
   const isCurrentWeek = currentKey === weekKey(currentMonday)
@@ -1696,6 +1712,7 @@ export function PlannerView() {
           settings={settings}
           weekStart={weekStart}
           readOnly={readOnly}
+          repoPath={repoOfEvent(editing.event)}
           onClose={() => setEditing(null)}
           onSave={saveEvent}
           onDelete={deleteEvent}

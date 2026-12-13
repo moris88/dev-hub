@@ -1,4 +1,5 @@
 import { newId, nowIso } from '@shared/factories'
+import { repoPathOfTask } from '@shared/project-repo'
 import { hoursToMinutes, minutesToHours } from '@shared/time'
 import type { Attachment, Priority, Status, Task } from '@shared/types'
 import { useAtomValue } from 'jotai'
@@ -19,6 +20,7 @@ import {
 import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, STATUSES } from '../../lib/labels'
 import { projectsAtom, sprintsAtom, tasksAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
+import { OpenInGit } from '../ide/OpenInGit'
 import { TaskHoursFields } from './TaskHoursFields'
 import { TimeSection } from './TimeSection'
 import { useTaskToNote } from './useTaskToNote'
@@ -130,6 +132,9 @@ export function TaskEditor({
             >
               <StickyNote size={15} /> Copia in nota adesiva
             </button>
+          )}
+          {repoPathOfTask(projects, draft) && (
+            <OpenInGit dir={repoPathOfTask(projects, draft) ?? ''} label="Apri repo" />
           )}
           <button type="button" className={btnSecondary} onClick={close}>
             Annulla

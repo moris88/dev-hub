@@ -29,14 +29,17 @@ import {
   useToast,
 } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
-import { pendingClaudeDirAtom, pendingIdeDirAtom, viewAtom } from '../../store/atoms'
+import { pendingClaudeDirAtom, pendingClaudeFolderAtom, pendingIdeDirAtom, viewAtom } from '../../store/atoms'
 import { ClaudeTab } from '../git/ClaudeTab'
 import { OpenInGit } from '../ide/OpenInGit'
 import { ClaudeHistory } from './ClaudeHistory'
 
 const terminal = createTerminalController({
   shiftEnterNewline: true,
-  info: { place: { view: 'claude' }, label: (cwd) => ({ title: 'Claude Code', detail: cwd }) },
+  info: {
+    place: { view: 'claude' },
+    label: (cwd) => ({ title: 'Claude Code', detail: cwd }),
+  },
 })
 
 /** La cartella vale per questo computer, come il percorso a cui si riferisce. */
@@ -163,6 +166,14 @@ export function ClaudeView() {
     })
   }, [pending, state, starting, session.status, session.cwd, change, confirmEnd, setPending])
 
+  // Cartella di lavoro dalla barra laterale: cambia solo il percorso, Claude Code non parte.
+  const [pendingFolder, setPendingFolder] = useAtom(pendingClaudeFolderAtom)
+  useEffect(() => {
+    if (pendingFolder === null) return
+    setPendingFolder(null)
+    if (pendingFolder.trim()) change(pendingFolder.trim())
+  }, [pendingFolder, change, setPendingFolder])
+
   const pick = async () => {
     try {
       const chosen = await window.desktop.claudeCode.pickFolder()
@@ -202,7 +213,11 @@ export function ClaudeView() {
         label="Sezione Claude"
         tabs={[
           { id: 'terminale', icon: SquareTerminal, label: 'Claude Code' },
-          { id: 'configurazione', icon: Settings2, label: 'Configurazione generale' },
+          {
+            id: 'configurazione',
+            icon: Settings2,
+            label: 'Configurazione generale',
+          },
           { id: 'repo', icon: FolderGit2, label: 'Impostazioni repo' },
         ]}
         value={tab}

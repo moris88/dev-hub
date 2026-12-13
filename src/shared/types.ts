@@ -2,7 +2,10 @@ import type { GitSettings } from './git'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
 import type { TraySettings } from './tray'
 
-export type { EventType, ProjectPriority as PlannerPriority } from './planner/scheduler'
+export type {
+  EventType,
+  ProjectPriority as PlannerPriority,
+} from './planner/scheduler'
 export type { CalendarEvent, PlannerProject, PlannerSettings }
 
 // ───────────── Task, progetti, sprint ─────────────
@@ -103,6 +106,8 @@ export interface Project {
   color: string
   status: ProjectStatus
   tags: string[]
+  /** Cartella della repo Git collegata: i task del progetto la aprono in Git. */
+  repoPath?: string | null
   createdAt: string
   updatedAt: string | null
   deletedAt: string | null
@@ -334,7 +339,12 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
 
 export interface AppSettings {
   schemaVersion: 1
-  ai: { apiKey: string; model: string; systemPrompt: string; monthlyTokenBudget: number }
+  ai: {
+    apiKey: string
+    model: string
+    systemPrompt: string
+    monthlyTokenBudget: number
+  }
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
@@ -347,7 +357,12 @@ export interface AppSettings {
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
 export interface PublicSettings {
-  ai: { hasKey: boolean; model: string; systemPrompt: string; monthlyTokenBudget: number }
+  ai: {
+    hasKey: boolean
+    model: string
+    systemPrompt: string
+    monthlyTokenBudget: number
+  }
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
