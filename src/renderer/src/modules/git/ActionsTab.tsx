@@ -36,7 +36,7 @@ export function ActionsTab({
   branches: string[]
   onChanged: () => void | Promise<void>
 }) {
-  const [view, setView] = useState<'files' | 'runs'>('files')
+  const [view, setView] = useState<'files' | 'runs'>('runs')
   const [dirty, setDirty] = useState(false)
 
   const change = async (next: 'files' | 'runs') => {
@@ -102,7 +102,11 @@ function WorkflowFiles({
   const [request, setRequest] = useState('')
   const [writing, setWriting] = useState(false)
   /** Ciò che l'AI ha appena sostituito, per poterci tornare. */
-  const [ai, setAi] = useState<{ file: string; before: string; notes: string } | null>(null)
+  const [ai, setAi] = useState<{
+    file: string
+    before: string
+    notes: string
+  } | null>(null)
 
   const draftRef = useRef('')
   draftRef.current = draft
@@ -209,7 +213,11 @@ function WorkflowFiles({
     const start = { file: latest.current, draft: draftRef.current }
     setWriting(true)
     try {
-      const out = await window.desktop.git.workflows.generate(repoId, { request, file, existing })
+      const out = await window.desktop.git.workflows.generate(repoId, {
+        request,
+        file,
+        existing,
+      })
       // se nel frattempo si è cambiato file o scritto altro, non si sovrascrive niente
       if (latest.current !== start.file || draftRef.current !== start.draft) {
         toast('info', 'Hai modificato l’editor durante l’attesa: il testo dell’AI è stato scartato.')

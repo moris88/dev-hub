@@ -5799,7 +5799,13 @@ describe('sezione Git', () => {
     ;(window.desktop.git as unknown as Record<string, unknown>).packages = {
       info: async () => ({ pm: 'pnpm' }),
     }
+    // la scheda apre prima le esecuzioni: servono i dati vuoti di Actions
+    ;(window.desktop.git.github as unknown as Record<string, unknown>).actions = {
+      workflows: async () => [],
+      runs: async () => ({ items: [] }),
+    }
     await openTab('Actions')
+    await click(screen.getByRole('button', { name: 'Workflow' }))
     expect(screen.getByText(/Nessun workflow in/)).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Nuovo workflow' }))
     const editor = screen.getByLabelText('Contenuto di pullrequest.yml') as HTMLTextAreaElement
