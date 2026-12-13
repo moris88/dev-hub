@@ -47,13 +47,15 @@ interface ProgressProps {
   copy: ProgressCopy
   /** Ferma i controlli in corso: l'operazione non prosegue. */
   onCancel?: () => void
+  /** Quale commit è in corso, se l'operazione ne crea più d'uno. */
+  context?: string
 }
 
 /**
  * Riquadro mostrato durante push e commit quando ci sono controlli (di Dev Hub o di Git/husky):
  * dice che un comando sta girando, quale, da quanto, e ne mostra l'output.
  */
-function HookProgress({ hooks, live, nativeId, finalId, copy, onCancel }: ProgressProps) {
+function HookProgress({ hooks, live, nativeId, finalId, copy, onCancel, context }: ProgressProps) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
@@ -72,6 +74,7 @@ function HookProgress({ hooks, live, nativeId, finalId, copy, onCancel }: Progre
 
   return (
     <section aria-label={copy.label} className="border border-sky-500/40 bg-slate-900 text-sm">
+      {context && <p className="px-3 pt-2 font-medium text-sky-200 text-xs">{context}</p>}
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <Loader2 size={15} className="animate-spin text-sky-300" />
         <p role="status" className="font-medium">
@@ -157,10 +160,12 @@ export function CommitProgress({
   repo,
   live,
   onCancel,
+  step,
 }: {
   repo: GitRepo
   live: Record<string, string>
   onCancel?: () => void
+  step?: string
 }) {
   return (
     <HookProgress
@@ -170,6 +175,7 @@ export function CommitProgress({
       finalId={COMMIT_OUTPUT_ID}
       copy={COMMIT_COPY}
       onCancel={onCancel}
+      context={step}
     />
   )
 }

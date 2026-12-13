@@ -254,6 +254,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     null,
   )
   const [lastHooks, setLastHooks] = useState<HookResult[]>([])
+  const [commitStep, setCommitStep] = useState<string | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
   const [pending, setPending] = useState<CommitAiPreview | null>(null)
   const [suggestion, setSuggestion] = useState<CommitSuggestion | null>(null)
@@ -339,16 +340,26 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     setLastHooks([])
     setBusy(true)
     let done = 0
+    // Ogni commit rilancia gli hook: si raccolgono tutti, con il numero del commit davanti.
+    const allHooks: HookResult[] = []
     try {
-      for (const g of groups) {
+      for (const [i, g] of groups.entries()) {
+        setCommitStep(`Commit ${i + 1} di ${groups.length}: ${splitMessage(g.message).subject}`)
         await window.desktop.git.unstage(repo.id, null)
         await window.desktop.git.stage(repo.id, g.files)
         const outcome = await runWithOutput(commitScope, (runId) =>
           window.desktop.git.commit(repo.id, { message: g.message, skipHooks: skip, runId }),
         )
-        setLastHooks(outcome.hooks)
+        allHooks.push(
+          ...outcome.hooks.map((h) => ({
+            ...h,
+            id: `${i}-${h.id}`,
+            label: `[${i + 1}/${groups.length}] ${h.label || h.command}`,
+          })),
+        )
+        setLastHooks(allHooks)
         if (!outcome.ok) {
-          setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
+          setFailure({ message: outcome.message, problems: outcome.problems, hooks: allHooks })
           break
         }
         done += 1
@@ -358,6 +369,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       setFailure({ message: cleanError(e), problems: [], hooks: [] })
     } finally {
       setBusy(false)
+      setCommitStep(null)
     }
     if (done > 0) {
       toast('success', `${done} ${done === 1 ? 'commit creato' : 'commit creati'}.`)
@@ -545,7 +557,12 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         <p className="text-slate-500 text-xs">Metti in stage almeno un file per poter committare.</p>
       )}
       {busyNow && !skip && (
-        <CommitProgress repo={repo} live={live} onCancel={() => cancelRunWithOutput(commitScope)} />
+        <CommitProgress
+          repo={repo}
+          live={live}
+          step={commitStep ?? undefined}
+          onCancel={() => cancelRunWithOutput(commitScope)}
+        />
       )}
       {failure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
