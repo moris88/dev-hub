@@ -47,6 +47,7 @@ export function TaskEditor({
   const [draft, setDraft] = useState<Task>(task)
   const [preview, setPreview] = useState(false)
   const [subtask, setSubtask] = useState('')
+  const [editingSub, setEditingSub] = useState<{ id: string; text: string } | null>(null)
   const [comment, setComment] = useState('')
   const [hours, setHours] = useState(minutesToHours(task.estimateMinutes))
   const [tags, setTags] = useState(task.tags.join(', '))
@@ -284,9 +285,40 @@ export function TaskEditor({
                     }))
                   }
                 />
-                <span className={`flex-1 ${s.completed ? 'text-slate-500 line-through' : ''}`}>
-                  {s.title}
-                </span>
+                {editingSub?.id === s.id ? (
+                  <input
+                    className={`${field} flex-1`}
+                    aria-label="Testo del sottotask"
+                    autoFocus
+                    value={editingSub.text}
+                    onChange={(e) => setEditingSub({ id: s.id, text: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setEditingSub(null)
+                      if (e.key === 'Enter') e.preventDefault()
+                    }}
+                    onBlur={() => {
+                      const text = editingSub.text.trim()
+                      setEditingSub(null)
+                      if (!text || text === s.title) return
+                      setDraft((d) => ({
+                        ...d,
+                        subtasks: d.subtasks.map((x) => (x.id === s.id ? { ...x, title: text } : x)),
+                      }))
+                    }}
+                  />
+                ) : (
+                  <span className={`flex-1 ${s.completed ? 'text-slate-500 line-through' : ''}`}>
+                    {s.title}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={iconBtn}
+                  aria-label="Modifica sottotask"
+                  onClick={() => setEditingSub({ id: s.id, text: s.title })}
+                >
+                  <Pencil size={14} />
+                </button>
                 <button
                   type="button"
                   className={iconBtn}
