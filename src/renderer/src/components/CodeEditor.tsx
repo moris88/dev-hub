@@ -14,7 +14,7 @@ import { highlightJs, highlightYaml, type Tok } from '../lib/highlight'
 
 const FONT = 'font-mono text-sm leading-5'
 /** A capo solo a video: le righe lunghe si spezzano senza aggiungere `\n` al testo. */
-const WRAP = 'whitespace-pre-wrap break-words'
+const WRAP = 'whitespace-pre-wrap wrap-break-word'
 /** Rapporto tra la minimappa e il testo; oltre MINIMAP_MAX_CHARS la minimappa non si disegna. */
 const MAP_SCALE = 0.14
 const MINIMAP_MAX_CHARS = 300_000
@@ -49,20 +49,37 @@ const signature = (line: Tok[]) => line.map((t) => `${t.type ?? ''}\u0001${t.tex
 /** Riga con un errore o un avviso (numero colorato e sfondo leggero). */
 export type LineMark = 'error' | 'warning'
 
+/** Numero di riga (da 1) in cui cade la posizione del cursore. */
+const lineOf = (text: string, pos: number): number => {
+  let n = 1
+  for (let i = 0; i < pos && i < text.length; i++) if (text.charCodeAt(i) === 10) n++
+  return n
+}
+
 const EditorLine = memo(
   function EditorLine({
     line,
     n,
     gutter,
     mark,
+    active,
   }: {
     line: Tok[]
     n: number
     gutter: string
     sig: string
     mark?: LineMark
+    /** Riga dove si trova il cursore: sfondo leggero. */
+    active?: boolean
   }) {
-    const tone = mark === 'error' ? 'bg-red-500/10' : mark === 'warning' ? 'bg-amber-400/10' : ''
+    const tone =
+      mark === 'error'
+        ? 'bg-red-500/10'
+        : mark === 'warning'
+          ? 'bg-amber-400/10'
+          : active
+            ? 'bg-slate-800/60'
+            : ''
     return (
       <div className={`relative min-h-5 ${WRAP} ${tone}`}>
         <span
@@ -81,7 +98,8 @@ const EditorLine = memo(
       </div>
     )
   },
-  (a, b) => a.sig === b.sig && a.n === b.n && a.gutter === b.gutter && a.mark === b.mark,
+  (a, b) =>
+    a.sig === b.sig && a.n === b.n && a.gutter === b.gutter && a.mark === b.mark && a.active === b.active,
 )
 
 const MapLine = memo(
@@ -105,6 +123,8 @@ export function CodeEditor({
   language = 'javascript',
   minimap = false,
   marks,
+  caretAt,
+  onCaret,
 }: {
   value: string
   onChange: (v: string) => void
@@ -117,6 +137,10 @@ export function CodeEditor({
   minimap?: boolean
   /** Righe (da 1) con errori o avvisi. */
   marks?: ReadonlyMap<number, LineMark>
+  /** Posizione del cursore da ripristinare al primo disegno (es. tornando dalla sezione). */
+  caretAt?: number
+  /** Chiamato a ogni spostamento del cursore. */
+  onCaret?: (pos: number) => void
 }) {
   const area = useRef<HTMLTextAreaElement>(null)
   useImperativeHandle(textareaRef, () => area.current as HTMLTextAreaElement)
@@ -127,6 +151,23 @@ export function CodeEditor({
   // Larghezza della barra di scorrimento della textarea: il livello colorato deve andare a capo allo stesso punto.
   const [scrollbar, setScrollbar] = useState(0)
   const [mapContent, setMapContent] = useState(0)
+  const [caret, setCaret] = useState(caretAt ?? 0)
+  const restored = useRef(false)
+  const activeLine = useMemo(() => lineOf(value, caret), [value, caret])
+
+  const syncCaret = (el: HTMLTextAreaElement) => {
+    setCaret(el.selectionStart)
+    onCaret?.(el.selectionStart)
+  }
+  // Il cursore salvato si ripristina una sola volta: dopo, lo muove solo chi scrive.
+  useEffect(() => {
+    const el = area.current
+    if (!el || restored.current || caretAt === undefined) return
+    restored.current = true
+    el.setSelectionRange(caretAt, caretAt)
+    // Stima della riga: con le righe a capo la posizione è approssimata.
+    el.scrollTop = Math.max(0, (lineOf(value, caretAt) - 5) * 20)
+  })
 
   const lines = useMemo(() => {
     const tokens: Tok[] =
@@ -150,9 +191,10 @@ export function CodeEditor({
           gutter={gutter}
           sig={sigs[i] ?? ''}
           mark={marks?.get(i + 1)}
+          active={i + 1 === activeLine}
         />
       )),
-    [lines, sigs, gutter, marks],
+    [lines, sigs, gutter, marks, activeLine],
   )
   const mapLines = useMemo(
     () => lines.map((line, i) => <MapLine key={i} line={line} sig={sigs[i] ?? ''} />),
@@ -169,7 +211,11 @@ export function CodeEditor({
     setView((v) =>
       v.top === el.scrollTop && v.height === el.clientHeight && v.total === el.scrollHeight
         ? v
-        : { top: el.scrollTop, height: el.clientHeight, total: el.scrollHeight },
+        : {
+            top: el.scrollTop,
+            height: el.clientHeight,
+            total: el.scrollHeight,
+          },
     )
     setScrollbar(el.offsetWidth - el.clientWidth)
     if (mapInner.current) setMapContent(mapInner.current.offsetHeight * MAP_SCALE)
@@ -237,7 +283,11 @@ export function CodeEditor({
           }}
           placeholder={placeholder}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            syncCaret(e.currentTarget)
+            onChange(e.target.value)
+          }}
+          onSelect={(e) => syncCaret(e.currentTarget)}
           onKeyDown={onKeyDown}
           onScroll={measure}
         />

@@ -110,7 +110,10 @@ const api: DesktopApi = {
       const handler = (_event: Electron.IpcRendererEvent, info: unknown) => {
         const p = info as { processedBytes?: unknown; totalBytes?: unknown }
         if (typeof p?.processedBytes === 'number' && typeof p.totalBytes === 'number')
-          listener({ processedBytes: p.processedBytes, totalBytes: p.totalBytes })
+          listener({
+            processedBytes: p.processedBytes,
+            totalBytes: p.totalBytes,
+          })
       }
       ipcRenderer.on(IPC.events.archiveProgress, handler)
       return () => {
@@ -646,7 +649,12 @@ const api: DesktopApi = {
     },
     onProgress: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, out: unknown) => {
-        const o = out as { runId?: unknown; type?: unknown; text?: unknown; file?: unknown }
+        const o = out as {
+          runId?: unknown
+          type?: unknown
+          text?: unknown
+          file?: unknown
+        }
         if (
           typeof o?.runId === 'string' &&
           typeof o.text === 'string' &&
@@ -673,6 +681,7 @@ const api: DesktopApi = {
       invoke(IPC.ide.save, root, rel, content, expected),
     scripts: (root: string) => invoke(IPC.ide.scripts, root),
     ai: (input) => invoke(IPC.ide.ai, input),
+    review: (input) => invoke(IPC.ide.review, input),
     aiCancel: () => invoke(IPC.ide.aiCancel),
     search: (root, query, opts) => invoke(IPC.ide.search, root, query, opts),
     check: (root, path) => invoke(IPC.ide.check, root, path),
@@ -743,7 +752,13 @@ const api: DesktopApi = {
         typeof o.text === 'string' &&
         (o.stream === 'stdout' || o.stream === 'stderr')
       )
-        listener({ repoId: o.repoId, runId: o.runId, hookId: o.hookId, stream: o.stream, text: o.text })
+        listener({
+          repoId: o.repoId,
+          runId: o.runId,
+          hookId: o.hookId,
+          stream: o.stream,
+          text: o.text,
+        })
     }
     ipcRenderer.on(IPC.events.gitOutput, handler)
     return () => {
@@ -752,7 +767,11 @@ const api: DesktopApi = {
   },
   onQuickOpen: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, target: unknown) => {
-      const t = target as { view?: unknown; id?: unknown; text?: unknown } | null
+      const t = target as {
+        view?: unknown
+        id?: unknown
+        text?: unknown
+      } | null
       if (t && typeof t.view === 'string' && QUICK_VIEWS.has(t.view))
         listener({
           view: t.view as QuickOpenTarget['view'],

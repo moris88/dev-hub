@@ -131,6 +131,8 @@ export const ideFilesAtom = atom<{ root: string; path: string; content: string; 
 
 /** Scheda attiva dell'IDE (percorso relativo del file). */
 export const ideActiveAtom = atom<string | null>(null)
+/** IDE a schermo intero: nasconde la barra delle sezioni e lascia tutto lo spazio all'editor. */
+export const ideFullscreenAtom = atom(false)
 /** Cartella arrivata dal pulsante «Planning» di Git: la sezione la compila e azzera l'atomo. */
 export const pendingPlanningDirAtom = atom<string | null>(null)
 /** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */

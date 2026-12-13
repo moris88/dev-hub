@@ -149,6 +149,7 @@ import type { GithubCreatedRepo, GithubRepoCreateInput } from './github-create'
 import type { GcalCalendarInput, GcalState, GcalSyncResult } from './google-calendar'
 import type { IdeEntry } from './ide'
 import type { IdeAiRequest, IdeEdit } from './ide-ai'
+import type { IdeReview } from './ide-review'
 import type { FileMatches, SearchOptions } from './ide-search'
 import type {
   MailAccountInput,
@@ -576,10 +577,28 @@ export const IPC = {
     openFolder: 'remote:open-folder',
   },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
-  analyses: { list: 'analyses:list', save: 'analyses:save', remove: 'analyses:remove' },
-  retroReports: { list: 'retroReports:list', save: 'retroReports:save', remove: 'retroReports:remove' },
-  diagrams: { list: 'diagrams:list', save: 'diagrams:save', remove: 'diagrams:remove', ai: 'diagrams:ai' },
-  emails: { list: 'emails:list', save: 'emails:save', remove: 'emails:remove', ai: 'emails:ai' },
+  analyses: {
+    list: 'analyses:list',
+    save: 'analyses:save',
+    remove: 'analyses:remove',
+  },
+  retroReports: {
+    list: 'retroReports:list',
+    save: 'retroReports:save',
+    remove: 'retroReports:remove',
+  },
+  diagrams: {
+    list: 'diagrams:list',
+    save: 'diagrams:save',
+    remove: 'diagrams:remove',
+    ai: 'diagrams:ai',
+  },
+  emails: {
+    list: 'emails:list',
+    save: 'emails:save',
+    remove: 'emails:remove',
+    ai: 'emails:ai',
+  },
   documents: {
     list: 'documents:list',
     save: 'documents:save',
@@ -599,8 +618,17 @@ export const IPC = {
     attach: 'chat:attach',
     detach: 'chat:detach',
   },
-  colorPicker: { pick: 'colorpicker:pick', shot: 'colorpicker:shot', done: 'colorpicker:done' },
-  capture: { screens: 'capture:screens', take: 'capture:take', shot: 'capture:shot', done: 'capture:done' },
+  colorPicker: {
+    pick: 'colorpicker:pick',
+    shot: 'colorpicker:shot',
+    done: 'colorpicker:done',
+  },
+  capture: {
+    screens: 'capture:screens',
+    take: 'capture:take',
+    shot: 'capture:shot',
+    done: 'capture:done',
+  },
   sticky: {
     open: 'sticky:open',
     toggleCollapse: 'sticky:toggle-collapse',
@@ -701,6 +729,7 @@ export const IPC = {
     search: 'ide:search',
     check: 'ide:check',
     replace: 'ide:replace',
+    review: 'ide:review',
     aiCancel: 'ide:ai-cancel',
     claudeState: 'ide:claude-state',
     script: 'ide:script',
@@ -716,7 +745,11 @@ export const IPC = {
   },
   assist: { init: 'assist:init', run: 'assist:run' },
   textToCode: { sql: 'text-to-code:sql', code: 'text-to-code:code' },
-  contextMenu: { items: 'context-menu:items', pick: 'context-menu:pick', close: 'context-menu:close' },
+  contextMenu: {
+    items: 'context-menu:items',
+    pick: 'context-menu:pick',
+    close: 'context-menu:close',
+  },
   nodePackages: {
     install: 'node-packages:install',
     modulesList: 'node-packages:modules-list',
@@ -827,7 +860,13 @@ export interface NoteToTaskResult {
 
 export interface RetrospectiveInput {
   weekLabel: string
-  events: { title: string; type: string; start: string; end: string; declined: boolean }[]
+  events: {
+    title: string
+    type: string
+    start: string
+    end: string
+    declined: boolean
+  }[]
   alerts: string[]
   notes: string
 }
@@ -1287,17 +1326,32 @@ export interface DesktopApi {
     }
     audit: {
       /** Audit delle dipendenze col gestore rilevato dal lockfile (serve la rete). */
-      run(id: string): Promise<{ report: AuditReport; lockfile: string; fixAvailable: boolean }>
+      run(id: string): Promise<{
+        report: AuditReport
+        lockfile: string
+        fixAvailable: boolean
+      }>
       /** Correzione automatica (con `force` anche salti di versione maggiore); l'output arriva da `onGitOutput` (hookId `audit`). */
       fix(
         id: string,
         runId: string,
         force?: boolean,
-      ): Promise<{ before: AuditReport; after: AuditReport | null; ok: boolean; note: string }>
+      ): Promise<{
+        before: AuditReport
+        after: AuditReport | null
+        ok: boolean
+        note: string
+      }>
       /** Guida alla migrazione scritta dall'AI (all'AI vanno solo il pacchetto e le righe che lo importano). */
       migrate(
         id: string,
-        input: { name: string; from: string; to: string; title: string; direct: boolean | null },
+        input: {
+          name: string
+          from: string
+          to: string
+          title: string
+          direct: boolean | null
+        },
       ): Promise<{ guide: string; usages: number }>
     }
     claude: {
@@ -1311,7 +1365,12 @@ export interface DesktopApi {
       preview(id: string): Promise<ClaudeContextPreview>
       generate(
         id: string,
-        input: { kind: ClaudeKind; name: string; request: string; engine?: AiEngine },
+        input: {
+          kind: ClaudeKind
+          name: string
+          request: string
+          engine?: AiEngine
+        },
       ): Promise<ClaudeGenerated>
       /** Script in ~/.claude/hooks e .claude/hooks della repo (id «user» = solo i generali). */
       hookScripts(id: string): Promise<HookScript[]>
@@ -1327,7 +1386,13 @@ export interface DesktopApi {
       /** Un giro di pianificazione: domande oppure documento finito. */
       plan(
         id: string,
-        input: { kind: ClaudeKind; requirements: string; qa: PlanQA[]; round: number; engine?: AiEngine },
+        input: {
+          kind: ClaudeKind
+          requirements: string
+          qa: PlanQA[]
+          round: number
+          engine?: AiEngine
+        },
       ): Promise<PlanStep>
     }
     release: {
@@ -1763,6 +1828,8 @@ export interface DesktopApi {
     script(root: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
     /** Propone la modifica del file aperto (API o Claude Code); non scrive nulla. */
     ai(input: IdeAiRequest): Promise<IdeEdit>
+    /** Revisione del file aperto (scrittura, ottimizzazione, bug, sicurezza); non scrive nulla. */
+    review(input: IdeAiRequest): Promise<IdeReview>
     aiCancel(): Promise<void>
     /** Cerca in tutti i file di testo della cartella (salta node_modules, .git, build…). */
     /** Errori e avvisi da TypeScript (progetto) e Biome/ESLint/Prettier (file). */
@@ -1821,7 +1888,11 @@ export interface DesktopApi {
   }
   assist: {
     init(): Promise<{ kind: import('./assist').AssistKind; text: string }>
-    run(req: Omit<import('./assist').AssistRequest, 'language'> & { language?: string }): Promise<string>
+    run(
+      req: Omit<import('./assist').AssistRequest, 'language'> & {
+        language?: string
+      },
+    ): Promise<string>
   }
   nodePackages: {
     /** `npm install --global`; l'output arriva in diretta da `onOutput`, l'esito alla fine. */

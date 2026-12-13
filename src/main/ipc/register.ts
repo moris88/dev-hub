@@ -175,7 +175,7 @@ import {
   ideScripts,
   ideSearch,
 } from '../services/ide'
-import { ideAiCancel, ideAiEdit } from '../services/ide-ai'
+import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
 import { ideCheck } from '../services/ide-check'
 import {
   mailAccountRemove,
@@ -264,7 +264,10 @@ const parentOf = (event: Electron.IpcMainInvokeEvent) =>
 
 async function pickDirectory(event: Electron.IpcMainInvokeEvent, title: string): Promise<string | null> {
   const win = parentOf(event)
-  const options: Electron.OpenDialogOptions = { title, properties: ['openDirectory', 'createDirectory'] }
+  const options: Electron.OpenDialogOptions = {
+    title,
+    properties: ['openDirectory', 'createDirectory'],
+  }
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
   return result.canceled ? null : (result.filePaths[0] ?? null)
 }
@@ -488,7 +491,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.git.branches, (_event, id: string) => git.branches(String(id ?? '')))
   ipcMain.handle(IPC.git.fileDiff, (_event, id: string, request: FileDiffRequest) =>
-    git.fileDiff(String(id ?? ''), { path: String(request?.path ?? ''), kind: request?.kind }),
+    git.fileDiff(String(id ?? ''), {
+      path: String(request?.path ?? ''),
+      kind: request?.kind,
+    }),
   )
   ipcMain.handle(IPC.git.stage, (_event, id: string, paths: string[] | null) =>
     git.stage(String(id ?? ''), paths === null ? null : [...paths].map(String)),
@@ -995,7 +1001,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.data.loadAll, async () => {
     const data = await getStorage().loadAll()
     // la chiave non sta più in settings.json: si chiede all'archivio cifrato
-    return { ...data, settings: { ...data.settings, ai: { ...data.settings.ai, hasKey: await hasAiKey() } } }
+    return {
+      ...data,
+      settings: {
+        ...data.settings,
+        ai: { ...data.settings.ai, hasKey: await hasAiKey() },
+      },
+    }
   })
   ipcMain.handle(IPC.data.writeCollection, (_event, name: CollectionName, items: never[]) =>
     getStorage().writeCollection(name, items),
@@ -1003,7 +1015,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.data.saveSettings, async (_event, patch) => {
     // la chiave Anthropic va solo nell'archivio cifrato, mai in settings.json
     if (typeof patch?.aiApiKey === 'string') await writeAiKey(patch.aiApiKey)
-    const saved = await getStorage().patchSettings({ ...patch, aiApiKey: undefined })
+    const saved = await getStorage().patchSettings({
+      ...patch,
+      aiApiKey: undefined,
+    })
     if (patch?.autoUpdate !== undefined) scheduleUpdateChecks(saved.autoUpdate)
     if (patch?.tray) refreshTrayMenu(saved.tray.items)
     if (patch?.reminders) applyQuickShortcut(saved.reminders.quickCapture, saved.reminders.quickShortcut)
@@ -1246,6 +1261,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.ide.scripts, (_e, root: unknown) => ideScripts(root))
   ipcMain.handle(IPC.ide.ai, (_e, input: unknown) => ideAiEdit(input))
+  ipcMain.handle(IPC.ide.review, (_e, input: unknown) => ideAiReview(input))
   ipcMain.handle(IPC.ide.aiCancel, () => ideAiCancel())
   ipcMain.handle(IPC.ide.check, (_e, root: unknown, rel: unknown) => ideCheck(root, rel))
   ipcMain.handle(IPC.ide.search, (_e, root: unknown, query: unknown, opts: unknown) =>
@@ -1429,7 +1445,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       previous.date !== alarm.date ||
       previous.days.join() !== alarm.days.join() ||
       (!previous.enabled && alarm.enabled)
-    return storage.saveAlarm({ ...alarm, lastFiredAt: changed ? null : previous.lastFiredAt })
+    return storage.saveAlarm({
+      ...alarm,
+      lastFiredAt: changed ? null : previous.lastFiredAt,
+    })
   })
   ipcMain.handle(IPC.alarms.remove, (_event, id: string) => getStorage().removeAlarm(String(id ?? '')))
   ipcMain.handle(IPC.alarms.test, (_event, alarm: Alarm) => testAlarm(normalizeAlarm(alarm)))
@@ -1531,9 +1550,15 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     try {
       const { data, files } = await createBackupZip(dataDir)
       await writeFile(result.filePath, data)
-      return { ok: true, message: `Esportati ${files} file in ${path.basename(result.filePath)}.` }
+      return {
+        ok: true,
+        message: `Esportati ${files} file in ${path.basename(result.filePath)}.`,
+      }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Esportazione non riuscita.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : 'Esportazione non riuscita.',
+      }
     }
   })
   ipcMain.handle(IPC.backup.importZip, async (event): Promise<BackupResult> => {
@@ -1557,7 +1582,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
         message: `Importati ${files} file. I dati precedenti sono in backups/prima-import-….`,
       }
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Importazione non riuscita.' }
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : 'Importazione non riuscita.',
+      }
     }
   })
 
@@ -1585,7 +1613,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
     const file = result.canceled ? undefined : result.filePaths[0]
     if (!file) return null
-    return { name: path.basename(file), content: await readFile(file, 'utf-8') }
+    return {
+      name: path.basename(file),
+      content: await readFile(file, 'utf-8'),
+    }
   })
 
   // ───── Post-it ─────

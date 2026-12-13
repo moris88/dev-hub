@@ -4,9 +4,13 @@ import { useState } from 'react'
 import { iconBtn } from '../../components/ui'
 import { FileTree } from './FileTree'
 import { FolderSearch } from './FolderSearch'
+import { IdeComments } from './IdeComments'
 import { IdeScriptList } from './IdeScripts'
 
-/** Colonna sinistra dell'IDE: cartella, schede File/Cerca, albero, ricerca e script del package.json. */
+/** Schede della colonna sinistra: albero dei file, ricerca nella cartella, commenti marcati. */
+export type SideTab = 'files' | 'search' | 'comments'
+
+/** Colonna sinistra dell'IDE: cartella, schede File/Cerca/Commenti, albero, ricerca e script del package.json. */
 export function IdeSidebar({
   root,
   tab,
@@ -19,8 +23,8 @@ export function IdeSidebar({
   onError,
 }: {
   root: string
-  tab: 'files' | 'search'
-  onTab: (tab: 'files' | 'search') => void
+  tab: SideTab
+  onTab: (tab: SideTab) => void
   selected: string | null
   dirtyPaths: string[]
   onOpen: (path: string) => void
@@ -61,6 +65,7 @@ export function IdeSidebar({
           [
             ['files', 'File'],
             ['search', 'Cerca'],
+            ['comments', 'Commenti'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -81,6 +86,7 @@ export function IdeSidebar({
       {tab === 'search' && (
         <FolderSearch root={root} dirtyPaths={dirtyPaths} onOpen={onOpenMatch} onReplaced={onReplaced} />
       )}
+      {tab === 'comments' && <IdeComments root={root} onOpen={onOpenMatch} onError={onError} />}
       <div className="min-h-0 flex-1 overflow-auto" hidden={tab !== 'files'}>
         <FileTree root={root} selected={selected} onOpen={onOpen} onError={onError} reloadKey={reloadKey} />
       </div>

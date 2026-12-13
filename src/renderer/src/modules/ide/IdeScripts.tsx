@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { TerminalPane } from '../../components/TerminalPane'
 import { askConfirm, iconBtn } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
+import { usePersistedFlag } from '../../lib/usePersistedFlag'
 
 /** Un solo terminale per gli script dell'IDE: resta vivo cambiando sezione. */
 let folderName = ''
@@ -27,7 +28,7 @@ const confirmEnd = async (action: string, current: string, running: boolean) =>
 export function IdeScriptList({ root }: { root: string }) {
   const [pm, setPm] = useState('')
   const [scripts, setScripts] = useState<PackageScript[]>([])
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = usePersistedFlag('devhub.ide.panel.scripts', true)
   const { status, cwd: current } = ideTerminal.useState()
 
   const load = useCallback(() => {
@@ -105,7 +106,7 @@ export function IdeScriptList({ root }: { root: string }) {
 /** Terminale in basso nell'editor, visibile solo dopo aver avviato uno script. */
 export function IdeTerminalPanel() {
   const { status, cwd: current, error } = ideTerminal.useState()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = usePersistedFlag('devhub.ide.panel.terminal', true)
   // Riaprendo, xterm va ridimensionato sul riquadro tornato visibile.
   useEffect(() => {
     if (open) requestAnimationFrame(() => ideTerminal.fit())

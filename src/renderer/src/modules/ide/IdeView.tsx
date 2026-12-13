@@ -1,30 +1,30 @@
 import { ideLanguage } from '@shared/ide'
+import { insertDebuggerAt } from '@shared/ide-debugger'
 import type { Problem } from '@shared/ide-problems'
 import { useAtom } from 'jotai'
-import { FolderOpen, Save, Search, Sparkles, Undo2 } from 'lucide-react'
+import { FolderOpen, Maximize2, Minimize2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
-import {
-  askConfirm,
-  btnPrimary,
-  btnSecondary,
-  Empty,
-  iconBtn,
-  PageHeader,
-  useToast,
-} from '../../components/ui'
-import { ideActiveAtom, ideFilesAtom, pendingIdeDirAtom } from '../../store/atoms'
+import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
+import { ideActiveAtom, ideFilesAtom, ideFullscreenAtom, pendingIdeDirAtom } from '../../store/atoms'
 import { FindBar, selectInEditor } from './FindBar'
-import { IdeAiEdit } from './IdeAiEdit'
+import { IdeAiPanel } from './IdeAiPanel'
+import { IdeFileBar } from './IdeFileBar'
 import { IdeTerminalPanel } from './IdeScripts'
-import { IdeSidebar } from './IdeSidebar'
+import { IdeSidebar, type SideTab } from './IdeSidebar'
 import { IdeTabs } from './IdeTabs'
 import { OpenInClaude } from './OpenInClaude'
 import { OpenInGit } from './OpenInGit'
 import { ProblemsPanel } from './ProblemsPanel'
 import { useIdeCheck } from './useIdeCheck'
+import { useIdeTabsMemory } from './useIdeTabsMemory'
 
-type OpenFile = { root: string; path: string; content: string; original: string }
+type OpenFile = {
+  root: string
+  path: string
+  content: string
+  original: string
+}
 
 /** La cartella vale per questo computer, come il percorso a cui si riferisce. */
 const FOLDER_KEY = 'devhub.ide.dir'
@@ -44,7 +44,12 @@ const cleanError = (e: unknown): string =>
   )
 
 const confirmDiscard = (text: string) =>
-  askConfirm({ title: 'Scartare le modifiche?', text, confirmLabel: 'Scarta', danger: true })
+  askConfirm({
+    title: 'Scartare le modifiche?',
+    text,
+    confirmLabel: 'Scarta',
+    danger: true,
+  })
 
 /** IDE minimale: albero dei file di una cartella e un editor per piccole correzioni, senza autocompletamento. */
 export function IdeView() {
@@ -53,18 +58,22 @@ export function IdeView() {
   const [files, setFiles] = useAtom(ideFilesAtom)
   const [active, setActive] = useAtom(ideActiveAtom)
   const [pending, setPending] = useAtom(pendingIdeDirAtom)
+  const [fullscreen, setFullscreen] = useAtom(ideFullscreenAtom)
   const [saving, setSaving] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
-  const [sideTab, setSideTab] = useState<'files' | 'search'>('files')
+  const [sideTab, setSideTab] = useState<SideTab>('files')
   const editorRef = useRef<HTMLTextAreaElement>(null)
-  const [pendingSelect, setPendingSelect] = useState<{ path: string; start: number; end: number } | null>(
-    null,
-  )
+  const [pendingSelect, setPendingSelect] = useState<{
+    path: string
+    start: number
+    end: number
+  } | null>(null)
   const isDirty = (f: OpenFile) => f.content !== f.original
   const current = files.find((f) => f.root === root && f.path === active) ?? null
   const dirty = Boolean(current && isDirty(current))
   const check = useIdeCheck(root, current?.path, (e) => toast('error', cleanError(e)))
+  const memory = useIdeTabsMemory(root, files, active, setFiles, setActive)
 
   const jump = async (p: Problem) => {
     if (p.path !== active) await open(p.path)
@@ -191,6 +200,15 @@ export function IdeView() {
     }
   }
 
+  /** Inserisce `debugger` alla riga del cursore: il frontend si ferma lì quando gli strumenti sono aperti. */
+  const insertDebugger = () => {
+    const el = editorRef.current
+    if (!current || !el) return
+    const r = insertDebuggerAt(current.content, el.selectionStart)
+    update(current.path, { content: r.content })
+    requestAnimationFrame(() => selectInEditor(editorRef.current, r.caret, r.caret))
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
       e.preventDefault()
@@ -206,14 +224,26 @@ export function IdeView() {
       e.preventDefault()
       const el = e.currentTarget
       const { selectionStart: a, selectionEnd: b } = el
-      update(current.path, { content: `${current.content.slice(0, a)}  ${current.content.slice(b)}` })
+      update(current.path, {
+        content: `${current.content.slice(0, a)}  ${current.content.slice(b)}`,
+      })
       requestAnimationFrame(() => el.setSelectionRange(a + 2, a + 2))
     }
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-5">
+    <div className={`flex h-full min-h-0 flex-col gap-3 ${fullscreen ? 'px-3 py-2' : 'px-6 py-5'}`}>
       <PageHeader title="IDE" text="Esplora i file di un progetto e fai piccole correzioni.">
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => setFullscreen((v) => !v)}
+          aria-pressed={fullscreen}
+          title={fullscreen ? 'Torna alla vista normale' : 'Occupa tutta la finestra con l’IDE'}
+        >
+          {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
+        </button>
         {root && <OpenInClaude dir={root} />}
         {root && <OpenInGit dir={root} />}
         <button type="button" className={btnSecondary} onClick={() => void pick()}>
@@ -250,46 +280,17 @@ export function IdeView() {
             )}
             {current ? (
               <>
-                <div className="flex items-center gap-2 border-slate-800 border-b px-3 py-1.5">
-                  <span
-                    className="min-w-0 flex-1 truncate font-mono text-slate-500 text-xs"
-                    title={current.path}
-                  >
-                    {current.path.includes('/')
-                      ? `${current.path.slice(0, current.path.lastIndexOf('/'))}/`
-                      : ''}
-                    {dirty && <span className="ml-2 font-sans text-amber-400">● non salvato</span>}
-                  </span>
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Cerca nel file (Ctrl+F)"
-                    aria-label="Cerca nel file"
-                    onClick={() => setFindOpen(true)}
-                  >
-                    <Search size={14} />
-                  </button>
-                  <button type="button" className={btnSecondary} onClick={() => setAiOpen(true)}>
-                    <Sparkles size={14} /> Modifica con AI
-                  </button>
-                  <button
-                    type="button"
-                    className={iconBtn}
-                    title="Ricarica da disco"
-                    aria-label="Ricarica da disco"
-                    onClick={() => void reloadFile()}
-                  >
-                    <Undo2 size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={btnPrimary}
-                    disabled={!dirty || saving}
-                    onClick={() => void save()}
-                  >
-                    <Save size={14} /> Salva
-                  </button>
-                </div>
+                <IdeFileBar
+                  path={current.path}
+                  dirty={dirty}
+                  saving={saving}
+                  debuggable={ideLanguage(current.path) === 'javascript'}
+                  onFind={() => setFindOpen(true)}
+                  onDebugger={insertDebugger}
+                  onAi={() => setAiOpen(true)}
+                  onReload={() => void reloadFile()}
+                  onSave={() => void save()}
+                />
                 {findOpen && (
                   <FindBar
                     content={current.content}
@@ -311,6 +312,8 @@ export function IdeView() {
                   language={ideLanguage(current.path)}
                   minimap
                   marks={check.marks}
+                  caretAt={memory.caretOf(current.path)}
+                  onCaret={(pos) => memory.setCaret(current.path, pos)}
                 />
                 <div
                   role="status"
@@ -333,7 +336,7 @@ export function IdeView() {
             )}
             <IdeTerminalPanel />
             {aiOpen && current && (
-              <IdeAiEdit
+              <IdeAiPanel
                 root={current.root}
                 path={current.path}
                 content={current.content}

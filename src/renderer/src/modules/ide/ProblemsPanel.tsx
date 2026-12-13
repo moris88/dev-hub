@@ -1,7 +1,7 @@
 import type { CheckResult, Problem } from '@shared/ide-problems'
 import { ChevronDown, ChevronRight, CircleAlert, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
 import { iconBtn } from '../../components/ui'
+import { usePersistedFlag } from '../../lib/usePersistedFlag'
 
 /** Pannello «Problemi» sotto l'editor: elenco cliccabile di errori e avvisi dell'ultimo controllo. */
 export function ProblemsPanel({
@@ -15,7 +15,7 @@ export function ProblemsPanel({
   onCheck: () => void
   onJump: (p: Problem) => void
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = usePersistedFlag('devhub.ide.panel.problems', true)
   const errors = result?.problems.filter((p) => p.severity === 'error').length ?? 0
   const warnings = (result?.problems.length ?? 0) - errors
   return (
