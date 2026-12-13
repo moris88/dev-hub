@@ -14,6 +14,7 @@ import {
 } from '@shared/pr-review'
 import { ArrowLeft, ExternalLink, MessageSquarePlus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   Badge,
   btnPrimary,
@@ -290,11 +291,13 @@ export function PrReviewPanel({
       <div className="grid gap-3 lg:grid-cols-[16rem_1fr]">
         <ul aria-label="File modificati" className="max-h-[70vh] overflow-y-auto border border-slate-800">
           {detail.files.map((f) => (
-            <li key={f.path} className="flex items-start border-slate-800 border-b">
-              <input
-                type="checkbox"
-                className="mt-2.5 ml-2 shrink-0"
-                aria-label={`Approvato: ${f.path}`}
+            <li
+              key={f.path}
+              className={`flex items-start border-slate-800 border-b hover:bg-slate-800/60 ${f.path === current ? 'bg-slate-800' : ''}`}
+            >
+              <Checkbox
+                className="mt-2.5 ml-2"
+                label={`Approvato: ${f.path}`}
                 title="Segna come approvato (solo in questa app)"
                 checked={approved.has(f.path)}
                 onChange={() => toggle(f.path)}
@@ -303,7 +306,7 @@ export function PrReviewPanel({
                 type="button"
                 aria-current={f.path === current ? 'true' : undefined}
                 onClick={() => setCurrent(f.path)}
-                className={`flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 text-left text-xs hover:bg-slate-800/60 ${f.path === current ? 'bg-slate-800' : ''}`}
+                className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 text-left text-xs"
               >
                 <span className="break-all font-mono text-slate-200">{f.path}</span>
                 <span className="text-slate-500">
