@@ -25,9 +25,10 @@ import {
   ListRow,
   useToast,
 } from '../../components/ui'
+import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { EmojiPicker } from './EmojiPicker'
-import { HookResults, useHookOutput } from './HookOutput'
+import { HookResults } from './HookOutput'
 import { IdentityForm } from './IdentityForm'
 import { PatchView } from './PatchView'
 import { CommitProgress } from './PushProgress'
@@ -243,8 +244,11 @@ interface CommitBoxProps {
 
 function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: CommitBoxProps) {
   const toast = useToast()
-  const { live, begin } = useHookOutput()
+  const commitScope = `${repo.id}:commit`
+  const running = useHookRun(commitScope)
+  const live = running?.live ?? {}
   const [busy, setBusy] = useState(false)
+  const busyNow = busy || running !== undefined
   const [skip, setSkip] = useState(false)
   const [failure, setFailure] = useState<{ message: string; problems: string[]; hooks: HookResult[] } | null>(
     null,
@@ -339,11 +343,9 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       for (const g of groups) {
         await window.desktop.git.unstage(repo.id, null)
         await window.desktop.git.stage(repo.id, g.files)
-        const outcome = await window.desktop.git.commit(repo.id, {
-          message: g.message,
-          skipHooks: skip,
-          runId: begin(),
-        })
+        const outcome = await runWithOutput(commitScope, (runId) =>
+          window.desktop.git.commit(repo.id, { message: g.message, skipHooks: skip, runId }),
+        )
         setLastHooks(outcome.hooks)
         if (!outcome.ok) {
           setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
@@ -382,7 +384,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     })
   }
   const check = settings.verifyConventional && message.trim() ? validateConventional(message) : null
-  const canCommit = !busy && stagedCount > 0 && message.trim() !== '' && (!check || check.ok)
+  const canCommit = !busyNow && stagedCount > 0 && message.trim() !== '' && (!check || check.ok)
 
   const submit = async () => {
     setFailure(null)
@@ -430,7 +432,9 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     }
     setBusy(true)
     try {
-      const outcome = await window.desktop.git.commit(repo.id, { message, skipHooks: skip, runId: begin() })
+      const outcome = await runWithOutput(commitScope, (runId) =>
+        window.desktop.git.commit(repo.id, { message, skipHooks: skip, runId }),
+      )
       if (outcome.ok) {
         toast('success', `Commit ${outcome.hash.slice(0, 7)} creato: ${outcome.subject}`)
         setLastHooks(outcome.hooks)
@@ -456,7 +460,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           type="button"
           aria-busy={aiBusy}
           className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1.5 font-medium text-emerald-200 text-xs hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-transparent disabled:text-slate-500"
-          disabled={busy || aiBusy || stagedCount === 0 || repo.aiBlocked}
+          disabled={busyNow || aiBusy || stagedCount === 0 || repo.aiBlocked}
           title={
             repo.aiBlocked
               ? 'Questa repo è segnata «Non inviare all’AI»'
@@ -486,7 +490,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           <span className={subject.length > MAX_SUBJECT_LENGTH ? 'text-red-300' : 'text-slate-500'}>
             Prima riga: {subject.length}/{MAX_SUBJECT_LENGTH}
           </span>
-          <EmojiPicker onPick={insertEmoji} disabled={busy} />
+          <EmojiPicker onPick={insertEmoji} disabled={busyNow} />
         </span>
         {settings.verifyConventional ? (
           <span className="text-slate-500">Conventional Commits verificate</span>
@@ -497,7 +501,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       {suggestion && (
         <AiSuggestionInfo
           suggestion={suggestion}
-          busy={busy || aiBusy}
+          busy={busyNow || aiBusy}
           onUseGroup={(g) => void prepareGroup(g)}
           onCommitAll={(groups) => void commitAll(groups)}
         />
@@ -534,13 +538,15 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           Salta gli hook
         </label>
         <button type="button" className={btnPrimary} disabled={!canCommit} onClick={() => void submit()}>
-          {busy ? 'Commit in corso…' : `Committa ${stagedCount ? `(${stagedCount} file)` : ''}`}
+          {busyNow ? 'Commit in corso…' : `Committa ${stagedCount ? `(${stagedCount} file)` : ''}`}
         </button>
       </div>
       {stagedCount === 0 && (
         <p className="text-slate-500 text-xs">Metti in stage almeno un file per poter committare.</p>
       )}
-      {busy && !skip && <CommitProgress repo={repo} live={live} />}
+      {busyNow && !skip && (
+        <CommitProgress repo={repo} live={live} onCancel={() => cancelRunWithOutput(commitScope)} />
+      )}
       {failure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
           <div className="flex items-start gap-2">

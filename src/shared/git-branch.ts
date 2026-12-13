@@ -145,7 +145,7 @@ export type SyncOutcome =
   | { ok: true; message: string; hooks: HookResult[] }
   | {
       ok: false
-      reason: 'untrusted' | 'hook' | 'git' | 'dirty' | 'no-upstream' | 'protected'
+      reason: 'untrusted' | 'hook' | 'git' | 'dirty' | 'no-upstream' | 'protected' | 'cancelled'
       message: string
       hooks: HookResult[]
       stage?: HookStage

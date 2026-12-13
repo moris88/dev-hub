@@ -68,7 +68,7 @@ import { previewCommitAi, suggestCommitMessage } from './git-ai'
 import { emitOutput, runHooks } from './git-hooks'
 import { localMerge, localMergePreview } from './git-local-merge'
 import { parseOptions, parseScope, previewReview, runReview } from './git-review'
-import { runGit, runGitOk } from './git-run'
+import { cancelRun, isRunCancelled, runGit, runGitOk } from './git-run'
 import * as sync from './git-sync'
 
 let infoCache: GitInfo | null = null
@@ -628,6 +628,15 @@ export async function testHooks(id: string, stage: HookStage, runId: string): Pr
 
 // ───────── Commit ─────────
 
+/** Commit fermato dall'utente durante gli hook: non si crea nulla. */
+const cancelledCommit = (hooks: HookRun['results']): CommitOutcome =>
+  fail('cancelled', 'Operazione interrotta: il commit non è stato creato.', { hooks })
+
+/** Interrompe l'operazione in corso (hook e comandi) identificata dal suo `runId`. */
+export function cancelOperation(runId: string): void {
+  cancelRun(runId)
+}
+
 const fail = (
   reason: Extract<CommitOutcome, { ok: false }>['reason'],
   message: string,
@@ -663,6 +672,7 @@ export async function commit(id: string, input: CommitInput): Promise<CommitOutc
   if (!skip && repo.hooks.preCommit.some((h) => h.enabled)) {
     const run = await runHooks(cwd, 'preCommit', repo.hooks.preCommit, {}, context)
     hooks.push(...run.results)
+    if (isRunCancelled(context.runId)) return cancelledCommit(hooks)
     if (!run.ok)
       return fail('hook', 'Un controllo pre-commit è fallito: il commit non è stato creato.', {
         hooks,
@@ -676,6 +686,7 @@ export async function commit(id: string, input: CommitInput): Promise<CommitOutc
     if (!skip && repo.hooks.commitMsg.some((h) => h.enabled)) {
       const run = await runHooks(cwd, 'commitMsg', repo.hooks.commitMsg, { msgFile: file }, context)
       hooks.push(...run.results)
+      if (isRunCancelled(context.runId)) return cancelledCommit(hooks)
       if (!run.ok)
         return fail('hook', 'Un controllo commit-msg è fallito: il commit non è stato creato.', {
           hooks,
@@ -700,8 +711,10 @@ export async function commit(id: string, input: CommitInput): Promise<CommitOutc
     const result = await runGit(cwd, args, {
       exclusive: true,
       timeoutMs: 300_000,
+      runId: context.runId,
       ...(native ? { onStdout: stream, onStderr: stream } : {}),
     })
+    if (isRunCancelled(context.runId)) return cancelledCommit(hooks)
     if (result.code !== 0) {
       if (native)
         hooks.push({

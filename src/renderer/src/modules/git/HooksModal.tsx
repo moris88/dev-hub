@@ -10,8 +10,17 @@ import {
 } from '@shared/git'
 import { Play, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { btnPrimary, btnSecondary, field, iconBtnDanger, Modal, useToast } from '../../components/ui'
-import { HookLive, HookResults, useHookOutput } from './HookOutput'
+import {
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  field,
+  iconBtnDanger,
+  Modal,
+  useToast,
+} from '../../components/ui'
+import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
+import { HookLive, HookResults } from './HookOutput'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -45,7 +54,8 @@ export function HooksModal({
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState<HookStage | null>(null)
   const [runs, setRuns] = useState<Partial<Record<HookStage, HookRun>>>({})
-  const { live, begin } = useHookOutput()
+  const testScope = `${repo.id}:hooks`
+  const live = useHookRun(testScope)?.live ?? {}
   // `saved` è ciò che l'utente vedeva all'ultimo salvataggio; `stored` i comandi come li ha registrati il main.
   const [saved, setSaved] = useState<GitHooks>(() => clone(repo.hooks))
   const [stored, setStored] = useState<GitHooks>(repo.hooks)
@@ -82,7 +92,9 @@ export function HooksModal({
     setRuns((r) => ({ ...r, [stage]: undefined }))
     try {
       if (dirty && !(await persist())) return
-      const run = await window.desktop.git.hooks.test(repo.id, stage, begin())
+      const run = await runWithOutput(testScope, (runId) =>
+        window.desktop.git.hooks.test(repo.id, stage, runId),
+      )
       setRuns((r) => ({ ...r, [stage]: run }))
     } catch (e) {
       toast('error', cleanError(e))
@@ -225,7 +237,12 @@ export function HooksModal({
               ))}
             </ul>
             {testing === stage.id && (
-              <HookLive items={stored[stage.id].filter((h) => h.enabled)} live={live} />
+              <>
+                <HookLive items={stored[stage.id].filter((h) => h.enabled)} live={live} />
+                <button type="button" className={btnDanger} onClick={() => cancelRunWithOutput(testScope)}>
+                  Interrompi
+                </button>
+              </>
             )}
             {runs[stage.id] && <HookResults results={runs[stage.id]?.results ?? []} />}
           </section>

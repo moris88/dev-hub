@@ -26,7 +26,7 @@ import {
 import { explainGitError } from '@shared/git-parse'
 import { NATIVE_PRE_PUSH_ID } from '@shared/git-push'
 import { emitOutput, runHooks } from './git-hooks'
-import { runGit, runGitOk } from './git-run'
+import { isRunCancelled, runGit, runGitOk } from './git-run'
 
 const NETWORK_TIMEOUT = 10 * 60_000
 const REF_PATTERN = /^[\w][\w./@{}+-]*$/
@@ -375,6 +375,8 @@ export async function push(repo: GitRepo, input: PushInput): Promise<SyncOutcome
         { repoId: repo.id, runId: input.runId },
       )
       hooks.push(...run.results)
+      if (isRunCancelled(input.runId))
+        return failed('cancelled', 'Push interrotto: non è stato inviato nulla.', { hooks })
       if (!run.ok)
         return failed('hook', 'Un controllo pre-push è fallito: non è stato inviato nulla.', {
           hooks,
@@ -415,8 +417,10 @@ export async function push(repo: GitRepo, input: PushInput): Promise<SyncOutcome
     exclusive: true,
     timeoutMs: NETWORK_TIMEOUT,
     onStderr: stream,
+    runId: input.runId,
     ...(native ? { onStdout: stream } : {}),
   })
+  if (isRunCancelled(input.runId)) return failed('cancelled', 'Push interrotto.', { hooks })
   if (r.timedOut) return failed('git', 'Il remoto non ha risposto in tempo.', { hooks })
   if (r.code !== 0) {
     // Con un hook di Git il motivo sta spesso nel suo output: si mostra insieme all'errore.

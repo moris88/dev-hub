@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { GitOutputEvent, HookCommand, HookResult, HookRun, HookStage } from '@shared/git'
-import { killTree } from './git-run'
+import { isRunCancelled, killTree, trackChild } from './git-run'
 
 type Sink = (event: GitOutputEvent) => void
 let sink: Sink | null = null
@@ -54,6 +54,7 @@ function runOne(
     }
     const finish = (status: HookResult['status'], code: number | null) => {
       clearTimeout(timer)
+      untrack()
       const full = chunks.join('')
       resolve({
         id: hook.id,
@@ -75,6 +76,7 @@ function runOne(
       detached: process.platform !== 'win32',
       env: { ...process.env, DEVHUB_REPO: cwd, DEVHUB_HOOK: hook.label, FORCE_COLOR: '0' },
     })
+    const untrack = trackChild(context.runId, child)
     const timer = setTimeout(() => {
       timedOut = true
       emit('stderr', `\nTempo scaduto dopo ${hook.timeoutSec} s: comando interrotto.\n`)
@@ -104,6 +106,7 @@ export async function runHooks(
   const results: HookResult[] = []
   let ok = true
   for (const hook of hooks.filter((h) => h.enabled)) {
+    if (isRunCancelled(context.runId)) ok = false
     if (!ok) {
       results.push({
         id: hook.id,

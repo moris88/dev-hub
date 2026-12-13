@@ -743,6 +743,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       runId: String(input?.runId ?? ''),
     }),
   )
+  ipcMain.handle(IPC.git.cancelRun, (_event, runId: unknown) => git.cancelOperation(String(runId ?? '')))
   ipcMain.handle(IPC.git.hooksSave, (_event, id: string, hooks: GitHooks) =>
     git.saveHooks(String(id ?? ''), hooks),
   )

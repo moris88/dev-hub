@@ -19,7 +19,7 @@ import {
   SectionTitle,
   useToast,
 } from '../../components/ui'
-import { useHookOutput } from './HookOutput'
+import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { PushProgress } from './PushProgress'
 
 const cleanError = (e: unknown) =>
@@ -51,13 +51,16 @@ export function LocalMergeTab({
   onChanged: () => void | Promise<void>
 }) {
   const toast = useToast()
-  const { live, begin } = useHookOutput()
+  const mergeScope = `${repo.id}:local-merge`
+  const running = useHookRun(mergeScope)
+  const live = running?.live ?? {}
   const [branches, setBranches] = useState<BranchInfo[] | null>(null)
   const [source, setSource] = useState('')
   const [target, setTarget] = useState('')
   const [preview, setPreview] = useState<LocalMergePreview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const busyNow = busy || running !== undefined
   const [result, setResult] = useState<LocalMergeOutcome | null>(null)
   const [opts, setOpts] = useState<Options>({
     mode: 'no-ff',
@@ -134,10 +137,9 @@ export function LocalMergeTab({
     setBusy(true)
     setResult(null)
     try {
-      const r = await window.desktop.git.branch.localMerge(repo.id, {
-        ...input,
-        runId: begin(),
-      })
+      const r = await runWithOutput(mergeScope, (runId) =>
+        window.desktop.git.branch.localMerge(repo.id, { ...input, runId }),
+      )
       setResult(r)
       if (r.ok) {
         toast('success', r.message)
@@ -178,7 +180,7 @@ export function LocalMergeTab({
           <select
             className={field}
             value={source}
-            disabled={busy}
+            disabled={busyNow}
             onChange={(e) => setSource(e.target.value)}
           >
             <option value="">Scegli…</option>
@@ -196,7 +198,7 @@ export function LocalMergeTab({
           <select
             className={field}
             value={target}
-            disabled={busy}
+            disabled={busyNow}
             onChange={(e) => setTarget(e.target.value)}
           >
             <option value="">Scegli…</option>
@@ -332,18 +334,20 @@ export function LocalMergeTab({
             <button
               type="button"
               className={btnPrimary}
-              disabled={busy || !!problem}
+              disabled={busyNow || !!problem}
               onClick={() => void run()}
             >
-              <GitMerge size={14} /> {busy ? 'Unisco…' : input.push ? 'Unisci e pubblica' : 'Unisci'}
+              <GitMerge size={14} /> {busyNow ? 'Unisco…' : input.push ? 'Unisci e pubblica' : 'Unisci'}
             </button>
-            {busy && (
+            {busyNow && (
               <p role="status" className="min-w-0 flex-1 truncate font-mono text-sky-300 text-xs">
                 {lastLine(live.sync) || 'In corso…'}
               </p>
             )}
           </div>
-          {busy && input.push && <PushProgress repo={repo} live={live} />}
+          {busyNow && input.push && (
+            <PushProgress repo={repo} live={live} onCancel={() => cancelRunWithOutput(mergeScope)} />
+          )}
         </div>
       )}
 

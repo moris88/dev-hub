@@ -358,6 +358,7 @@ export const IPC = {
     unstage: 'git:unstage',
     discard: 'git:discard',
     commit: 'git:commit',
+    cancelRun: 'git:cancel-run',
     commitAiPreview: 'git:commit-ai-preview',
     commitAiSuggest: 'git:commit-ai-suggest',
     reviewPreview: 'git:review-preview',
@@ -1139,6 +1140,8 @@ export interface DesktopApi {
     /** Scarta le modifiche non in stage (elimina i file non tracciati): irreversibile. */
     discard(id: string, paths: string[]): Promise<void>
     commit(id: string, input: CommitInput): Promise<CommitOutcome>
+    /** Interrompe un'operazione (commit, push, hook) con il suo `runId`: ferma i comandi in corso. */
+    cancelRun(runId: string): Promise<void>
     commitOps: {
       cherryPick(id: string, hash: string): Promise<{ message: string; conflicts: boolean }>
       revert(id: string, hash: string): Promise<{ message: string; conflicts: boolean }>

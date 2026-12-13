@@ -542,7 +542,7 @@ export type CommitOutcome =
   | { ok: true; hash: string; subject: string; hooks: HookResult[] }
   | {
       ok: false
-      reason: 'empty' | 'nothing-staged' | 'validation' | 'untrusted' | 'hook' | 'git'
+      reason: 'empty' | 'nothing-staged' | 'validation' | 'untrusted' | 'hook' | 'git' | 'cancelled'
       message: string
       problems: string[]
       hooks: HookResult[]

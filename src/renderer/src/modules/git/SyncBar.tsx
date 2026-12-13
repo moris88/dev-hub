@@ -4,7 +4,8 @@ import { ArrowDown, ArrowDownUp, ArrowUp, CloudDownload, GitMerge } from 'lucide
 import { useState } from 'react'
 import { MenuButton } from '../../components/MenuButton'
 import { askConfirm, useToast } from '../../components/ui'
-import { HookResults, useHookOutput } from './HookOutput'
+import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
+import { HookResults } from './HookOutput'
 import { PushProgress } from './PushProgress'
 
 const cleanError = (e: unknown) =>
@@ -41,7 +42,9 @@ export function useSync({
   onRepoChanged: () => void | Promise<void>
 }) {
   const toast = useToast()
-  const { live, begin } = useHookOutput()
+  const scope = `${repo?.id ?? ''}:sync`
+  const running = useHookRun(scope)
+  const live = running?.live ?? {}
   const [busy, setBusy] = useState<Action | null>(null)
   const [failure, setFailure] = useState<{ message: string; hooks: HookResult[]; rejected: boolean } | null>(
     null,
@@ -53,7 +56,7 @@ export function useSync({
     setBusy(action)
     setFailure(null)
     try {
-      const outcome = await call(id, begin())
+      const outcome = await runWithOutput(scope, (runId) => call(id, runId))
       if (outcome.ok) toast('success', outcome.message)
       else
         setFailure({
@@ -150,6 +153,7 @@ export function useSync({
     fetchAll,
     pull,
     push,
+    cancel: () => cancelRunWithOutput(scope),
     forcePush,
     changeStrategy,
   }
@@ -243,7 +247,7 @@ export function SyncStatus({ sync }: { sync: SyncState }) {
           </p>
         )
       )}
-      {busy === 'push' && <PushProgress repo={repo} live={live} />}
+      {busy === 'push' && <PushProgress repo={repo} live={live} onCancel={sync.cancel} />}
       {failure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
           <p className="text-red-200">{failure.message}</p>

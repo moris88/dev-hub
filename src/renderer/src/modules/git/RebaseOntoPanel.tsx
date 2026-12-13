@@ -2,8 +2,9 @@ import type { GitRepo, HookResult } from '@shared/git'
 import type { RebaseOntoPreview, RebaseOutcome } from '@shared/git-rebase'
 import { useEffect, useRef, useState } from 'react'
 import { askConfirm, btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
+import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { cleanError } from './HistoryTab'
-import { HookResults, useHookOutput } from './HookOutput'
+import { HookResults } from './HookOutput'
 import { PushProgress } from './PushProgress'
 
 /**
@@ -31,7 +32,10 @@ export function RebaseOntoPanel({
   )
   const [pushing, setPushing] = useState(false)
   const [pushFailure, setPushFailure] = useState<{ message: string; hooks: HookResult[] } | null>(null)
-  const { live, begin } = useHookOutput()
+  const pushScope = `${repo.id}:rebase-push`
+  const running = useHookRun(pushScope)
+  const live = running?.live ?? {}
+  const busyNow = busy || running !== undefined
   const seq = useRef(0)
 
   useEffect(() => {
@@ -88,11 +92,9 @@ export function RebaseOntoPanel({
     setPushing(true)
     setPushFailure(null)
     try {
-      const r = await window.desktop.git.sync.push(repo.id, {
-        forceWithLease: true,
-        skipHooks: false,
-        runId: begin(),
-      })
+      const r = await runWithOutput(pushScope, (runId) =>
+        window.desktop.git.sync.push(repo.id, { forceWithLease: true, skipHooks: false, runId }),
+      )
       if (r.ok) {
         toast('success', r.message || 'Push forzato completato.')
         setDone((d) => (d ? { ...d, needsForce: false } : d))
@@ -119,14 +121,14 @@ export function RebaseOntoPanel({
           {done.needsForce && (
             <div className="mt-2">
               I commit erano già pubblicati: per aggiornare il remoto serve un push forzato.{' '}
-              <button type="button" className={btnDanger} disabled={busy} onClick={() => void forcePush()}>
+              <button type="button" className={btnDanger} disabled={busyNow} onClick={() => void forcePush()}>
                 Push forzato (con lease)
               </button>
             </div>
           )}
         </div>
       )}
-      {pushing && <PushProgress repo={repo} live={live} />}
+      {pushing && <PushProgress repo={repo} live={live} onCancel={() => cancelRunWithOutput(pushScope)} />}
       {pushFailure && (
         <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
           <p className="text-red-200">{pushFailure.message}</p>
@@ -216,14 +218,14 @@ export function RebaseOntoPanel({
               type="button"
               className={btnPrimary}
               disabled={
-                busy ||
+                busyNow ||
                 preview.upToDate ||
                 (preview.dirty && !autostash) ||
                 (preview.publishedCount > 0 && preview.protectedBranch)
               }
               onClick={() => void start()}
             >
-              {busy ? 'Rebase in corso…' : `Rebase su ${preview.base}`}
+              {busyNow ? 'Rebase in corso…' : `Rebase su ${preview.base}`}
             </button>
           </div>
         </section>

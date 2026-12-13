@@ -8,6 +8,7 @@ import {
 } from '@shared/git-push'
 import { CircleCheck, Clock, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { btnDanger } from '../../components/ui'
 
 const STATE_LABEL = { waiting: 'in attesa', running: 'in esecuzione…', done: 'terminato' } as const
 
@@ -44,13 +45,15 @@ interface ProgressProps {
   nativeId: string
   finalId: string
   copy: ProgressCopy
+  /** Ferma i controlli in corso: l'operazione non prosegue. */
+  onCancel?: () => void
 }
 
 /**
  * Riquadro mostrato durante push e commit quando ci sono controlli (di Dev Hub o di Git/husky):
  * dice che un comando sta girando, quale, da quanto, e ne mostra l'output.
  */
-function HookProgress({ hooks, live, nativeId, finalId, copy }: ProgressProps) {
+function HookProgress({ hooks, live, nativeId, finalId, copy, onCancel }: ProgressProps) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
@@ -75,6 +78,11 @@ function HookProgress({ hooks, live, nativeId, finalId, copy }: ProgressProps) {
           {title}
         </p>
         <span className="text-slate-400 text-xs">{seconds} s</span>
+        {onCancel && (
+          <button type="button" className={`${btnDanger} ml-auto`} onClick={onCancel}>
+            Interrompi
+          </button>
+        )}
         <p className="w-full text-slate-400 text-xs">Può richiedere qualche minuto: attendi la fine.</p>
       </div>
       <ul aria-label={copy.listLabel}>
@@ -123,7 +131,15 @@ const COMMIT_COPY: ProgressCopy = {
 }
 
 /** Avanzamento del push con i controlli pre-push. */
-export function PushProgress({ repo, live }: { repo: GitRepo; live: Record<string, string> }) {
+export function PushProgress({
+  repo,
+  live,
+  onCancel,
+}: {
+  repo: GitRepo
+  live: Record<string, string>
+  onCancel?: () => void
+}) {
   return (
     <HookProgress
       hooks={repo.hooks.prePush.filter((h) => h.enabled)}
@@ -131,12 +147,21 @@ export function PushProgress({ repo, live }: { repo: GitRepo; live: Record<strin
       nativeId={NATIVE_PRE_PUSH_ID}
       finalId={SYNC_OUTPUT_ID}
       copy={PUSH_COPY}
+      onCancel={onCancel}
     />
   )
 }
 
 /** Avanzamento del commit con i controlli pre-commit e commit-msg (in quest'ordine). */
-export function CommitProgress({ repo, live }: { repo: GitRepo; live: Record<string, string> }) {
+export function CommitProgress({
+  repo,
+  live,
+  onCancel,
+}: {
+  repo: GitRepo
+  live: Record<string, string>
+  onCancel?: () => void
+}) {
   return (
     <HookProgress
       hooks={repo.hooks.preCommit.concat(repo.hooks.commitMsg).filter((h) => h.enabled)}
@@ -144,6 +169,7 @@ export function CommitProgress({ repo, live }: { repo: GitRepo; live: Record<str
       nativeId={NATIVE_COMMIT_ID}
       finalId={COMMIT_OUTPUT_ID}
       copy={COMMIT_COPY}
+      onCancel={onCancel}
     />
   )
 }

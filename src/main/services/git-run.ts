@@ -20,6 +20,8 @@ export interface RunOptions {
   literalPathspecs?: boolean
   /** Variabili d'ambiente in più (ad esempio l'editor del todo del rebase). */
   env?: Record<string, string>
+  /** Operazione da poter interrompere con `cancelRun` (anche i suoi processi figli). */
+  runId?: string
 }
 
 export interface RunResult {
@@ -43,6 +45,37 @@ export function setGitCommand(command: string): void {
 
 /** Opzioni sempre attive: nomi file leggibili, UTF-8, niente blocchi su prompt o lock facoltativi. */
 const BASE_ARGS = ['-c', 'core.quotepath=off', '-c', 'i18n.logOutputEncoding=UTF-8', '--no-optional-locks']
+
+const runChildren = new Map<string, Set<ChildProcess>>()
+const cancelledRuns = new Set<string>()
+
+/** Registra un processo di un'operazione; la funzione restituita lo toglie dal registro. */
+export function trackChild(runId: string | undefined, child: ChildProcess): () => void {
+  if (!runId) return () => undefined
+  let set = runChildren.get(runId)
+  if (!set) {
+    set = new Set()
+    runChildren.set(runId, set)
+  }
+  set.add(child)
+  const owned = set
+  return () => {
+    owned.delete(child)
+    if (!owned.size && runChildren.get(runId) === owned) runChildren.delete(runId)
+  }
+}
+
+/** Vero se l'operazione è stata interrotta: i passi successivi non devono partire. */
+export function isRunCancelled(runId: string | undefined): boolean {
+  return !!runId && cancelledRuns.has(runId)
+}
+
+/** Interrompe l'operazione: ferma i processi in corso (hook compresi) e blocca quelli successivi. */
+export function cancelRun(runId: string): void {
+  if (!runId) return
+  cancelledRuns.add(runId)
+  for (const child of runChildren.get(runId) ?? []) killTree(child)
+}
 
 export function killTree(child: ChildProcess): void {
   if (!child.pid) return
@@ -114,6 +147,7 @@ async function execute(cwd: string, args: string[], options: RunOptions): Promis
         ...auth.env,
       },
     })
+    const untrack = trackChild(options.runId, child)
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT
     const out: Buffer[] = []
     const err: Buffer[] = []
@@ -140,10 +174,12 @@ async function execute(cwd: string, args: string[], options: RunOptions): Promis
     })
     child.on('error', (e) => {
       clearTimeout(timer)
+      untrack()
       reject(new Error(explainGitError(e.message)))
     })
     child.on('close', (code) => {
       clearTimeout(timer)
+      untrack()
       const raw = Buffer.concat(out)
       resolve({
         stdout: raw.toString('utf-8'),
