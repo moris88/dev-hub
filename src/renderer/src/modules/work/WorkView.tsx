@@ -59,6 +59,7 @@ import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
 import { KanbanBoard } from './KanbanBoard'
 import { OpenProjectRepo } from './OpenProjectRepo'
+import { SprintGantt } from './SprintGantt'
 import { TaskEditor } from './TaskEditor'
 import { useTaskToNote } from './useTaskToNote'
 
@@ -130,6 +131,8 @@ function TasksTab() {
     setEditing({ task: draftTask, isNew: true })
     setDraftTask(null)
   }, [draftTask, setDraftTask])
+
+  // Azione di una riunione trasformata in task: si chiude quando il task viene salvato.
 
   useEffect(() => {
     if (!focusProject) return
@@ -698,6 +701,11 @@ function SprintsTab() {
           <Plus size={16} /> Nuovo sprint
         </button>
       </PageHeader>
+      <SprintGantt
+        projects={projects}
+        sprints={sprints}
+        tasks={work.tasks.filter((task) => !task.deletedAt)}
+      />
       {sprints.length === 0 && <Empty>Nessuno sprint.</Empty>}
       {projects.map((p) => {
         const list = sprints
