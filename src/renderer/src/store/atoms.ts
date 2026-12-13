@@ -67,6 +67,7 @@ export type View =
   | 'work'
   | 'planner'
   | 'alarms'
+  | 'meetings'
   | 'notes'
   | 'tools'
   | 'docs'

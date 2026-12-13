@@ -162,6 +162,7 @@ import type {
   MailTestResult,
   ReportKind,
 } from './mail'
+import type { ClientAlias, MeetingActionStatus, MeetingRef, ProjectMeetings } from './meetings'
 import type { ClaudeModel } from './models'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
 import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
@@ -283,6 +284,25 @@ export const IPC = {
     copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  meetings: {
+    list: 'meetings:list',
+    saveAliases: 'meetings:save-aliases',
+    addManual: 'meetings:add-manual',
+    remove: 'meetings:remove',
+    addTranscript: 'meetings:add-transcript',
+    setSummaryOn: 'meetings:set-summary-on',
+    resummarize: 'meetings:resummarize',
+    removeTranscript: 'meetings:remove-transcript',
+    addAction: 'meetings:add-action',
+    setActionStatus: 'meetings:set-action-status',
+    resolveWarning: 'meetings:resolve-warning',
+    addWarning: 'meetings:add-warning',
+    findWarnings: 'meetings:find-warnings',
+    updateWarning: 'meetings:update-warning',
+    removeWarning: 'meetings:remove-warning',
+    updateAction: 'meetings:update-action',
+    removeAction: 'meetings:remove-action',
+  },
   contacts: {
     save: 'contacts:save',
     remove: 'contacts:remove',
@@ -1028,6 +1048,46 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  meetings: {
+    list(): Promise<ProjectMeetings[]>
+    saveAliases(key: string, aliases: ClientAlias[]): Promise<ProjectMeetings>
+    addManual(key: string, input: { title: string; date: string }): Promise<ProjectMeetings>
+    remove(key: string, meetingId: string): Promise<ProjectMeetings>
+    /** Legge il PDF nel renderer e lo manda al main: il testo non passa mai dal renderer. */
+    addTranscript(
+      key: string,
+      meeting: MeetingRef,
+      fileName: string,
+      data: Uint8Array,
+      summaryOn: boolean,
+    ): Promise<ProjectMeetings>
+    setSummaryOn(key: string, meetingId: string, transcriptId: string, on: boolean): Promise<ProjectMeetings>
+    resummarize(key: string, meetingId: string, transcriptId: string): Promise<ProjectMeetings>
+    removeTranscript(key: string, meetingId: string, transcriptId: string): Promise<ProjectMeetings>
+    addAction(
+      key: string,
+      meeting: MeetingRef,
+      input: { text: string; owner: string; due: string },
+    ): Promise<ProjectMeetings>
+    setActionStatus(
+      key: string,
+      meetingId: string,
+      transcriptId: string,
+      actionId: string,
+      patch: { status: MeetingActionStatus; taskId: string | null },
+    ): Promise<ProjectMeetings>
+    updateAction(key: string, meetingId: string, actionId: string, text: string): Promise<ProjectMeetings>
+    removeAction(key: string, meetingId: string, actionId: string): Promise<ProjectMeetings>
+    addWarning(key: string, transcriptId: string, text: string): Promise<ProjectMeetings>
+    findWarnings(key: string, meetingId: string, transcriptId: string): Promise<ProjectMeetings>
+    updateWarning(key: string, warningId: string, text: string): Promise<ProjectMeetings>
+    removeWarning(key: string, warningId: string): Promise<ProjectMeetings>
+    resolveWarning(
+      key: string,
+      warningId: string,
+      patch: { resolved: boolean; comment: string },
+    ): Promise<ProjectMeetings>
   }
   contacts: {
     save(input: ContactSaveInput): Promise<Contact>

@@ -425,6 +425,32 @@ const api: DesktopApi = {
     schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
     test: (connection) => invoke(IPC.sql.test, connection),
   },
+  meetings: {
+    list: () => invoke(IPC.meetings.list),
+    saveAliases: (key, aliases) => invoke(IPC.meetings.saveAliases, key, aliases),
+    addManual: (key, input) => invoke(IPC.meetings.addManual, key, input),
+    remove: (key, meetingId) => invoke(IPC.meetings.remove, key, meetingId),
+    addTranscript: (key, meeting, fileName, data, summaryOn) =>
+      invoke(IPC.meetings.addTranscript, key, meeting, fileName, data, summaryOn),
+    setSummaryOn: (key, meetingId, transcriptId, on) =>
+      invoke(IPC.meetings.setSummaryOn, key, meetingId, transcriptId, on),
+    resummarize: (key, meetingId, transcriptId) =>
+      invoke(IPC.meetings.resummarize, key, meetingId, transcriptId),
+    removeTranscript: (key, meetingId, transcriptId) =>
+      invoke(IPC.meetings.removeTranscript, key, meetingId, transcriptId),
+    addAction: (key, meeting, input) => invoke(IPC.meetings.addAction, key, meeting, input),
+    setActionStatus: (key, meetingId, transcriptId, actionId, patch) =>
+      invoke(IPC.meetings.setActionStatus, key, meetingId, transcriptId, actionId, patch),
+    updateAction: (key, meetingId, actionId, text) =>
+      invoke(IPC.meetings.updateAction, key, meetingId, actionId, text),
+    removeAction: (key, meetingId, actionId) => invoke(IPC.meetings.removeAction, key, meetingId, actionId),
+    addWarning: (key, transcriptId, text) => invoke(IPC.meetings.addWarning, key, transcriptId, text),
+    findWarnings: (key, meetingId, transcriptId) =>
+      invoke(IPC.meetings.findWarnings, key, meetingId, transcriptId),
+    updateWarning: (key, warningId, text) => invoke(IPC.meetings.updateWarning, key, warningId, text),
+    removeWarning: (key, warningId) => invoke(IPC.meetings.removeWarning, key, warningId),
+    resolveWarning: (key, warningId, patch) => invoke(IPC.meetings.resolveWarning, key, warningId, patch),
+  },
   contacts: {
     save: (input) => invoke(IPC.contacts.save, input),
     remove: (id) => invoke(IPC.contacts.remove, id),

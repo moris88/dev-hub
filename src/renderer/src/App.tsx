@@ -33,6 +33,7 @@ import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
 import { IdeView } from './modules/ide/IdeView'
 import { MailAutoRefresh } from './modules/mail/MailAutoRefresh'
+import { MeetingsView } from './modules/meetings/MeetingsView'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
@@ -373,6 +374,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <PlannerView />
           ) : view === 'alarms' ? (
             <AlarmsView />
+          ) : view === 'meetings' ? (
+            <MeetingsView />
           ) : view === 'diagrams' ? (
             <DiagramsView />
           ) : view === 'notes' ? (

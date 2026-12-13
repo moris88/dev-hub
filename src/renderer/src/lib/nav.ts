@@ -20,6 +20,7 @@ import {
   StickyNote,
   Terminal,
   TerminalSquare,
+  Users,
   Wrench,
 } from 'lucide-react'
 import { useMemo } from 'react'
@@ -40,6 +41,7 @@ export const NAV: NavEntry[] = [
   { id: 'work', label: 'Progetti e task', icon: FolderKanban },
   { id: 'planner', label: 'Calendario', icon: CalendarDays },
   { id: 'alarms', label: 'Allarmi', icon: AlarmClock },
+  { id: 'meetings', label: 'Riunioni', icon: Users },
   { id: 'diagrams', label: 'Diagrammi', icon: Network },
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
   { id: 'email', label: 'Email', icon: Mail },
@@ -65,7 +67,10 @@ export interface NavItem {
 }
 
 /** Sezioni + siti fissati (id `site:<id>`), da passare a `sidebarOrder`/`normalizeSidebar`. */
-export function useNavItems(): { ids: string[]; byId: Record<string, NavItem | undefined> } {
+export function useNavItems(): {
+  ids: string[]
+  byId: Record<string, NavItem | undefined>
+} {
   const sites = useAtomValue(browserSitesAtom)
   return useMemo(() => {
     const items: NavItem[] = [
@@ -78,6 +83,9 @@ export function useNavItems(): { ids: string[]; byId: Record<string, NavItem | u
         siteId: s.id,
       })),
     ]
-    return { ids: items.map((i) => i.id), byId: Object.fromEntries(items.map((i) => [i.id, i])) }
+    return {
+      ids: items.map((i) => i.id),
+      byId: Object.fromEntries(items.map((i) => [i.id, i])),
+    }
   }, [sites])
 }
