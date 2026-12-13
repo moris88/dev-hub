@@ -22,17 +22,42 @@ export interface HookCommand {
 export type GitHooks = Record<HookStage, HookCommand[]>
 
 export const HOOK_STAGES: { id: HookStage; label: string; text: string }[] = [
-  { id: 'preCommit', label: 'pre-commit', text: 'Prima di creare il commit (es. lint, test).' },
+  {
+    id: 'preCommit',
+    label: 'pre-commit',
+    text: 'Prima di creare il commit (es. lint, test).',
+  },
   {
     id: 'commitMsg',
     label: 'commit-msg',
     text: 'Dopo aver scritto il messaggio: usa {msgFile} per il file che lo contiene.',
   },
-  { id: 'prePush', label: 'pre-push', text: 'Prima di inviare i commit al remoto.' },
+  {
+    id: 'prePush',
+    label: 'pre-push',
+    text: 'Prima di inviare i commit al remoto.',
+  },
 ]
 
 export const HOOK_DEFAULT_TIMEOUT = 120
-export const HOOK_MAX_TIMEOUT = 1800
+/** Limiti di tempo selezionabili per un hook (secondi); 0 = nessun limite. */
+export const HOOK_TIMEOUTS = [30, 60, 120, 300, 600, 900, 1800, 0] as const
+/** Valore non nullo più alto selezionabile: oltre questo il limite resta a questo valore. */
+const HOOK_LONGEST_TIMEOUT = 1800
+
+/** Testo del limite di tempo nella scelta (come per gli snippet). */
+export const hookTimeoutLabel = (sec: number): string =>
+  sec === 0 ? 'Nessun limite' : sec < 60 ? `${sec} secondi` : sec < 3600 ? `${sec / 60} min` : '1 ora'
+
+/**
+ * Porta un tempo salvato al limite selezionabile più vicino per eccesso (0 = nessun limite).
+ * Valori più alti del massimo restano al massimo; un valore non valido torna al predefinito.
+ */
+export function hookTimeoutSec(sec: number): number {
+  if (!Number.isFinite(sec)) return HOOK_DEFAULT_TIMEOUT
+  if (sec === 0) return 0
+  return HOOK_TIMEOUTS.find((t) => t > 0 && t >= sec) ?? HOOK_LONGEST_TIMEOUT
+}
 export const MAX_HOOK_COMMANDS = 20
 export const MAX_HOOK_COMMAND_LENGTH = 1000
 
@@ -298,7 +323,7 @@ export function normalizeHook(raw: Partial<HookCommand>): HookCommand {
     command: text(raw.command, '').slice(0, MAX_HOOK_COMMAND_LENGTH),
     enabled: raw.enabled !== false,
     blocking: raw.blocking !== false,
-    timeoutSec: Math.min(HOOK_MAX_TIMEOUT, Math.max(1, Math.round(timeout))),
+    timeoutSec: hookTimeoutSec(Math.round(timeout)),
   }
 }
 
@@ -310,7 +335,11 @@ export function normalizeHooks(
       .slice(0, MAX_HOOK_COMMANDS)
       .map(normalizeHook)
       .filter((h) => h.command.trim())
-  return { preCommit: list(raw?.preCommit), commitMsg: list(raw?.commitMsg), prePush: list(raw?.prePush) }
+  return {
+    preCommit: list(raw?.preCommit),
+    commitMsg: list(raw?.commitMsg),
+    prePush: list(raw?.prePush),
+  }
 }
 
 /** Impronta (FNV-1a) dei comandi: serve a riconoscere quando cambiano senza che l'utente li abbia rivisti. */

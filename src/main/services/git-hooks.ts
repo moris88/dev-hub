@@ -49,7 +49,13 @@ function runOne(
       }
       if (sink && streamed < MAX_STREAMED) {
         streamed += text.length
-        sink({ repoId: context.repoId, runId: context.runId, hookId: hook.id, stream, text })
+        sink({
+          repoId: context.repoId,
+          runId: context.runId,
+          hookId: hook.id,
+          stream,
+          text,
+        })
       }
     }
     const finish = (status: HookResult['status'], code: number | null) => {
@@ -68,20 +74,35 @@ function runOne(
       })
     }
     // Evento vuoto di avvio: l'interfaccia sa quale comando sta girando anche se non scrive nulla.
-    sink?.({ repoId: context.repoId, runId: context.runId, hookId: hook.id, stream: 'stdout', text: '' })
+    sink?.({
+      repoId: context.repoId,
+      runId: context.runId,
+      hookId: hook.id,
+      stream: 'stdout',
+      text: '',
+    })
     const child = spawn(command, {
       cwd,
       shell: true,
       windowsHide: true,
       detached: process.platform !== 'win32',
-      env: { ...process.env, DEVHUB_REPO: cwd, DEVHUB_HOOK: hook.label, FORCE_COLOR: '0' },
+      env: {
+        ...process.env,
+        DEVHUB_REPO: cwd,
+        DEVHUB_HOOK: hook.label,
+        FORCE_COLOR: '0',
+      },
     })
     const untrack = trackChild(context.runId, child)
-    const timer = setTimeout(() => {
-      timedOut = true
-      emit('stderr', `\nTempo scaduto dopo ${hook.timeoutSec} s: comando interrotto.\n`)
-      killTree(child)
-    }, hook.timeoutSec * 1000)
+    // timeoutSec = 0: nessun limite, il comando può durare quanto serve (o fino all'annullamento).
+    const timer =
+      hook.timeoutSec > 0
+        ? setTimeout(() => {
+            timedOut = true
+            emit('stderr', `\nTempo scaduto dopo ${hook.timeoutSec} s: comando interrotto.\n`)
+            killTree(child)
+          }, hook.timeoutSec * 1000)
+        : undefined
     child.stdout?.on('data', (c: Buffer) => emit('stdout', c.toString('utf-8')))
     child.stderr?.on('data', (c: Buffer) => emit('stderr', c.toString('utf-8')))
     child.on('error', (e) => {
