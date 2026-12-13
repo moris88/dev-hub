@@ -141,9 +141,24 @@ describe('browser: cronologia e preferiti', () => {
 
   it('normalizza, sfoltisce e cerca', () => {
     const raw = [
-      { id: 'a', url: 'https://a.it/', title: 'Alfa', visitedAt: '2026-12-08T10:00:00Z' },
-      { id: 'b', url: 'https://b.it/', title: 'Beta', visitedAt: '2026-01-01T10:00:00Z' },
-      { id: 'c', url: 'javascript:1', title: 'x', visitedAt: '2026-12-08T10:00:00Z' },
+      {
+        id: 'a',
+        url: 'https://a.it/',
+        title: 'Alfa',
+        visitedAt: '2026-12-08T10:00:00Z',
+      },
+      {
+        id: 'b',
+        url: 'https://b.it/',
+        title: 'Beta',
+        visitedAt: '2026-01-01T10:00:00Z',
+      },
+      {
+        id: 'c',
+        url: 'javascript:1',
+        title: 'x',
+        visitedAt: '2026-12-08T10:00:00Z',
+      },
       'rotto',
     ]
     const h = normalizeHistory(raw, now)
@@ -156,9 +171,24 @@ describe('browser: cronologia e preferiti', () => {
   it('raggruppa per giorno e trova il preferito', () => {
     const h = normalizeHistory(
       [
-        { id: 'a', url: 'https://a.it/', title: '', visitedAt: '2026-12-09T10:00:00' },
-        { id: 'b', url: 'https://b.it/', title: '', visitedAt: '2026-12-09T09:00:00' },
-        { id: 'c', url: 'https://c.it/', title: '', visitedAt: '2026-12-07T09:00:00' },
+        {
+          id: 'a',
+          url: 'https://a.it/',
+          title: '',
+          visitedAt: '2026-12-09T10:00:00',
+        },
+        {
+          id: 'b',
+          url: 'https://b.it/',
+          title: '',
+          visitedAt: '2026-12-09T09:00:00',
+        },
+        {
+          id: 'c',
+          url: 'https://c.it/',
+          title: '',
+          visitedAt: '2026-12-07T09:00:00',
+        },
       ],
       now,
     )
@@ -181,8 +211,26 @@ describe('parseBarCommand', () => {
       kind: 'ai',
       question: 'cosa devo fare oggi?',
     })
-    expect(parseBarCommand('/search')).toEqual({ kind: 'empty', command: 'search' })
-    expect(parseBarCommand('/searchx')).toEqual({ kind: 'url', text: '/searchx' })
-    expect(parseBarCommand('example.com')).toEqual({ kind: 'url', text: 'example.com' })
+    expect(parseBarCommand('/search')).toEqual({
+      kind: 'empty',
+      command: 'search',
+    })
+    expect(parseBarCommand('/searchx')).toEqual({
+      kind: 'url',
+      text: '/searchx',
+    })
+    expect(parseBarCommand('example.com')).toEqual({
+      kind: 'url',
+      text: 'example.com',
+    })
+  })
+})
+
+describe('googleSearchUrl', () => {
+  it('costruisce l’URL di ricerca e rifiuta la ricerca vuota', async () => {
+    const { googleSearchUrl } = await import('../src/shared/browser')
+    expect(googleSearchUrl('  react hooks ')).toBe('https://www.google.com/search?q=react%20hooks')
+    expect(googleSearchUrl('a&b=c')).toBe('https://www.google.com/search?q=a%26b%3Dc')
+    expect(googleSearchUrl('   ')).toBeNull()
   })
 })
