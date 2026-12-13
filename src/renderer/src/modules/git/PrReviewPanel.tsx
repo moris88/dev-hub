@@ -25,6 +25,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { usePrApproved } from './usePrApproved'
 
 const STATUS_LABEL: Record<PrReviewFile['status'], string> = {
   added: 'nuovo',
@@ -80,6 +81,7 @@ export function PrReviewPanel({
   const [event, setEvent] = useState<ReviewEvent>('COMMENT')
   const [summary, setSummary] = useState('')
   const [busy, setBusy] = useState(false)
+  const { approved, toggle } = usePrApproved(repoId, number)
 
   const load = useCallback(async () => {
     try {
@@ -245,16 +247,63 @@ export function PrReviewPanel({
           <Markdown>{detail.body}</Markdown>
         </details>
       )}
+      <section
+        aria-label="Invia la review"
+        className="flex flex-col gap-2 border border-slate-800 p-3 text-sm"
+      >
+        <h4 className="font-semibold">Invia la review</h4>
+        <textarea
+          className={`${field} min-h-20`}
+          aria-label="Riepilogo della review"
+          placeholder="Riepilogo (facoltativo con commenti sulle righe)"
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+        />
+        <div role="radiogroup" aria-label="Esito" className="flex flex-wrap gap-3">
+          {REVIEW_EVENTS.map((e) => (
+            <label key={e.id} className="flex items-center gap-1.5">
+              <input
+                type="radio"
+                name="review-event"
+                checked={event === e.id}
+                onChange={() => setEvent(e.id)}
+              />
+              {e.label}
+            </label>
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={busy || (event !== 'APPROVE' && !summary.trim() && pending.length === 0)}
+            onClick={() => void submit()}
+          >
+            {busy ? 'Invio…' : 'Invia la review'}
+          </button>
+          <span className="text-slate-400 text-xs">
+            {pending.length} {pending.length === 1 ? 'commento in sospeso' : 'commenti in sospeso'}
+          </span>
+        </div>
+      </section>
       {detail.files.length === 0 && <Empty>Questa pull request non ha file modificati.</Empty>}
       <div className="grid gap-3 lg:grid-cols-[16rem_1fr]">
         <ul aria-label="File modificati" className="max-h-[70vh] overflow-y-auto border border-slate-800">
           {detail.files.map((f) => (
-            <li key={f.path}>
+            <li key={f.path} className="flex items-start border-slate-800 border-b">
+              <input
+                type="checkbox"
+                className="mt-2.5 ml-2 shrink-0"
+                aria-label={`Approvato: ${f.path}`}
+                title="Segna come approvato (solo in questa app)"
+                checked={approved.has(f.path)}
+                onChange={() => toggle(f.path)}
+              />
               <button
                 type="button"
                 aria-current={f.path === current ? 'true' : undefined}
                 onClick={() => setCurrent(f.path)}
-                className={`flex w-full flex-col gap-0.5 border-slate-800 border-b px-2 py-1.5 text-left text-xs hover:bg-slate-800/60 ${f.path === current ? 'bg-slate-800' : ''}`}
+                className={`flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 text-left text-xs hover:bg-slate-800/60 ${f.path === current ? 'bg-slate-800' : ''}`}
               >
                 <span className="break-all font-mono text-slate-200">{f.path}</span>
                 <span className="text-slate-500">
@@ -378,45 +427,6 @@ export function PrReviewPanel({
             ))}
         </div>
       </div>
-      <section
-        aria-label="Invia la review"
-        className="flex max-w-3xl flex-col gap-2 border border-slate-800 p-3 text-sm"
-      >
-        <h4 className="font-semibold">Invia la review</h4>
-        <textarea
-          className={`${field} min-h-20`}
-          aria-label="Riepilogo della review"
-          placeholder="Riepilogo (facoltativo con commenti sulle righe)"
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-        />
-        <div role="radiogroup" aria-label="Esito" className="flex flex-wrap gap-3">
-          {REVIEW_EVENTS.map((e) => (
-            <label key={e.id} className="flex items-center gap-1.5">
-              <input
-                type="radio"
-                name="review-event"
-                checked={event === e.id}
-                onChange={() => setEvent(e.id)}
-              />
-              {e.label}
-            </label>
-          ))}
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            className={btnPrimary}
-            disabled={busy || (event !== 'APPROVE' && !summary.trim() && pending.length === 0)}
-            onClick={() => void submit()}
-          >
-            {busy ? 'Invio…' : 'Invia la review'}
-          </button>
-          <span className="text-slate-400 text-xs">
-            {pending.length} {pending.length === 1 ? 'commento in sospeso' : 'commenti in sospeso'}
-          </span>
-        </div>
-      </section>
     </div>
   )
 }
