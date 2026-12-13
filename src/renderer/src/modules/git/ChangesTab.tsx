@@ -10,6 +10,7 @@ import type {
 import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
 import { MAX_SUBJECT_LENGTH, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
+import type { SecretFinding } from '@shared/git-diff'
 import { isIdentityError } from '@shared/git-identity'
 import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -28,12 +29,14 @@ import {
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
+import { CommitTemplates } from './CommitTemplates'
 import { EmojiPicker } from './EmojiPicker'
 import { HookErrorBox } from './HookErrorBox'
 import { HookResults } from './HookOutput'
 import { IdentityForm } from './IdentityForm'
 import { PatchView } from './PatchView'
 import { CommitProgress } from './PushProgress'
+import { SecretFindings } from './SecretFindings'
 
 const LETTER: Record<FileState, string> = {
   modified: 'M',
@@ -264,9 +267,12 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
   const [busy, setBusy] = useState(false)
   const busyNow = busy || running !== undefined
   const [skip, setSkip] = useState(false)
-  const [failure, setFailure] = useState<{ message: string; problems: string[]; hooks: HookResult[] } | null>(
-    null,
-  )
+  const [failure, setFailure] = useState<{
+    message: string
+    problems: string[]
+    hooks: HookResult[]
+    secrets?: SecretFinding[]
+  } | null>(null)
   const [lastHooks, setLastHooks] = useState<HookResult[]>([])
   const [commitStep, setCommitStep] = useState<string | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
@@ -373,7 +379,12 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         )
         setLastHooks(allHooks)
         if (!outcome.ok) {
-          setFailure({ message: outcome.message, problems: outcome.problems, hooks: allHooks })
+          setFailure({
+            message: outcome.message,
+            problems: outcome.problems,
+            hooks: allHooks,
+            secrets: outcome.secrets,
+          })
           break
         }
         done += 1
@@ -474,7 +485,13 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         setSuggestion(suggestion && rest.length ? { ...suggestion, split: rest } : null)
         setPrepared(null)
         setSkip(false)
-      } else setFailure({ message: outcome.message, problems: outcome.problems, hooks: outcome.hooks })
+      } else
+        setFailure({
+          message: outcome.message,
+          problems: outcome.problems,
+          hooks: outcome.hooks,
+          secrets: outcome.secrets,
+        })
       onDone()
     } catch (e) {
       setFailure({ message: cleanError(e), problems: [], hooks: [] })
@@ -516,6 +533,14 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           onChange={(e) => onMessage(e.target.value)}
         />
       </label>
+      <CommitTemplates
+        current={message}
+        disabled={busyNow}
+        onPick={(text) => {
+          onMessage(text)
+          textRef.current?.focus()
+        }}
+      />
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="flex items-center gap-2">
           <span className={subject.length > MAX_SUBJECT_LENGTH ? 'text-red-300' : 'text-slate-500'}>
@@ -602,6 +627,16 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           onClose={() => {
             setFailure(null)
             setLastHooks([])
+          }}
+        />
+      )}
+      {failure?.secrets && failure.secrets.length > 0 && (
+        <SecretFindings
+          repoId={repo.id}
+          secrets={failure.secrets}
+          onAllowed={() => {
+            setFailure(null)
+            toast('info', 'Falso positivo registrato: riprova il commit.')
           }}
         />
       )}

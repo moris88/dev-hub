@@ -1,7 +1,7 @@
 /** Tipi e funzioni pure della sezione Git (nessun accesso a disco o processi). */
 
 import { normalizePullStrategy, type PullStrategy } from './git-branch'
-import { normalizeSecretAllow } from './git-diff'
+import { normalizeSecretAllow, type SecretFinding } from './git-diff'
 
 import { normalizeScaffold, type ScaffoldOptions } from './git-scaffold'
 
@@ -565,11 +565,21 @@ export type CommitOutcome =
   | { ok: true; hash: string; subject: string; hooks: HookResult[] }
   | {
       ok: false
-      reason: 'empty' | 'nothing-staged' | 'validation' | 'untrusted' | 'hook' | 'git' | 'cancelled'
+      reason:
+        | 'empty'
+        | 'nothing-staged'
+        | 'validation'
+        | 'untrusted'
+        | 'hook'
+        | 'git'
+        | 'cancelled'
+        | 'secrets'
       message: string
       problems: string[]
       hooks: HookResult[]
       stage?: HookStage
+      /** Possibili segreti nei file in stage (solo con `reason: 'secrets'`), con la riga oscurata. */
+      secrets?: SecretFinding[]
     }
 
 export interface GitOutputEvent {
