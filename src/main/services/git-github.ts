@@ -50,8 +50,9 @@ import {
 } from '@shared/github'
 import { type GithubCreatedRepo, parseGithubCreate } from '@shared/github-create'
 import { MAX_COMMENT, type PrReviewComment, type PrReviewDetail, parseReviewInput } from '@shared/pr-review'
-import { shell } from 'electron'
+import { type BrowserWindow, shell } from 'electron'
 import { getStorage } from './app-config'
+import { openInAppBrowser } from './browser'
 import { findRepo, repoPath, status } from './git'
 import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
@@ -130,9 +131,10 @@ export async function githubTokenClear(): Promise<GithubTokenStatus> {
   return storedTokenStatus()
 }
 
-/** Apre nel browser solo pagine https di github.com. */
-export async function githubOpen(url: unknown): Promise<void> {
+/** Apre le pagine https di github.com nel browser interno (o, senza finestra, in quello di sistema). */
+export async function githubOpen(url: unknown, win?: BrowserWindow | null): Promise<void> {
   if (!isGithubPageUrl(url)) throw new Error('Si possono aprire solo pagine di github.com.')
+  if (win && !win.isDestroyed() && openInAppBrowser(win, url)) return
   await shell.openExternal(url)
 }
 

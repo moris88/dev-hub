@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, shell, type WebPreferences } from 'electron'
+import { app, BrowserWindow, type WebPreferences } from 'electron'
 import { askCloseAction, isQuitting } from './services/app-lifecycle'
+import { openInAppBrowser } from './services/browser'
 
 // L'app ha un solo tema scuro: i colori dei controlli di Windows seguono lo sfondo.
 const BACKGROUND = '#080d12'
@@ -69,9 +70,9 @@ export function createMainWindow(): BrowserWindow {
     void askCloseAction(win)
   })
 
-  // I link esterni si aprono nel browser predefinito, non in una finestra Electron.
+  // I link esterni si aprono nel browser interno (nuova scheda), non in una finestra Electron.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    if (/^https?:\/\//.test(url)) openInAppBrowser(win, url)
     return { action: 'deny' }
   })
   // La finestra non deve mai navigare via dall'app.

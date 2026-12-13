@@ -199,6 +199,14 @@ export function showTab(
   }
 }
 
+/** Apre un link dell'app in una nuova scheda del browser interno (false se non è un indirizzo web). */
+export function openInAppBrowser(win: BrowserWindow, url: string): boolean {
+  const id = createTab(win, url, null)
+  if (!id) return false
+  win.webContents.send(IPC.events.browserOpened, id)
+  return true
+}
+
 export function navigateTab(win: BrowserWindow | undefined, id: string, url: string): boolean {
   const tab = own(win, id)
   if (!tab || !isWebUrl(url)) return false

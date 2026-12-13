@@ -561,7 +561,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.ghTokenStatus, () => ghub.githubTokenStatus())
   ipcMain.handle(IPC.git.ghTokenSave, (_e, token: unknown) => ghub.githubTokenSave(token))
   ipcMain.handle(IPC.git.ghTokenClear, () => ghub.githubTokenClear())
-  ipcMain.handle(IPC.git.ghOpen, (_e, url: unknown) => ghub.githubOpen(url))
+  ipcMain.handle(IPC.git.ghOpen, (e, url: unknown) =>
+    ghub.githubOpen(url, BrowserWindow.fromWebContents(e.sender)),
+  )
   ipcMain.handle(IPC.git.ghRepoCreate, (_e, input: unknown) => ghub.githubRepoCreate(input))
   ipcMain.handle(IPC.git.ghRepoInfo, (_e, id: string) => ghub.githubRepoInfo(gid(id)))
   ipcMain.handle(IPC.git.ghMeta, (_e, id: string) => ghub.githubMeta(gid(id)))

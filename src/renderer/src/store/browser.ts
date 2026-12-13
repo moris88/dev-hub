@@ -1,6 +1,7 @@
 import type { BrowserSite, BrowserTabState } from '@shared/browser'
 import { atom, useSetAtom } from 'jotai'
 import { useEffect } from 'react'
+import { viewAtom } from './atoms'
 
 /** Siti fissati nella sidebar (file `browsersites/<id>.json`). */
 export const browserSitesAtom = atom<BrowserSite[]>([])
@@ -30,6 +31,8 @@ export function BrowserSync() {
   const setTabs = useSetAtom(browserTabsAtom)
   const setActive = useSetAtom(browserActiveTabAtom)
   const setPage = useSetAtom(browserPageAtom)
+  const setSite = useSetAtom(browserSiteAtom)
+  const setView = useSetAtom(viewAtom)
   useEffect(() => {
     const load = () => {
       void window.desktop.browser
@@ -45,15 +48,18 @@ export function BrowserSync() {
     void window.desktop.browser.tabs().then((list) => setTabs(asList(list)))
     const offData = window.desktop.onDataDirChanged(load)
     const offTab = window.desktop.browser.onTab((tab) => setTabs((all) => upsert(all, tab)))
+    // Scheda aperta dal main (link dell'app o github.com): la sezione Browser la mostra subito.
     const offOpened = window.desktop.browser.onOpened((id) => {
+      setSite(null)
       setActive(id)
       setPage('tabs')
+      setView('browser')
     })
     return () => {
       offData()
       offTab()
       offOpened()
     }
-  }, [setSites, setBookmarks, setTabs, setActive, setPage])
+  }, [setSites, setBookmarks, setTabs, setActive, setPage, setSite, setView])
   return null
 }

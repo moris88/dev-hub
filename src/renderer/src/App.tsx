@@ -6,6 +6,7 @@ import { Bot, PanelLeftClose, PanelLeftOpen, Search, type Settings, Square, Time
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
+import { InAppLinks } from './components/InAppLinks'
 import { QuickMenu } from './components/QuickMenu'
 import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
@@ -127,6 +128,7 @@ export function App() {
       <MailAutoRefresh />
       <DiagramsSync />
       <BrowserSync />
+      <InAppLinks />
       <Shell dataDir={state.dataDir} version={state.version} buildDate={state.buildDate} />
     </DataSync>
   )
