@@ -10,6 +10,7 @@ import {
   Code2,
   ExternalLink,
   FileCode2,
+  FileDiff,
   FolderOpen,
   GitBranch,
   Link2,
@@ -52,6 +53,7 @@ import { IssuesTab } from './IssuesTab'
 import { LocalMergeTab } from './LocalMergeTab'
 import { NewRepoModal } from './NewRepoModal'
 import { PackagesTab } from './PackagesTab'
+import { PatchApplyModal } from './PatchApplyModal'
 import { PullRequestTab } from './PullRequestTab'
 import { PushBlockModal } from './PushBlockModal'
 import { ReadmeModal } from './ReadmeModal'
@@ -103,6 +105,7 @@ export function GitView() {
   const [ghOpen, setGhOpen] = useState(false)
   const [initOpen, setInitOpen] = useState(false)
   const [readmeOpen, setReadmeOpen] = useState(false)
+  const [patchOpen, setPatchOpen] = useState(false)
   const [remote, setRemote] = useState<GithubRemote | null>(null)
   const [info, setInfo] = useState<GitInfo | null>(null)
   const [repos, setRepos] = useState<GitRepo[] | null>(null)
@@ -421,6 +424,12 @@ export function GitView() {
                         onSelect: () => setReadmeOpen(true),
                       },
                       {
+                        label: 'Applica patch…',
+                        icon: FileDiff,
+                        hint: 'Applica un file di patch (.patch o .diff) alla repo',
+                        onSelect: () => setPatchOpen(true),
+                      },
+                      {
                         label: 'Planning',
                         icon: ListChecks,
                         hint: 'Pianifica un lavoro su questa repo',
@@ -594,6 +603,13 @@ export function GitView() {
             // la domanda compare dopo la chiusura della finestra di clone o creazione
             void adoptWorkFolder(repo.path)
           }}
+        />
+      )}
+      {patchOpen && active && (
+        <PatchApplyModal
+          repoId={active.id}
+          onClose={() => setPatchOpen(false)}
+          onApplied={() => void refresh()}
         />
       )}
       {readmeOpen && active && (
