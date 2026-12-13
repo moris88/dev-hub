@@ -151,7 +151,7 @@ Il cestino è sempre l'icona `Trash2` di `onDelete`: mai il testo «Elimina» su
 
 - **Menu a tendina di azioni**: `components/MenuButton.tsx` (gruppi con titolo, voce con icona, `hint`, `checked` per gli interruttori). Lo stesso stile ha il menu del tasto destro.
 - **Interruttori**: `components/Switch.tsx` (`Switch`, `SwitchTrack`).
-- **API / Claude Code**: `components/AiEngineSwitch.tsx` + `lib/useAiEngineChoice('devhub.<sezione>.aiEngine')`. Ogni funzione AI nuova lo deve avere; parte dal motore predefinito delle Impostazioni.
+- **Motore AI**: nessun interruttore nella sezione. Una funzione AI nuova chiama `callToolWith` / `textWith` di `services/ai-engine-call.ts` (lato main) e basta: il motore è quello scelto in Impostazioni → Intelligenza artificiale (`lib/useAiEngine.ts` nel renderer).
 - **Editor di codice**: `components/CodeEditor.tsx`.
 - **Grafici**: `components/charts.tsx`, palette categorica, sempre con la vista tabella.
 - **Terminale**: `createTerminalController` con `info` (compare in «Terminali aperti»).
