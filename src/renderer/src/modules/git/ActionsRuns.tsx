@@ -11,7 +11,20 @@ import {
   type RunTone,
   runState,
 } from '@shared/git-actions'
-import { ExternalLink, FileText, Loader2, Play, RefreshCw, RotateCcw, Sparkles, Square } from 'lucide-react'
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  Loader2,
+  MinusCircle,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  Square,
+  XCircle,
+} from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import {
   askConfirm,
@@ -39,11 +52,24 @@ const TONE: Record<RunTone, string> = {
   skip: 'text-slate-400',
 }
 
+/** Icona per tono; «In corso» usa lo spinner, quindi qui non compare. */
+const TONE_ICON: Record<RunTone, typeof Clock> = {
+  ok: CheckCircle2,
+  fail: XCircle,
+  run: Clock,
+  skip: MinusCircle,
+}
+
 function State({ status, conclusion }: { status: string; conclusion: string }) {
   const s = runState(status, conclusion)
+  const Icon = TONE_ICON[s.tone]
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 font-medium text-xs ${TONE[s.tone]}`}>
-      {status === 'in_progress' && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
+      {status === 'in_progress' ? (
+        <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+      ) : (
+        <Icon size={12} aria-hidden="true" />
+      )}
       {s.label}
     </span>
   )
