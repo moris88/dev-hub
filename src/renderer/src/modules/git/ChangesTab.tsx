@@ -92,7 +92,12 @@ interface RowProps {
   selected: boolean
   busy: boolean
   onSelect: () => void
-  actions: { label: string; icon: typeof Plus; danger?: boolean; run: () => void }[]
+  actions: {
+    label: string
+    icon: typeof Plus
+    danger?: boolean
+    run: () => void
+  }[]
 }
 
 function Row({ file, state, selected, busy, onSelect, actions }: RowProps) {
@@ -146,10 +151,26 @@ function Row({ file, state, selected, busy, onSelect, actions }: RowProps) {
 
 /** Colori di ogni lista di file: barra a sinistra, intestazione tinta e titolo. */
 const GROUP_TONE = {
-  conflict: { bar: 'border-l-red-400', head: 'bg-red-950/30', text: 'text-red-200' },
-  staged: { bar: 'border-l-green-400', head: 'bg-green-950/25', text: 'text-green-200' },
-  worktree: { bar: 'border-l-amber-400', head: 'bg-amber-950/25', text: 'text-amber-200' },
-  untracked: { bar: 'border-l-sky-400', head: 'bg-sky-950/25', text: 'text-sky-200' },
+  conflict: {
+    bar: 'border-l-red-400',
+    head: 'bg-red-950/30',
+    text: 'text-red-200',
+  },
+  staged: {
+    bar: 'border-l-green-400',
+    head: 'bg-green-950/25',
+    text: 'text-green-200',
+  },
+  worktree: {
+    bar: 'border-l-amber-400',
+    head: 'bg-amber-950/25',
+    text: 'text-amber-200',
+  },
+  untracked: {
+    bar: 'border-l-sky-400',
+    head: 'bg-sky-950/25',
+    text: 'text-sky-200',
+  },
 } as const
 
 function FileGroup({
@@ -371,7 +392,11 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         await window.desktop.git.unstage(repo.id, null)
         await window.desktop.git.stage(repo.id, g.files)
         const outcome = await runWithOutput(commitScope, (runId) =>
-          window.desktop.git.commit(repo.id, { message: g.message, skipHooks: skip, runId }),
+          window.desktop.git.commit(repo.id, {
+            message: g.message,
+            skipHooks: skip,
+            runId,
+          }),
         )
         allHooks.push(
           ...outcome.hooks.map((h) => ({
@@ -544,7 +569,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           textRef.current?.focus()
         }}
       />
-      <p className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="flex items-center gap-2">
           <span className={subject.length > MAX_SUBJECT_LENGTH ? 'text-red-300' : 'text-slate-500'}>
             Prima riga: {subject.length}/{MAX_SUBJECT_LENGTH}
@@ -559,7 +584,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         ) : (
           <span className="text-amber-200">Verifica dei messaggi disattivata (Impostazioni → Git)</span>
         )}
-      </p>
+      </div>
       {suggestion && (
         <AiSuggestionInfo
           suggestion={suggestion}
@@ -817,7 +842,11 @@ export function ChangesTab({
                 title="In stage"
                 count={staged.length}
                 tone="staged"
-                bulk={{ label: 'Togli tutto dallo stage', disabled: busy, run: () => void unstage(null) }}
+                bulk={{
+                  label: 'Togli tutto dallo stage',
+                  disabled: busy,
+                  run: () => void unstage(null),
+                }}
               >
                 {staged.map((f) => (
                   <Row
@@ -827,7 +856,13 @@ export function ChangesTab({
                     selected={isSel('staged', f)}
                     busy={busy}
                     onSelect={() => select('staged', f)}
-                    actions={[{ label: 'Togli dallo stage', icon: Minus, run: () => void unstage([f.path]) }]}
+                    actions={[
+                      {
+                        label: 'Togli dallo stage',
+                        icon: Minus,
+                        run: () => void unstage([f.path]),
+                      },
+                    ]}
                   />
                 ))}
               </FileGroup>
@@ -852,8 +887,17 @@ export function ChangesTab({
                     busy={busy}
                     onSelect={() => select('worktree', f)}
                     actions={[
-                      { label: 'Metti in stage', icon: Plus, run: () => void stage([f.path]) },
-                      { label: 'Scarta le modifiche', icon: Undo2, danger: true, run: () => discard(f) },
+                      {
+                        label: 'Metti in stage',
+                        icon: Plus,
+                        run: () => void stage([f.path]),
+                      },
+                      {
+                        label: 'Scarta le modifiche',
+                        icon: Undo2,
+                        danger: true,
+                        run: () => discard(f),
+                      },
                     ]}
                   />
                 ))}
@@ -879,8 +923,17 @@ export function ChangesTab({
                     busy={busy}
                     onSelect={() => select('untracked', f)}
                     actions={[
-                      { label: 'Metti in stage', icon: Plus, run: () => void stage([f.path]) },
-                      { label: 'Elimina il file', icon: Undo2, danger: true, run: () => discard(f) },
+                      {
+                        label: 'Metti in stage',
+                        icon: Plus,
+                        run: () => void stage([f.path]),
+                      },
+                      {
+                        label: 'Elimina il file',
+                        icon: Undo2,
+                        danger: true,
+                        run: () => discard(f),
+                      },
                     ]}
                   />
                 ))}
