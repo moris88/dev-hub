@@ -35,21 +35,28 @@ export function SecretFindings({
   return (
     <ul className="max-h-40 space-y-1 overflow-auto text-xs">
       {unique.map((s) => (
-        <li key={s.mark} className="flex items-center justify-between gap-3">
-          <span className="min-w-0">
-            <span className="font-mono">
-              {s.path}:{s.line}
-            </span>{' '}
-            — {s.kind}
-          </span>
-          <button
-            type="button"
-            className={`${btnSecondary} shrink-0`}
-            aria-label={`Falso positivo: ${s.path} riga ${s.line}, ${s.kind}`}
-            onClick={() => void allow(s)}
-          >
-            Falso positivo
-          </button>
+        <li key={s.mark} className="space-y-1">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0">
+              <span className="font-mono">
+                {s.path}:{s.line}
+              </span>{' '}
+              — {s.kind}
+            </span>
+            <button
+              type="button"
+              className={`${btnSecondary} shrink-0`}
+              aria-label={`Falso positivo: ${s.path} riga ${s.line}, ${s.kind}`}
+              onClick={() => void allow(s)}
+            >
+              Falso positivo
+            </button>
+          </div>
+          {s.excerpt && (
+            <code className="block truncate bg-canvas px-2 py-1 font-mono text-slate-400" title={s.excerpt}>
+              {s.excerpt}
+            </code>
+          )}
         </li>
       ))}
     </ul>
