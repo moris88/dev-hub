@@ -1,5 +1,5 @@
 import os from 'node:os'
-import { isTerminalId, parseTerminalStart, terminalSize } from '@shared/terminal'
+import { isTerminalId, parseTerminalStart, ptyLoadMessage, terminalSize } from '@shared/terminal'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = vi.hoisted(() => ({ spawned: [] as FakePty[] }))
@@ -114,5 +114,22 @@ describe('terminale: servizio', () => {
     expect(fake.spawned[0]?.killed).toBe(false)
     stopTerminal(1, ID)
     expect(fake.spawned[0]?.killed).toBe(true)
+  })
+})
+
+describe('ptyLoadMessage', () => {
+  it('spiega la glibc troppo vecchia senza citare pnpm', () => {
+    const err = new Error(
+      "/lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.42' not found (required by pty.node)",
+    )
+    const msg = ptyLoadMessage(err, true)
+    expect(msg).toContain('glibc 2.42')
+    expect(msg).not.toContain('pnpm')
+  })
+  it('in sviluppo suggerisce pnpm install', () => {
+    expect(ptyLoadMessage(new Error('Cannot find module'), false)).toContain('pnpm install')
+  })
+  it("nell'app installata mostra la causa", () => {
+    expect(ptyLoadMessage(new Error('boom\nstack'), true)).toBe('Il terminale non è disponibile: boom')
   })
 })

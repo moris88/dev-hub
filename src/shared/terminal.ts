@@ -56,3 +56,14 @@ export function parseTerminalStart(input: unknown): TerminalStartInput {
     ...terminalSize(o.cols, o.rows),
   }
 }
+
+/** Messaggio per l'utente quando il modulo nativo del terminale non si carica. */
+export function ptyLoadMessage(cause: unknown, packaged: boolean): string {
+  const text = cause instanceof Error ? cause.message : String(cause ?? '')
+  const glibc = /GLIBC_(\d+\.\d+)/.exec(text)
+  if (glibc)
+    return `Il terminale non è disponibile: questa versione di Dev Hub richiede una libreria di sistema più recente (glibc ${glibc[1]}). Installa l'ultima versione di Dev Hub.`
+  if (!packaged) return 'Il terminale non è disponibile: esegui «pnpm install» e riavvia Dev Hub.'
+  const detail = text.split('\n')[0].slice(0, 200)
+  return `Il terminale non è disponibile${detail ? `: ${detail}` : '.'}`
+}

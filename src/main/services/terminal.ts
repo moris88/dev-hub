@@ -6,6 +6,7 @@ import {
   MAX_TERMINAL_INPUT,
   MAX_TERMINALS,
   parseTerminalStart,
+  ptyLoadMessage,
   type TerminalData,
   type TerminalExit,
   type TerminalShell,
@@ -72,8 +73,10 @@ async function loadPty(): Promise<typeof import('node-pty')> {
   try {
     const mod = await import('node-pty')
     return 'spawn' in mod ? mod : (mod as { default: typeof import('node-pty') }).default
-  } catch {
-    throw new Error('Il terminale non è disponibile: esegui «pnpm install» e riavvia Dev Hub.')
+  } catch (err) {
+    console.error('[terminal] node-pty non caricato:', err)
+    // dentro app.asar = app installata: «pnpm install» non avrebbe senso
+    throw new Error(ptyLoadMessage(err, __dirname.includes('app.asar')))
   }
 }
 
