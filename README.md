@@ -150,6 +150,10 @@ Altre ricette utili:
 📖 Prima di mettere mano a un'area, leggi la voce corrispondente in **[CLAUDE.md](CLAUDE.md)**: raccoglie scelte,
 vincoli e trappole di ogni parte del progetto. Vale per le persone e per gli assistenti AI.
 
+## 🎞️ Movimento dell'interfaccia
+
+Le sezioni, le liste, i popup, gli avvisi e i conteggi si animano quando compaiono o cambiano. Le animazioni sono solo CSS (`src/renderer/src/styles/index.css`, blocco «Movimento dell'interfaccia») e usano le classi già presenti in `components/ui.tsx`. Non c'è un interruttore nell'app: se il sistema operativo chiede di ridurre il movimento, le animazioni si fermano da sole. Per aggiungerne una, mettila nello stesso blocco e nel `prefers-reduced-motion`.
+
 ## ✅ Test e verifiche
 
 Prima di aprire una pull request:
