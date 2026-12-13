@@ -1,7 +1,7 @@
-import { type GitInfo, type GitRepo, type GitStatus, tagCounts } from '@shared/git'
+import { type GitInfo, type GitRepo, type GitStatus, repoForFolder, tagCounts } from '@shared/git'
 import { type GitSection, isGitSection } from '@shared/git-sections'
 import type { GithubRemote } from '@shared/github'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   ArrowLeft,
   BookOpen,
@@ -36,6 +36,7 @@ import {
 } from '../../components/ui'
 import {
   pendingClaudeDirAtom,
+  pendingGitDirAtom,
   pendingIdeDirAtom,
   pendingPlanningDirAtom,
   pendingScriptsAtom,
@@ -103,6 +104,7 @@ export function GitView() {
   const setClaudeDir = useSetAtom(pendingClaudeDirAtom)
   const [aiEngine, setAiEngine] = useGitAiEngine()
   const setIdeDir = useSetAtom(pendingIdeDirAtom)
+  const [pendingGit, setPendingGit] = useAtom(pendingGitDirAtom)
   const setPlanningDir = useSetAtom(pendingPlanningDirAtom)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [hooksOpen, setHooksOpen] = useState(false)
@@ -158,6 +160,15 @@ export function GitView() {
       // la repo ricordata è solo una comodità
     }
   }, [])
+
+  // Da IDE o Claude: apre la repo che contiene la cartella, se è tra quelle salvate.
+  useEffect(() => {
+    if (!pendingGit || !repos) return
+    const repo = repoForFolder(repos, pendingGit)
+    setPendingGit(null)
+    if (repo) select(repo.id)
+    else toast('info', 'Questa cartella non è in una repo salvata: aggiungila con «Aggiungi cartella».')
+  }, [pendingGit, repos, setPendingGit, toast, select])
 
   // Se la repo ricordata non esiste più si passa alla prima disponibile.
   useEffect(() => {
@@ -530,6 +541,7 @@ export function GitView() {
                 {tab === 'changes' ? (
                   status ? (
                     <ChangesTab
+                      key={active.id}
                       repo={active}
                       status={status}
                       settings={settings.git}

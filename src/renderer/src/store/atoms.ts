@@ -123,6 +123,8 @@ export const pendingClaudeDirAtom = atom<string | null>(null)
 
 /** Cartella arrivata da «Apri nell'IDE» (sezione Git): la sezione IDE la apre e azzera l'atomo. */
 export const pendingIdeDirAtom = atom<string | null>(null)
+/** Cartella da cui aprire la repo Git corrispondente (da IDE o Claude). */
+export const pendingGitDirAtom = atom<string | null>(null)
 
 /** File aperti nell'IDE (una scheda ciascuno): restano, con le modifiche non salvate, anche cambiando sezione. */
 export const ideFilesAtom = atom<{ root: string; path: string; content: string; original: string }[]>([])

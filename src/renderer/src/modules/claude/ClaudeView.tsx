@@ -31,6 +31,7 @@ import {
 import { createTerminalController } from '../../lib/terminal-session'
 import { pendingClaudeDirAtom, pendingIdeDirAtom, viewAtom } from '../../store/atoms'
 import { ClaudeTab } from '../git/ClaudeTab'
+import { OpenInGit } from '../ide/OpenInGit'
 import { ClaudeHistory } from './ClaudeHistory'
 
 const terminal = createTerminalController({
@@ -195,6 +196,7 @@ export function ClaudeView() {
         >
           <Code size={15} /> Apri nell'IDE
         </button>
+        {(open && session.cwd) || dir ? <OpenInGit dir={(open && session.cwd) || dir} /> : null}
       </PageHeader>
       <Tabs
         label="Sezione Claude"
