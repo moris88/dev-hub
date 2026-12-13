@@ -9,6 +9,7 @@ import {
 } from '@shared/git-local-merge'
 import { ArrowRight, CircleCheck, CircleX, GitMerge } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnPrimary,
@@ -397,12 +398,11 @@ function Check({
 }) {
   return (
     <label className={`flex items-start gap-2 ${disabled ? 'opacity-50' : ''}`}>
-      <input
-        type="checkbox"
-        className="mt-0.5 accent-emerald-500"
+      <Checkbox
+        className="mt-0.5"
         checked={checked && !disabled}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(v) => onChange(v)}
       />
       <span>
         <span className="text-slate-200">{label}</span>

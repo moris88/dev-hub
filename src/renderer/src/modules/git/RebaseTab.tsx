@@ -17,6 +17,7 @@ import {
 } from '@shared/git-rebase'
 import { ArrowDown, ArrowUp, ShieldAlert, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   Badge,
@@ -395,7 +396,7 @@ export function RebaseTab({
             </div>
           )}
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={autostash} onChange={(e) => setAutostash(e.target.checked)} />
+            <Checkbox checked={autostash} onChange={(v) => setAutostash(v)} />
             Accantona le modifiche non committate e riapplicale alla fine
             {list.dirty && <Badge>modifiche in corso</Badge>}
           </label>
@@ -446,14 +447,13 @@ export function RebaseTab({
             <ul className="max-h-48 overflow-y-auto font-mono text-xs">
               {aiPreview.included.map((f) => (
                 <li key={f.path} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    aria-label={`Includi ${f.path}`}
+                  <Checkbox
+                    label={`Includi ${f.path}`}
                     checked={!excluded.has(f.path)}
-                    onChange={(e) =>
+                    onChange={(v) =>
                       setExcluded((s) => {
                         const n = new Set(s)
-                        if (e.target.checked) n.delete(f.path)
+                        if (v) n.delete(f.path)
                         else n.add(f.path)
                         return n
                       })

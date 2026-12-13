@@ -6,6 +6,7 @@ import { useAtomValue } from 'jotai'
 import { Eye, Pencil, Plus, StickyNote, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { AttachmentsField } from '../../components/Attachments'
+import { Checkbox } from '../../components/Checkbox'
 import {
   Badge,
   btnDanger,
@@ -277,7 +278,7 @@ export function TaskEditor({
           <input className={field} value={tags} onChange={(e) => setTags(e.target.value)} />
         </Label>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={draft.notify} onChange={(e) => set('notify', e.target.checked)} />
+          <Checkbox checked={draft.notify} onChange={(v) => set('notify', v)} />
           Avvisami quando è in scadenza o scaduto
         </label>
 
@@ -288,8 +289,7 @@ export function TaskEditor({
           <ul className="space-y-1">
             {draft.subtasks.map((s) => (
               <li key={s.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={s.completed}
                   onChange={() =>
                     setDraft((d) => ({

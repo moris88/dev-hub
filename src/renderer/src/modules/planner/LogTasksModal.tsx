@@ -4,6 +4,7 @@ import { formatMinutes, hoursToMinutes } from '@shared/time'
 import type { Task } from '@shared/types'
 import { X } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { Badge, btnPrimary, btnSecondary, field, iconBtn, Modal } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../lib/labels'
 
@@ -95,11 +96,7 @@ export function LogTasksModal({
                 onChange={(e) => update(r.task.id, { hours: e.target.value })}
               />
               <label className="flex items-center gap-1 text-slate-300 text-xs">
-                <input
-                  type="checkbox"
-                  checked={r.done}
-                  onChange={(e) => update(r.task.id, { done: e.target.checked })}
-                />
+                <Checkbox checked={r.done} onChange={(v) => update(r.task.id, { done: v })} />
                 Terminato
               </label>
               {!planned.some((t) => t.id === r.task.id) && (

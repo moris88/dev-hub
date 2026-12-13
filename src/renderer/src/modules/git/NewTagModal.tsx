@@ -1,6 +1,7 @@
 import { type AiVersion, validateTagName } from '@shared/git-release'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 
@@ -153,7 +154,7 @@ export function NewTagModal({
           />
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
+          <Checkbox checked={publish} onChange={(v) => setPublish(v)} />
           Pubblica subito il tag su origin
         </label>
         <div className="flex justify-end gap-2">

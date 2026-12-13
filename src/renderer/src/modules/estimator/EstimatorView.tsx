@@ -29,6 +29,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   Badge,
@@ -478,7 +479,7 @@ function NewEstimate({
           return (
             <div key={key} className="space-y-2 border border-slate-800 p-3">
               <label className="flex items-center gap-2 font-medium text-slate-300 text-sm">
-                <input type="checkbox" checked={on} onChange={(e) => set(flag, e.target.checked)} />
+                <Checkbox checked={on} onChange={(v) => set(flag, v)} />
                 Includi {label.split(' (')[0]?.split(' %')[0]?.toLowerCase()}
               </label>
               <Label text={label}>
@@ -533,8 +534,7 @@ function NewEstimate({
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {previous.map((e) => (
               <label key={e.id} className="flex items-center gap-2 text-slate-300 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={references.includes(e.id)}
                   onChange={() =>
                     setReferences((r) => (r.includes(e.id) ? r.filter((x) => x !== e.id) : [...r, e.id]))
@@ -968,7 +968,7 @@ function ApplyEstimate({ estimate, onClose }: { estimate: Estimate; onClose: () 
           </Label>
         )}
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={fromEstimate} onChange={(e) => setFromEstimate(e.target.checked)} />
+          <Checkbox checked={fromEstimate} onChange={(v) => setFromEstimate(v)} />
           Il progetto arriva da questa stima
         </label>
         <Label text="Inizio della prima settimana">

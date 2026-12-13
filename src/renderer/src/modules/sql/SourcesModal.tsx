@@ -2,6 +2,7 @@ import { newSqlConnection } from '@shared/factories'
 import { connectionLabel, ENGINES, type SqlConnection, type SqlCsvFile, type SqlEngine } from '@shared/sql'
 import { FileSpreadsheet, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   btnPrimary,
   btnSecondary,
@@ -80,12 +81,7 @@ function CsvRow({
           </select>
         </Label>
         <label className="mt-4 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="accent-emerald-600"
-            checked={file.header}
-            onChange={(e) => void onSave({ ...file, header: e.target.checked })}
-          />
+          <Checkbox checked={file.header} onChange={(v) => void onSave({ ...file, header: v })} />
           La prima riga contiene i nomi
         </label>
       </div>
@@ -225,12 +221,7 @@ function ConnectionForm({
             </Label>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-emerald-600"
-              checked={c.ssl}
-              onChange={(e) => set({ ssl: e.target.checked })}
-            />
+            <Checkbox checked={c.ssl} onChange={(v) => set({ ssl: v })} />
             Connessione cifrata (SSL/TLS, con verifica del certificato)
           </label>
           <p className="text-slate-500 text-xs">

@@ -14,6 +14,7 @@ import {
 } from '@shared/git-branch-name'
 import { Copy, GitBranch, GitMerge, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   Badge,
@@ -174,7 +175,7 @@ export function BranchesTab({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input type="checkbox" checked={showRemote} onChange={(e) => setShowRemote(e.target.checked)} />
+          <Checkbox checked={showRemote} onChange={(v) => setShowRemote(v)} />
           Mostra anche i rami remoti
         </label>
         <button type="button" className={btnPrimary} onClick={() => setCreating(true)}>
@@ -598,7 +599,7 @@ function CreateBranchDialog({
             </select>
           </label>
           <label className="flex items-center gap-2 text-slate-300 text-sm">
-            <input type="checkbox" checked={switchTo} onChange={(e) => setSwitchTo(e.target.checked)} />
+            <Checkbox checked={switchTo} onChange={(v) => setSwitchTo(v)} />
             Passa subito al nuovo ramo
           </label>
         </>

@@ -1,6 +1,7 @@
 import { newId } from '@shared/factories'
 import type { KeyValue } from '@shared/types'
 import { Plus, Trash2 } from 'lucide-react'
+import { Checkbox } from '../../components/Checkbox'
 import { fieldFixed, iconBtnDanger } from '../../components/ui'
 
 /** Tabella chiave/valore (parametri, header, campi form): ogni riga si può spegnere senza cancellarla. */
@@ -27,12 +28,11 @@ export function KeyValueEditor({
       {items.length === 0 && <p className="text-slate-500 text-sm">Nessuna riga.</p>}
       {items.map((i, n) => (
         <div key={i.id} className="flex min-w-0 items-center gap-2">
-          <input
-            type="checkbox"
-            className="shrink-0 accent-emerald-600"
-            aria-label={`${label}: riga ${n + 1} attiva`}
+          <Checkbox
+            className="shrink-0"
+            label={`${label}: riga ${n + 1} attiva`}
             checked={i.enabled}
-            onChange={(e) => set(i.id, { enabled: e.target.checked })}
+            onChange={(v) => set(i.id, { enabled: v })}
           />
           <input
             aria-label={`${label}: chiave ${n + 1}`}

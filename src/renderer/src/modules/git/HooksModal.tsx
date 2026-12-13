@@ -13,6 +13,7 @@ import {
 } from '@shared/git'
 import { Play, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnDanger,
@@ -239,18 +240,16 @@ export function HooksModal({
                   />
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-300 text-sm">
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={h.enabled}
-                        onChange={(e) => update(stage.id, h.id, { enabled: e.target.checked })}
+                        onChange={(v) => update(stage.id, h.id, { enabled: v })}
                       />
                       Attivo
                     </label>
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={h.blocking}
-                        onChange={(e) => update(stage.id, h.id, { blocking: e.target.checked })}
+                        onChange={(v) => update(stage.id, h.id, { blocking: v })}
                       />
                       Se fallisce, ferma l’operazione
                     </label>

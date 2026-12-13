@@ -11,6 +11,7 @@ import {
 } from '@shared/git-release'
 import { Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   Badge,
@@ -289,11 +290,7 @@ function ReleaseFlow({ repo, onChanged }: { repo: GitRepo; onChanged: () => void
             />
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={writeChangelog}
-              onChange={(e) => setWriteChangelog(e.target.checked)}
-            />
+            <Checkbox checked={writeChangelog} onChange={(v) => setWriteChangelog(v)} />
             Aggiungi la voce a CHANGELOG.md{changelog && !changelog.exists ? ' (il file verrà creato)' : ''}
           </label>
           {duplicate && (
@@ -302,7 +299,7 @@ function ReleaseFlow({ repo, onChanged }: { repo: GitRepo; onChanged: () => void
             </p>
           )}
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={updatePkg} onChange={(e) => setUpdatePkg(e.target.checked)} />
+            <Checkbox checked={updatePkg} onChange={(v) => setUpdatePkg(v)} />
             Aggiorna anche la versione in package.json
           </label>
           {useChangelog && (
@@ -348,14 +345,13 @@ function ReleaseFlow({ repo, onChanged }: { repo: GitRepo; onChanged: () => void
             <ul className="max-h-48 overflow-y-auto font-mono text-xs">
               {aiPreview.included.map((f) => (
                 <li key={f.path} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    aria-label={`Includi ${f.path}`}
+                  <Checkbox
+                    label={`Includi ${f.path}`}
                     checked={!excluded.has(f.path)}
-                    onChange={(e) =>
+                    onChange={(v) =>
                       setExcluded((s) => {
                         const n = new Set(s)
-                        if (e.target.checked) n.delete(f.path)
+                        if (v) n.delete(f.path)
                         else n.add(f.path)
                         return n
                       })

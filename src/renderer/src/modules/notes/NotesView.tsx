@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttachmentsField } from '../../components/Attachments'
+import { Checkbox } from '../../components/Checkbox'
 import { MarkdownToolbar, runMarkdownAction } from '../../components/MarkdownToolbar'
 import {
   btnPrimary,
@@ -439,12 +440,8 @@ function NoteEditor({
                 ))}
               </div>
               <label className="flex items-center gap-2 text-slate-300 text-sm">
-                <input
-                  type="checkbox"
-                  checked={draft.pinned}
-                  onChange={(e) => setDraft({ ...draft, pinned: e.target.checked })}
-                />{' '}
-                Fissa in alto
+                <Checkbox checked={draft.pinned} onChange={(v) => setDraft({ ...draft, pinned: v })} /> Fissa
+                in alto
               </label>
             </div>
           </>

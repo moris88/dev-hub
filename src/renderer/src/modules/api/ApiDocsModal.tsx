@@ -4,6 +4,7 @@ import type { ApiCollection, ApiRequest } from '@shared/types'
 import { Braces, FileCode } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { stringify } from 'yaml'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, Modal, Tabs, useToast } from '../../components/ui'
 
 const cleanError = (e: unknown): string =>
@@ -77,7 +78,11 @@ export function ApiDocsModal({
         responses,
         notes,
       })
-      setResult({ yaml: stringify(document), json: JSON.stringify(document, null, 2), warnings })
+      setResult({
+        yaml: stringify(document),
+        json: JSON.stringify(document, null, 2),
+        warnings,
+      })
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -155,12 +160,7 @@ export function ApiDocsModal({
         </p>
 
         <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={useAi}
-            onChange={(e) => setUseAi(e.target.checked)}
-            className="mt-1"
-          />
+          <Checkbox checked={useAi} onChange={(v) => setUseAi(v)} className="mt-1" />
           <span>
             Scrivi riepilogo, descrizione e gruppo con l'AI
             <span className="block text-slate-500 text-xs">

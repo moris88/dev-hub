@@ -24,6 +24,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { TagInput } from '../../components/tags'
 import {
   btnPrimary,
@@ -422,11 +423,7 @@ export function EmailEditor({
           </Label>
         </div>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <input
-            type="checkbox"
-            checked={local.generateSubject}
-            onChange={(e) => update({ generateSubject: e.target.checked })}
-          />
+          <Checkbox checked={local.generateSubject} onChange={(v) => update({ generateSubject: v })} />
           Genera anche l'oggetto
         </label>
         <div className="flex flex-wrap items-center gap-2">

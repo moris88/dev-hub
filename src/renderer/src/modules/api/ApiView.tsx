@@ -36,6 +36,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { TagFilter, TagInput, useTagFilter } from '../../components/tags'
 import {
   btnPrimary,
@@ -177,7 +178,11 @@ function ResponsePanel({ outcome, loading }: { outcome: Outcome | null; loading:
         onChange={setTab}
         tabs={[
           { id: 'body', icon: FileText, label: 'Body' },
-          { id: 'headers', icon: List, label: `Header (${res.headers.length})` },
+          {
+            id: 'headers',
+            icon: List,
+            label: `Header (${res.headers.length})`,
+          },
         ]}
       />
       <div className="min-h-0 flex-1 overflow-auto p-3">
@@ -202,8 +207,7 @@ function ResponsePanel({ outcome, loading }: { outcome: Outcome | null; loading:
           <>
             {pretty?.json && (
               <label className="mb-2 flex items-center gap-2 text-slate-400 text-xs">
-                <input type="checkbox" checked={raw} onChange={(e) => setRaw(e.target.checked)} /> Mostra il
-                testo originale
+                <Checkbox checked={raw} onChange={(v) => setRaw(v)} /> Mostra il testo originale
               </label>
             )}
             <pre
@@ -264,7 +268,9 @@ function RequestEditor({
     setLoading(true)
     let next: Outcome
     try {
-      next = { response: await window.desktop.requests.send(id, local, environment?.id ?? null) }
+      next = {
+        response: await window.desktop.requests.send(id, local, environment?.id ?? null),
+      }
     } catch (e) {
       next = { error: cleanError(e) }
     }
@@ -418,7 +424,10 @@ function RequestEditor({
               icon: SlidersHorizontal,
               label: `Parametri${count(local.params) + pathNames.length ? ` (${count(local.params) + pathNames.length})` : ''}`,
             },
-            { id: 'headers', label: `Header${count(local.headers) ? ` (${count(local.headers)})` : ''}` },
+            {
+              id: 'headers',
+              label: `Header${count(local.headers) ? ` (${count(local.headers)})` : ''}`,
+            },
             { id: 'body', label: 'Body' },
             { id: 'auth', icon: KeyRound, label: 'Auth' },
             { id: 'options', label: 'Opzioni' },
@@ -515,7 +524,11 @@ function RequestEditor({
                         type="button"
                         className="text-emerald-400 hover:underline disabled:opacity-40"
                         disabled={!local.body.trim() || !!jsonError}
-                        onClick={() => update({ body: JSON.stringify(JSON.parse(local.body), null, 2) })}
+                        onClick={() =>
+                          update({
+                            body: JSON.stringify(JSON.parse(local.body), null, 2),
+                          })
+                        }
                       >
                         Formatta JSON
                       </button>
@@ -537,7 +550,11 @@ function RequestEditor({
                   aria-label="Tipo di autenticazione"
                   className={field}
                   value={local.auth.type}
-                  onChange={(e) => update({ auth: { ...local.auth, type: e.target.value as AuthType } })}
+                  onChange={(e) =>
+                    update({
+                      auth: { ...local.auth, type: e.target.value as AuthType },
+                    })
+                  }
                 >
                   {AUTH_TYPES.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -564,7 +581,11 @@ function RequestEditor({
                       aria-label="Utente"
                       className={field}
                       value={local.auth.username}
-                      onChange={(e) => update({ auth: { ...local.auth, username: e.target.value } })}
+                      onChange={(e) =>
+                        update({
+                          auth: { ...local.auth, username: e.target.value },
+                        })
+                      }
                     />
                   </Label>
                   <Label text="Password">
@@ -573,7 +594,11 @@ function RequestEditor({
                       type="password"
                       className={field}
                       value={local.auth.password}
-                      onChange={(e) => update({ auth: { ...local.auth, password: e.target.value } })}
+                      onChange={(e) =>
+                        update({
+                          auth: { ...local.auth, password: e.target.value },
+                        })
+                      }
                     />
                   </Label>
                 </div>
@@ -607,12 +632,7 @@ function RequestEditor({
                 />
               </Label>
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-emerald-600"
-                  checked={local.followRedirects}
-                  onChange={(e) => update({ followRedirects: e.target.checked })}
-                />
+                <Checkbox checked={local.followRedirects} onChange={(v) => update({ followRedirects: v })} />
                 Segui i redirect
               </label>
             </div>

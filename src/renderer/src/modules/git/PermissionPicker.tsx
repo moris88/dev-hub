@@ -8,6 +8,7 @@ import {
 } from '@shared/claude-presets'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { chip, field } from '../../components/ui'
 
 const TONE: Record<PermissionList, string> = {
@@ -56,7 +57,7 @@ export function PermissionPicker({
           />
         </label>
         <label className="flex items-center gap-1.5 text-slate-300 text-xs">
-          <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
+          <Checkbox checked={onlyActive} onChange={(v) => setOnlyActive(v)} />
           Solo quelle scelte
         </label>
       </div>

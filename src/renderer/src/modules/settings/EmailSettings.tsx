@@ -1,6 +1,7 @@
 import { DEFAULT_SIGNATURE_HTML, escapeHtml } from '@shared/email/signature'
 import { useAtomValue } from 'jotai'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnSecondary, field, Label, SectionTitle, useToast } from '../../components/ui'
 import { AUTO_REFRESH_OPTIONS, type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
 import { useNow } from '../../lib/useNow'
@@ -86,11 +87,7 @@ export function EmailSettings() {
         <NextSyncCountdown minutes={prefs.autoRefreshMinutes} />
       </Label>
       <label className="flex items-center gap-2 text-slate-300 text-sm">
-        <input
-          type="checkbox"
-          checked={prefs.notifyNewMail}
-          onChange={(e) => commit({ ...prefs, notifyNewMail: e.target.checked })}
-        />
+        <Checkbox checked={prefs.notifyNewMail} onChange={(v) => commit({ ...prefs, notifyNewMail: v })} />
         Notifica di sistema quando arrivano nuove email
       </label>
       <Label text="Casella predefinita in Posta">

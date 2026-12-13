@@ -1,5 +1,6 @@
 import type { GitRepo } from '@shared/git'
 import { useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, Modal, useToast } from '../../components/ui'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -84,11 +85,7 @@ export function PushBlockModal({
             {names.map((name) => (
               <li key={name}>
                 <label className="flex items-center gap-2 font-mono text-slate-200 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={blocked.includes(name)}
-                    onChange={(e) => toggle(name, e.target.checked)}
-                  />
+                  <Checkbox checked={blocked.includes(name)} onChange={(v) => toggle(name, v)} />
                   {name}
                   {!branches?.includes(name) && (
                     <span className="text-slate-500 text-xs">(non più presente)</span>

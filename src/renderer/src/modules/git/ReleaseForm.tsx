@@ -2,6 +2,7 @@ import { type TagInfo, validateTagName } from '@shared/git-release'
 import type { GithubRelease } from '@shared/github'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { SuggestButtons, useTagSuggest } from './NewTagModal'
@@ -275,10 +276,10 @@ export function ReleaseForm({
         </label>
         <div className="flex gap-4">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> Bozza
+            <Checkbox checked={draft} onChange={(v) => setDraft(v)} /> Bozza
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={pre} onChange={(e) => setPre(e.target.checked)} /> Pre-release
+            <Checkbox checked={pre} onChange={(v) => setPre(v)} /> Pre-release
           </label>
         </div>
         <div className="flex justify-end gap-2">

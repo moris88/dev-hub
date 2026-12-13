@@ -14,6 +14,7 @@ import type { SecretFinding } from '@shared/git-diff'
 import { isIdentityError } from '@shared/git-identity'
 import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   BackToList,
@@ -601,7 +602,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-slate-400 text-xs">
-          <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
+          <Checkbox checked={skip} onChange={(v) => setSkip(v)} />
           Salta gli hook
         </label>
         <button type="button" className={btnPrimary} disabled={!canCommit} onClick={() => void submit()}>

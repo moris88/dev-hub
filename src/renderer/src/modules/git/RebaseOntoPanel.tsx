@@ -1,6 +1,7 @@
 import type { GitRepo, HookResult } from '@shared/git'
 import type { RebaseOntoPreview, RebaseOutcome } from '@shared/git-rebase'
 import { useEffect, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { cleanError } from './HistoryTab'
@@ -210,7 +211,7 @@ export function RebaseOntoPanel({
           )}
           {preview.dirty && (
             <label className="flex items-center gap-2 text-amber-200 text-xs">
-              <input type="checkbox" checked={autostash} onChange={(e) => setAutostash(e.target.checked)} />
+              <Checkbox checked={autostash} onChange={(v) => setAutostash(v)} />
               Ci sono modifiche non committate: accantonale e riapplicale alla fine
             </label>
           )}

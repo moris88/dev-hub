@@ -3,6 +3,7 @@ import type { Contact } from '@shared/types'
 import { useAtomValue } from 'jotai'
 import { Pencil } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnDanger,
@@ -201,12 +202,7 @@ export function ContactsView() {
 
       {visible.length > 0 && (
         <label className="flex items-center gap-2 px-3 text-slate-400 text-xs">
-          <input
-            type="checkbox"
-            checked={allVisibleOn}
-            onChange={toggleAll}
-            aria-label="Seleziona tutti i contatti visibili"
-          />
+          <Checkbox checked={allVisibleOn} onChange={toggleAll} label="Seleziona tutti i contatti visibili" />
           Seleziona tutti ({visible.length})
         </label>
       )}
@@ -216,12 +212,11 @@ export function ContactsView() {
           <ListRow
             key={c.id}
             leading={
-              <input
-                type="checkbox"
+              <Checkbox
                 className="ml-3"
                 checked={selected.has(c.id)}
                 onChange={() => toggleOne(c.id)}
-                aria-label={`Seleziona ${c.name || 'contatto'}`}
+                label={`Seleziona ${c.name || 'contatto'}`}
               />
             }
             title={c.name}

@@ -16,6 +16,7 @@ import {
 } from '@shared/planner/scheduler'
 import { CalendarPlus, Copy, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
 import { useAiEngine } from '../../lib/useAiEngine'
 import { eventMinutes, formatDuration } from './duration'
@@ -830,11 +831,7 @@ export function CalendarSettings({
           {DAY_NAMES.map((name, day) => (
             <div key={name} className="flex items-center gap-2 border border-slate-800 px-3 py-2 text-sm">
               <label className="flex flex-1 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={draft.workDays.includes(day)}
-                  onChange={() => toggleDay(day)}
-                />
+                <Checkbox checked={draft.workDays.includes(day)} onChange={() => toggleDay(day)} />
                 {name}
               </label>
               <input

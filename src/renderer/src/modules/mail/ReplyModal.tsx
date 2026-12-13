@@ -2,6 +2,7 @@ import { composeHtml, escapeHtml } from '@shared/email/signature'
 import type { MailAccount } from '@shared/types'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnPrimary, btnSecondary, field, Modal, useToast } from '../../components/ui'
 import { loadEmailPrefs } from '../../lib/emailPrefs'
 import { ContactPicker } from './ContactPicker'
@@ -137,11 +138,7 @@ export function ReplyModal({
         <div className="flex flex-wrap items-center gap-3">
           {signature.trim() && (
             <label className="flex items-center gap-2 text-slate-300 text-sm">
-              <input
-                type="checkbox"
-                checked={withSignature}
-                onChange={(e) => setWithSignature(e.target.checked)}
-              />
+              <Checkbox checked={withSignature} onChange={(v) => setWithSignature(v)} />
               Aggiungi la firma
             </label>
           )}

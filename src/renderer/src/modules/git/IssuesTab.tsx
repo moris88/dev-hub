@@ -1,6 +1,7 @@
 import type { GithubComment, GithubIssue, GithubMeta, IssueFilter, IssueStateFilter } from '@shared/github'
 import { ExternalLink, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
 import { IssueFixButton } from './IssueFixButton'
@@ -278,12 +279,9 @@ function Composer({
           <legend className="mb-1 text-slate-400">Etichette</legend>
           {meta.labels.map((l) => (
             <label key={l.name} className="flex items-center gap-1">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={labels.includes(l.name)}
-                onChange={(e) =>
-                  setLabels(e.target.checked ? [...labels, l.name] : labels.filter((x) => x !== l.name))
-                }
+                onChange={(v) => setLabels(v ? [...labels, l.name] : labels.filter((x) => x !== l.name))}
               />
               {l.name}
             </label>

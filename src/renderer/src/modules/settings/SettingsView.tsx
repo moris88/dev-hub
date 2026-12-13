@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnDanger,
@@ -261,14 +262,13 @@ export function SettingsView({
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
                     <label className="flex items-center gap-2 text-slate-300 text-sm">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={settings.autoUpdate}
-                        onChange={(e) =>
+                        onChange={(v) =>
                           void run('autoUpdate', async () =>
                             setSettings(
                               await window.desktop.data.saveSettings({
-                                autoUpdate: e.target.checked,
+                                autoUpdate: v,
                               }),
                             ),
                           )
@@ -559,10 +559,9 @@ export function SettingsView({
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={settings.reminders.enabled}
-                      onChange={(e) => saveReminders({ enabled: e.target.checked })}
+                      onChange={(v) => saveReminders({ enabled: v })}
                     />
                     Notifiche attive (scadenze di task e note, call)
                   </label>
@@ -595,10 +594,9 @@ export function SettingsView({
                     />
                   </Label>
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={settings.reminders.quickCapture}
-                      onChange={(e) => saveReminders({ quickCapture: e.target.checked })}
+                      onChange={(v) => saveReminders({ quickCapture: v })}
                     />
                     Cattura rapida con scorciatoia globale
                   </label>

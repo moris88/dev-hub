@@ -11,6 +11,7 @@ import {
 import type { ApiCollection, ApiMock, ApiRequest, ApiSavedResponse, MockRoute } from '@shared/types'
 import { Plus, Power, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import {
   askConfirm,
   btnPrimary,
@@ -78,7 +79,11 @@ export function ApiMockModal({
   const [mocks, setMocks] = useState<ApiMock[]>([])
   const [saved, setSaved] = useState<ApiSavedResponse[]>([])
   const [draft, setDraft] = useState<ApiMock | null>(null)
-  const [server, setServer] = useState<MockServerState>({ running: false, port: 0, log: [] })
+  const [server, setServer] = useState<MockServerState>({
+    running: false,
+    port: 0,
+    log: [],
+  })
   const [port, setPort] = useState(() => Number(localStorage.getItem(PORT_KEY)) || MOCK_DEFAULT_PORT)
   const [busy, setBusy] = useState(false)
 
@@ -109,10 +114,24 @@ export function ApiMockModal({
   const isSaved = draft ? mocks.some((m) => m.id === draft.id) : false
   const patch = (p: Partial<ApiMock>) => setDraft((d) => (d ? { ...d, ...p } : d))
   const patchRoute = (id: string, p: Partial<MockRoute>) =>
-    setDraft((d) => (d ? { ...d, routes: d.routes.map((r) => (r.id === id ? { ...r, ...p } : r)) } : d))
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            routes: d.routes.map((r) => (r.id === id ? { ...r, ...p } : r)),
+          }
+        : d,
+    )
   const fromRequest = (req: ApiRequest) => {
     const response = saved.find((s) => s.id === req.id)
-    setDraft((d) => (d ? { ...d, routes: [...d.routes, routeFromRequest(req, collections, response)] } : d))
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            routes: [...d.routes, routeFromRequest(req, collections, response)],
+          }
+        : d,
+    )
   }
 
   const save = async () => {
@@ -273,18 +292,19 @@ export function ApiMockModal({
                 </div>
                 <div className="flex flex-wrap gap-4 text-sm">
                   <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={draft.cors}
-                      onChange={(e) => patch({ cors: e.target.checked })}
-                    />{' '}
-                    CORS
+                    <Checkbox checked={draft.cors} onChange={(v) => patch({ cors: v })} /> CORS
                   </label>
                   <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={draft.apiKey.enabled}
-                      onChange={(e) => patch({ apiKey: { ...draft.apiKey, enabled: e.target.checked } })}
+                      onChange={(v) =>
+                        patch({
+                          apiKey: {
+                            ...draft.apiKey,
+                            enabled: v,
+                          },
+                        })
+                      }
                     />{' '}
                     Richiedi API key
                   </label>
@@ -295,13 +315,21 @@ export function ApiMockModal({
                       aria-label="Header API key"
                       className={field}
                       value={draft.apiKey.header}
-                      onChange={(e) => patch({ apiKey: { ...draft.apiKey, header: e.target.value } })}
+                      onChange={(e) =>
+                        patch({
+                          apiKey: { ...draft.apiKey, header: e.target.value },
+                        })
+                      }
                     />
                     <input
                       aria-label="Valore API key"
                       className={field}
                       value={draft.apiKey.value}
-                      onChange={(e) => patch({ apiKey: { ...draft.apiKey, value: e.target.value } })}
+                      onChange={(e) =>
+                        patch({
+                          apiKey: { ...draft.apiKey, value: e.target.value },
+                        })
+                      }
                     />
                   </div>
                 )}
@@ -327,7 +355,12 @@ export function ApiMockModal({
                   <button
                     type="button"
                     className={btnSecondary}
-                    onClick={() => setDraft({ ...draft, routes: [...draft.routes, blankRoute()] })}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        routes: [...draft.routes, blankRoute()],
+                      })
+                    }
                   >
                     <Plus size={14} /> Route vuota
                   </button>
@@ -342,7 +375,11 @@ export function ApiMockModal({
                       aria-label="Metodo"
                       className={field}
                       value={r.method}
-                      onChange={(e) => patchRoute(r.id, { method: e.target.value as MockRoute['method'] })}
+                      onChange={(e) =>
+                        patchRoute(r.id, {
+                          method: e.target.value as MockRoute['method'],
+                        })
+                      }
                     >
                       {METHODS.map((m) => (
                         <option key={m} value={m}>
@@ -385,11 +422,7 @@ export function ApiMockModal({
                     />
                     <div className="flex items-center justify-between gap-2 md:col-span-1">
                       <label className="flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={r.enabled}
-                          onChange={(e) => patchRoute(r.id, { enabled: e.target.checked })}
-                        />{' '}
+                        <Checkbox checked={r.enabled} onChange={(v) => patchRoute(r.id, { enabled: v })} />{' '}
                         Attiva
                       </label>
                       <button
@@ -397,7 +430,10 @@ export function ApiMockModal({
                         aria-label="Rimuovi route"
                         className="text-slate-500 hover:text-red-400"
                         onClick={() =>
-                          setDraft({ ...draft, routes: draft.routes.filter((x) => x.id !== r.id) })
+                          setDraft({
+                            ...draft,
+                            routes: draft.routes.filter((x) => x.id !== r.id),
+                          })
                         }
                       >
                         <Trash2 size={14} />
@@ -437,7 +473,9 @@ export function ApiMockModal({
                             aria-label="Rimuovi errore"
                             className="text-slate-500 hover:text-red-400"
                             onClick={() =>
-                              patchRoute(r.id, { errors: r.errors.filter((x) => x.id !== err.id) })
+                              patchRoute(r.id, {
+                                errors: r.errors.filter((x) => x.id !== err.id),
+                              })
                             }
                           >
                             <Trash2 size={14} />
