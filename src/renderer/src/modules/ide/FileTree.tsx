@@ -1,6 +1,7 @@
 import type { IdeEntry } from '@shared/ide'
-import { ChevronDown, ChevronRight, FileText, Folder, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { FileIcon } from './FileIcon'
 
 /** Albero delle cartelle caricato un livello alla volta, quando si apre un ramo. */
 export function FileTree({
@@ -84,7 +85,7 @@ export function FileTree({
                 <Folder size={14} className="shrink-0 text-slate-400" />
               </>
             ) : (
-              <FileText size={14} className="ml-[19px] shrink-0 text-slate-500" />
+              <FileIcon name={e.name} className="ml-[19px]" />
             )}
             <span className="truncate">{e.name}</span>
           </button>
