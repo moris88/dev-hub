@@ -2139,7 +2139,7 @@ describe('assistente AI', () => {
   })
 })
 
-describe('sezioni Codice e API', () => {
+describe('sezioni Snippets e API', () => {
   const snippetStore: Record<string, unknown>[] = []
   const requestStore: Record<string, unknown>[] = []
   const calls: { run: string[]; send: Record<string, unknown>[]; stop: number } = {
@@ -2270,8 +2270,8 @@ describe('sezioni Codice e API', () => {
     ...over,
   })
 
-  it('Codice: parte vuoto e crea uno snippet', async () => {
-    await openSection(/^codice/i)
+  it('Snippets: parte vuoto e crea uno snippet', async () => {
+    await openSection(/^snippets/i)
     expect(screen.getByText(/Nessuno snippet/)).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /nuovo snippet/i }))
@@ -2280,8 +2280,8 @@ describe('sezioni Codice e API', () => {
     expect(screen.getByLabelText('Codice')).toBeTruthy()
   })
 
-  it('Codice: esegue e mostra output e stato', async () => {
-    await openSection(/^codice/i, [snippet()])
+  it('Snippets: esegue e mostra output e stato', async () => {
+    await openSection(/^snippets/i, [snippet()])
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^esegui/i }))
     })
@@ -2300,8 +2300,8 @@ describe('sezioni Codice e API', () => {
     expect(screen.getByRole('log', { name: 'Output' }).textContent).toContain('ciao dal nodo')
   })
 
-  it('Codice: elimina lo snippet mandandolo nel cestino', async () => {
-    await openSection(/^codice/i, [snippet()])
+  it('Snippets: elimina lo snippet mandandolo nel cestino', async () => {
+    await openSection(/^snippets/i, [snippet()])
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^elimina/i }))
     })
@@ -2795,7 +2795,7 @@ describe('cattura rapida', () => {
 
   it('offre sette tipi e Tab li scorre', () => {
     setup()
-    const kinds = ['Nota', 'Task', 'Documento', 'Codice', 'API', 'Email', 'AI']
+    const kinds = ['Nota', 'Task', 'Documento', 'Snippets', 'API', 'Email', 'AI']
     for (const k of kinds) expect(screen.getByRole('button', { name: new RegExp(k) })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Nota/ }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab' })
@@ -2816,7 +2816,7 @@ describe('cattura rapida', () => {
       return calls[0]
     }
     expect(await run(/Documento/, '# Titolo')).toEqual(['create', { kind: 'doc', text: '# Titolo' }])
-    expect(await run(/Codice/, 'console.log(1)')).toEqual([
+    expect(await run(/Snippets/, 'console.log(1)')).toEqual([
       'create',
       { kind: 'code', text: 'console.log(1)' },
     ])
@@ -5267,13 +5267,13 @@ describe('sezione Git', () => {
     await act(
       async () =>
         void fireEvent.change(within(dlg).getByLabelText('Nome del ramo'), {
-          target: { value: 'feat/nuovo' },
+          target: { value: 'nuovo' },
         }),
     )
     expect(create.disabled).toBe(false)
     await click(create)
     await tick()
-    expect(calls).toContain('branch-create:feat/nuovo::true')
+    expect(calls).toContain('branch-create:feat-nuovo::true')
 
     await click(screen.getByRole('button', { name: 'Rinomina feature/x' }))
     const ren = screen.getByRole('dialog', { name: 'Rinomina ramo' })

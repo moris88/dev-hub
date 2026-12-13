@@ -24,7 +24,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | 🗓️ Organizzazione | Stime e Analisi (con questionario per il cliente), Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive |
 | 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                        |
 | ✍️ Scrittura      | Email, Documenti                                                                                                                                                                |
-| 💻 Sviluppo       | Codice (snippet JavaScript), API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning                                                                                        |
+| 💻 Sviluppo       | Snippets (JavaScript),      API, SQL, Git e GitHub, Claude Code, IDE, Browser, Planning                                                                                         |
 | 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, terminale, Node.js, Docker…), Backup                                                                              |
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K`, cattura rapida `Ctrl+Alt+N`, cattura dello schermo                                                                                             |
 

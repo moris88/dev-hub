@@ -41,7 +41,7 @@ export const CHAT_SOURCES = [
   { id: 'documents', label: 'Documenti' },
   { id: 'emails', label: 'Email' },
   { id: 'estimates', label: 'Stime' },
-  { id: 'snippets', label: 'Codice' },
+  { id: 'snippets', label: 'Snippets' },
   { id: 'requests', label: 'API' },
   { id: 'sql', label: 'SQL' },
   { id: 'diagrams', label: 'Diagrammi' },
@@ -841,7 +841,7 @@ function render(
   if (sources.snippets)
     lines.push(
       '',
-      `## Codice: snippet JavaScript (${snippets.length})`,
+      `## Snippets: snippet JavaScript (${snippets.length})`,
       ...snippets.map((x) => {
         const code = x.code.trim()
         return `- ${x.title.trim() || '(senza titolo)'} (${(x.tags ?? []).length ? `tag ${x.tags.join(',')}; ` : ''}aggiornato ${ymd(x.updatedAt)}; ${code.split('\n').length} righe)${

@@ -338,7 +338,7 @@ function SnippetEditor({
   )
 }
 
-/** Sezione Codice: snippet JavaScript che si incollano ed eseguono con Node, come da terminale. */
+/** Sezione Snippets: snippet JavaScript che si incollano ed eseguono con Node, come da terminale. */
 /** Notifica di sistema a fine esecuzione (anche con l'app in secondo piano). */
 function notifyEnd(title: string, r: SnippetRunResult): void {
   const name = title.trim() || 'Snippet'
@@ -350,7 +350,7 @@ function notifyEnd(title: string, r: SnippetRunResult): void {
         ? `Terminato in ${formatDuration(r.durationMs)}.`
         : `Terminato con errore (codice ${r.exitCode ?? '—'}).`
   try {
-    new Notification(`Codice: ${name}`, { body, silent: false })
+    new Notification(`Snippet: ${name}`, { body, silent: false })
   } catch {
     // notifiche non disponibili: resta l'esito nel riquadro Risultato
   }
@@ -406,7 +406,7 @@ export function CodeView() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
       <PageHeader
-        title="Codice"
+        title="Snippets"
         text="Scrivi o incolla JavaScript ed eseguilo con Node, come da terminale: require, async/await e import funzionano. Il codice gira sul tuo computer, con il limite di tempo scelto accanto a Esegui (30 secondi se non lo cambi)."
       >
         <button type="button" className={btnPrimary} onClick={() => void create()}>

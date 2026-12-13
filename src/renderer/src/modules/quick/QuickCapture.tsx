@@ -22,7 +22,7 @@ const KINDS: { id: Kind; label: string; icon: typeof StickyNote; placeholder: st
   },
   {
     id: 'code',
-    label: 'Codice',
+    label: 'Snippets',
     icon: Code2,
     placeholder: 'Incolla o scrivi codice JavaScript… (Invio salva e apre l’editor, Maiusc+Invio va a capo)',
   },

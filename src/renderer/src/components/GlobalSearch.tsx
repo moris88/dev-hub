@@ -207,7 +207,7 @@ export function GlobalSearch() {
       if (!s.deletedAt && match(s.title, s.code, s.tags?.join(' ') ?? '')) {
         out.push({
           key: `c-${s.id}`,
-          group: 'Codice',
+          group: 'Snippets',
           title: snippetTitle(s),
           detail: s.code.slice(0, 80).replace(/\s+/g, ' '),
           icon: SquareTerminal,

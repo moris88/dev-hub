@@ -46,7 +46,7 @@ export const NAV: NavEntry[] = [
   { id: 'notes', label: 'Note adesive', icon: StickyNote },
   { id: 'email', label: 'Email', icon: Mail },
   { id: 'docs', label: 'Documenti', icon: BookOpen },
-  { id: 'code', label: 'Codice', icon: SquareTerminal },
+  { id: 'code', label: 'Snippets', icon: SquareTerminal },
   { id: 'prompts', label: 'Prompt', icon: Sparkles },
   { id: 'api', label: 'API', icon: Globe },
   { id: 'sql', label: 'SQL', icon: Database },

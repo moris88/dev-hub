@@ -22,7 +22,7 @@ const NOW = new Date('2026-12-03T10:00:00Z')
 const base = { projects: [], sprints: [], tasks: [], notes: [], documents: [], estimates: [] }
 const kv = (key: string, value: string) => ({ id: key, key, value, enabled: true })
 
-describe('contesto: Codice, API e SQL', () => {
+describe('contesto: Snippets, API e SQL', () => {
   const snippet = newSnippet({ title: 'Somma', code: 'const a = 1\nconsole.log(a + 1)' })
   const request = newApiRequest({
     title: 'Lista post',
@@ -79,7 +79,7 @@ describe('contesto: Codice, API e SQL', () => {
 
   it('include codice, richieste e SQL', () => {
     const text = buildDataContext(data, NOW)
-    expect(text).toContain('## Codice')
+    expect(text).toContain('## Snippets')
     expect(text).toContain('console.log(a + 1)')
     expect(text).toContain('## API')
     expect(text).toContain('POST https://api.test/posts')
@@ -101,7 +101,7 @@ describe('contesto: Codice, API e SQL', () => {
 
   it('rispetta gruppi esclusi e selezione puntuale', () => {
     const none = Object.fromEntries(CHAT_SOURCES.map((s) => [s.id, false])) as never
-    expect(buildDataContext(data, NOW, undefined, none)).not.toContain('Codice')
+    expect(buildDataContext(data, NOW, undefined, none)).not.toContain('Snippets')
     const only = buildDataContext(data, NOW, undefined, normalizeSources({}), { sql: ['q1'], snippets: [] })
     expect(only).toContain('SELECT count(*)')
     expect(only).not.toContain('Produzione":')
