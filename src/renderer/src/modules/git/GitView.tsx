@@ -170,7 +170,7 @@ export function GitView() {
     const repo = repoForFolder(repos, pendingGit)
     setPendingGit(null)
     if (repo) select(repo.id)
-    else toast('info', 'Questa cartella non è in una repo salvata: aggiungila con «Aggiungi cartella».')
+    else toast('info', 'Questa cartella non è in una repo salvata: aggiungila con «Aggiungi repository».')
   }, [pendingGit, repos, setPendingGit, toast, select])
 
   // Se la repo ricordata non esiste più si passa alla prima disponibile.
@@ -316,7 +316,7 @@ export function GitView() {
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
       <PageHeader title="Git" text="Le tue repo locali: stato, cronologia e lavoro con GitHub.">
         <button type="button" className={btnSecondary} onClick={() => void add()}>
-          <FolderOpen size={15} /> Aggiungi cartella
+          <FolderOpen size={15} /> Aggiungi repository
         </button>
         <button type="button" className={btnPrimary} onClick={() => setNewOpen(true)}>
           <Plus size={15} /> Nuova repo

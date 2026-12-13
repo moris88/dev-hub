@@ -1,5 +1,5 @@
 import { type IdeTabsState, MAX_TABS } from '@shared/ide-tabs'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
 import { readIdeTabs, writeIdeTabs } from '../../lib/ideTabs'
 
 type OpenFile = {
@@ -17,8 +17,8 @@ export function useIdeTabsMemory(
   root: string,
   files: OpenFile[],
   active: string | null,
-  setFiles: (f: OpenFile[]) => void,
-  setActive: (p: string | null) => void,
+  setFiles: Dispatch<SetStateAction<OpenFile[]>>,
+  setActive: Dispatch<SetStateAction<string | null>>,
 ) {
   const [saved] = useState(() => readIdeTabs())
   const cursors = useRef<Record<string, number>>(saved?.cursors ?? {})
@@ -38,8 +38,15 @@ export function useIdeTabsMemory(
     ).then((items) => {
       const loaded = items.filter((f): f is OpenFile => f !== null)
       if (!loaded.length) return
-      setFiles(loaded)
-      setActive(loaded.some((f) => f.path === saved.active) ? saved.active : (loaded[0]?.path ?? null))
+      // Si aggiunge alle schede già aperte (es. un file arrivato da Ctrl+K) e non le sostituisce.
+      setFiles((all) => [
+        ...all,
+        ...loaded.filter((f) => !all.some((a) => a.root === f.root && a.path === f.path)),
+      ])
+      setActive(
+        (prev) =>
+          prev ?? (loaded.some((f) => f.path === saved.active) ? saved.active : (loaded[0]?.path ?? null)),
+      )
     })
   }, [saved, root, files.length, setFiles, setActive])
 

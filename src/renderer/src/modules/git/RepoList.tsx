@@ -21,7 +21,7 @@ export function RepoList({
   const [tagFilter, setTagFilter] = useState<string | null>(null)
   if (!repos) return <p className="text-slate-500 text-sm">Leggo le repo…</p>
   if (repos.length === 0)
-    return <Empty>Nessuna repo: crea o clona la prima con «Nuova repo», oppure «Aggiungi cartella».</Empty>
+    return <Empty>Nessuna repo: crea o clona la prima con «Nuova repo», oppure «Aggiungi repository».</Empty>
 
   const tags = tagCounts(repos)
   const shown = filterRepos(repos, query, tagFilter)

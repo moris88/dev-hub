@@ -39,9 +39,11 @@ import {
   Clock,
   Container,
   Copy,
+  Database,
   Diff,
   Download,
   Fingerprint,
+  Globe,
   Hash,
   Hexagon,
   KeyRound,
@@ -53,6 +55,7 @@ import {
   Regex,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   SquareTerminal,
   Type,
 } from 'lucide-react'
@@ -69,6 +72,10 @@ import {
   useToast,
 } from '../../components/ui'
 import { pendingToolAtom } from '../../store/atoms'
+import { ApiView } from '../api/ApiView'
+import { CodeView } from '../code/CodeView'
+import { PromptsView } from '../prompts/PromptsView'
+import { SqlView } from '../sql/SqlView'
 import { Base64FileTool } from './Base64FileTool'
 import { DockerTool } from './DockerTool'
 import { JsonInput } from './JsonInput'
@@ -76,7 +83,6 @@ import { JsonSearch, JsonSql } from './JsonQueryTool'
 import { NodeTool } from './NodeTool'
 import { QrTool } from './QrTool'
 import { RemoteTool } from './RemoteTool'
-import { TerminalTool } from './TerminalTool'
 import { AiAssist, GuideBox } from './ToolHelp'
 
 const mono = `${field} font-mono`
@@ -1089,6 +1095,8 @@ interface ToolItem {
   text: string
   /** Occupa tutto lo spazio disponibile e non promette l'elaborazione locale. */
   fill?: boolean
+  /** La sezione ha già il proprio titolo: ToolsView non lo ripete. */
+  ownHeader?: boolean
   render: () => ReactNode
 }
 
@@ -1221,12 +1229,40 @@ const TOOLS: ToolItem[] = [
     render: () => <DockerTool />,
   },
   {
-    id: 'terminal',
-    label: 'Terminale',
+    id: 'code',
+    label: 'Snippets',
     icon: SquareTerminal,
-    text: 'La shell del computer dentro Dev Hub: resta aperta anche cambiando sezione.',
+    text: 'Snippet JavaScript eseguibili, con output in diretta e limite di tempo.',
     fill: true,
-    render: () => <TerminalTool />,
+    ownHeader: true,
+    render: () => <CodeView />,
+  },
+  {
+    id: 'prompts',
+    label: 'Prompt',
+    icon: Sparkles,
+    text: 'Libreria di prompt con variabili, controllo e miglioramento AI.',
+    fill: true,
+    ownHeader: true,
+    render: () => <PromptsView />,
+  },
+  {
+    id: 'api',
+    label: 'API',
+    icon: Globe,
+    text: 'Richieste HTTP salvate, collezioni, environment, documentazione e mock server.',
+    fill: true,
+    ownHeader: true,
+    render: () => <ApiView />,
+  },
+  {
+    id: 'sql',
+    label: 'SQL',
+    icon: Database,
+    text: 'Query su SQLite, CSV, PostgreSQL, MySQL e SQL Server.',
+    fill: true,
+    ownHeader: true,
+    render: () => <SqlView />,
   },
 ]
 
@@ -1262,12 +1298,14 @@ export function ToolsView() {
             className={`min-h-0 min-w-0 ${tool.fill ? 'flex flex-col gap-4' : 'space-y-5 overflow-y-auto pr-2'}`}
             key={tool.id}
           >
-            <div>
-              <SectionTitle>{tool.label}</SectionTitle>
-              <p className="mt-1 text-slate-400 text-sm">
-                {tool.fill ? tool.text : `${tool.text} Elaborazione locale: nessun dato viene inviato.`}
-              </p>
-            </div>
+            {!tool.ownHeader && (
+              <div>
+                <SectionTitle>{tool.label}</SectionTitle>
+                <p className="mt-1 text-slate-400 text-sm">
+                  {tool.fill ? tool.text : `${tool.text} Elaborazione locale: nessun dato viene inviato.`}
+                </p>
+              </div>
+            )}
             {tool.render()}
           </div>
         )}

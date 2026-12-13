@@ -77,6 +77,7 @@ export type View =
   | 'git'
   | 'claude'
   | 'ide'
+  | 'terminal'
   | 'browser'
   | 'planning'
   | 'backup'
@@ -120,11 +121,21 @@ export const focusRequestAtom = atom<string | null>(null)
 export const pendingAskAtom = atom<string | null>(null)
 /** Cartella arrivata da «Apri in Claude» (sezione Git): la sezione Claude la avvia e azzera l'atomo. */
 export const pendingClaudeDirAtom = atom<string | null>(null)
+/** Cartella di lavoro dalla barra laterale: la sezione Claude la mostra senza avviare Claude Code. */
+export const pendingClaudeFolderAtom = atom<string | null>(null)
 
 /** Cartella arrivata da «Apri nell'IDE» (sezione Git): la sezione IDE la apre e azzera l'atomo. */
 export const pendingIdeDirAtom = atom<string | null>(null)
 /** Cartella da cui aprire la repo Git corrispondente (da IDE o Claude). */
 export const pendingGitDirAtom = atom<string | null>(null)
+
+/** Un risultato di «Codice» in Ctrl+K: l'IDE apre il file in quella cartella e seleziona la corrispondenza. */
+export const pendingIdeOpenAtom = atom<{
+  root: string
+  path: string
+  start: number
+  end: number
+} | null>(null)
 
 /** File aperti nell'IDE (una scheda ciascuno): restano, con le modifiche non salvate, anche cambiando sezione. */
 export const ideFilesAtom = atom<{ root: string; path: string; content: string; original: string }[]>([])
@@ -139,6 +150,8 @@ export const pendingPlanningDirAtom = atom<string | null>(null)
 export const openPlanningAtom = atom<string | null>(null)
 /** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */
 export const pendingToolAtom = atom<string | null>(null)
+/** Cartella dal Worktree o dall'IDE: lo strumento Terminale la usa al prossimo uso (senza avviarlo da solo). */
+export const pendingTerminalDirAtom = atom<string | null>(null)
 /** Repo di cui mostrare gli script entrando in Git (dall'elenco dei terminali aperti). */
 export const pendingScriptsAtom = atom<string | null>(null)
 export const focusEstimateAtom = atom<string | null>(null)

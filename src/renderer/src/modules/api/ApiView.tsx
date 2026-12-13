@@ -728,7 +728,7 @@ export function ApiView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <PageHeader
         title="API"
         text="Prepara richieste HTTP (metodo, URL, parametri, header, body, autenticazione), inviale e guarda la risposta. Le richieste partono dal tuo computer."

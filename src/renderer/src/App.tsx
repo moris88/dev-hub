@@ -1,6 +1,7 @@
 import type { AppState } from '@shared/ipc'
 import { sidebarOrder } from '@shared/sidebar'
 import { formatClock, isRunning } from '@shared/time'
+import { isToolSection } from '@shared/tools-sections'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Bot, PanelLeftClose, PanelLeftOpen, Search, type Settings, Square, Timer } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -11,20 +12,21 @@ import { QuickMenu } from './components/QuickMenu'
 import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
+import { StartupScreen } from './components/StartupScreen'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
+import { WorkFolderButton } from './components/WorkFolderButton'
 import { useNavItems } from './lib/nav'
+import { useIntroDone } from './lib/startup'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
-import { ApiView } from './modules/api/ApiView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
 import { BrowserView } from './modules/browser/BrowserView'
 import { ChatView } from './modules/chat/ChatView'
 import { ClaudeView } from './modules/claude/ClaudeView'
-import { CodeView } from './modules/code/CodeView'
 import { Dashboard } from './modules/dashboard/Dashboard'
 import { DiagramsView } from './modules/diagrams/DiagramsView'
-import { DocsView } from './modules/docs/DocsView'
+import { DocsSection } from './modules/docs/DocsSection'
 import { EmailHub } from './modules/email/EmailHub'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
@@ -33,9 +35,8 @@ import { MailAutoRefresh } from './modules/mail/MailAutoRefresh'
 import { NotesView } from './modules/notes/NotesView'
 import { PlannerView } from './modules/planner/PlannerView'
 import { PlanningView } from './modules/planning/PlanningView'
-import { PromptsView } from './modules/prompts/PromptsView'
 import { SettingsView } from './modules/settings/SettingsView'
-import { SqlView } from './modules/sql/SqlView'
+import { TerminalView } from './modules/terminal/TerminalView'
 import { ToolsView } from './modules/tools/ToolsView'
 import { useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
@@ -50,6 +51,7 @@ import {
   ideFullscreenAtom,
   loadedAtom,
   pendingAskAtom,
+  pendingToolAtom,
   searchOpenAtom,
   settingsCategoryAtom,
   tasksAtom,
@@ -71,6 +73,7 @@ const NAV_BOTTOM: { id: View; label: string; icon: typeof Settings }[] = [
 export function App() {
   const [state, setState] = useState<AppState | null>(null)
   const [error, setError] = useState('')
+  const introDone = useIntroDone()
 
   const refresh = useCallback(
     () =>
@@ -94,7 +97,7 @@ export function App() {
     }
   }
 
-  if (!state) return <div className="p-6 text-slate-400">{error || 'Caricamento…'}</div>
+  if (!state) return <StartupScreen busy={introDone} error={error || undefined} />
 
   if (!state.dataDir || !state.dataDirOk) {
     return (
@@ -124,6 +127,9 @@ export function App() {
     )
   }
 
+  // La presentazione dura almeno INTRO_MS, anche se lo stato è già pronto.
+  if (!introDone) return <StartupScreen />
+
   return (
     <DataSync>
       <MailAutoRefresh />
@@ -146,12 +152,19 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const isCurrent = (n: { view: View; siteId: string | null }) =>
     view === n.view && (n.view !== 'browser' || browserSite === n.siteId)
   const setSettingsCategory = useSetAtom(settingsCategoryAtom)
+  const setPendingTool = useSetAtom(pendingToolAtom)
   // Allegati e Cestino stanno dentro Impostazioni: chi li apre (cattura, menu dell'icona) finisce lì.
   useEffect(() => {
     if (view !== 'attachments' && view !== 'trash') return
     setSettingsCategory(view)
     setView('settings')
   }, [view, setView, setSettingsCategory])
+  // Snippets, Prompt, API e SQL stanno dentro Strumenti: chi le apre finisce lì, sulla sottosezione.
+  useEffect(() => {
+    if (!isToolSection(view)) return
+    setPendingTool(view)
+    setView('tools')
+  }, [view, setView, setPendingTool])
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('devhub.sidebar.collapsed') === '1'
@@ -186,7 +199,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
       window.desktop.onQuickOpen((t) => {
         if (t.id) {
           if (t.view === 'code') setFocusSnippet(t.id)
-          if (t.view === 'prompts') setFocusPrompt(t.id)
+          else if (t.view === 'prompts') setFocusPrompt(t.id)
           else if (t.view === 'api') setFocusRequest(t.id)
           else if (t.view === 'email') setFocusEmail(t.id)
           else if (t.view === 'docs') setFocusDoc(t.id)
@@ -254,6 +267,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <PanelLeftOpen size={20} />
           </button>
         )}
+        <WorkFolderButton collapsed={collapsed} />
         <div className="relative mx-2 mb-3 flex gap-1.5">
           <button
             type="button"
@@ -272,7 +286,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           </button>
           {!collapsed && <QuickMenu />}
         </div>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 [scrollbar-gutter:stable_both-edges]">
+        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto scrollbar-gutter-both">
           {sidebarOrder(sidebarPrefs, nav.ids)
             .map((id) => nav.byId[id])
             .filter((n) => n !== undefined)
@@ -354,15 +368,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           ) : view === 'email' ? (
             <EmailHub />
           ) : view === 'docs' ? (
-            <DocsView />
-          ) : view === 'prompts' ? (
-            <PromptsView />
-          ) : view === 'code' ? (
-            <CodeView />
-          ) : view === 'api' ? (
-            <ApiView />
-          ) : view === 'sql' ? (
-            <SqlView />
+            <DocsSection />
           ) : view === 'git' ? (
             <GitView />
           ) : view === 'planning' ? (
@@ -371,6 +377,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <ClaudeView />
           ) : view === 'ide' ? (
             <IdeView />
+          ) : view === 'terminal' ? (
+            <TerminalView />
           ) : view === 'browser' ? (
             <BrowserView />
           ) : view === 'backup' ? (

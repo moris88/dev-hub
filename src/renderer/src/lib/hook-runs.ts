@@ -15,15 +15,16 @@ export interface HookRunState {
 const runs = new Map<string, HookRunState>()
 const scopeOfRun = new Map<string, string>()
 const listeners = new Set<() => void>()
-let listening = false
+/** Ponte su cui è agganciato l'ascolto: se cambia (es. nei test), ci si riaggancia. */
+let listeningOn: typeof window.desktop | undefined
 
 function emit(): void {
   for (const listener of listeners) listener()
 }
 
 function ensureListening(): void {
-  if (listening) return
-  listening = true
+  if (listeningOn === window.desktop) return
+  listeningOn = window.desktop
   window.desktop.onGitOutput((event) => {
     const scope = scopeOfRun.get(event.runId)
     const current = scope === undefined ? undefined : runs.get(scope)

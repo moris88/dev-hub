@@ -1,18 +1,21 @@
 import type { TerminalShell, TerminalShellId } from '@shared/terminal'
+import { useAtom } from 'jotai'
 import { FolderOpen, Play, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { TerminalPane } from '../../components/TerminalPane'
 import { askConfirm, btnPrimary, btnSecondary, field, fieldFixed, useToast } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
+import { pendingTerminalDirAtom } from '../../store/atoms'
 
 const terminal = createTerminalController({
   info: {
-    place: { view: 'tools' },
+    place: { view: 'terminal' },
     label: (cwd) => ({ title: 'Terminale', detail: cwd || 'cartella utente' }),
   },
 })
 
-const FOLDER_KEY = 'devhub.terminal.dir'
+/** Cartella del terminale: anche «Apri terminale» dell'IDE la imposta prima di aprire lo strumento. */
+export const FOLDER_KEY = 'devhub.terminal.dir'
 const SHELL_KEY = 'devhub.terminal.shell'
 
 const read = (key: string): string => {
@@ -39,6 +42,14 @@ export function TerminalTool() {
   const [shell, setShell] = useState<TerminalShellId | ''>('')
   const [folder, setFolder] = useState(() => read(FOLDER_KEY))
   const autoStarted = useRef(false)
+  // Cartella arrivata dal Worktree o dall'IDE: si imposta, il terminale non parte da solo.
+  const [wantedDir, setWantedDir] = useAtom(pendingTerminalDirAtom)
+  useEffect(() => {
+    if (wantedDir === null) return
+    setWantedDir(null)
+    setFolder(wantedDir)
+    write(FOLDER_KEY, wantedDir)
+  }, [wantedDir, setWantedDir])
   const open = status !== 'idle'
 
   useEffect(() => {

@@ -404,7 +404,7 @@ export function CodeView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <PageHeader
         title="Snippets"
         text="Scrivi o incolla JavaScript ed eseguilo con Node, come da terminale: require, async/await e import funzionano. Il codice gira sul tuo computer, con il limite di tempo scelto accanto a Esegui (30 secondi se non lo cambi)."

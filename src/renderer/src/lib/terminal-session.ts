@@ -15,6 +15,7 @@ export type TerminalPlace =
   | { view: 'tools'; tool?: string }
   | { view: 'claude' }
   | { view: 'ide' }
+  | { view: 'terminal' }
   | { view: 'git'; repoId: string }
 
 export interface TerminalInfo {

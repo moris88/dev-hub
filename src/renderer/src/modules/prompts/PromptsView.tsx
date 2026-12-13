@@ -52,7 +52,7 @@ export function PromptsView() {
   const selected = prompts.find((p) => p.id === selectedId) ?? null
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[16rem_minmax(0,1fr)_24rem] gap-4 px-6 py-5">
+    <div className="grid h-full min-h-0 grid-cols-[16rem_minmax(0,1fr)_24rem] gap-4">
       <aside className="flex min-h-0 flex-col gap-3 border-slate-800 border-r pr-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-semibold text-slate-100 text-lg">Prompt</h1>
@@ -158,7 +158,7 @@ function PromptEditor({ prompt }: { prompt: Prompt }) {
       </select>
       <TagInput tags={local.tags} onChange={(tags) => update({ tags })} label="Tag" className="w-full" />
       <textarea
-        className={`${field} min-h-[32rem] w-full font-mono text-sm`}
+        className={`${field} min-h-128 w-full font-mono text-sm`}
         placeholder="Scrivi il prompt. Usa {{nome}} per le parti variabili."
         maxLength={PROMPT_TEXT_MAX}
         value={local.text}

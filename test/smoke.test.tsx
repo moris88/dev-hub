@@ -105,6 +105,8 @@ function desktop() {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  // lo stato Jotai è condiviso: una sezione lasciata aperta non deve entrare nel test successivo
+  getDefaultStore().set(viewAtom, 'dashboard')
 })
 
 async function oldFormatSnapshot() {
@@ -171,6 +173,9 @@ async function oldFormatSnapshot() {
   await storage.init()
   return storage.loadAll()
 }
+
+// La presentazione all'avvio (3,6 s) è disattivata nei test: l'app appare subito.
+vi.mock('../src/renderer/src/lib/startup', () => ({ INTRO_MS: 0, useIntroDone: () => true }))
 
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
@@ -1348,7 +1353,7 @@ describe('impostazioni per categorie e tema', () => {
     })
   }
 
-  it('Strumenti → Terminale: parte da solo, mostra l’output e si chiude', async () => {
+  it('Terminale (sezione): parte da solo, mostra l’output e si chiude', async () => {
     await openSettings()
     const d = (window as unknown as { desktop: Record<string, Record<string, unknown>> }).desktop
     const started: string[] = []
@@ -1364,9 +1369,6 @@ describe('impostazioni per categorie e tema', () => {
       onExit: () => () => undefined,
     }
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Strumenti' }))
-    })
-    await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
     })
     await act(async () => {
@@ -1375,6 +1377,9 @@ describe('impostazioni per categorie e tema', () => {
     expect(started).toHaveLength(1)
     expect(screen.getByRole('button', { name: /Riavvia/ })).toBeTruthy()
     // uscendo e rientrando la shell resta quella
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Strumenti' }))
+    })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
     })
@@ -2228,6 +2233,12 @@ describe('sezioni Snippets e API', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
+    })
+    await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: label })[0] as HTMLElement)
     })
     await act(async () => {
@@ -2491,6 +2502,12 @@ describe('sezione SQL', () => {
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^strumenti/i })[0] as HTMLElement)
+    })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20))
     })
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^sql/i })[0] as HTMLElement)
@@ -3838,7 +3855,7 @@ describe('sezione Git', () => {
     await openGit({ repos: [] })
     expect(screen.getByText(/Nessuna repo: crea o clona la prima/)).toBeTruthy()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Aggiungi cartella/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Aggiungi repository/ }))
     })
     expect(calls).toContain('add')
   })

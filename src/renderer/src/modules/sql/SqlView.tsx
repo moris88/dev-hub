@@ -508,7 +508,7 @@ export function SqlView() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 px-6 py-5">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <PageHeader
         title="SQL"
         text="Carica file CSV e interrogali con SQL (anche più file insieme), oppure collegati a un database SQLite, PostgreSQL, MySQL o SQL Server. Le modifiche ai dati chiedono sempre conferma."

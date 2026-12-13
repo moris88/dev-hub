@@ -6,7 +6,13 @@ import { FolderOpen, Maximize2, Minimize2 } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
 import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
-import { ideActiveAtom, ideFilesAtom, ideFullscreenAtom, pendingIdeDirAtom } from '../../store/atoms'
+import {
+  ideActiveAtom,
+  ideFilesAtom,
+  ideFullscreenAtom,
+  pendingIdeDirAtom,
+  pendingIdeOpenAtom,
+} from '../../store/atoms'
 import { FindBar, selectInEditor } from './FindBar'
 import { IdeAiPanel } from './IdeAiPanel'
 import { IdeFileBar } from './IdeFileBar'
@@ -15,6 +21,7 @@ import { IdeSidebar, type SideTab } from './IdeSidebar'
 import { IdeTabs } from './IdeTabs'
 import { OpenInClaude } from './OpenInClaude'
 import { OpenInGit } from './OpenInGit'
+import { OpenInTerminal } from './OpenInTerminal'
 import { ProblemsPanel } from './ProblemsPanel'
 import { useIdeCheck } from './useIdeCheck'
 import { useIdeTabsMemory } from './useIdeTabsMemory'
@@ -58,6 +65,7 @@ export function IdeView() {
   const [files, setFiles] = useAtom(ideFilesAtom)
   const [active, setActive] = useAtom(ideActiveAtom)
   const [pending, setPending] = useAtom(pendingIdeDirAtom)
+  const [jumpTo, setJumpTo] = useAtom(pendingIdeOpenAtom)
   const [fullscreen, setFullscreen] = useAtom(ideFullscreenAtom)
   const [saving, setSaving] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
@@ -110,13 +118,13 @@ export function IdeView() {
 
   const changeRoot = useCallback(
     async (dir: string) => {
-      if (dir === root) return
+      if (dir === root) return true
       const unsaved = files.filter((f) => f.content !== f.original)
       if (
         unsaved.length &&
         !(await confirmDiscard(`${unsaved.length} file con modifiche non salvate verranno chiusi.`))
       )
-        return
+        return false
       try {
         localStorage.setItem(FOLDER_KEY, dir)
       } catch {
@@ -125,6 +133,7 @@ export function IdeView() {
       setFiles([])
       setActive(null)
       setRoot(dir)
+      return true
     },
     [root, files, setFiles, setActive],
   )
@@ -135,6 +144,28 @@ export function IdeView() {
     setPending(null)
     if (pending.trim()) void changeRoot(pending.trim())
   }, [pending, setPending, changeRoot])
+
+  // Un risultato di «Codice» in Ctrl+K apre il file nella sua cartella, sulla corrispondenza.
+  useEffect(() => {
+    if (!jumpTo) return
+    setJumpTo(null)
+    const { root: dir, path, start, end } = jumpTo
+    void (async () => {
+      if (dir !== root && !(await changeRoot(dir))) return
+      try {
+        const text = await window.desktop.ide.read(dir, path)
+        setFiles((all) =>
+          all.some((f) => f.root === dir && f.path === path)
+            ? all
+            : [...all, { root: dir, path, content: text, original: text }],
+        )
+        setActive(path)
+        setPendingSelect({ path, start, end })
+      } catch (e) {
+        toast('error', cleanError(e))
+      }
+    })()
+  }, [jumpTo, root, changeRoot, setFiles, setActive, setJumpTo, toast])
 
   const pick = async () => {
     try {
@@ -245,6 +276,7 @@ export function IdeView() {
           {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
         </button>
         {root && <OpenInClaude dir={root} />}
+        {root && <OpenInTerminal dir={root} />}
         {root && <OpenInGit dir={root} />}
         <button type="button" className={btnSecondary} onClick={() => void pick()}>
           <FolderOpen size={14} /> Scegli cartella
