@@ -7,6 +7,7 @@ import { Cherry, Copy, GitBranch, Search, Tag, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   askConfirm,
+  BackToList,
   btnSecondary,
   diffTone,
   Empty,
@@ -297,6 +298,8 @@ export function HistoryTab({
   const [search, setSearch] = useState('')
   const [ref, setRef] = useState('all')
   const [selected, setSelected] = useState<string | null>(null)
+  // Dopo il clic su un commit il dettaglio va a tutta larghezza; «Torna alla cronologia» riapre la lista.
+  const [wide, setWide] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const generation = useRef(0)
@@ -335,9 +338,26 @@ export function HistoryTab({
     return () => clearTimeout(t)
   }, [load, search])
 
-  return (
-    <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+  const detail = selected ? (
+    <Detail
+      repoId={repoId}
+      hash={selected}
+      onChanged={async () => {
+        await onChanged()
+        await load(0)
+      }}
+    />
+  ) : null
+  if (wide && detail)
+    return (
       <div className="min-w-0 space-y-3">
+        <BackToList label="Torna alla cronologia" onClick={() => setWide(false)} />
+        {detail}
+      </div>
+    )
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <label className="relative min-w-40 flex-1">
             <Search size={14} className="-translate-y-1/2 absolute top-1/2 left-3 text-slate-500" />
@@ -380,7 +400,10 @@ export function HistoryTab({
               <button
                 type="button"
                 aria-current={selected === c.hash ? 'true' : undefined}
-                onClick={() => setSelected(c.hash)}
+                onClick={() => {
+                  setSelected(c.hash)
+                  setWide(true)
+                }}
                 title={`${c.subject}\n${c.author} · ${formatDate(c.date)}`}
                 style={{ height: graph ? ROW_HEIGHT : undefined }}
                 className={`flex w-full items-center gap-2 overflow-hidden pr-3 text-left hover:bg-slate-800/60 ${graph ? '' : 'px-3 py-2'} ${selected === c.hash ? 'bg-slate-800' : ''}`}
@@ -413,20 +436,6 @@ export function HistoryTab({
           >
             Carica altri commit
           </button>
-        )}
-      </div>
-      <div className="min-w-0">
-        {selected ? (
-          <Detail
-            repoId={repoId}
-            hash={selected}
-            onChanged={async () => {
-              await onChanged()
-              await load(0)
-            }}
-          />
-        ) : (
-          <Empty>Scegli un commit per vederne i dettagli.</Empty>
         )}
       </div>
     </div>

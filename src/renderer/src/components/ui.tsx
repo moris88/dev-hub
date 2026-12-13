@@ -1,5 +1,5 @@
 import { useSetAtom } from 'jotai'
-import { Trash2, X } from 'lucide-react'
+import { ArrowLeft, Trash2, X } from 'lucide-react'
 import { type ComponentType, type ReactNode, useCallback, useEffect, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -11,6 +11,15 @@ export const field =
 export const fieldFixed = field.replace('w-full ', '')
 export const btnPrimary =
   'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40'
+/** Torna dal dettaglio a tutta larghezza alla lista da cui si è aperto. */
+export function BackToList({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={btnSecondary} onClick={onClick}>
+      <ArrowLeft size={14} /> {label}
+    </button>
+  )
+}
+
 export const btnSecondary =
   'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-emerald-400 hover:text-white disabled:opacity-40'
 export const btnDanger =
