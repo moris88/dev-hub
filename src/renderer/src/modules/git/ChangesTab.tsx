@@ -11,7 +11,7 @@ import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
 import { MAX_SUBJECT_LENGTH, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import { isIdentityError } from '@shared/git-identity'
-import { ListPlus, Minus, Plus, Sparkles, Undo2, X } from 'lucide-react'
+import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   askConfirm,
@@ -29,6 +29,7 @@ import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-r
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { EmojiPicker } from './EmojiPicker'
+import { HookErrorBox } from './HookErrorBox'
 import { HookResults } from './HookOutput'
 import { IdentityForm } from './IdentityForm'
 import { PatchView } from './PatchView'
@@ -594,31 +595,15 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         />
       )}
       {failure && (
-        <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
-          <div className="flex items-start gap-2">
-            <p className="min-w-0 flex-1 text-red-200">{failure.message}</p>
-            <button
-              type="button"
-              className={iconBtn}
-              aria-label="Chiudi l'errore"
-              title="Chiudi"
-              onClick={() => {
-                setFailure(null)
-                setLastHooks([])
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-          {failure.problems.length > 0 && (
-            <ul className="list-disc pl-5 text-red-100/80 text-xs">
-              {failure.problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          )}
-          <HookResults results={failure.hooks} />
-        </div>
+        <HookErrorBox
+          message={failure.message}
+          problems={failure.problems}
+          hooks={failure.hooks}
+          onClose={() => {
+            setFailure(null)
+            setLastHooks([])
+          }}
+        />
       )}
       {failure && isIdentityError(failure.message) && (
         <IdentityForm repoId={repo.id} onSaved={() => void submit()} />

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { askConfirm, btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { cleanError } from './HistoryTab'
-import { HookResults } from './HookOutput'
+import { HookErrorBox } from './HookErrorBox'
 import { PushProgress } from './PushProgress'
 
 /**
@@ -130,10 +130,11 @@ export function RebaseOntoPanel({
       )}
       {pushing && <PushProgress repo={repo} live={live} onCancel={() => cancelRunWithOutput(pushScope)} />}
       {pushFailure && (
-        <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
-          <p className="text-red-200">{pushFailure.message}</p>
-          <HookResults results={pushFailure.hooks} />
-        </div>
+        <HookErrorBox
+          message={pushFailure.message}
+          hooks={pushFailure.hooks}
+          onClose={() => setPushFailure(null)}
+        />
       )}
       <label className="flex max-w-sm flex-col gap-1 text-slate-400 text-xs">
         Sposta il ramo corrente sopra

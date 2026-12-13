@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { MenuButton } from '../../components/MenuButton'
 import { askConfirm, useToast } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
-import { HookResults } from './HookOutput'
+import { HookErrorBox } from './HookErrorBox'
 import { PushProgress } from './PushProgress'
 
 const cleanError = (e: unknown) =>
@@ -154,6 +154,7 @@ export function useSync({
     pull,
     push,
     cancel: () => cancelRunWithOutput(scope),
+    dismiss: () => setFailure(null),
     forcePush,
     changeStrategy,
   }
@@ -249,9 +250,7 @@ export function SyncStatus({ sync }: { sync: SyncState }) {
       )}
       {busy === 'push' && <PushProgress repo={repo} live={live} onCancel={sync.cancel} />}
       {failure && (
-        <div role="alert" className="space-y-2 border border-red-500/40 bg-red-950/20 p-3 text-sm">
-          <p className="text-red-200">{failure.message}</p>
-          <HookResults results={failure.hooks} />
+        <HookErrorBox message={failure.message} hooks={failure.hooks} onClose={sync.dismiss}>
           {failure.rejected && (
             <button
               type="button"
@@ -261,7 +260,7 @@ export function SyncStatus({ sync }: { sync: SyncState }) {
               Ho riscritto la storia di proposito: push forzato…
             </button>
           )}
-        </div>
+        </HookErrorBox>
       )}
     </div>
   )
