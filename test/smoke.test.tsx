@@ -5073,7 +5073,7 @@ describe('sezione Git', () => {
         }),
     })
     await pickSync(/^Push/)
-    const panel = screen.getByRole('region', { name: 'Avanzamento del push' })
+    const panel = await screen.findByRole('region', { name: 'Avanzamento del push' })
     expect(within(panel).getByRole('status').textContent).toContain('hook pre-push')
     expect(within(panel).getByRole('log').textContent).toContain('eseguo i test')
     await act(async () => finish())
@@ -5404,7 +5404,8 @@ describe('sezione Git', () => {
     expect(button().disabled).toBe(true)
     await act(async () => void fireEvent.change(box, { target: { value: 'messaggio libero' } }))
     expect(button().disabled).toBe(true)
-    expect(screen.getByText(/La prima riga deve essere/)).toBeTruthy()
+    // La verifica del messaggio parte dopo una breve pausa nella digitazione (debounce).
+    expect(await screen.findByText(/La prima riga deve essere/)).toBeTruthy()
     await act(async () => void fireEvent.change(box, { target: { value: 'feat(git): aggiunge il commit' } }))
     expect(button().disabled).toBe(false)
     await click(button())
