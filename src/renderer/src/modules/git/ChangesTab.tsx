@@ -527,7 +527,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
         <textarea
           ref={textRef}
           rows={4}
-          className={`${field} font-mono`}
+          className={`${field} max-h-80 resize-none font-mono [field-sizing:content]`}
           placeholder={'feat(ambito): descrizione breve\n\nCorpo facoltativo, dopo una riga vuota'}
           value={message}
           onChange={(e) => onMessage(e.target.value)}
