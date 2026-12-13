@@ -57,6 +57,20 @@ function parseIcsDate(value: string): string | null {
   return `${y}-${mo}-${d}T${h}:${mi}:${s}`
 }
 
+/** Indirizzi di riunione riconosciuti (Meet, Teams, Zoom) per il link della call. */
+const MEETING_HOST =
+  /^https:\/\/(meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|[\w-]+\.zoom\.us)\//i
+const URL_IN_TEXT = /https?:\/\/[^\s"<>]+/g
+
+/** Link della call: il primo indirizzo di riunione in URL, LOCATION o DESCRIPTION; altrimenti l'URL dell'evento. */
+export function meetingLinkOf(url?: string, ...texts: (string | undefined)[]): string | undefined {
+  // Google scrive i link con le barre escapate (https\://): si tolgono prima di cercare.
+  const found = [url, ...texts].flatMap(
+    (text) => (text ?? '').replace(/\\(.)/g, '$1').match(URL_IN_TEXT) ?? [],
+  )
+  return found.find((link) => MEETING_HOST.test(link)) ?? (url && /^https?:\/\//.test(url) ? url : undefined)
+}
+
 const unescapeText = (t: string) => t.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1')
 
 /** Legge i VEVENT di un file .ics (eventi con data/ora; ignora ricorrenze e giornate intere). */
@@ -77,12 +91,12 @@ export function parseIcs(text: string): IcsEvent[] {
     const start = parseIcsDate(startRaw)
     if (!start) continue
     const end = (endRaw && parseIcsDate(endRaw)) || start
-    const url = field('URL') ?? field('LOCATION')
+    const url = field('URL')
     events.push({
       title: unescapeText(field('SUMMARY') ?? 'Evento importato'),
       start,
       end,
-      meetLink: url && /^https?:\/\//.test(url) ? url : undefined,
+      meetLink: meetingLinkOf(url, field('LOCATION'), field('DESCRIPTION')),
       uid: field('UID'),
       recurring: Boolean(field('RRULE') || field('RDATE') || field('RECURRENCE-ID')),
     })

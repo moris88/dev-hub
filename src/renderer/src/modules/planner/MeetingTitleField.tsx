@@ -20,18 +20,18 @@ const preset = (value: string) =>
 export function MeetingTitleField({
   value,
   onChange,
-  className = '',
+  inputClass = field,
 }: {
   value: string
   onChange: (title: string) => void
-  className?: string
+  inputClass?: string
 }) {
   const [other, setOther] = useState(value.trim() !== '' && !preset(value))
   const selected = other ? OTHER : (preset(value) ?? '')
   return (
-    <div className={`space-y-1.5 ${className}`}>
+    <div className="space-y-2">
       <select
-        className={field}
+        className={inputClass}
         value={selected}
         aria-label="Titolo meeting"
         onChange={(event) => {
@@ -50,7 +50,7 @@ export function MeetingTitleField({
       </select>
       {other && (
         <input
-          className={field}
+          className={inputClass}
           value={value}
           maxLength={200}
           placeholder="Titolo del meeting"

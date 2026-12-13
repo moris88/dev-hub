@@ -5,12 +5,9 @@ import {
   DAY_NAMES,
   DURATION_OPTIONS,
   dayIndex,
-  type FixedBlock,
   isAbsence,
-  isEmergencyCard,
   maxProjectsOf,
   type PlannerProject,
-  type ProjectPriority,
   type Settings,
   TYPE_LABELS,
 } from '@shared/planner/scheduler'
@@ -20,7 +17,8 @@ import { Checkbox } from '../../components/Checkbox'
 import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
 import { useAiEngine } from '../../lib/useAiEngine'
 import { eventMinutes, formatDuration } from './duration'
-import { MeetingTitleField } from './MeetingTitleField'
+import { FixedBlocksEditor } from './FixedBlocksEditor'
+import { MeetingForm } from './MeetingForm'
 import type { Retrospective } from './plannerData'
 import { RetroEstimates } from './RetroEstimates'
 import { WeekSlots } from './WeekSlots'
@@ -28,8 +26,6 @@ import { WeekSlots } from './WeekSlots'
 export const fieldClass = field
 export const primaryButtonClass = btnPrimary
 export const secondaryButtonClass = btnSecondary
-
-const newId = () => crypto.randomUUID()
 
 export interface SlotRequest {
   day: number
@@ -102,60 +98,6 @@ function _EventRow({
         </div>
       )}
     </div>
-  )
-}
-
-function SlotFields({
-  days,
-  value,
-  onChange,
-  disabled,
-  withTimes = true,
-}: {
-  days: number[]
-  value: SlotRequest
-  onChange: (value: SlotRequest) => void
-  disabled?: boolean
-  withTimes?: boolean
-}) {
-  return (
-    <>
-      <select
-        className={fieldClass}
-        value={value.day}
-        disabled={disabled}
-        onChange={(event) => onChange({ ...value, day: Number(event.target.value) })}
-        aria-label="Giorno"
-      >
-        {days.map((day) => (
-          <option key={day} value={day}>
-            {DAY_NAMES[day]}
-          </option>
-        ))}
-      </select>
-      {withTimes && (
-        <>
-          <input
-            className={fieldClass}
-            type="time"
-            step="900"
-            value={value.start}
-            disabled={disabled}
-            onChange={(event) => onChange({ ...value, start: event.target.value })}
-            aria-label="Dalle"
-          />
-          <input
-            className={fieldClass}
-            type="time"
-            step="900"
-            value={value.end}
-            disabled={disabled}
-            onChange={(event) => onChange({ ...value, end: event.target.value })}
-            aria-label="Alle"
-          />
-        </>
-      )}
-    </>
   )
 }
 
@@ -253,13 +195,11 @@ function UpcomingList({
   empty,
   describe,
   onDelete,
-  onOpenWeek,
 }: {
   items: UpcomingEvent[]
   empty: string
   describe: (event: CalendarEvent) => string
   onDelete: (weekKey: string, id: string) => void
-  onOpenWeek: (isoDate: string) => void
 }) {
   return (
     <div className="divide-y divide-slate-800 border-slate-800 border-y">
@@ -271,16 +211,17 @@ function UpcomingList({
             <p className="mt-1 text-slate-500 text-xs">
               <span className="capitalize">{dayLabelOf(event.start)}</span> · {describe(event)}
             </p>
+            {event.meetLink && (
+              <a
+                href={event.meetLink}
+                title={event.meetLink}
+                className="mt-1 block truncate text-emerald-300 text-xs hover:underline"
+              >
+                Entra nella call: {event.meetLink}
+              </a>
+            )}
           </div>
           <div className="flex shrink-0 gap-1">
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              onClick={() => onOpenWeek(event.start.slice(0, 10))}
-              title="Apri la settimana nel calendario"
-            >
-              Apri nel calendario
-            </button>
             {editable && (
               <button
                 type="button"
@@ -305,7 +246,6 @@ export function AbsencesView({
   absences,
   onSchedule,
   onDelete,
-  onOpenWeek,
 }: {
   /** Ferie e permessi da questa settimana in poi, di tutte le settimane. */
   absences: { weekKey: string; event: CalendarEvent; editable: boolean }[]
@@ -319,7 +259,6 @@ export function AbsencesView({
     end: string,
   ) => boolean
   onDelete: (weekKey: string, id: string) => void
-  onOpenWeek: (isoDate: string) => void
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const [type, setType] = useState<'LEAVE' | 'VACATION'>('VACATION')
@@ -446,14 +385,6 @@ export function AbsencesView({
                 </p>
               </div>
               <div className="flex shrink-0 gap-1">
-                <button
-                  type="button"
-                  className={secondaryButtonClass}
-                  onClick={() => onOpenWeek(event.start.slice(0, 10))}
-                  title="Apri la settimana nel calendario"
-                >
-                  Apri nel calendario
-                </button>
                 {editable && (
                   <button
                     type="button"
@@ -477,185 +408,39 @@ export function AbsencesView({
 /* ------------------------------------------------------------------ Meeting */
 
 export function MeetingsView({
-  fixedEvents,
+  settings,
+  onSettingsChange,
   upcoming,
-  projectsForDate,
-  appProjects,
-  onSchedule,
   onDelete,
-  onOpenWeek,
 }: {
-  /** Tutti i progetti dell'app: un meeting si collega anche a quelli non in priorità. */
-  appProjects: { id: string; name: string }[]
-  /** Eventi obbligatori/bloccati della settimana mostrata (sola lettura). */
-  fixedEvents: CalendarEvent[]
+  settings: Settings
+  onSettingsChange: (next: Settings) => void
   /** Meeting da questa settimana in poi, di tutte le settimane. */
   upcoming: UpcomingEvent[]
-  /** Progetti della settimana che contiene la data indicata (AAAA-MM-GG). */
-  projectsForDate: (isoDate: string) => PlannerProject[]
-  /** Inserisce il meeting nella data scelta. */
-  onSchedule: (
-    title: string,
-    projectId: string | undefined,
-    date: string,
-    start: string,
-    end: string,
-  ) => boolean
   onDelete: (weekKey: string, id: string) => void
-  onOpenWeek: (isoDate: string) => void
 }) {
-  const today = new Date().toISOString().slice(0, 10)
-  const [title, setTitle] = useState('')
-  const [projectId, setProjectId] = useState('')
-  const [date, setDate] = useState(today)
-  const [start, setStart] = useState('11:00')
-  const [end, setEnd] = useState('12:00')
-  const projects = date ? projectsForDate(date) : []
-  const others = appProjects.filter((app) => !projects.some((item) => item.linkedProjectId === app.id))
-  const effectiveProject = [...projects, ...others].some((project) => project.id === projectId)
-    ? projectId
-    : ''
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const project = [...projects, ...others].find((item) => item.id === effectiveProject)
-    const name = title.trim() || (project ? `Meeting ${project.name}` : '')
-    if (!name || !date || end <= start) return
-    if (onSchedule(name, project?.id, date, start, end)) setTitle('')
-  }
   return (
     <div className="space-y-6">
       <ViewHeader
         title="Meeting"
-        text="Programmali anche con largo anticipo, scegliendo la data. Hanno priorità su emergenze e progetti e non vengono mai spostati automaticamente."
+        text="Programmati anche con largo anticipo, scegliendo la data. Hanno priorità su emergenze e progetti e non vengono mai spostati automaticamente."
       />
-      <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="block font-medium text-slate-400 text-xs sm:col-span-2">
-          Titolo
-          <MeetingTitleField className="mt-1.5" value={title} onChange={setTitle} />
-        </div>
-        <label className="block font-medium text-slate-400 text-xs sm:col-span-2">
-          Progetto
-          <div className="mt-1.5">
-            <ProjectSelect
-              projects={projects}
-              others={others}
-              value={effectiveProject}
-              onChange={setProjectId}
-            />
-          </div>
-        </label>
-        <label className="block font-medium text-slate-400 text-xs">
-          Giorno
-          <input
-            className={`${fieldClass} mt-1.5`}
-            type="date"
-            min={today}
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            aria-label="Giorno meeting"
-          />
-        </label>
-        <label className="block font-medium text-slate-400 text-xs">
-          Dalle
-          <input
-            className={`${fieldClass} mt-1.5`}
-            type="time"
-            step="900"
-            value={start}
-            onChange={(event) => setStart(event.target.value)}
-          />
-        </label>
-        <label className="block font-medium text-slate-400 text-xs">
-          Alle
-          <input
-            className={`${fieldClass} mt-1.5`}
-            type="time"
-            step="900"
-            value={end}
-            onChange={(event) => setEnd(event.target.value)}
-          />
-        </label>
-        <button
-          className={`${primaryButtonClass} sm:col-span-2 lg:col-span-1`}
-          type="submit"
-          disabled={!date}
-        >
-          <Plus size={16} /> Aggiungi
-        </button>
-      </form>
+      <MeetingForm />
       <div>
-        <h4 className="mb-2 font-semibold text-sm">Programmati</h4>
+        <h4 className="mb-2 font-semibold text-sm">
+          Eventi Programmati (una volta passati non si possono più modificare/eliminare)
+        </h4>
         <UpcomingList
           items={upcoming}
           empty="Nessun meeting programmato."
           describe={(event) => `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`}
           onDelete={onDelete}
-          onOpenWeek={onOpenWeek}
         />
       </div>
-      <section>
-        <h4 className="mb-2 font-semibold text-slate-300 text-sm">
-          Eventi obbligatori/bloccati (da Impostazioni → Calendario)
-        </h4>
-        <div className="divide-y divide-slate-800 border-slate-800 border-y">
-          {fixedEvents.map((event) => (
-            <div key={event.id} className="flex justify-between py-2 text-sm">
-              <span className={event.declined ? 'line-through opacity-50' : ''}>{event.title}</span>
-              <span className="font-mono text-slate-400 text-xs">{slotLabel(event)}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <FixedBlocksEditor settings={settings} onChange={onSettingsChange} />
     </div>
   )
 }
-
-export function ProjectSelect({
-  projects,
-  others = [],
-  value,
-  onChange,
-  disabled,
-}: {
-  projects: PlannerProject[]
-  /** Progetti dell'app non in priorità questa settimana (valore = id del progetto dell'app). */
-  others?: { id: string; name: string }[]
-  value: string
-  onChange: (value: string) => void
-  disabled?: boolean
-}) {
-  return (
-    <select
-      className={fieldClass}
-      value={value}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
-      aria-label="Progetto del meeting"
-    >
-      <option value="">Generico (nessun progetto)</option>
-      {(['P1', 'P2', 'P3'] as ProjectPriority[]).flatMap((priority) =>
-        projects
-          .filter((project) => project.priority === priority && !isEmergencyCard(project))
-          .map((project) => (
-            <option key={project.id} value={project.id}>
-              {priority} · {project.name}
-            </option>
-          )),
-      )}
-      {others.length > 0 && (
-        <optgroup label="Altri progetti">
-          {others.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </select>
-  )
-}
-
-/* -------------------------------------------------------------- Impostazioni */
 
 export function CalendarSettings({
   settings,
@@ -666,15 +451,11 @@ export function CalendarSettings({
 }) {
   const [draft, setDraft] = useState(settings)
   const [holiday, setHoliday] = useState('')
-  const [block, setBlock] = useState<Omit<FixedBlock, 'id'>>({
-    day: 0,
-    start: '09:15',
-    end: '10:00',
-    title: '',
-  })
   const update = (patch: Partial<Settings>) => setDraft((current) => ({ ...current, ...patch }))
   // Salvataggio automatico: ogni modifica va subito nello store (DataSync la scrive su disco).
   const save = useRef(onChange)
+  const latestBlocks = useRef(settings.fixedBlocks)
+  latestBlocks.current = settings.fixedBlocks
   save.current = onChange
   const first = useRef(true)
   useEffect(() => {
@@ -682,7 +463,7 @@ export function CalendarSettings({
       first.current = false
       return
     }
-    save.current(draft)
+    save.current({ ...draft, fixedBlocks: latestBlocks.current })
   }, [draft])
   const toggleDay = (day: number) =>
     update({
@@ -690,11 +471,6 @@ export function CalendarSettings({
         ? draft.workDays.filter((item) => item !== day)
         : [...draft.workDays, day].sort((a, b) => a - b),
     })
-  const fixedMinutes = draft.fixedBlocks.reduce((total, item) => {
-    const [sh, sm] = item.start.split(':').map(Number)
-    const [eh, em] = item.end.split(':').map(Number)
-    return total + eh * 60 + em - sh * 60 - sm
-  }, 0)
   const label = 'block font-medium text-slate-400 text-xs'
   return (
     <div className="space-y-6">
@@ -873,7 +649,9 @@ export function CalendarSettings({
             className={secondaryButtonClass}
             disabled={!holiday}
             onClick={() => {
-              update({ holidays: [...new Set([...draft.holidays, holiday])].sort() })
+              update({
+                holidays: [...new Set([...draft.holidays, holiday])].sort(),
+              })
               setHoliday('')
             }}
           >
@@ -885,7 +663,9 @@ export function CalendarSettings({
             title="Aggiunge le feste nazionali italiane (Pasquetta compresa) di quest'anno e del prossimo"
             onClick={() => {
               const year = new Date().getFullYear()
-              update({ holidays: withItalianHolidays(draft.holidays, [year, year + 1]) })
+              update({
+                holidays: withItalianHolidays(draft.holidays, [year, year + 1]),
+              })
             }}
           >
             <CalendarPlus size={14} /> Aggiungi festività nazionali
@@ -897,69 +677,16 @@ export function CalendarSettings({
               key={item}
               type="button"
               title="Rimuovi"
-              onClick={() => update({ holidays: draft.holidays.filter((value) => value !== item) })}
+              onClick={() =>
+                update({
+                  holidays: draft.holidays.filter((value) => value !== item),
+                })
+              }
               className="border border-slate-700 px-2 py-1 text-xs hover:border-red-400"
             >
               {new Date(`${item}T00:00`).toLocaleDateString('it-IT')} ✕
             </button>
           ))}
-        </div>
-      </section>
-      <section>
-        <h4 className="mb-2 font-semibold text-sm">
-          Eventi obbligatori/bloccati · {(fixedMinutes / 60).toFixed(2)} h settimanali
-        </h4>
-        <div className="grid gap-2 sm:grid-cols-[1fr_130px_100px_100px_auto]">
-          <input
-            className={fieldClass}
-            placeholder="Titolo"
-            value={block.title}
-            onChange={(event) => setBlock({ ...block, title: event.target.value })}
-          />
-          <SlotFields
-            days={draft.workDays}
-            value={block}
-            onChange={(value) => setBlock({ ...block, ...value })}
-          />
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            disabled={!block.title.trim() || block.end <= block.start}
-            onClick={() => {
-              update({
-                fixedBlocks: [...draft.fixedBlocks, { ...block, title: block.title.trim(), id: newId() }],
-              })
-              setBlock({ ...block, title: '' })
-            }}
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-        <div className="mt-2 divide-y divide-slate-800 border-slate-800 border-y">
-          {[...draft.fixedBlocks]
-            .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start))
-            .map((item) => (
-              <div key={item.id} className="flex items-center justify-between py-2 text-sm">
-                <span>
-                  {item.title}
-                  <span className="ml-2 font-mono text-slate-500 text-xs">
-                    {DAY_NAMES[item.day]} · {item.start}–{item.end}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Elimina ${item.title}`}
-                  onClick={() =>
-                    update({
-                      fixedBlocks: draft.fixedBlocks.filter((value) => value.id !== item.id),
-                    })
-                  }
-                  className="p-1 text-slate-500 hover:text-red-300"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
         </div>
       </section>
     </div>

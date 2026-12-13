@@ -17,13 +17,13 @@ const event: CalendarEvent = {
 describe('GoogleEventBlock', () => {
   afterEach(cleanup)
 
-  it('copia solo come Meeting o Emergenza', () => {
+  it('ha solo il pulsante Meeting, che passa l\u2019evento intero', () => {
     const onCopy = vi.fn()
     render(<GoogleEventBlock event={event} style={{}} copied={false} readOnly={false} onCopy={onCopy} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Copia «Allineamento» nel Planner' }))
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Meeting', 'Emergenza', '✕'])
-    fireEvent.click(screen.getByRole('button', { name: 'Emergenza' }))
-    expect(onCopy).toHaveBeenCalledWith(event, 'EMERGENCY')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /meeting/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Crea un meeting da «Allineamento»' }))
+    expect(onCopy).toHaveBeenCalledWith(event)
   })
 
   it('niente copia se è già nel Planner o la settimana è in sola lettura', () => {

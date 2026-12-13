@@ -1,9 +1,6 @@
 import type { CalendarEvent } from '@shared/planner/scheduler'
 import { CalendarDays, Check, Copy } from 'lucide-react'
-import { type CSSProperties, useState } from 'react'
-
-/** Tipi in cui si può copiare un evento Google: mai slot di progetto, permessi o ferie. */
-export type GoogleCopyType = 'MEETING' | 'EMERGENCY'
+import type { CSSProperties } from 'react'
 
 const timeLabel = (iso: string) =>
   new Date(iso).toLocaleTimeString('it-IT', {
@@ -13,7 +10,7 @@ const timeLabel = (iso: string) =>
 
 /**
  * Evento di Google Calendar nella griglia: solo da vedere (i clic passano alla cella sotto),
- * tranne il pulsante «Copia», che lo porta nel Planner come Meeting o Emergenza.
+ * tranne il pulsante «Meeting», che apre il form Meeting precompilato con i dati dell'evento.
  */
 export function GoogleEventBlock({
   event,
@@ -27,9 +24,8 @@ export function GoogleEventBlock({
   /** Esiste già nel Planner un evento con lo stesso titolo e orario. */
   copied: boolean
   readOnly: boolean
-  onCopy: (event: CalendarEvent, type: GoogleCopyType) => void
+  onCopy: (event: CalendarEvent) => void
 }) {
-  const [choosing, setChoosing] = useState(false)
   const range = `${timeLabel(event.start)}–${timeLabel(event.end)}`
 
   return (
@@ -48,30 +44,17 @@ export function GoogleEventBlock({
           <Check size={11} aria-hidden /> Nel Planner
         </span>
       ) : (
-        !readOnly &&
-        (choosing ? (
-          <span className="schedule-google-actions">
-            <button type="button" onClick={() => onCopy(event, 'MEETING')}>
-              Meeting
-            </button>
-            <button type="button" onClick={() => onCopy(event, 'EMERGENCY')}>
-              Emergenza
-            </button>
-            <button type="button" aria-label="Annulla la copia" onClick={() => setChoosing(false)}>
-              ✕
-            </button>
-          </span>
-        ) : (
+        !readOnly && (
           <span className="schedule-google-actions">
             <button
               type="button"
-              aria-label={`Copia «${event.title}» nel Planner`}
-              onClick={() => setChoosing(true)}
+              aria-label={`Crea un meeting da «${event.title}»`}
+              onClick={() => onCopy(event)}
             >
-              <Copy size={11} aria-hidden /> Copia
+              <Copy size={11} aria-hidden /> Meeting
             </button>
           </span>
-        ))
+        )
       )}
     </div>
   )
