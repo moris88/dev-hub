@@ -6,6 +6,12 @@ import {
   type MergePreview,
   validateBranchName,
 } from '@shared/git-branch'
+import {
+  BRANCH_PREFIXES,
+  type BranchPrefix,
+  composeBranchName,
+  validateBranchSlug,
+} from '@shared/git-branch-name'
 import { Copy, GitBranch, GitMerge, Pencil, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -538,19 +544,46 @@ function CreateBranchDialog({
 }) {
   const [from, setFrom] = useState('')
   const [switchTo, setSwitchTo] = useState(true)
+  const [prefix, setPrefix] = useState<BranchPrefix>('feat')
   return (
     <NameDialog
       title="Nuovo ramo"
       label="Nome del ramo"
       confirmLabel="Crea"
-      validate={(v) =>
-        validateBranchName(v) ?? (branches.includes(v) ? 'Esiste già un ramo con questo nome.' : null)
-      }
+      validate={(v) => {
+        const full = composeBranchName(prefix, v)
+        return (
+          validateBranchSlug(v) ??
+          validateBranchName(full) ??
+          (branches.includes(full) ? 'Esiste già un ramo con questo nome.' : null)
+        )
+      }}
       onClose={onClose}
-      onSubmit={(name) => onCreate(name, from, switchTo)}
+      onSubmit={(name) => onCreate(composeBranchName(prefix, name), from, switchTo)}
+      before={() => (
+        <label className="block font-medium text-slate-300 text-sm">
+          Prefisso
+          <select
+            className={`${field} mt-1.5`}
+            value={prefix}
+            onChange={(e) => setPrefix(e.target.value as BranchPrefix)}
+          >
+            {BRANCH_PREFIXES.map((p) => (
+              <option key={p} value={p}>
+                {p}-
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     >
-      {() => (
+      {(v) => (
         <>
+          {v && (
+            <p className="text-slate-400 text-xs">
+              Nome completo: <span className="font-mono text-slate-200">{composeBranchName(prefix, v)}</span>
+            </p>
+          )}
           <label className="block font-medium text-slate-300 text-sm">
             Parte da
             <select className={`${field} mt-1.5`} value={from} onChange={(e) => setFrom(e.target.value)}>

@@ -8,6 +8,7 @@ export function NameDialog({
   initial = '',
   confirmLabel,
   validate,
+  before,
   children,
   onClose,
   onSubmit,
@@ -17,6 +18,7 @@ export function NameDialog({
   initial?: string
   confirmLabel: string
   validate: (value: string) => string | null
+  before?: (value: string) => React.ReactNode
   children?: (value: string) => React.ReactNode
   onClose: () => void
   onSubmit: (value: string) => void | Promise<void>
@@ -55,6 +57,7 @@ export function NameDialog({
           if (ready) void submit()
         }}
       >
+        {before?.(value)}
         <label className="block font-medium text-slate-300 text-sm">
           {label}
           <input
