@@ -3890,6 +3890,8 @@ describe('sezione Git', () => {
     expect(within(detail).getByText('Corpo del commit')).toBeTruthy()
     expect(within(detail).getByText('src/a.ts')).toBeTruthy()
     expect(within(detail).getByText('+nuovo')).toBeTruthy()
+    // il dettaglio occupa lo spazio: si torna alla lista per cercare
+    await click(screen.getByRole('button', { name: 'Torna alla cronologia' }))
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Cerca nei messaggi'), { target: { value: 'fix' } })
       await new Promise((r) => setTimeout(r, 400))
@@ -4559,6 +4561,7 @@ describe('sezione Git', () => {
     await tick()
     expect(calls).toContain('diff:worktree:src/a.ts')
     expect(screen.getByText('+dopo')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Torna alle modifiche' }))
     await click(
       within(screen.getByRole('region', { name: 'Non tracciati' })).getByText('Metti tutto in stage'),
     )
@@ -5359,15 +5362,21 @@ describe('sezione Git', () => {
     await click(screen.getByRole('button', { name: 'Accantona le modifiche' }))
     await tick()
     expect(calls).toContain('stash-push:prova:true')
-    const item = within(screen.getByRole('list', { name: 'Stash' }))
-    expect(item.getByText('lavoro a metà')).toBeTruthy()
-    await click(item.getByText('lavoro a metà'))
+    expect(within(screen.getByRole('list', { name: 'Stash' })).getByText('lavoro a metà')).toBeTruthy()
+    await click(within(screen.getByRole('list', { name: 'Stash' })).getByText('lavoro a metà'))
     await tick()
     expect(screen.getByText('+b')).toBeTruthy()
-    await click(item.getByRole('button', { name: 'Ripristina e rimuovi' }))
+    await click(screen.getByRole('button', { name: 'Torna agli stash' }))
+    await click(
+      within(screen.getByRole('list', { name: 'Stash' })).getByRole('button', {
+        name: 'Ripristina e rimuovi',
+      }),
+    )
     await tick()
     expect(calls).toContain('stash-pop:0')
-    await click(item.getByRole('button', { name: /Elimina lo stash/ }))
+    await click(
+      within(screen.getByRole('list', { name: 'Stash' })).getByRole('button', { name: /Elimina lo stash/ }),
+    )
     expect(calls).not.toContain('stash-drop:0')
     await click(
       within(screen.getByRole('dialog', { name: 'Elimina stash' })).getByRole('button', { name: 'Elimina' }),
