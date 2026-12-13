@@ -42,6 +42,7 @@ import {
 } from '../store/atoms'
 import { displayTitleOf } from '../store/notes'
 import { type Hit, norm } from './searchTypes'
+import { useCodeHits } from './useCodeHits'
 import { useCommandHits } from './useCommandHits'
 import { useExtraHits } from './useExtraHits'
 
@@ -92,6 +93,7 @@ export function GlobalSearch() {
 
   const commandHits = useCommandHits(query)
   const extraHits = useExtraHits(query, open)
+  const codeHits = useCodeHits(query, open)
   const dataHits = useMemo<Hit[]>(() => {
     const q = norm(query.trim())
     if (!q || q.startsWith('/')) return []
@@ -273,7 +275,7 @@ export function GlobalSearch() {
   ])
 
   const isCommand = query.trimStart().startsWith('/')
-  const hits = isCommand ? commandHits : [...dataHits, ...extraHits]
+  const hits = isCommand ? commandHits : [...dataHits, ...codeHits, ...extraHits]
 
   if (!open) return null
   const choose = (hit: Hit | undefined) => {
