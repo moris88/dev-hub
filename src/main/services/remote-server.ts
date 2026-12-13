@@ -1,23 +1,27 @@
 // Accesso remoto: server HTTP sulla rete locale, protetto da un token generato a ogni avvio.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { copyFile, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import {
   isIpv4,
+  isTextFileName,
+  parseTextSend,
   REMOTE_BLOCK_MS,
   REMOTE_DEFAULT_PORT,
   REMOTE_MAX_FAILS,
   REMOTE_MAX_JSON,
+  REMOTE_MAX_TEXT,
   REMOTE_MAX_UPLOAD,
   type RemoteFile,
   type RemoteStartInput,
   type RemoteState,
   remoteUrl,
   safeFileName,
+  textFileName,
   uniqueName,
   validPort,
 } from '@shared/remote'
@@ -104,6 +108,34 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
   }
   if (!size) return null
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+/** Riceve un testo dal dispositivo e lo salva come file .txt nella cartella di scambio. */
+async function handleText(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  if (req.method !== 'POST') return send(res, 405, { error: 'Operazione non disponibile.' })
+  let text: string
+  try {
+    text = parseTextSend(await readJson(req))
+  } catch (e) {
+    return send(res, 400, { error: e instanceof Error ? e.message : 'Testo non valido.' })
+  }
+  const dir = inboxDir()
+  await mkdir(dir, { recursive: true })
+  const taken = new Set((await readdir(dir)).map((n) => n.toLowerCase()))
+  const name = uniqueName(textFileName(new Date()), taken)
+  await writeFile(join(dir, name), text, { encoding: 'utf8', flag: 'wx' })
+  onChange()
+  send(res, 200, { name })
+}
+
+/** Legge un testo ricevuto per «Copia testo» sul PC: solo .txt nella cartella di scambio. */
+export async function readInboxText(raw: string): Promise<string> {
+  const safe = safeFileName(raw)
+  if (!safe || !isTextFileName(safe)) throw new Error('File di testo non valido.')
+  const file = (await listInbox()).find((f) => f.name === safe)
+  if (!file) throw new Error('File non trovato.')
+  if (file.size > REMOTE_MAX_TEXT) throw new Error('Testo troppo grande per essere copiato.')
+  return readFile(join(inboxDir(), safe), 'utf8')
 }
 
 export async function listInbox(): Promise<RemoteFile[]> {
@@ -233,6 +265,7 @@ function handler(notify: Notify) {
       const parts = url.pathname.slice('/api/'.length).split('/').filter(Boolean)
       if (parts[0] === 'ping') return send(res, 200, { ok: true })
       if (parts[0] === 'files') return await handleFiles(req, res, parts[1])
+      if (parts[0] === 'text') return await handleText(req, res)
       const method = req.method ?? 'GET'
       const body = method === 'POST' || method === 'PATCH' ? await readJson(req) : null
       const result = await handleData(method, parts, url.searchParams, body, notify)

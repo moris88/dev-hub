@@ -220,6 +220,7 @@ import {
   copyToInbox,
   inboxDir,
   listInbox,
+  readInboxText,
   remoteState,
   removeFromInbox,
   revokeClient,
@@ -227,6 +228,7 @@ import {
   startRemote,
   stopRemote,
 } from '../services/remote-server'
+import { listRepoDocs } from '../services/repo-docs'
 import { retrospective } from '../services/retrospective-ai'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
@@ -1256,6 +1258,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ide.pickFolder, (event) => pickDirectory(event, 'Scegli la cartella da aprire nell’IDE'))
   ipcMain.handle(IPC.ide.list, (_e, root: unknown, rel: unknown) => ideList(root, rel))
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
+  ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>
     ideSave(root, rel, content, expected),
   )
@@ -1340,6 +1343,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.remote.stop, () => stopRemote())
   ipcMain.handle(IPC.remote.revoke, (_event, ip: string) => revokeClient(String(ip ?? '')))
   ipcMain.handle(IPC.remote.files, () => listInbox())
+  ipcMain.handle(IPC.remote.readText, (_event, name: unknown) => readInboxText(String(name ?? '')))
   ipcMain.handle(IPC.remote.addFiles, async (event) => {
     const win = parentOf(event)
     const options: Electron.OpenDialogOptions = {

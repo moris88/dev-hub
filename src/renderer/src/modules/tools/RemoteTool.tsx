@@ -1,4 +1,4 @@
-import { REMOTE_DEFAULT_PORT, type RemoteFile, type RemoteState } from '@shared/remote'
+import { isTextFileName, REMOTE_DEFAULT_PORT, type RemoteFile, type RemoteState } from '@shared/remote'
 import { Copy, FolderOpen, Play, Plus, Square, TriangleAlert } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useState } from 'react'
@@ -78,6 +78,15 @@ export function RemoteTool() {
     )
       return
     setFiles(await window.desktop.remote.removeFile(name))
+  }
+
+  const copyText = async (name: string) => {
+    try {
+      await navigator.clipboard.writeText(await window.desktop.remote.readText(name))
+      toast('success', 'Testo copiato negli appunti.')
+    } catch (e) {
+      toast('error', errorText(e))
+    }
   }
 
   if (!state) return null
@@ -200,6 +209,19 @@ export function RemoteTool() {
                 key={f.name}
                 title={f.name}
                 subtitle={`${formatSize(f.size)} · ${new Date(f.modifiedAt).toLocaleString('it-IT')}`}
+                actions={
+                  isTextFileName(f.name) ? (
+                    <button
+                      type="button"
+                      className={iconBtn}
+                      title="Copia il testo negli appunti"
+                      aria-label={`Copia il testo di ${f.name}`}
+                      onClick={() => void copyText(f.name)}
+                    >
+                      <Copy size={15} />
+                    </button>
+                  ) : undefined
+                }
                 onDelete={() => void removeFile(f.name)}
                 deleteLabel="Elimina il file"
               />

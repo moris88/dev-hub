@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   isIpv4,
+  isTextFileName,
   parseAlarmPatch,
   parseEmailPatch,
   parseEventInput,
   parseTaskPatch,
   parseTextPatch,
+  parseTextSend,
+  REMOTE_MAX_TEXT,
   remoteUrl,
   safeFileName,
+  textFileName,
   uniqueName,
   validPort,
   weekKeyOf,
@@ -120,5 +124,20 @@ describe('remote', () => {
     expect(weekKeyOf('2026-12-09')).toBe('2026-12-07')
     expect(weekKeyOf('2026-12-13')).toBe('2026-12-07')
     expect(weekKeyOf('2026-02-30')).toBeNull()
+  })
+})
+
+describe('testo dal telefono al PC', () => {
+  it('valida il testo: non vuoto, normalizzato, entro il limite', () => {
+    expect(parseTextSend({ text: '  ciao\r\nmondo  ' })).toBe('ciao\nmondo')
+    expect(() => parseTextSend({ text: '   ' })).toThrow('vuoto')
+    expect(() => parseTextSend({})).toThrow('mancante')
+    expect(() => parseTextSend({ text: 'a'.repeat(REMOTE_MAX_TEXT + 1) })).toThrow('troppo lungo')
+  })
+
+  it('dà al file un nome datato .txt', () => {
+    expect(textFileName(new Date(2026, 11, 13, 9, 30, 15))).toBe('testo-20261213-093015.txt')
+    expect(isTextFileName('Appunti.TXT')).toBe(true)
+    expect(isTextFileName('foto.png')).toBe(false)
   })
 })

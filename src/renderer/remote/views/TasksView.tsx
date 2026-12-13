@@ -78,7 +78,7 @@ export function TasksView() {
           }}
         >
           <input
-            className={field}
+            className={`${field} min-w-0 flex-1`}
             placeholder="Nuovo task…"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
@@ -89,7 +89,7 @@ export function TasksView() {
         </form>
         <div className="flex items-center gap-3">
           <input
-            className={field}
+            className={`${field} min-w-0 flex-1`}
             placeholder="Cerca"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

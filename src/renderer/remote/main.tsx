@@ -9,6 +9,7 @@ import { EmailView } from './views/EmailView'
 import { FilesView } from './views/FilesView'
 import { TasksView } from './views/TasksView'
 import { TextItemsView } from './views/TextItemsView'
+import { TextSendView } from './views/TextSendView'
 
 const SECTIONS = [
   { id: 'tasks', label: 'Task' },
@@ -18,6 +19,7 @@ const SECTIONS = [
   { id: 'email', label: 'Email' },
   { id: 'alarms', label: 'Allarmi' },
   { id: 'files', label: 'File' },
+  { id: 'send', label: 'Testo al PC' },
 ] as const
 type Section = (typeof SECTIONS)[number]['id']
 
@@ -37,6 +39,8 @@ function Content({ section }: { section: Section }) {
       return <AlarmsView />
     case 'files':
       return <FilesView />
+    case 'send':
+      return <TextSendView />
   }
 }
 
@@ -74,17 +78,17 @@ function App() {
     )
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh w-full min-w-0 flex-col overflow-hidden">
       <header className="flex items-center gap-2 border-slate-800 border-b px-3 py-2">
         <strong className="text-emerald-400">Dev Hub</strong>
         <span className="text-slate-500 text-sm">remoto</span>
       </header>
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Content section={section} />
       </main>
       <nav
         aria-label="Sezioni"
-        className="flex overflow-x-auto border-slate-800 border-t pb-[env(safe-area-inset-bottom)]"
+        className="grid shrink-0 grid-cols-4 border-slate-800 border-t pb-[env(safe-area-inset-bottom)]"
       >
         {SECTIONS.map((s) => (
           <button
@@ -92,8 +96,10 @@ function App() {
             type="button"
             aria-current={section === s.id ? 'page' : undefined}
             onClick={() => choose(s.id)}
-            className={`min-w-16 flex-1 px-2 py-3 text-xs ${
-              section === s.id ? 'border-emerald-400 border-t-2 text-white' : 'text-slate-400'
+            className={`min-w-0 px-1 py-3 text-center text-xs leading-tight ${
+              section === s.id
+                ? 'border-emerald-400 border-t-2 text-white'
+                : 'border-t-2 border-transparent text-slate-400'
             }`}
           >
             {s.label}

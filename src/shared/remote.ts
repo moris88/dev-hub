@@ -210,3 +210,28 @@ export function weekKeyOf(day: string): string | null {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
+
+// ───────── Testo dal telefono al PC ─────────
+
+/** Dimensione massima di un testo inviato dal dispositivo (anche per la lettura sul PC). */
+export const REMOTE_MAX_TEXT = 200_000
+
+/** Valida il testo inviato dal dispositivo: non vuoto e dentro il limite. */
+export function parseTextSend(raw: unknown): string {
+  if (!isObj(raw) || typeof raw.text !== 'string') throw new Error('Testo mancante.')
+  const text = raw.text.replace(/\r\n/g, '\n').trim()
+  if (!text) throw new Error('Il testo è vuoto.')
+  if (new TextEncoder().encode(text).length > REMOTE_MAX_TEXT)
+    throw new Error('Testo troppo lungo (max 200 KB).')
+  return text
+}
+
+/** Nome del file di testo nella cartella di scambio, es. `testo-20261213-093015.txt`. */
+export function textFileName(now: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  const day = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}`
+  return `testo-${day}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}.txt`
+}
+
+/** Vero se il nome è un file di testo inviato con l'accesso remoto (letto con «Copia testo» sul PC). */
+export const isTextFileName = (name: string): boolean => name.toLowerCase().endsWith('.txt')
