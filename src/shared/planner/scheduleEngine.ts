@@ -16,7 +16,6 @@ import {
   overlaps,
   type PlannerProject,
   PRIORITY,
-  type ProjectPriority,
   projectType,
   type Settings,
   TYPE_LABELS,
@@ -322,13 +321,6 @@ function relocate(
       }
   }
   return undefined
-}
-
-export interface PlacementResult {
-  events: CalendarEvent[]
-  messages: string[]
-  nextWeekAlert?: string
-  placed?: CalendarEvent
 }
 
 /** Inserisce automaticamente uno slot P3 nel primo spazio libero (max 2 h al giorno). */
@@ -654,10 +646,6 @@ export function minutesByType(events: CalendarEvent[], settings?: Settings): Rec
   for (const event of events.filter(occupies))
     totals[event.type] = (totals[event.type] ?? 0) + workMinutes(event, settings)
   return totals
-}
-
-export function projectMinutes(events: CalendarEvent[], priority: ProjectPriority) {
-  return minutesByType(events)[projectType(priority)] ?? 0
 }
 
 export { addDays }

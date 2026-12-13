@@ -95,12 +95,3 @@ export function nextOccurrence(done: Task, today = localDateKey()): Task | null 
     deletedAt: null,
   }
 }
-
-export const RECURRENCE_LABEL = (r: Recurrence | null): string => {
-  if (!r) return 'Non si ripete'
-  const n = Math.max(1, r.interval)
-  if (r.every === 'daily')
-    return n === 1 ? (r.workdaysOnly ? 'Ogni giorno lavorativo' : 'Ogni giorno') : `Ogni ${n} giorni`
-  if (r.every === 'weekly') return n === 1 ? 'Ogni settimana' : `Ogni ${n} settimane`
-  return n === 1 ? 'Ogni mese' : `Ogni ${n} mesi`
-}

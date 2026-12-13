@@ -54,11 +54,5 @@ export const SPRINT_STATUS_COLOR: Record<SprintStatus, string> = {
   cancelled: '#f87171',
 }
 
-export const PLANNER_PRIORITY_LABEL = {
-  P1: 'P1 · principale (fino a 20 h/sett.)',
-  P2: 'P2 · secondario (fino a 10 h/sett.)',
-  P3: 'P3 · minore (slot automatico)',
-} as const
-
 export const formatHours = (minutes: number | null): string =>
   minutes === null ? '' : `${Math.round((minutes / 60) * 100) / 100} h`

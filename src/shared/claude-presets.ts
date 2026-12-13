@@ -305,8 +305,6 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
   ]),
 ]
 
-export const PRESET_BY_ID = new Map(PERMISSION_PRESETS.map((p) => [p.id, p]))
-
 /** Preset che corrispondono alla ricerca (etichetta, regola, descrizione) e alla categoria. */
 export function filterPresets(query: string, category: PresetCategory | '' = ''): PermissionPreset[] {
   const q = query.trim().toLowerCase()

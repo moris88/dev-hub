@@ -21,13 +21,3 @@ export function mondayKeyOf(key: string): string {
 export function isOverdue(dueDate: string | null, today: string = localDateKey()): boolean {
   return dueDate !== null && dueDate < today
 }
-
-export function formatItalianDate(key: string | null): string {
-  if (!key) return ''
-  const [y = 0, m = 1, d = 1] = key.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('it-IT', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
-}

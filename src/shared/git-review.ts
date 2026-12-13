@@ -293,18 +293,6 @@ export function filterFindings(
   )
 }
 
-export function countBy<K extends string>(
-  list: { [key: string]: unknown }[],
-  key: string,
-): Record<K, number> {
-  const out = {} as Record<K, number>
-  for (const f of list) {
-    const k = f[key] as K
-    out[k] = (out[k] ?? 0) + 1
-  }
-  return out
-}
-
 /** Etichetta leggibile dell'ambito. */
 export function scopeLabel(scope: ReviewScope): string {
   switch (scope.kind) {

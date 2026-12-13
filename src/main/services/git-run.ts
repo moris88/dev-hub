@@ -37,12 +37,7 @@ export interface RunResult {
 const DEFAULT_TIMEOUT = 30_000
 const DEFAULT_MAX_OUTPUT = 20 * 1024 * 1024
 
-let gitCommand = 'git'
-/** Permette di indicare un git.exe diverso da quello nel PATH. */
-export function setGitCommand(command: string): void {
-  gitCommand = command.trim() || 'git'
-}
-
+const gitCommand = 'git'
 /** Opzioni sempre attive: nomi file leggibili, UTF-8, niente blocchi su prompt o lock facoltativi. */
 const BASE_ARGS = ['-c', 'core.quotepath=off', '-c', 'i18n.logOutputEncoding=UTF-8', '--no-optional-locks']
 
