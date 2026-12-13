@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  FileQuestion,
   Gauge,
   Hourglass,
   ListTodo,
@@ -182,7 +183,7 @@ export function Dashboard() {
       <div className="space-y-4">
         <PageHeader title="Dashboard" text="Quadro d'insieme di progetti, sprint, task, calendario e note." />
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-8">
           <Tile
             icon={ListTodo}
             label="Task aperti"
@@ -226,6 +227,12 @@ export function Dashboard() {
               stats.avgCompletionDays === null ? '—' : `${Math.round(stats.avgCompletionDays * 10) / 10} g`
             }
             note="ultimi 30 giorni"
+          />
+          <Tile
+            icon={FileQuestion}
+            label="Senza stima"
+            value={stats.unestimated}
+            note="task aperti da stimare"
           />
         </div>
 

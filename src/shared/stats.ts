@@ -63,6 +63,8 @@ export interface DashboardStats {
   completedLast7: number
   createdLast7: number
   openMinutes: number
+  /** Task aperti senza stima (il calcolo usa il valore predefinito). */
+  unestimated: number
   /** % di task completati sul totale dei task non archiviati (0-100). */
   completionRate: number
   /** Giorni medi tra creazione e completamento dei task chiusi negli ultimi 30 giorni. */
@@ -200,6 +202,7 @@ export function computeStats(
     completedLast7: completed.filter((t) => at(t.completedAt) >= last7).length,
     createdLast7: live.filter((t) => at(t.createdAt) >= last7).length,
     openMinutes: open.reduce((s, t) => s + minutesOfTask(t), 0),
+    unestimated: open.filter((t) => t.estimateMinutes === null).length,
     completionRate: live.length ? Math.round((completed.length / live.length) * 100) : 0,
     avgCompletionDays: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
     weekly,
