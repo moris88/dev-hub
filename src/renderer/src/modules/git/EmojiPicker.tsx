@@ -1,5 +1,5 @@
 import { Smile } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { iconBtn } from '../../components/ui'
 
 /** Emoji comuni nei commit (stile gitmoji), con il significato. */
@@ -120,8 +120,18 @@ const EMOJIS: [string, string][] = [
 /** Pulsante che apre l'elenco delle emoji: la scelta passa a `onPick`. */
 export function EmojiPicker({ onPick, disabled }: { onPick: (emoji: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  // Clic fuori dal selettore (anche su un altro pulsante): si chiude, senza bloccare il clic.
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
   return (
-    <div className="relative">
+    <div ref={root} className="relative">
       <button
         type="button"
         className={iconBtn}
