@@ -11,6 +11,7 @@ import {
 import { Play, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import {
+  askConfirm,
   btnDanger,
   btnPrimary,
   btnSecondary,
@@ -61,6 +62,19 @@ export function HooksModal({
   const [stored, setStored] = useState<GitHooks>(repo.hooks)
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
 
+  /** Chiude la finestra; con modifiche non salvate chiede conferma, perché i comandi nuovi non partono. */
+  const close = async () => {
+    if (dirty) {
+      const leave = await askConfirm({
+        title: 'Uscire senza salvare?',
+        text: 'I comandi nuovi o modificati non verranno eseguiti: commit e push usano solo quelli salvati.',
+        confirmLabel: 'Esci senza salvare',
+      })
+      if (!leave) return
+    }
+    onClose()
+  }
+
   const update = (stage: HookStage, id: string, patch: Partial<HookCommand>) =>
     setDraft((d) => ({ ...d, [stage]: d[stage].map((h) => (h.id === id ? { ...h, ...patch } : h)) }))
 
@@ -107,10 +121,10 @@ export function HooksModal({
     <Modal
       title={`Hook di ${repo.name}`}
       wide
-      onClose={onClose}
+      onClose={() => void close()}
       footer={
         <>
-          <button type="button" className={btnSecondary} onClick={onClose}>
+          <button type="button" className={btnSecondary} onClick={() => void close()}>
             {dirty ? 'Annulla' : 'Chiudi'}
           </button>
           <button
@@ -125,6 +139,14 @@ export function HooksModal({
       }
     >
       <div className="space-y-6">
+        {dirty && (
+          <p
+            role="status"
+            className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm"
+          >
+            Modifiche non salvate: i comandi nuovi o cambiati non vengono eseguiti finché non premi «Salva».
+          </p>
+        )}
         <p className="border-amber-400 border-l-2 bg-amber-950/30 px-4 py-3 text-amber-100 text-sm">
           I comandi girano in una shell nella cartella della repo, con i tuoi stessi permessi, solo quando
           committi o pushi da Dev Hub (non dal terminale). Inserisci soltanto comandi di cui ti fidi: l’AI non
