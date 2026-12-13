@@ -502,6 +502,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.discard, (_event, id: string, paths: string[]) =>
     git.discard(String(id ?? ''), [...paths].map(String)),
   )
+  ipcMain.handle(IPC.git.discardHunk, (_event, id: string, path: string, index: number) =>
+    git.discardHunk(String(id ?? ''), String(path ?? ''), Number(index)),
+  )
   const sid = (id: unknown) => String(id ?? '')
   ipcMain.handle(IPC.git.cherryPick, (_e, id: string, hash: string) =>
     git.cherryPick(sid(id), String(hash ?? '')),

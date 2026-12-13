@@ -193,10 +193,12 @@ function DiffPane({
   repoId,
   selection,
   version,
+  onDiscardHunk,
 }: {
   repoId: string
   selection: Selection | null
   version: string
+  onDiscardHunk?: (index: number) => void
 }) {
   const [diff, setDiff] = useState<FileDiff | null>(null)
   const [error, setError] = useState('')
@@ -240,7 +242,7 @@ function DiffPane({
       {diff.binary ? (
         <Empty>File binario: nessuna anteprima.</Empty>
       ) : diff.patch.trim() ? (
-        <PatchView patch={diff.patch} />
+        <PatchView patch={diff.patch} onDiscardHunk={onDiscardHunk} />
       ) : (
         <Empty>Nessuna differenza di contenuto (forse solo il nome o i permessi del file).</Empty>
       )}
@@ -669,6 +671,8 @@ export function ChangesTab({
   const [selection, setSelection] = useState<Selection | null>(null)
   // Dopo il clic sul nome del file il diff va a tutta larghezza; «Torna alle modifiche» riapre la lista.
   const [wide, setWide] = useState(false)
+  // Ripristinare un blocco non cambia la lista dei file: questo contatore ricarica comunque il diff.
+  const [diffRev, setDiffRev] = useState(0)
   const [busy, setBusy] = useState(false)
 
   const conflicts = status.files.filter((f) => f.conflict)
@@ -728,6 +732,20 @@ export function ChangesTab({
       if (ok) void act(() => window.desktop.git.discard(repo.id, [file.path]))
     })
 
+  const discardHunk = (path: string, index: number) =>
+    void askConfirm({
+      title: 'Ripristina questo blocco',
+      text: `Le righe di questo blocco di «${path}» tornano come nell’ultima versione in stage o nel commit. Non si può annullare.`,
+      confirmLabel: 'Ripristina',
+      danger: true,
+    }).then((ok) => {
+      if (ok)
+        void act(async () => {
+          await window.desktop.git.discardHunk(repo.id, path, index)
+          setDiffRev((r) => r + 1)
+        })
+    })
+
   const select = (group: Group, file: FileChange) => {
     setSelection({ group, path: file.path })
     setWide(true)
@@ -739,7 +757,14 @@ export function ChangesTab({
     return (
       <div className="min-w-0 space-y-3">
         <BackToList label="Torna alle modifiche" onClick={() => setWide(false)} />
-        <DiffPane repoId={repo.id} selection={selection} version={version} />
+        <DiffPane
+          repoId={repo.id}
+          selection={selection}
+          version={`${version}:${diffRev}`}
+          onDiscardHunk={
+            selection.group === 'worktree' ? (index) => discardHunk(selection.path, index) : undefined
+          }
+        />
       </div>
     )
   return (

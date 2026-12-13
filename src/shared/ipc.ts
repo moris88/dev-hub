@@ -358,6 +358,7 @@ export const IPC = {
     stage: 'git:stage',
     unstage: 'git:unstage',
     discard: 'git:discard',
+    discardHunk: 'git:discard-hunk',
     commit: 'git:commit',
     cancelRun: 'git:cancel-run',
     commitAiPreview: 'git:commit-ai-preview',
@@ -1164,6 +1165,8 @@ export interface DesktopApi {
     unstage(id: string, paths: string[] | null): Promise<void>
     /** Scarta le modifiche non in stage (elimina i file non tracciati): irreversibile. */
     discard(id: string, paths: string[]): Promise<void>
+    /** Scarta un solo blocco (per indice) delle modifiche non in stage di un file. */
+    discardHunk(id: string, path: string, index: number): Promise<void>
     commit(id: string, input: CommitInput): Promise<CommitOutcome>
     /** Interrompe un'operazione (commit, push, hook) con il suo `runId`: ferma i comandi in corso. */
     cancelRun(runId: string): Promise<void>

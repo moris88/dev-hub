@@ -22,6 +22,8 @@ export interface RunOptions {
   env?: Record<string, string>
   /** Operazione da poter interrompere con `cancelRun` (anche i suoi processi figli). */
   runId?: string
+  /** Testo da dare in ingresso a git (es. un patch per `git apply`). */
+  input?: string
 }
 
 export interface RunResult {
@@ -143,6 +145,7 @@ async function execute(cwd: string, args: string[], options: RunOptions): Promis
       },
     })
     const untrack = trackChild(options.runId, child)
+    if (options.input !== undefined) child.stdin.end(options.input)
     const maxOutput = options.maxOutput ?? DEFAULT_MAX_OUTPUT
     const out: Buffer[] = []
     const err: Buffer[] = []

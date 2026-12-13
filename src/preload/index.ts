@@ -234,6 +234,7 @@ const api: DesktopApi = {
     stage: (id, paths) => invoke(IPC.git.stage, id, paths),
     unstage: (id, paths) => invoke(IPC.git.unstage, id, paths),
     discard: (id, paths) => invoke(IPC.git.discard, id, paths),
+    discardHunk: (id, path, index) => invoke(IPC.git.discardHunk, id, path, index),
     commit: (id, input) => invoke(IPC.git.commit, id, input),
     cancelRun: (runId) => invoke(IPC.git.cancelRun, runId),
     commitOps: {
