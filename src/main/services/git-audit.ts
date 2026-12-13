@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import {
@@ -21,6 +20,7 @@ import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
 import { emitOutput } from './git-hooks'
 import { runGit } from './git-run'
+import { spawnPackageManager } from './spawn-package-manager'
 
 const AUDIT_TIMEOUT = 90_000
 const FIX_TIMEOUT = 10 * 60_000
@@ -46,9 +46,8 @@ function runPm(
     let stdout = ''
     let stderr = ''
     let timedOut = false
-    const child = spawn(pm, args, {
+    const child = spawnPackageManager(pm, args, {
       cwd,
-      shell: process.platform === 'win32',
       windowsHide: true,
       env: { ...process.env, CI: '1', NO_COLOR: '1' },
     })

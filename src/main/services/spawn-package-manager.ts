@@ -1,0 +1,26 @@
+import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process'
+
+/**
+ * Riga di comando per cmd.exe: ogni argomento tra virgolette, così i caratteri speciali
+ * (^ per gli intervalli di versione, & e | nei nomi) restano letterali.
+ * Rifiuta solo ciò che tra virgolette non si può rendere in sicurezza: virgolette, % e a capo.
+ */
+export function commandLine(command: string, args: string[]): string {
+  const values = [command, ...args]
+  for (const value of values) {
+    if (/["%\r\n]/.test(value)) throw new Error(`Argomento non consentito: ${value}`)
+  }
+  return values.map((value) => `"${value}"`).join(' ')
+}
+
+/**
+ * Avvia un gestore di pacchetti (pnpm, npm). Su Windows sono script .cmd: si passano a cmd.exe
+ * senza `shell: true`, che Node segnala come rischio (DEP0190) quando si passano argomenti.
+ */
+export function spawnPackageManager(command: string, args: string[], options: SpawnOptions): ChildProcess {
+  if (process.platform !== 'win32') return spawn(command, args, options)
+  return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', commandLine(command, args)], {
+    ...options,
+    windowsVerbatimArguments: true,
+  })
+}

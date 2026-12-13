@@ -566,6 +566,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           busy={busyNow || aiBusy}
           onUseGroup={(g) => void prepareGroup(g)}
           onCommitAll={(groups) => void commitAll(groups)}
+          onDismiss={() => setSuggestion(null)}
         />
       )}
       {pending && (
