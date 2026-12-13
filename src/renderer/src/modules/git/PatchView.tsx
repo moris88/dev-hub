@@ -3,7 +3,7 @@ import { diffTone } from '../../components/ui'
 /** Diff unificato con righe colorate (aggiunte, tolte, intestazioni dei blocchi). */
 export function PatchView({ patch }: { patch: string }) {
   return (
-    <pre className="max-h-[60vh] overflow-auto border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-5">
+    <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-5">
       {patch.split('\n').map((line, i) => {
         const tone =
           line.startsWith('+++') || line.startsWith('---')

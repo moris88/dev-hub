@@ -187,7 +187,7 @@ export function IdeAiEdit({
         <div className="space-y-3">
           {result.summary && <p className="whitespace-pre-wrap text-slate-300 text-sm">{result.summary}</p>}
           {diff ? (
-            <pre className="max-h-[60vh] overflow-auto border border-slate-800 font-mono text-xs leading-5">
+            <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words border border-slate-800 font-mono text-xs leading-5">
               {diff.split('\n').map((line, i) => (
                 <div
                   key={i}
