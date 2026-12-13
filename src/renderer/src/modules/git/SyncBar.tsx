@@ -1,7 +1,7 @@
 import type { GitRepo, GitStatus, HookResult } from '@shared/git'
 import { PULL_STRATEGIES, type PullStrategy, type SyncOutcome } from '@shared/git-branch'
 import { ArrowDown, ArrowDownUp, ArrowUp, CloudDownload, Eye, GitMerge } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MenuButton } from '../../components/MenuButton'
 import { askConfirm, useToast } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
@@ -64,6 +64,13 @@ export function useSync({
   // Lo stato sta nello store condiviso, non in un useState: cambiando sezione menu e riquadro restano
   // coerenti con l'operazione ancora in corso, e non può partire un secondo push.
   const busy = actionOf(running?.action)
+  // Quando l'operazione finisce lo stato (↑/↓) va riletto. Chi l'ha avviata può essere smontato da tempo:
+  // il refresh parte dall'istanza montata che vede la fine, non da quella che ha avviato il push.
+  const wasBusy = useRef(busy !== null)
+  useEffect(() => {
+    if (wasBusy.current && busy === null) void onChanged()
+    wasBusy.current = busy !== null
+  }, [busy, onChanged])
   const [failure, setFailure] = useState<{
     message: string
     hooks: HookResult[]
@@ -83,7 +90,6 @@ export function useSync({
           hooks: outcome.hooks,
           rejected: /pull/i.test(outcome.message) && action === 'push',
         })
-      await onChanged()
       return outcome
     } catch (e) {
       setFailure({ message: cleanError(e), hooks: [], rejected: false })
