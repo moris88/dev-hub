@@ -3,6 +3,7 @@ import { ExternalLink, MessageSquare, Plus, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { btnDanger, btnPrimary, btnSecondary, Empty, field, useToast } from '../../components/ui'
 import { cleanError } from './HistoryTab'
+import { IssueFixButton } from './IssueFixButton'
 
 const dateIt = (iso: string) => (iso ? new Date(iso).toLocaleDateString('it-IT') : '')
 
@@ -24,7 +25,10 @@ function Labels({ issue }: { issue: GithubIssue }) {
 
 function Detail({ repoId, number, onChanged }: { repoId: string; number: number; onChanged: () => void }) {
   const toast = useToast()
-  const [data, setData] = useState<{ issue: GithubIssue; comments: GithubComment[] } | null>(null)
+  const [data, setData] = useState<{
+    issue: GithubIssue
+    comments: GithubComment[]
+  } | null>(null)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -88,6 +92,7 @@ function Detail({ repoId, number, onChanged }: { repoId: string; number: number;
         </p>
       </header>
       <div className="flex flex-wrap gap-2">
+        <IssueFixButton repoId={repoId} issue={issue} />
         {issue.state === 'open' ? (
           <>
             <button
@@ -365,7 +370,13 @@ export function IssuesTab({ repoId }: { repoId: string }) {
 
   const load = useCallback(
     async (page: number) => {
-      const filter: IssueFilter = { state, label, assignee: '', text: applied, page }
+      const filter: IssueFilter = {
+        state,
+        label,
+        assignee: '',
+        text: applied,
+        page,
+      }
       try {
         const out = await window.desktop.git.github.issues.list(repoId, filter)
         setIssues((prev) => (page === 1 ? out.items : [...(prev ?? []), ...out.items]))
