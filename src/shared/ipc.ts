@@ -93,8 +93,6 @@ import type {
   ClaudeKind,
   ClaudeSaveResult,
   HookScript,
-  PlanQA,
-  PlanStep,
 } from './git-claude'
 import type { CommitAiPreview, CommitSuggestion } from './git-commit-prompt'
 import type { EnvFileInfo } from './git-env'
@@ -178,7 +176,6 @@ import type {
   GenerateRequest,
   GenerateResult,
   InstallResult,
-  PlanningExecutor,
   PlanningFolderInfo,
   PlanningFolderOverview,
   PlanningProgress,
@@ -266,6 +263,8 @@ export const IPC = {
     tools: 'ai:tools',
     estimateTask: 'ai:estimate-task',
     summarizeAnalysis: 'ai:summarize-analysis',
+    engine: 'ai:engine',
+    setEngine: 'ai:set-engine',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -349,7 +348,6 @@ export const IPC = {
     reposReadme: 'git:repos-readme',
     reposTerminal: 'git:repos-terminal',
     reposVscode: 'git:repos-vscode',
-    aiEngine: 'git:ai-engine',
     ideVscode: 'ide:vscode',
     status: 'git:status',
     log: 'git:log',
@@ -393,7 +391,6 @@ export const IPC = {
     claudeDelete: 'git:claude-delete',
     claudePreview: 'git:claude-preview',
     claudeGenerate: 'git:claude-generate',
-    claudePlan: 'git:claude-plan',
     claudePermissionsAi: 'git:claude-permissions-ai',
     claudeHookScripts: 'git:claude-hook-scripts',
     claudeRevealUser: 'git:claude-reveal-user',
@@ -676,7 +673,6 @@ export const IPC = {
   },
   planning: {
     inspect: 'planning:inspect',
-    aiEngine: 'planning:ai-engine',
     overview: 'planning:overview',
     archived: 'planning:archived',
     deleteArchived: 'planning:delete-archived',
@@ -700,7 +696,6 @@ export const IPC = {
     execInfo: 'planning:exec-info',
     execStart: 'planning:exec-start',
     execPauseEach: 'planning:exec-pause-each',
-    execExecutor: 'planning:exec-executor',
     execRun: 'planning:exec-run',
     execMark: 'planning:exec-mark',
     execRestore: 'planning:exec-restore',
@@ -769,6 +764,7 @@ export const IPC = {
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
+    aiEngineChanged: 'events:ai-engine-changed',
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
@@ -914,13 +910,12 @@ export interface BackupResult {
   message: string
 }
 
-export type EmailAiRequest = (
+export type EmailAiRequest =
   | { kind: 'generate'; input: GenerateInput }
   | { kind: 'revise'; input: ReviseInput }
   | { kind: 'subject'; input: SubjectInput }
   | { kind: 'title'; input: TitleInput }
   | { kind: 'review'; input: ReviewInput }
-) & { engine?: import('./ai-engine').AiEngine }
 
 export interface EmailAiResult {
   text: string
@@ -973,31 +968,28 @@ export interface DesktopApi {
   }
   ai: {
     status(): Promise<{ hasKey: boolean; model: string }>
+    /** Motore AI predefinito (Impostazioni): API Anthropic o Claude Code. */
+    engine(): Promise<AiEngine>
+    setEngine(engine: AiEngine): Promise<AiEngine>
     /** Strumenti → AWS/Regex: genera l'espressione da una descrizione. */
-    tools(kind: ToolsAiKind, prompt: string, engine?: import('./ai-engine').AiEngine): Promise<ToolsAiResult>
+    tools(kind: ToolsAiKind, prompt: string): Promise<ToolsAiResult>
     testKey(): Promise<{ ok: boolean; message: string }>
     /** Modelli disponibili per la chiave (API `GET /v1/models`): errore se manca la chiave o non c'è rete. */
     models(): Promise<ClaudeModel[]>
     /** Token consumati dalle chiamate AI, per giorno, modello e funzione. */
     usage(): Promise<UsageData>
     resetUsage(): Promise<void>
-    estimate(
-      input: EstimateInput,
-      engine?: import('./ai-engine').AiEngine,
-    ): Promise<{ result: EstimateResult; model: string }>
+    estimate(input: EstimateInput): Promise<{ result: EstimateResult; model: string }>
     /** Stima di un singolo task (dal modulo, anche non salvato) con progetto e stima collegata. */
-    estimateTask(input: TaskEstimateInput, engine: AiEngine): Promise<TaskEstimateResult>
+    estimateTask(input: TaskEstimateInput): Promise<TaskEstimateResult>
     /** Riscrive l'analisi con il cliente (Markdown) in requisiti leggibili per la stima. */
-    summarizeAnalysis(markdown: string, engine: AiEngine): Promise<string>
+    summarizeAnalysis(markdown: string): Promise<string>
     /** Modifica una stima già generata seguendo un'istruzione; restituisce la stima intera aggiornata. */
-    refineEstimate(
-      input: RefineEstimateInput,
-      engine?: import('./ai-engine').AiEngine,
-    ): Promise<{ result: EstimateResult; model: string }>
-    noteToTask(input: NoteToTaskInput, engine?: import('./ai-engine').AiEngine): Promise<NoteToTaskResult>
-    retrospective(input: RetrospectiveInput, engine?: AiEngine): Promise<string>
+    refineEstimate(input: RefineEstimateInput): Promise<{ result: EstimateResult; model: string }>
+    noteToTask(input: NoteToTaskInput): Promise<NoteToTaskResult>
+    retrospective(input: RetrospectiveInput): Promise<string>
     /** Propone quale task fissare su quali slot della settimana. */
-    planWeek(input: PlanWeekInput, engine?: AiEngine): Promise<PlanWeekResult>
+    planWeek(input: PlanWeekInput): Promise<PlanWeekResult>
     /** Propone modifiche agli slot di progetto della settimana a partire da una richiesta scritta. */
   }
   backup: {
@@ -1054,12 +1046,9 @@ export interface DesktopApi {
     /** Cosa partirebbe verso l'AI per una risposta (con o senza oscuramento), prima di inviare. */
     replyContext(input: MailReplyInput): Promise<MailReplyContext>
     /** Bozza di risposta dall'AI: non invia nulla. */
-    replyDraft(input: MailReplyInput, engine?: import('./ai-engine').AiEngine): Promise<MailReplyDraft>
+    replyDraft(input: MailReplyInput): Promise<MailReplyDraft>
     /** Riassume con l'AI la conversazione dell'email (dati personali oscurati) e crea un documento. */
-    summarize(
-      messageId: string,
-      engine?: import('./ai-engine').AiEngine,
-    ): Promise<{ id: string; count: number }>
+    summarize(messageId: string): Promise<{ id: string; count: number }>
     /** Elimina per sempre un'email già nel cestino dell'app. */
     purge(messageId: string): Promise<void>
     /** Scarica un allegato dell'email sul server e lo salva tra gli allegati dell'app; ritorna l'id. */
@@ -1074,30 +1063,24 @@ export interface DesktopApi {
     save(prompt: Prompt): Promise<Prompt>
     remove(id: string): Promise<void>
     /** Primo passo del generatore: domande di chiarimento oppure il prompt. */
-    generate(input: { kind: PromptKind; goal: string; engine?: AiEngine }): Promise<PromptStep>
+    generate(input: { kind: PromptKind; goal: string }): Promise<PromptStep>
     /** Con le risposte alle domande, il prompt finale. */
     answer(input: {
       kind: PromptKind
       goal: string
       questions: string[]
       answers: string[]
-      engine?: AiEngine
     }): Promise<PromptStep>
     /** Prova sul posto con il modello delle impostazioni: non salva nulla. */
-    run(input: { text: string; engine?: import('./ai-engine').AiEngine }): Promise<PromptRunResult>
-    improve(input: {
-      text: string
-      feedback: string
-      engine?: AiEngine
-    }): Promise<{ text: string; variables: string[] }>
+    run(input: { text: string }): Promise<PromptRunResult>
+    improve(input: { text: string; feedback: string }): Promise<{ text: string; variables: string[] }>
     /** Controllo con AI: voto e consigli, non cambia nulla. */
-    check(input: { kind: PromptKind; text: string; engine?: AiEngine }): Promise<PromptCheckResult>
+    check(input: { kind: PromptKind; text: string }): Promise<PromptCheckResult>
     /** Riscrittura da capo, con i consigli del controllo se ci sono: proposta da applicare. */
     regenerate(input: {
       kind: PromptKind
       text: string
       advice: string[]
-      engine?: AiEngine
     }): Promise<{ text: string; variables: string[] }>
     /** Testo di un proprio dato (oscurato) o diff di una repo, da inserire in una variabile. */
     context(input: {
@@ -1132,7 +1115,6 @@ export interface DesktopApi {
   git: {
     info(): Promise<GitInfo>
     /** Motore delle funzioni AI di Git: API o Claude Code (solo testo, nessuno strumento). */
-    setAiEngine(engine: import('./ai-engine').AiEngine): Promise<void>
     repos: {
       list(): Promise<GitRepo[]>
       /** Apre la scelta della cartella; null se annullata. */
@@ -1371,31 +1353,16 @@ export interface DesktopApi {
           kind: ClaudeKind
           name: string
           request: string
-          engine?: AiEngine
         },
       ): Promise<ClaudeGenerated>
       /** Script in ~/.claude/hooks e .claude/hooks della repo (id «user» = solo i generali). */
       hookScripts(id: string): Promise<HookScript[]>
       /** Server MCP proposti dall'AI (solo repo). */
-      mcpAi(id: string, input: { request: string; current: string; engine: AiEngine }): Promise<McpAiResult>
+      mcpAi(id: string, input: { request: string; current: string }): Promise<McpAiResult>
       /** Apre ~/.claude in Esplora file. */
       revealUser(): Promise<string>
       /** Regole di permesso proposte dall'AI (id «user» = configurazione generale). */
-      permissionsAi(
-        id: string,
-        input: { request: string; current: string; engine: AiEngine },
-      ): Promise<PermissionsAiResult>
-      /** Un giro di pianificazione: domande oppure documento finito. */
-      plan(
-        id: string,
-        input: {
-          kind: ClaudeKind
-          requirements: string
-          qa: PlanQA[]
-          round: number
-          engine?: AiEngine
-        },
-      ): Promise<PlanStep>
+      permissionsAi(id: string, input: { request: string; current: string }): Promise<PermissionsAiResult>
     }
     release: {
       /** Tag della repo; con `remote` controlla anche quali sono su origin. */
@@ -1497,7 +1464,7 @@ export interface DesktopApi {
     list(): Promise<Diagram[]>
     save(diagram: Diagram): Promise<Diagram>
     remove(id: string): Promise<void>
-    ai(input: DiagramAiInput, engine?: AiEngine): Promise<DiagramDraft>
+    ai(input: DiagramAiInput): Promise<DiagramDraft>
   }
   /** Markdown nella cartella di lavoro: solo l'elenco (il testo si legge e salva con `ide`). */
   repoDocs: {
@@ -1610,7 +1577,7 @@ export interface DesktopApi {
   }
   apiDocs: {
     /** Testi per la documentazione OpenAPI (riepilogo, descrizione, gruppo): solo nomi di campi, mai valori. */
-    ai(ops: ApiDocsAiOp[], engine?: AiEngine): Promise<Record<string, ApiDocNote>>
+    ai(ops: ApiDocsAiOp[]): Promise<Record<string, ApiDocNote>>
   }
   apiEnvironments: {
     list(): Promise<ApiEnvironment[]>
@@ -1647,7 +1614,7 @@ export interface DesktopApi {
     /** Nuova conversazione; se l'ultima è ancora vuota viene riusata. */
     create(): Promise<ChatState>
     /** Invia una domanda (o un comando /clear, /compact, /help) nella conversazione e la restituisce aggiornata. */
-    send(id: string, text: string, engine?: import('./ai-engine').AiEngine): Promise<ChatState>
+    send(id: string, text: string): Promise<ChatState>
     /** Quali dati dell'app entrano nel contesto di questa conversazione. */
     setSources(id: string, sources: ChatSources, picks: ChatPicks): Promise<ChatState>
     /** Sceglie uno o più PDF/Markdown da allegare; null se l'utente annulla la scelta. */
@@ -1729,7 +1696,6 @@ export interface DesktopApi {
         kind: import('./docker-ai').DockerFileKind
         request: string
         current: string
-        engine: import('./ai-engine').AiEngine
       },
     ): Promise<import('./docker-ai').DockerAiResult>
   }
@@ -1751,7 +1717,6 @@ export interface DesktopApi {
   planning: {
     inspect(folder: string): Promise<PlanningFolderInfo>
     /** Motore delle funzioni AI del Planning (requisiti, recap, documenti); non dell'esecuzione. */
-    setAiEngine(engine: import('./ai-engine').AiEngine): Promise<void>
     /** I planning (attivo e in archivio) di ogni cartella dell'elenco. */
     overview(folders: string[]): Promise<PlanningFolderOverview[]>
     /** Un planning in archivio, in sola lettura. */
@@ -1793,7 +1758,6 @@ export interface DesktopApi {
       /** `branch` vuoto = si resta sul ramo corrente. */
       start(folder: string, id: string, branch: string): Promise<PlanningSession>
       setPauseEachTask(folder: string, id: string, value: boolean): Promise<PlanningSession>
-      setExecutor(folder: string, id: string, value: PlanningExecutor): Promise<PlanningSession>
       /** Esegue il prossimo task; l'avanzamento arriva da `onProgress`, si interrompe con `cancel`. */
       run(folder: string, id: string, runId: string): Promise<TaskOutcome>
       mark(folder: string, id: string, taskId: string, action: 'done' | 'skip'): Promise<PlanningSession>
@@ -1876,13 +1840,8 @@ export interface DesktopApi {
       prompt: string
       dialect: import('./text-to-code').SqlDialect
       schema: { name: string; columns: { name: string; type: string }[] }[]
-      engine: import('./ai-engine').AiEngine
     }): Promise<import('./text-to-code').GeneratedCode>
-    code(input: {
-      prompt: string
-      current: string
-      engine: import('./ai-engine').AiEngine
-    }): Promise<import('./text-to-code').GeneratedCode>
+    code(input: { prompt: string; current: string }): Promise<import('./text-to-code').GeneratedCode>
   }
   /** Finestra del menu del tasto destro. */
   contextMenu: {
@@ -1912,6 +1871,7 @@ export interface DesktopApi {
   }
   onNotesChanged(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void
+  onAiEngineChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
   onGcalChanged(listener: () => void): () => void

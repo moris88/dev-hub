@@ -2,11 +2,8 @@ import type { GitRepo } from '@shared/git'
 import type { ClaudeContextPreview, ClaudeKind } from '@shared/git-claude'
 import { Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnPrimary, btnSecondary, field, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { cleanError } from './HistoryTab'
-import { CLAUDE_ENGINE_KEY } from './PermissionsAi'
 
 /** Cosa parte verso l'AI: file di cui si manda il testo ed esclusi. */
 function ContextInfo({ repoId }: { repoId: string }) {
@@ -61,14 +58,13 @@ export function GeneratePanel({
   onUse: (text: string) => void
 }) {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice(CLAUDE_ENGINE_KEY)
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [out, setOut] = useState<{ content: string; notes: string; problem: string | null } | null>(null)
   const run = async () => {
     setBusy(true)
     try {
-      setOut(await window.desktop.git.claude.generate(scopeId, { kind, name, request, engine }))
+      setOut(await window.desktop.git.claude.generate(scopeId, { kind, name, request }))
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -96,7 +92,6 @@ export function GeneratePanel({
         <button type="button" className={btnSecondary} disabled={busy} onClick={() => void run()}>
           {busy ? 'Scrivo…' : 'Genera'}
         </button>
-        <AiEngineSwitch engine={engine} onChange={setEngine} />
       </div>
       {out && (
         <div className="flex flex-col gap-2">

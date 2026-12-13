@@ -1,7 +1,6 @@
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { parseAiEngine } from '@shared/ai-engine'
 import { buildMcpPrompt, MCP_SYSTEM, MCP_TOOL, type McpAiResult, parseMcpAi } from '@shared/claude-mcp'
 import {
   buildPermissionsPrompt,
@@ -15,7 +14,6 @@ import type { GitRepo } from '@shared/git'
 import { detectPackageManager } from '@shared/git-audit'
 import {
   buildClaudeFilePrompt,
-  buildPlanPrompt,
   CLAUDE_FILE_SYSTEM,
   CLAUDE_KIND_LIST,
   CLAUDE_KINDS,
@@ -36,13 +34,7 @@ import {
   type HookScript,
   kindsFor,
   MAX_CLAUDE_FILE_BYTES,
-  MAX_PLAN_ROUNDS,
-  PLAN_SYSTEM,
-  type PlanQA,
-  type PlanStep,
   parseClaudeFile,
-  parsePlanQA,
-  parsePlanStep,
   renderContext,
   summarizePackageJson,
   USER_SCOPE,
@@ -52,7 +44,6 @@ import { estimateTokens, excludeReason, scanSecrets } from '@shared/git-diff'
 import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
-import { gitAiEngine } from './git-ai-engine'
 import { runGit } from './git-run'
 
 const str = (description: string) => ({ type: 'string', description })
@@ -67,24 +58,6 @@ const FILE_TOOL = {
       notes: str('Osservazioni brevi per l’utente (assunzioni, cose da verificare); vuoto se non servono'),
     },
     required: ['content', 'notes'],
-  },
-}
-
-const PLAN_TOOL = {
-  name: 'submit_plan_step',
-  description: 'Consegna domande di chiarimento oppure il documento finito.',
-  input_schema: {
-    type: 'object' as const,
-    properties: {
-      questions: {
-        type: 'array',
-        items: { type: 'string' },
-        description: 'Domande per l’utente (da 1 a 5); vuoto se consegni il documento',
-      },
-      document: str('Documento completo in Markdown; vuoto se fai domande'),
-      notes: str('Assunzioni o punti da verificare; vuoto se non servono'),
-    },
-    required: ['questions', 'document', 'notes'],
   },
 }
 
@@ -303,7 +276,6 @@ export function assertAi(repo: GitRepo): void {
 }
 
 /** Motore scelto nella richiesta; senza, quello della sezione Git. */
-const engineOf = (o: Record<string, unknown>) => parseAiEngine(o.engine ?? gitAiEngine())
 
 /** Cosa partirebbe verso l'AI, senza chiamarla. */
 export async function claudeContextPreview(id: string): Promise<ClaudeContextPreview> {
@@ -330,7 +302,6 @@ export async function claudeGenerate(id: string, raw: unknown): Promise<ClaudeGe
   const existing = (await readIfExists(root, rel)) ?? ''
   const settings = await getStorage().readSettings()
   const { input } = await callToolWith(
-    engineOf(o),
     CLAUDE_FILE_SYSTEM,
     buildClaudeFilePrompt({
       kind,
@@ -404,7 +375,6 @@ export async function claudeMcpAi(id: string, raw: unknown): Promise<McpAiResult
   assertAi(await findRepo(id))
   const pkg = await readIfExists(root, 'package.json').catch(() => null)
   const { input } = await callToolWith(
-    engineOf(o),
     MCP_SYSTEM,
     buildMcpPrompt(request, current, pkg ? summarizePackageJson(pkg) : ''),
     MCP_TOOL,
@@ -430,45 +400,10 @@ export async function claudePermissionsAi(id: string, raw: unknown): Promise<Per
     packageManager = detectPackageManager(entries, field)?.pm ?? ''
   } else if (!request.trim()) throw new Error('Scrivi cosa vuoi consentire, chiedere o vietare.')
   const { input } = await callToolWith(
-    engineOf(o),
     PERMISSIONS_SYSTEM,
     buildPermissionsPrompt({ request, current, packageSummary, packageManager }),
     PERMISSIONS_TOOL,
     4_000,
   )
   return parsePermissionsAi(input)
-}
-
-export async function claudePlanStep(id: string, raw: unknown): Promise<PlanStep> {
-  assertRepo(id)
-  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
-  const kind = parseKind(o.kind)
-  if (CLAUDE_KINDS[kind].group !== 'planning') throw new Error('Questo tipo non usa la pianificazione.')
-  const requirements = typeof o.requirements === 'string' ? o.requirements.trim().slice(0, 12_000) : ''
-  if (!requirements) throw new Error('Scrivi cosa vuoi ottenere.')
-  const qa: PlanQA[] = parsePlanQA(o.qa)
-  const round = Math.min(Math.max(Math.trunc(Number(o.round)) || 1, 1), MAX_PLAN_ROUNDS)
-  const rel = claudePath(kind)
-  const repo = await findRepo(id)
-  assertAi(repo)
-  const root = await rootOf(id)
-  const existing = (await readIfExists(root, rel)) ?? ''
-  const { text } = await buildContext(repo, root, rel)
-  const settings = await getStorage().readSettings()
-  const { input } = await callToolWith(
-    engineOf(o),
-    PLAN_SYSTEM,
-    buildPlanPrompt({
-      kind,
-      requirements,
-      qa,
-      round,
-      existing: existing.slice(0, 30_000),
-      context: text,
-      language: settings.git.commitLanguage,
-    }),
-    PLAN_TOOL,
-    10_000,
-  )
-  return parsePlanStep(input, round >= MAX_PLAN_ROUNDS)
 }

@@ -365,14 +365,12 @@ function QueryEditor({
             <span>· se selezioni del testo, esegue solo quello</span>
           </div>
           <PromptToCode
-            engineKey="devhub.sql.aiEngine"
             placeholder="Descrivi la query, es. i 10 clienti con più ordini nel 2026"
             current={local.sql}
             onApply={(sql) => update({ sql })}
-            generate={(prompt, engine) =>
+            generate={(prompt) =>
               window.desktop.textToCode.sql({
                 prompt,
-                engine,
                 schema: schema ?? [],
                 dialect: dialectOf(source),
               })

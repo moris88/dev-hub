@@ -2,7 +2,6 @@ import { DOCKER_FILE_NAME, DOCKER_TEMPLATES, type DockerFileKind } from '@shared
 import type { GitRepo } from '@shared/git'
 import { FileCode, Loader2, RotateCcw, Save, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { CodeEditor } from '../../components/CodeEditor'
 import {
   askConfirm,
@@ -14,7 +13,6 @@ import {
   Label,
   useToast,
 } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { cleanError } from '../git/HistoryTab'
 
 const KINDS: { id: DockerFileKind; label: string }[] = [
@@ -32,7 +30,6 @@ export function DockerFiles({ repos }: { repos: GitRepo[] }) {
   const [request, setRequest] = useState('')
   const [notes, setNotes] = useState<string[]>([])
   const [busy, setBusy] = useState('')
-  const [engine, setEngine] = useAiEngineChoice('devhub.docker.aiEngine')
   const name = DOCKER_FILE_NAME[kind]
   const repo = repos.find((r) => r.id === repoId)
 
@@ -79,7 +76,7 @@ export function DockerFiles({ repos }: { repos: GitRepo[] }) {
   const askAi = async () => {
     setBusy('ai')
     try {
-      const r = await window.desktop.docker.fileAi(repoId, { kind, request, current: disk ?? '', engine })
+      const r = await window.desktop.docker.fileAi(repoId, { kind, request, current: disk ?? '' })
       setText(r.content)
       setNotes(r.notes)
     } catch (e) {
@@ -151,7 +148,6 @@ export function DockerFiles({ repos }: { repos: GitRepo[] }) {
             <section aria-label="Aiuto AI" className="space-y-2 border border-slate-800 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-sm">Scrivi con AI</span>
-                <AiEngineSwitch engine={engine} onChange={setEngine} />
               </div>
               <textarea
                 className={`${field} min-h-28 text-sm`}

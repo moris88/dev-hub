@@ -16,9 +16,9 @@ import {
   type UsageSite,
 } from '@shared/git-audit'
 import { excludeReason, scanSecrets } from '@shared/git-diff'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { emitOutput } from './git-hooks'
 import { runGit } from './git-run'
 
@@ -288,7 +288,7 @@ export async function auditMigration(id: string, raw: unknown): Promise<Migratio
   const d = await detect(root)
   const usages = await findUsages(root, name, repo.aiExclude ?? [])
   const settings = await getStorage().readSettings()
-  const { input } = await callTool(
+  const { input } = await callToolWith(
     MIGRATION_SYSTEM,
     buildMigrationPrompt({
       name,

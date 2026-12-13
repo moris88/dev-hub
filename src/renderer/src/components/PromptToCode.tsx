@@ -1,9 +1,6 @@
-import type { AiEngine } from '@shared/ai-engine'
 import type { GeneratedCode } from '@shared/text-to-code'
 import { Loader2, RotateCcw, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { useAiEngineChoice } from '../lib/useAiEngineChoice'
-import { AiEngineSwitch } from './AiEngineSwitch'
 import { btnSecondary, field, iconBtn, useToast } from './ui'
 
 const cleanError = (e: unknown) =>
@@ -17,20 +14,17 @@ const cleanError = (e: unknown) =>
  * (che si può ripristinare). Il codice resta modificabile a mano.
  */
 export function PromptToCode({
-  engineKey,
   placeholder,
   current,
   onApply,
   generate,
 }: {
-  engineKey: string
   placeholder: string
   current: string
   onApply: (text: string) => void
-  generate: (prompt: string, engine: AiEngine) => Promise<GeneratedCode>
+  generate: (prompt: string) => Promise<GeneratedCode>
 }) {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice(engineKey)
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [notes, setNotes] = useState<string[]>([])
@@ -41,7 +35,7 @@ export function PromptToCode({
     if (!text || busy) return
     setBusy(true)
     try {
-      const r = await generate(text, engine)
+      const r = await generate(text)
       setPrevious(current)
       onApply(r.text)
       setNotes(r.notes)
@@ -76,9 +70,6 @@ export function PromptToCode({
         >
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Genera
         </button>
-        <span className="flex shrink-0 items-center">
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
-        </span>
         {previous !== null && (
           <button
             type="button"

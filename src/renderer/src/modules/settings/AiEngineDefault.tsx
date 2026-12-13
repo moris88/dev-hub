@@ -1,27 +1,24 @@
 import type { AiEngine } from '@shared/ai-engine'
 import type { ClaudeCodeState } from '@shared/claude-code'
 import { useSetAtom } from 'jotai'
-import { Loader2, LogIn, LogOut, RefreshCw } from 'lucide-react'
+import { ExternalLink, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AiEngineSwitch } from '../../components/AiEngineSwitch'
-import { btnSecondary, iconBtn, SectionTitle, useToast } from '../../components/ui'
-import { DEFAULT_ENGINE_KEY, readDefaultEngine, storeEngine } from '../../lib/aiEngineDefault'
+import { btnSecondary, iconBtn, SectionTitle } from '../../components/ui'
 import { viewAtom } from '../../store/atoms'
 
 const DOWNLOAD_URL = 'https://docs.anthropic.com/en/docs/claude-code/setup'
 
-/** Motore predefinito per le funzioni AI; con Claude Code mostra la versione installata o il link per installarlo. */
+/**
+ * Motore AI unico per tutte le funzioni AI dell'app: API o Claude Code. Con Claude Code mostra la
+ * versione installata o il link per installarlo.
+ */
 export function AiEngineDefault({ engine, onChange }: { engine: AiEngine; onChange: (e: AiEngine) => void }) {
   const [state, setState] = useState<ClaudeCodeState | null>(null)
   const [checking, setChecking] = useState(false)
   const setView = useSetAtom(viewAtom)
-  const toast = useToast()
 
-  const openClaude = (command: string) => {
-    if (!state?.home) return
-    setView('claude')
-    toast('info', `Nel terminale di Claude Code scrivi ${command} e segui le istruzioni.`)
-  }
+  const openClaude = () => setView('claude')
 
   const check = () => {
     setChecking(true)
@@ -37,11 +34,11 @@ export function AiEngineDefault({ engine, onChange }: { engine: AiEngine; onChan
   }, [engine, state])
 
   return (
-    <section className="space-y-3" aria-label="Motore predefinito">
-      <SectionTitle>Motore predefinito</SectionTitle>
+    <section className="space-y-3" aria-label="Motore AI">
+      <SectionTitle>Motore AI</SectionTitle>
       <p className="text-slate-400 text-sm">
-        Vale per tutte le funzioni AI dell'app che hanno l'interruttore API / Claude Code, finché in una
-        sezione non scegli diversamente (quella scelta resta per la sezione). Vale per questo computer.
+        Vale per tutte le funzioni AI dell'app, anche per l'esecuzione dei task del Planning e per /compact
+        dell'Assistente AI. Vale per questo computer.
       </p>
       <AiEngineSwitch engine={engine} onChange={onChange} />
       {engine === 'claude-code' && (
@@ -73,37 +70,21 @@ export function AiEngineDefault({ engine, onChange }: { engine: AiEngine; onChan
           </div>
           {state?.installed && state.home && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={btnSecondary} onClick={() => openClaude('/login')}>
-                <LogIn size={14} /> Accedi
-              </button>
-              <button type="button" className={btnSecondary} onClick={() => openClaude('/logout')}>
-                <LogOut size={14} /> Esci
+              <button type="button" className={btnSecondary} onClick={openClaude}>
+                <ExternalLink size={14} /> Apri Claude Code
               </button>
               <span className="text-slate-500 text-xs">
-                Apre Claude Code nel terminale della sezione Claude: lì scrivi il comando. Dev Hub non vede né
-                salva le credenziali.
+                Apre la sezione Claude: l'accesso si fa lì, con il comando /login. Dev Hub non vede né salva
+                le credenziali.
               </span>
             </div>
           )}
           <p className="text-amber-400 text-xs">
             Attenzione: Claude Code richiede un abbonamento Claude (Pro o Max) o un account con accesso a
-            Claude Code, e va fatto l'accesso una volta da terminale con il comando claude. Fanno eccezione
-            /compact dell'Assistente AI, che usa sempre l'API, e l'esecuzione dei task del Planning, che si
-            sceglie nel suo passo.
+            Claude Code, e va fatto l'accesso una volta da terminale con il comando claude.
           </p>
         </div>
       )}
     </section>
   )
-}
-
-export function useDefaultEngine(): [AiEngine, (e: AiEngine) => void] {
-  const [engine, setEngine] = useState<AiEngine>(readDefaultEngine)
-  return [
-    engine,
-    (e) => {
-      setEngine(e)
-      storeEngine(DEFAULT_ENGINE_KEY, e)
-    },
-  ]
 }

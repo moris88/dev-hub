@@ -49,7 +49,6 @@ export async function assistRun(raw: unknown): Promise<string> {
   const req = parseAssistRequest(raw)
   const translate = req.kind === 'translate'
   const { input } = await callToolWith(
-    req.engine,
     translate ? TRANSLATE_SYSTEM : ASK_SYSTEM,
     assistPrompt(req),
     translate ? TRANSLATE_TOOL : ASK_TOOL,

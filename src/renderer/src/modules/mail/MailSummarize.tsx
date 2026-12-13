@@ -1,9 +1,8 @@
 import { useSetAtom } from 'jotai'
 import { Loader2, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { askConfirm, btnSecondary, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { focusDocAtom, viewAtom } from '../../store/atoms'
 import { cleanError } from '../git/HistoryTab'
 
@@ -13,7 +12,7 @@ export function MailSummarize({ messageId, count }: { messageId: string; count: 
   const setView = useSetAtom(viewAtom)
   const setFocusDoc = useSetAtom(focusDocAtom)
   const [busy, setBusy] = useState(false)
-  const [engine, setEngine] = useAiEngineChoice('devhub.mail.aiEngine')
+  const engine = useAiEngine()
 
   const run = async () => {
     const ok = await askConfirm({
@@ -24,7 +23,7 @@ export function MailSummarize({ messageId, count }: { messageId: string; count: 
     if (!ok) return
     setBusy(true)
     try {
-      const r = await window.desktop.mail.summarize(messageId, engine)
+      const r = await window.desktop.mail.summarize(messageId)
       toast('info', 'Riassunto salvato nei Documenti.')
       setFocusDoc(r.id)
       setView('docs')
@@ -40,7 +39,6 @@ export function MailSummarize({ messageId, count }: { messageId: string; count: 
       <button type="button" className={btnSecondary} disabled={busy} onClick={run}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Riassumi con AI
       </button>
-      <AiEngineSwitch engine={engine} onChange={setEngine} />
     </span>
   )
 }

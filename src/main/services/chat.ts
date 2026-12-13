@@ -1,5 +1,4 @@
 import type Anthropic from '@anthropic-ai/sdk'
-import type { AiEngine } from '@shared/ai-engine'
 import {
   applyClear,
   applyCompact,
@@ -36,6 +35,7 @@ import { ATTACH_MAX_FILES, ATTACH_TOTAL_MAX_CHARS, normalizeAttachments } from '
 import { newDoc, newEmail, newId, newNote, newTask, nowIso } from '@shared/factories'
 import { client, explain } from './ai'
 import { callToolWith, textWith } from './ai-engine-call'
+import { defaultEngine } from './ai-engine-default'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { readAttachment } from './chat-files'
@@ -199,7 +199,7 @@ const textOf = (blocks: Anthropic.ContentBlock[]): string =>
     .join('\n')
     .trim()
 
-async function compact(file: ChatFile, instructions: string, engine: AiEngine): Promise<ChatFile> {
+async function compact(file: ChatFile, instructions: string): Promise<ChatFile> {
   if (!file.summary && conversationOf(file).length === 0) {
     return {
       ...file,
@@ -208,7 +208,6 @@ async function compact(file: ChatFile, instructions: string, engine: AiEngine): 
   }
   try {
     const { text: summary } = await textWith(
-      engine,
       'chat',
       "Riassumi la conversazione seguente tra un utente e il suo assistente di Dev Hub, in italiano. Conserva decisioni, fatti sui progetti/task/note citati, preferenze dell'utente e domande ancora aperte; elimina i convenevoli. Scrivi un elenco puntato compatto, senza introduzioni.",
       `${transcript(file)}${instructions ? `\n\nIstruzioni dell'utente per il riassunto: ${instructions}` : ''}`,
@@ -232,12 +231,7 @@ async function compact(file: ChatFile, instructions: string, engine: AiEngine): 
 }
 
 /** Gestisce una riga digitata dall'utente: comando slash oppure domanda all'AI. `notify` avvisa la UI che i dati sono cambiati (/task, /note, /export). */
-export async function sendChat(
-  id: string,
-  rawText: string,
-  notify?: () => void,
-  engine: AiEngine = 'api',
-): Promise<ChatState> {
+export async function sendChat(id: string, rawText: string, notify?: () => void): Promise<ChatState> {
   const text = rawText.trim()
   if (!text) return loadChatState(id)
   if (text.length > MAX_QUESTION_CHARS) throw new Error('Messaggio troppo lungo: accorcialo.')
@@ -271,7 +265,7 @@ export async function sendChat(
         return toState(next)
       }
       if (command.name === 'compact') {
-        const next = await compact(file, command.args, engine)
+        const next = await compact(file, command.args)
         await storage.writeChat(next)
         return toState(next)
       }
@@ -368,7 +362,7 @@ export async function sendChat(
       return say(`Comando sconosciuto. ${HELP_TEXT}`)
     }
 
-    const { userSystem } = engine === 'api' ? await client() : { userSystem: '' }
+    const { userSystem } = defaultEngine() === 'api' ? await client() : { userSystem: '' }
     const context = await dataContext(file.sources, file.picks)
     const userMessage = message('user', question)
     const history = [...conversationOf(file), userMessage]
@@ -391,10 +385,9 @@ export async function sendChat(
         : []),
     ]
     let answer: string
-    if (engine === 'claude-code') {
+    if (defaultEngine() === 'claude-code') {
       // Claude Code non ha cache né cronologia strutturata: sistema e conversazione diventano testo.
       const { input } = await callToolWith(
-        'claude-code',
         system.map((b) => b.text).join('\n\n'),
         `${history.map((m) => `${m.role === 'user' ? 'UTENTE' : 'ASSISTENTE'}: ${m.content}`).join('\n\n')}\n\nRispondi all'ultimo messaggio dell'utente.`,
         CHAT_ANSWER_TOOL,

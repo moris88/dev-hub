@@ -42,6 +42,7 @@ import { ToolsView } from './modules/tools/ToolsView'
 import { useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
+  claudeFullscreenAtom,
   focusAttachmentAtom,
   focusDocAtom,
   focusEmailAtom,
@@ -146,7 +147,9 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
   // IDE a schermo intero: la barra delle sezioni si nasconde solo su quella sezione.
-  const ideFull = useAtomValue(ideFullscreenAtom) && view === 'ide'
+  const ideFullOn = useAtomValue(ideFullscreenAtom)
+  const claudeFullOn = useAtomValue(claudeFullscreenAtom)
+  const fullscreen = (ideFullOn && view === 'ide') || (claudeFullOn && view === 'claude')
   const sidebarPrefs = useAtomValue(sidebarPrefsAtom)
   const nav = useNavItems()
   const [browserSite, setBrowserSite] = useAtom(browserSiteAtom)
@@ -236,7 +239,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     <div className="flex h-full">
       <nav
         aria-label="Sezioni"
-        className={`${ideFull ? 'hidden' : 'flex'} shrink-0 flex-col border-slate-800 border-r bg-slate-950 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-52'}`}
+        className={`${fullscreen ? 'hidden' : 'flex'} shrink-0 flex-col border-slate-800 border-r bg-slate-950 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-52'}`}
       >
         <div className="drag-region h-10 shrink-0" />
         <div

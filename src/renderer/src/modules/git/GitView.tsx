@@ -18,7 +18,6 @@ import {
   Plus,
   RefreshCw,
   ShieldOff,
-  Sparkles,
   SquareTerminal,
   Terminal,
 } from 'lucide-react'
@@ -62,7 +61,6 @@ import { RepoSections } from './RepoSections'
 import { ReviewTab } from './ReviewTab'
 import { StashTab } from './StashTab'
 import { SyncMenu, SyncStatus, useSync } from './SyncBar'
-import { useGitAiEngine } from './useGitAiEngine'
 
 const LAST_REPO_KEY = 'devhub.git.repo'
 const TAB_KEY = 'devhub.git.tab'
@@ -94,7 +92,6 @@ export function GitView() {
   const toast = useToast()
   const settings = useAtomValue(settingsAtom)
   const setView = useSetAtom(viewAtom)
-  const [aiEngine, setAiEngine] = useGitAiEngine()
   // La cartella di lavoro è la repo mostrata da Git all'arrivo di una scelta fatta altrove.
   const workFolder = useAtomValue(workFolderAtom)
   const setWorkFolder = useSetAtom(workFolderAtom)
@@ -461,17 +458,6 @@ export function GitView() {
                           ? "Ora nessun dato della repo va all'AI"
                           : "Nessun dato della repo verrà inviato all'AI",
                         onSelect: () => void toggleBlock(active),
-                      },
-                      {
-                        label: 'Usa Claude Code',
-                        icon: Sparkles,
-                        hint:
-                          aiEngine === 'claude-code'
-                            ? 'Le funzioni AI di Git usano Claude Code (solo testo)'
-                            : 'Spento: le funzioni AI di Git usano l’API',
-                        checked: aiEngine === 'claude-code',
-                        disabled: active.aiBlocked,
-                        onSelect: () => setAiEngine(aiEngine === 'claude-code' ? 'api' : 'claude-code'),
                       },
                     ],
                   },

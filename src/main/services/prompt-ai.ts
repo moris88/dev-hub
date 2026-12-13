@@ -1,4 +1,3 @@
-import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
 import { createPrivacySession, type RedactionSummary } from '@shared/email/redact'
 import { excludeReason, scanSecrets, splitDiff } from '@shared/git-diff'
 import {
@@ -31,6 +30,7 @@ import { mergeSystem } from '@shared/system-prompt'
 import type { PromptKind } from '@shared/types'
 import { client, explain } from './ai'
 import { callToolWith, textWith } from './ai-engine-call'
+import { defaultEngine } from './ai-engine-default'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { runGitOk } from './git-run'
@@ -66,9 +66,7 @@ function textOf(raw: unknown, label: string, max: number): string {
 export async function promptGenerate(raw: unknown): Promise<PromptStep> {
   const kind = kindOf(obj(raw).kind)
   const goal = goalOf(obj(raw).goal)
-  const engine = parseAiEngine(obj(raw).engine)
   const { input } = await callToolWith(
-    engine,
     PROMPT_QUESTIONS_SYSTEM,
     generateUserPrompt({ kind, goal }),
     QUESTIONS_TOOL,
@@ -76,7 +74,7 @@ export async function promptGenerate(raw: unknown): Promise<PromptStep> {
   )
   const questions = parseQuestions(input)
   if (questions.length > 0) return { kind: 'questions', questions }
-  return draft(kind, goal, [], engine)
+  return draft(kind, goal, [])
 }
 
 /** Con le risposte alle domande, il prompt finale. */
@@ -99,7 +97,6 @@ export async function promptAnswer(raw: unknown): Promise<PromptStep> {
     kind,
     goal,
     pairs.filter((p) => p.answer),
-    parseAiEngine(o.engine),
   )
 }
 
@@ -107,10 +104,8 @@ async function draft(
   kind: PromptKind,
   goal: string,
   answers: { question: string; answer: string }[],
-  engine: AiEngine,
 ): Promise<PromptStep> {
   const { input } = await callToolWith(
-    engine,
     PROMPT_GEN_SYSTEM,
     generateUserPrompt({ kind, goal, answers }),
     DRAFT_TOOL,
@@ -128,7 +123,6 @@ export async function promptImprove(raw: unknown): Promise<{ text: string; varia
   if (feedback.length > ANSWER_MAX)
     throw new Error(`Indicazione troppo lunga (massimo ${ANSWER_MAX} caratteri).`)
   const { input } = await callToolWith(
-    parseAiEngine(o.engine),
     PROMPT_IMPROVE_SYSTEM,
     improveUserPrompt({ text, feedback }),
     IMPROVE_TOOL,
@@ -142,7 +136,6 @@ export async function promptCheck(raw: unknown): Promise<PromptCheckResult> {
   const o = obj(raw)
   const text = textOf(o.text, 'Il prompt', PROMPT_TEXT_MAX)
   const { input } = await callToolWith(
-    parseAiEngine(o.engine),
     PROMPT_CHECK_SYSTEM,
     checkUserPrompt({ kind: kindOf(o.kind), text }),
     CHECK_TOOL,
@@ -160,7 +153,6 @@ export async function promptRegenerate(raw: unknown): Promise<{ text: string; va
     .map((a) => a.trim().slice(0, 800))
     .slice(0, 8)
   const { input } = await callToolWith(
-    parseAiEngine(o.engine),
     PROMPT_REGENERATE_SYSTEM,
     regenerateUserPrompt({ kind: kindOf(o.kind), text, advice }),
     IMPROVE_TOOL,
@@ -172,9 +164,8 @@ export async function promptRegenerate(raw: unknown): Promise<{ text: string; va
 /** Prova sul posto: il prompt compilato va al modello scelto nelle impostazioni (non si salva nulla). */
 export async function promptRun(raw: unknown): Promise<PromptRunResult> {
   const text = textOf(obj(raw).text, 'Il prompt compilato', PROMPT_TEXT_MAX)
-  const engine = parseAiEngine(obj(raw).engine)
-  if (engine === 'claude-code') {
-    const out = await textWith(engine, 'prompt', '', text, PROMPT_RUN_MAX_TOKENS)
+  if (defaultEngine() === 'claude-code') {
+    const out = await textWith('prompt', '', text, PROMPT_RUN_MAX_TOKENS)
     if (!out.text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
     return { text: out.text, model: 'Claude Code', inputTokens: 0, outputTokens: 0 }
   }

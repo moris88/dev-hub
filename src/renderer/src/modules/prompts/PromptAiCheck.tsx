@@ -1,30 +1,18 @@
-import type { AiEngine } from '@shared/ai-engine'
 import type { PromptCheckResult } from '@shared/prompt-ai'
 import type { Prompt } from '@shared/types'
 import { RefreshCw, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { Switch } from '../../components/Switch'
 import { Badge, btnSecondary, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
-
-const ENGINE_KEY = 'devhub.prompts.aiEngine'
 
 const errorText = (e: unknown, fallback: string) =>
   (e instanceof Error ? e.message : fallback).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
-/** API o Claude Code per le funzioni AI della sezione Prompt, ricordato su questo computer. */
-export const usePromptAiEngine = (): [AiEngine, (engine: AiEngine) => void] => useAiEngineChoice(ENGINE_KEY)
-
 /** Controllo del prompt con consigli, oppure riscrittura da capo (proposta gestita dal pannello). */
 export function PromptAiCheck({
   prompt,
-  engine,
-  onEngine,
   onProposal,
 }: {
   prompt: Prompt
-  engine: AiEngine
-  onEngine: (engine: AiEngine) => void
   onProposal: (proposal: { text: string; variables: string[] }) => void
 }) {
   const toast = useToast()
@@ -39,7 +27,6 @@ export function PromptAiCheck({
         await window.desktop.prompts.check({
           kind: prompt.kind,
           text: prompt.text,
-          engine,
         }),
       )
     } catch (error) {
@@ -58,7 +45,6 @@ export function PromptAiCheck({
           kind: prompt.kind,
           text: prompt.text,
           advice,
-          engine,
         }),
       )
     } catch (error) {
@@ -72,14 +58,6 @@ export function PromptAiCheck({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-medium text-slate-200 text-sm">Controllo AI</h2>
-        <span className="flex items-center gap-2 text-slate-400 text-xs">
-          Claude Code
-          <Switch
-            on={engine === 'claude-code'}
-            label="Usa Claude Code invece dell'API"
-            onChange={(on) => onEngine(on ? 'claude-code' : 'api')}
-          />
-        </span>
       </div>
       <div className="flex flex-wrap gap-2">
         <button

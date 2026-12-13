@@ -1,5 +1,4 @@
 /** Traduci e Chiedi all'AI dal tasto destro: richieste, prompt e risposte. Codice puro. */
-import { type AiEngine, parseAiEngine } from './ai-engine'
 
 export type AssistKind = 'translate' | 'ask'
 
@@ -24,7 +23,6 @@ export const ASSIST_LANGUAGES = [
 
 export interface AssistRequest {
   kind: AssistKind
-  engine: AiEngine
   /** Testo da tradurre, oppure la domanda. */
   text: string
   /** Solo per la traduzione. */
@@ -43,7 +41,7 @@ export function parseAssistRequest(raw: unknown): AssistRequest {
   const language = typeof r.language === 'string' ? r.language : ''
   if (kind === 'translate' && !(ASSIST_LANGUAGES as readonly string[]).includes(language))
     throw new Error('Lingua non valida.')
-  return { kind, engine: parseAiEngine(r.engine), text, language }
+  return { kind, text, language }
 }
 
 export const TRANSLATE_SYSTEM =

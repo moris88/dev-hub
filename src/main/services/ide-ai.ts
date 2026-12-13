@@ -10,7 +10,8 @@ import {
 } from '@shared/ide-ai'
 import { IDE_REVIEW_SCHEMA, IDE_REVIEW_SYSTEM, type IdeReview, parseIdeReview } from '@shared/ide-review'
 import { mergeSystem } from '@shared/system-prompt'
-import { callTool } from './ai'
+import { callToolWith } from './ai-engine-call'
+import { defaultEngine } from './ai-engine-default'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
 import { ideRead } from './ide'
@@ -92,10 +93,10 @@ async function runIde(raw: unknown, tool: IdeTool): Promise<{ req: IdeAiRequest;
   try {
     const maxTokens = Math.min(64_000, Math.ceil(req.content.length / 2.5) + 4_000)
     const output =
-      req.engine === 'claude-code'
+      defaultEngine() === 'claude-code'
         ? await withClaude(prompt, running.signal, tool)
         : (
-            await callTool(
+            await callToolWith(
               tool.system,
               prompt,
               {

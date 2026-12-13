@@ -18,10 +18,10 @@ import {
 } from '@shared/git-actions-ai'
 import { summarizePackageJson } from '@shared/git-claude'
 import { excludeReason } from '@shared/git-diff'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { findRepo, repoPath } from './git'
 import { workflowRead } from './git-actions'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { readPlainFile } from './git-env'
 import { githubContext } from './git-github'
 import { runGit } from './git-run'
@@ -111,7 +111,7 @@ export async function workflowGenerate(id: string, raw: unknown): Promise<Workfl
     language: settings.git.commitLanguage,
   })
   const ask = async (text: string) => {
-    const { input } = await callTool(WORKFLOW_SYSTEM, text, WORKFLOW_TOOL, 6000)
+    const { input } = await callToolWith(WORKFLOW_SYSTEM, text, WORKFLOW_TOOL, 6000)
     const out = parseWorkflowAnswer(input)
     if (!out.content) throw new Error('L’AI non ha restituito il workflow: riprova.')
     return { ...out, issues: checkWorkflow(out.content) }
@@ -166,7 +166,7 @@ export async function explainPreview(id: string, raw: unknown): Promise<ExplainP
 
 export async function explainJob(id: string, raw: unknown): Promise<Diagnosis> {
   const { preview, privacy } = await buildExplain(id, raw)
-  const { input } = await callTool(DIAGNOSIS_SYSTEM, preview.payload, DIAGNOSIS_TOOL, 3000)
+  const { input } = await callToolWith(DIAGNOSIS_SYSTEM, preview.payload, DIAGNOSIS_TOOL, 3000)
   const d = parseDiagnosis(input)
   if (!d.summary && !d.cause) throw new Error('L’AI non ha restituito una diagnosi: riprova.')
   return {

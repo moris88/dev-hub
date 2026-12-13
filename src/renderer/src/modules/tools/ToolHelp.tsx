@@ -2,9 +2,8 @@ import { TOOLS_AI_PROMPT_MAX, type ToolsAiKind, type ToolsAiResult } from '@shar
 import { useAtomValue } from 'jotai'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnSecondary, field } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { settingsAtom } from '../../store/atoms'
 
 /** Guida a scomparsa: simbolo → significato. */
@@ -42,14 +41,14 @@ export function AiAssist({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [explanation, setExplanation] = useState('')
-  const [engine, setEngine] = useAiEngineChoice('devhub.tools.aiEngine')
+  const engine = useAiEngine()
   const hasKey = useAtomValue(settingsAtom).ai.hasKey || engine === 'claude-code'
 
   const run = async () => {
     setBusy(true)
     setError(null)
     try {
-      const r = await window.desktop.ai.tools(kind, prompt, engine)
+      const r = await window.desktop.ai.tools(kind, prompt)
       setExplanation(r.explanation)
       onResult(r)
     } catch (e) {
@@ -88,9 +87,7 @@ export function AiAssist({
         >
           <Sparkles size={14} /> {busy ? 'Genero…' : 'Crea con AI'}
         </button>
-        <span className="flex shrink-0 items-center">
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
-        </span>
+        <span className="flex shrink-0 items-center"></span>
       </form>
       {!hasKey && (
         <p className="text-slate-500 text-xs">

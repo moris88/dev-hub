@@ -27,12 +27,13 @@ import {
   SectionTitle,
   useToast,
 } from '../../components/ui'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { plannerDataAtom, type SettingsCategory, settingsAtom, settingsCategoryAtom } from '../../store/atoms'
 import { AttachmentsView } from '../attachments/AttachmentsView'
 import { BrowserSettings } from '../browser/BrowserSettings'
 import { CalendarSettings } from '../planner/ManagementViews'
 import { TrashView, useTrashCount } from '../trash/TrashView'
-import { AiEngineDefault, useDefaultEngine } from './AiEngineDefault'
+import { AiEngineDefault } from './AiEngineDefault'
 import { AppearanceSettings } from './AppearanceSettings'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
@@ -84,7 +85,7 @@ export function SettingsView({
   const toast = useToast()
   const [settings, setSettings] = useAtom(settingsAtom)
   const [plannerData, setPlannerData] = useAtom(plannerDataAtom)
-  const [defaultEngine, setDefaultEngine] = useDefaultEngine()
+  const defaultEngine = useAiEngine()
   const claudeModels = useClaudeModels(settings.ai.hasKey, settings.ai.model)
   const [key, setKey] = useState('')
   const [sysDraft, setSysDraft] = useState<string | null>(null)
@@ -345,7 +346,10 @@ export function SettingsView({
             )}
             {category === 'ai' && (
               <>
-                <AiEngineDefault engine={defaultEngine} onChange={setDefaultEngine} />
+                <AiEngineDefault
+                  engine={defaultEngine}
+                  onChange={(e) => void window.desktop.ai.setEngine(e)}
+                />
                 {defaultEngine === 'api' && (
                   <section className="space-y-3" aria-label="Anthropic">
                     <SectionTitle>Intelligenza artificiale (Anthropic)</SectionTitle>

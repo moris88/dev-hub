@@ -5,9 +5,6 @@ const base = { root: 'C:/p', path: 'src/a.ts', content: 'x', request: 'rinomina'
 
 describe('ide-ai', () => {
   it('valida la richiesta', () => {
-    expect(parseIdeAiRequest(base).engine).toBe('api')
-    expect(parseIdeAiRequest({ ...base, engine: 'claude-code' }).engine).toBe('claude-code')
-    expect(parseIdeAiRequest({ ...base, engine: 'altro' }).engine).toBe('api')
     expect(() => parseIdeAiRequest({ ...base, request: '  ' })).toThrow('Scrivi cosa cambiare')
     expect(() => parseIdeAiRequest({ ...base, path: '' })).toThrow('Apri prima un file')
   })

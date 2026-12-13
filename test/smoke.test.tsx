@@ -62,7 +62,7 @@ function desktop() {
         remove: async () => undefined,
       },
       // I metodi dell'AI restano finti (undefined) come per le aree non simulate.
-      ai: new Proxy({} as Record<string, unknown>, {
+      ai: new Proxy({ engine: async () => 'api' } as Record<string, unknown>, {
         get: (t, k: string) => (k in t ? t[k] : async () => undefined),
       }),
       browser: {
@@ -78,6 +78,7 @@ function desktop() {
       },
       onNotesChanged: noop,
       onDataDirChanged: noop,
+      onAiEngineChanged: noop,
       onAlarmsChanged: noop,
       onGcalChanged: noop,
       gcal: {
@@ -405,7 +406,7 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     expect(screen.getAllByText('Meeting futuro').length).toBe(1)
   })
 
-  it('il calendario non ha «Modifica con AI» e la proposta ha l’interruttore API / Claude Code', async () => {
+  it('il calendario non ha «Modifica con AI» né l’interruttore API / Claude Code della proposta', async () => {
     vi.useFakeTimers({
       toFake: ['Date'],
       now: new Date(2026, 11, 2, 10, 0, 0),
@@ -416,13 +417,7 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     })
     expect(screen.queryByRole('button', { name: /modifica con ai/i })).toBeNull()
     expect(screen.getByRole('button', { name: /proponi la settimana con ai/i })).toBeTruthy()
-    const toggle = screen.getByRole('switch', {
-      name: /claude code invece dell'api per la proposta/i,
-    })
-    await act(async () => {
-      fireEvent.click(toggle)
-    })
-    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByRole('switch', { name: /claude code/i })).toBeNull()
     vi.useRealTimers()
   }, 20_000)
 
@@ -1085,7 +1080,7 @@ describe('sezione documenti', () => {
         }
       },
     }
-    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -1170,7 +1165,6 @@ describe('sezione documenti', () => {
         kind: 'summarize',
         text: 'Testo lungo da riassumere',
         hint: '',
-        engine: 'api',
       },
     ])
     const panel = screen.getByLabelText("Risultato dell'AI")
@@ -1348,7 +1342,7 @@ describe('sezione email', () => {
       },
     }
     d.documents = { list: async () => [] }
-    d.ai = { status: async () => ({ hasKey, model: 'm' }) }
+    d.ai = { engine: async () => 'api', status: async () => ({ hasKey, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -1621,7 +1615,7 @@ describe('impostazioni per categorie e tema', () => {
     }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
     await act(async () => {
-      fireEvent.submit(start.closest('form') as HTMLFormElement)
+      fireEvent.submit(document.getElementById('claude-start') as HTMLFormElement)
     })
     expect(started).toEqual([])
     await pickWorkFolder('E:/Progetti/app')
@@ -1958,6 +1952,7 @@ describe('impostazioni per categorie e tema', () => {
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const saved: Record<string, unknown>[] = []
     d.ai = {
+      engine: async () => 'api',
       status: async () => ({ hasKey: true, model: 'm' }),
       usage: async () => ({
         schemaVersion: 1,
@@ -2190,7 +2185,7 @@ describe('assistente AI', () => {
       ...chat,
     }
     d.documents = { list: async () => [] } // la vista corrente può restare 'docs' dal test precedente
-    d.ai = { status: async () => ({ hasKey, model: 'm' }) }
+    d.ai = { engine: async () => 'api', status: async () => ({ hasKey, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2526,7 +2521,7 @@ describe('sezioni Snippets e API', () => {
       cancel: async () => undefined,
     }
     d.documents = { list: async () => [] }
-    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2811,7 +2806,7 @@ describe('sezione SQL', () => {
       pickDbFile: async () => null,
     }
     d.documents = { list: async () => [] }
-    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -3003,7 +2998,7 @@ describe('sezione Backup', () => {
       schema: async () => [],
     }
     d.documents = { list: async () => [] }
-    d.ai = { status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -3487,7 +3482,6 @@ describe('sezione Git', () => {
       remove: async () => undefined,
     }
     d.git = {
-      setAiEngine: async () => undefined,
       info: async () =>
         options.info ?? {
           available: true,

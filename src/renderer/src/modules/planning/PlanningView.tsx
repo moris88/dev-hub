@@ -10,9 +10,7 @@ import { sameFolder } from '@shared/work-folder'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Play, ShieldOff, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { askConfirm, btnPrimary, btnSecondary, PageHeader, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 import { openPlanningAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { cleanError } from '../git/HistoryTab'
@@ -34,10 +32,6 @@ import { WritingPane } from './WritingPane'
 /** Sezione Planning: sulla cartella di lavoro si sceglie lo scenario, poi il percorso a passi salvato nella cartella. */
 export function PlanningView() {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice('devhub.planning.aiEngine')
-  useEffect(() => {
-    void window.desktop.planning.setAiEngine(engine)
-  }, [engine])
   // La cartella è quella di lavoro della barra laterale: qui non si sceglie.
   const workFolder = useAtomValue(workFolderAtom)
   const setWorkFolder = useSetAtom(workFolderAtom)
@@ -288,9 +282,7 @@ export function PlanningView() {
         title="Planning"
         text="Pianifica un lavoro su una cartella, passo per passo: requisiti, piano, task, esecuzione e documenti."
       >
-        <span title="Vale per requisiti, recap e documenti; chi scrive il codice dei task si sceglie nell'esecuzione">
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
-        </span>
+        <span title="Vale per requisiti, recap e documenti; chi scrive il codice dei task si sceglie nell'esecuzione"></span>
       </PageHeader>
       {error && (
         <p role="alert" className="text-amber-300 text-sm">

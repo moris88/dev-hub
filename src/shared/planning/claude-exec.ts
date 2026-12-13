@@ -1,8 +1,5 @@
 /** Esecuzione di un task con Claude Code in background: argomenti, regole e lettura degli eventi (puro). */
 
-export type PlanningExecutor = 'api' | 'claude-code'
-export const EXECUTORS: PlanningExecutor[] = ['api', 'claude-code']
-
 /** Solo strumenti sui file: niente Bash, rete, MCP né sotto-agenti. I comandi restano all'app. */
 export const CLAUDE_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep']
 /** Tetto di tempo per un task. */

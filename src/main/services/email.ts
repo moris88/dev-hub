@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import {
   type GenerateInput,
   generatePrompt,
@@ -75,8 +74,7 @@ const cleanLine = (text: string): string =>
 export async function runEmailAi(request: EmailAiRequest): Promise<EmailAiResult> {
   const session = createPrivacySession()
   const { system, prompt } = promptFor(request, session)
-  const engine = parseAiEngine(request.engine)
-  const out = await textWith(engine, 'email', system, prompt, MAX_TOKENS)
+  const out = await textWith('email', system, prompt, MAX_TOKENS)
   let text = session.restore(out.text)
   if (request.kind === 'subject' || request.kind === 'title') text = cleanLine(text)
   if (!text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')

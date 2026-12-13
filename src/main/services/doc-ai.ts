@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import { DOC_AI_MAX_CHARS, type DocAiRequest, type DocAiResult, docAiPrompt } from '@shared/doc-ai'
 import { createPrivacySession } from '@shared/email/redact'
 import { textWith } from './ai-engine-call'
@@ -26,7 +25,7 @@ export async function runDocAi(request: DocAiRequest): Promise<DocAiResult> {
     text: session.redact(text),
     hint: request.hint ? session.redact(String(request.hint).slice(0, 500)) : undefined,
   })
-  const out = await textWith(parseAiEngine(request.engine), 'documents', system, prompt, MAX_TOKENS)
+  const out = await textWith('documents', system, prompt, MAX_TOKENS)
   const answer = session.restore(out.text)
   if (!answer) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
   // Una riscrittura troncata sostituirebbe il testo con un pezzo: meglio fermarsi.

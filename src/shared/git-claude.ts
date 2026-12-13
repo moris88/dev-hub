@@ -81,8 +81,6 @@ export const CLAUDE_KINDS: Record<ClaudeKind, ClaudeKindInfo> = {
 }
 
 export const CLAUDE_KIND_LIST = Object.keys(CLAUDE_KINDS) as ClaudeKind[]
-export const PLANNING_KINDS: ClaudeKind[] = ['plan', 'todo', 'bugs', 'review', 'testing']
-
 /** Ambito della configurazione generale di Claude: `~/.claude` (la radice è la cartella home). */
 export const USER_SCOPE = 'user'
 export type ClaudeLayout = 'repo' | 'user'
@@ -460,85 +458,4 @@ export function parseClaudeFile(raw: unknown): { content: string; notes: string 
   if (content.trim() === '') content = ''
   else if (!content.endsWith('\n')) content += '\n'
   return { content, notes: s(o.notes).trim().slice(0, 1000) }
-}
-
-// ───────── Prompt: pianificazione a domande ─────────
-
-export interface PlanQA {
-  question: string
-  answer: string
-}
-
-export const MAX_PLAN_ROUNDS = 6
-export const MAX_QUESTIONS = 5
-
-export const PLAN_SYSTEM =
-  'Sei un senior engineer che aiuta a pianificare lavoro su un progetto software. Hai il contesto della repo e i requisiti dell’utente. ' +
-  'Finché c’è un dubbio che cambierebbe il piano (scelte tecniche, priorità, vincoli, cosa è fuori scopo) fai domande: da 1 a 5 per volta, ' +
-  'specifiche e a risposta breve, senza ripetere ciò che sai già dal contesto o dalle risposte. ' +
-  'Quando non restano dubbi importanti consegna il documento completo. Non inventare requisiti. Usa lo strumento fornito.'
-
-export function buildPlanPrompt(i: {
-  kind: ClaudeKind
-  requirements: string
-  qa: PlanQA[]
-  round: number
-  existing: string
-  context: string
-  language: 'it' | 'en'
-}): string {
-  const lang = i.language === 'it' ? 'italiano' : 'inglese'
-  const answered = i.qa
-    .map(
-      (x, n) =>
-        `${n + 1}. ${x.question}\n   → ${x.answer.trim() || '(nessuna risposta: decidi tu con un’ipotesi dichiarata)'}`,
-    )
-    .join('\n')
-  return [
-    `Documento da produrre: ${CLAUDE_KINDS[i.kind].label} (in ${lang}). ${KIND_RULES[i.kind]}`,
-    `\nRequisiti dell'utente:\n"""\n${i.requirements.trim()}\n"""`,
-    i.qa.length ? `\nDomande già fatte e risposte:\n${answered}` : '',
-    i.existing.trim()
-      ? `\n=== ${CLAUDE_KINDS[i.kind].label} attuale (da aggiornare, non ricominciare) ===\n${i.existing}`
-      : '',
-    i.round >= MAX_PLAN_ROUNDS
-      ? '\nQuesto è l’ultimo giro: consegna il documento ora; ciò che resta incerto va in «Decisioni aperte».'
-      : `\nSe ti servono ancora chiarimenti fai domande (massimo ${MAX_QUESTIONS}); altrimenti consegna il documento.`,
-    '\nContesto della repo:',
-    i.context,
-  ]
-    .filter(Boolean)
-    .join('\n')
-}
-
-export type PlanStep =
-  | { kind: 'questions'; questions: string[] }
-  | { kind: 'document'; content: string; notes: string }
-
-export function parsePlanStep(raw: unknown, forceDocument: boolean): PlanStep {
-  const o = isObj(raw) ? raw : {}
-  const questions = Array.isArray(o.questions)
-    ? o.questions
-        .filter((q): q is string => typeof q === 'string' && q.trim() !== '')
-        .map((q) => q.trim().slice(0, 400))
-        .slice(0, MAX_QUESTIONS)
-    : []
-  const doc = parseClaudeFile({ content: o.document, notes: o.notes })
-  if (doc.content) return { kind: 'document', ...doc }
-  if (!forceDocument && questions.length > 0) return { kind: 'questions', questions }
-  throw new Error('L’AI non ha restituito il documento: riprova.')
-}
-
-export function parsePlanQA(raw: unknown): PlanQA[] {
-  if (!Array.isArray(raw)) return []
-  return raw
-    .slice(0, MAX_PLAN_ROUNDS * MAX_QUESTIONS)
-    .map((x) => {
-      const o = isObj(x) ? x : {}
-      return {
-        question: typeof o.question === 'string' ? o.question.slice(0, 400) : '',
-        answer: typeof o.answer === 'string' ? o.answer.slice(0, 2000) : '',
-      }
-    })
-    .filter((x) => x.question)
 }

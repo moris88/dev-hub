@@ -8,15 +8,11 @@ import { hoursToMinutes, minutesToHours } from '../src/shared/time'
 
 const h = vi.hoisted(() => ({
   call: vi.fn(),
-  engine: '',
   projects: [] as unknown[],
   estimates: [] as unknown[],
 }))
 vi.mock('../src/main/services/ai-engine-call', () => ({
-  callToolWith: (engine: string, ...rest: unknown[]) => {
-    h.engine = engine
-    return h.call(...rest)
-  },
+  callToolWith: (...rest: unknown[]) => h.call(...rest),
 }))
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({
@@ -78,8 +74,7 @@ describe('stima del task', () => {
     h.projects = [{ id: 'p', name: 'App', description: '', deletedAt: null }]
     h.estimates = []
     h.call.mockResolvedValue({ input: { hours: 2, reasoning: 'ok', assumptions: ['a'] }, model: 'm' })
-    const out = await estimateTask({ title: 'Login', projectId: 'p' }, 'claude-code')
-    expect(h.engine).toBe('claude-code')
+    const out = await estimateTask({ title: 'Login', projectId: 'p' })
     expect(h.call.mock.calls[0][1]).toContain('Nome: App')
     expect(h.call.mock.calls[0][2].name).toBe('submit_task_estimate')
     expect(out.minutes).toBe(60)

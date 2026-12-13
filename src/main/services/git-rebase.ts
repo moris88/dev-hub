@@ -27,10 +27,10 @@ import {
   validatePlan,
 } from '@shared/git-rebase'
 import { shell } from 'electron'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { findRepo, repoPath, status } from './git'
 import { collectRules, recentMessages } from './git-ai'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 import { defaultBranch } from './git-sync'
 
@@ -275,7 +275,7 @@ export async function rebasePropose(
   const settings = await getStorage().readSettings()
   const { rules } = await collectRules(repo)
   const style = inferCommitStyle(await recentMessages(cwd))
-  const { input } = await callTool(
+  const { input } = await callToolWith(
     REBASE_SYSTEM,
     buildRebasePrompt({
       language: settings.git.commitLanguage,

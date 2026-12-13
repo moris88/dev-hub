@@ -4,7 +4,7 @@ import { Play, RotateCcw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ActiveFolder } from '../../components/ActiveFolder'
 import { TerminalPane } from '../../components/TerminalPane'
-import { askConfirm, btnPrimary, btnSecondary, fieldFixed, useToast } from '../../components/ui'
+import { askConfirm, btnPrimary, btnSecondary, fieldFixed, PageHeader, useToast } from '../../components/ui'
 import { createTerminalController } from '../../lib/terminal-session'
 import { workFolderAtom } from '../../store/workFolder'
 
@@ -73,8 +73,11 @@ export function TerminalTool() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5">
+      <PageHeader
+        title="Terminale"
+        text="La shell del computer dentro Dev Hub: resta aperta anche cambiando sezione."
+      >
         <select
           aria-label="Shell"
           className={fieldFixed}
@@ -90,7 +93,6 @@ export function TerminalTool() {
             </option>
           ))}
         </select>
-        <ActiveFolder folder={folder} empty="cartella utente" />
         <button
           type="button"
           className={btnPrimary}
@@ -107,7 +109,8 @@ export function TerminalTool() {
         >
           <X size={15} /> Chiudi
         </button>
-      </div>
+      </PageHeader>
+      <ActiveFolder folder={folder} empty="cartella utente" />
       {error && (
         <p role="alert" className="text-amber-300 text-sm">
           {error}

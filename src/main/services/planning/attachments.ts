@@ -11,8 +11,8 @@ import {
 } from '@shared/planning/paths'
 import type { PlanningSession } from '@shared/planning/types'
 import { explain } from '../ai'
+import { callToolWith } from '../ai-engine-call'
 import { pdfText } from '../chat-files'
-import { planningCallTool } from './engine'
 import { change, planFolder, readSession, touchesBlockedRepo, workFolder } from './session'
 
 const RECAP_SYSTEM = `Leggi i documenti PDF allegati ai requisiti di un lavoro software ed estrai SOLO le informazioni utili a pianificarlo e svilupparlo: obiettivi, funzionalità, regole, dati, vincoli, schermate, casi limite, scadenze, riferimenti.
@@ -103,7 +103,7 @@ export async function writeRecap(input: unknown, id: unknown): Promise<PlanningS
   const prompt = `Requisiti scritti dall'utente:\n${session.requirements.functional}\n\n${source}`
   let content: string
   try {
-    const { input: raw } = await planningCallTool(RECAP_SYSTEM, prompt, RECAP_TOOL, 8000)
+    const { input: raw } = await callToolWith(RECAP_SYSTEM, prompt, RECAP_TOOL, 8000, 'planning')
     const value = raw && typeof raw === 'object' ? (raw as { content?: unknown }).content : null
     if (typeof value !== 'string' || !value.trim()) throw new Error('L’AI non ha scritto RECAP.md: riprova.')
     content = `${value.trim()}\n`

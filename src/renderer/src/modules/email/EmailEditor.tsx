@@ -24,7 +24,6 @@ import {
   Wand2,
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { TagInput } from '../../components/tags'
 import {
   btnPrimary,
@@ -39,7 +38,7 @@ import {
 } from '../../components/ui'
 import { copyEmail } from '../../lib/emailCopy'
 import { loadEmailPrefs, parseTerms } from '../../lib/emailPrefs'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
+import { useAiEngine } from '../../lib/useAiEngine'
 import { mailAccountsAtom } from '../../store/atoms'
 import { markdownToPlain, ReplyModal } from '../mail/ReplyModal'
 
@@ -128,7 +127,7 @@ export function EmailEditor({
   hasKey: boolean
 }) {
   const toast = useToast()
-  const [engine, setEngine] = useAiEngineChoice('devhub.email.aiEngine')
+  const engine = useAiEngine()
   const canAi = hasKey || engine === 'claude-code'
   const [local, setLocal] = useState(email)
   const latest = useRef(email)
@@ -181,7 +180,7 @@ export function EmailEditor({
   const ai = async (name: string, request: EmailAiRequest): Promise<EmailAiResult | null> => {
     setBusy(name)
     try {
-      const r = await window.desktop.emails.ai({ ...request, engine })
+      const r = await window.desktop.emails.ai({ ...request })
       // Genera e oggetto sono due chiamate: il riepilogo tiene il massimo per tipo, così la seconda non cancella la prima.
       setRedactions((prev) => {
         const next = { ...prev }
@@ -440,7 +439,6 @@ export function EmailEditor({
             {busy === 'generate' ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}{' '}
             {local.result ? 'Rigenera email' : 'Genera email'}
           </button>
-          <AiEngineSwitch engine={engine} onChange={setEngine} />
           <button type="button" className={btnSecondary} onClick={runChecks}>
             <ShieldCheck size={14} /> Controlla
           </button>

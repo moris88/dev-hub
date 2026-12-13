@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import type { RetrospectiveInput } from '@shared/ipc'
 import { callToolWith } from './ai-engine-call'
 
@@ -15,7 +14,7 @@ const RETRO_TOOL = {
 }
 
 /** Nota retrospettiva della settimana, con l'API o Claude Code (senza strumenti). */
-export async function retrospective(input: RetrospectiveInput, engine: unknown): Promise<string> {
+export async function retrospective(input: RetrospectiveInput): Promise<string> {
   const lines = input.events
     .map(
       (e) =>
@@ -33,7 +32,7 @@ ${input.alerts.map((a) => `- ${a}`).join('\n') || '(nessuno)'}
 
 Note già scritte dall'utente:
 ${input.notes || '(nessuna)'}`
-  const { input: out } = await callToolWith(parseAiEngine(engine), undefined, prompt, RETRO_TOOL, 1_200)
+  const { input: out } = await callToolWith(undefined, prompt, RETRO_TOOL, 1_200)
   const text = out && typeof out === 'object' ? (out as { text?: unknown }).text : ''
   if (typeof text !== 'string' || !text.trim()) throw new Error("L'AI non ha restituito la nota: riprova.")
   return text.trim()

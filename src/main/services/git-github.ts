@@ -51,10 +51,10 @@ import {
 import { type GithubCreatedRepo, parseGithubCreate } from '@shared/github-create'
 import { MAX_COMMENT, type PrReviewComment, type PrReviewDetail, parseReviewInput } from '@shared/pr-review'
 import { type BrowserWindow, shell } from 'electron'
+import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { openInAppBrowser } from './browser'
 import { findRepo, repoPath, status } from './git'
-import { gitCallTool as callTool } from './git-ai-engine'
 import { runGit, runGitOk } from './git-run'
 import * as api from './github'
 import { clearToken, readToken, tokenStatus as storedTokenStatus, writeToken } from './github-token'
@@ -330,7 +330,7 @@ export async function githubPrDraft(id: string, base: unknown, excludePaths: unk
       `Possibili segreti in: ${[...new Set(prepared.secrets.map((s) => s.path))].join(', ')}. Escludili dall’invio per continuare.`,
     )
   const settings = await getStorage().readSettings()
-  const { input } = await callTool(
+  const { input } = await callToolWith(
     PR_SYSTEM,
     buildPrPrompt({
       language: settings.git.commitLanguage,
@@ -431,7 +431,7 @@ export async function githubIssueDraft(id: string, text: unknown): Promise<Issue
     throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
   const labels = (await api.getMeta(gh)).labels.map((l) => l.name)
   const settings = await getStorage().readSettings()
-  const { input: raw } = await callTool(
+  const { input: raw } = await callToolWith(
     ISSUE_SYSTEM,
     buildIssuePrompt({ language: settings.git.commitLanguage, text: input.slice(0, 8000), labels }),
     ISSUE_TOOL,
@@ -473,7 +473,7 @@ export async function githubReleaseRewrite(id: string, name: unknown, body: unkn
   if (repo.aiBlocked)
     throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
   const settings = await getStorage().readSettings()
-  const { input } = await callTool(
+  const { input } = await callToolWith(
     RELEASE_REWRITE_SYSTEM,
     buildReleaseRewritePrompt({
       language: settings.git.commitLanguage,

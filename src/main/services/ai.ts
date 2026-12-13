@@ -1,5 +1,4 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { type AiEngine, parseAiEngine } from '@shared/ai-engine'
 import { featureFromTool } from '@shared/ai-usage'
 import { normalizeEstimateResult } from '@shared/estimate'
 import type {
@@ -213,11 +212,9 @@ async function estimateContent(input: EstimateInput): Promise<UserContent> {
 
 export async function estimateProject(
   input: EstimateInput,
-  engine: AiEngine = 'api',
 ): Promise<{ result: EstimateResult; model: string }> {
   if (!input.requirements.trim()) throw new Error('Inserisci i requisiti del progetto.')
-  const { input: raw, model } = await callEngine(
-    engine,
+  const { input: raw, model } = await callToolWith(
     undefined,
     await estimateContent(input),
     ESTIMATE_TOOL,
@@ -232,7 +229,6 @@ export async function estimateProject(
 /** Modifica una stima esistente: l'AI riceve la stima attuale e restituisce quella aggiornata per intero. */
 export async function refineEstimate(
   input: RefineEstimateInput,
-  engine: AiEngine = 'api',
 ): Promise<{ result: EstimateResult; model: string }> {
   const instruction = input.instruction.trim()
   if (!instruction) throw new Error('Scrivi cosa vuoi modificare.')
@@ -254,7 +250,7 @@ ${JSON.stringify(input.result)}
 
 Modifica richiesta:
 ${instruction}`
-  const { input: raw, model } = await callEngine(engine, undefined, prompt, ESTIMATE_TOOL, 16_000)
+  const { input: raw, model } = await callToolWith(undefined, prompt, ESTIMATE_TOOL, 16_000)
   const result = normalizeEstimateResult(raw)
   if (!result.tasks.length) throw new Error("L'AI non ha restituito task: riprova riformulando la richiesta.")
   return { result, model }
@@ -262,10 +258,7 @@ ${instruction}`
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent']
 
-export async function noteToTask(
-  input: NoteToTaskInput,
-  engine: AiEngine = 'api',
-): Promise<NoteToTaskResult> {
+export async function noteToTask(input: NoteToTaskInput): Promise<NoteToTaskResult> {
   const projects = input.projects.map((p) => `- ${p.id}: ${p.name}`).join('\n') || '(nessuno)'
   const prompt = `Riscrivi questa nota adesiva come task di sviluppo chiaro e azionabile, in italiano, mantenendo il significato originale senza inventare requisiti.
 
@@ -275,7 +268,7 @@ ${input.content}
 
 Progetti disponibili:
 ${projects}`
-  const { input: raw } = await callEngine(engine, undefined, prompt, NOTE_TOOL, 2_000)
+  const { input: raw } = await callToolWith(undefined, prompt, NOTE_TOOL, 2_000)
   const r = (raw ?? {}) as Record<string, unknown>
   const projectId =
     typeof r.projectId === 'string' && input.projects.some((p) => p.id === r.projectId) ? r.projectId : null
@@ -341,7 +334,7 @@ const PLAN_WEEK_TOOL = {
 }
 
 /** L'AI propone i task da fissare sugli slot; ogni proposta viene validata (slot e task esistono, stesso progetto, nessun doppione). */
-export async function planWeek(input: PlanWeekInput, engine?: unknown): Promise<PlanWeekResult> {
+export async function planWeek(input: PlanWeekInput): Promise<PlanWeekResult> {
   if (!input.slots.length) throw new Error('Non ci sono slot di progetto da pianificare in questa settimana.')
   if (!input.tasks.length) throw new Error('Non ci sono task aperti nei progetti di questa settimana.')
   const prompt = `Sei un assistente di pianificazione per uno sviluppatore. Oggi è ${input.today}.
@@ -361,7 +354,7 @@ ${JSON.stringify(input.slots)}
 
 Task aperti (JSON):
 ${JSON.stringify(input.tasks)}`
-  const { input: raw } = await callToolWith(parseAiEngine(engine), undefined, prompt, PLAN_WEEK_TOOL, 4_000)
+  const { input: raw } = await callToolWith(undefined, prompt, PLAN_WEEK_TOOL, 4_000)
   const r = (raw ?? {}) as Record<string, unknown>
   const slotById = new Map(input.slots.map((s) => [s.id, s]))
   const taskById = new Map(input.tasks.map((t) => [t.id, t]))
@@ -383,13 +376,4 @@ ${JSON.stringify(input.tasks)}`
     })
   }
   return { assignments, summary: typeof r.summary === 'string' ? r.summary.trim() : '' }
-}
-
-/** `callTool` con il motore scelto. */
-async function callEngine(
-  engine: AiEngine,
-  ...args: Parameters<typeof callTool>
-): Promise<{ input: unknown; model: string }> {
-  if (engine === 'api') return callTool(...args)
-  return callToolWith(engine, ...args)
 }

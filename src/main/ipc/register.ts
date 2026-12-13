@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { parseAiEngine } from '@shared/ai-engine'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
@@ -72,6 +71,7 @@ import type {
 } from '@shared/types'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import * as ai from '../services/ai'
+import { defaultEngine, setAiEngine } from '../services/ai-engine-default'
 import { hasAiKey, writeAiKey } from '../services/ai-key'
 import * as aiUsage from '../services/ai-usage'
 import { testAlarm } from '../services/alarms'
@@ -144,7 +144,6 @@ import * as git from '../services/git'
 import { gitInfo } from '../services/git'
 import * as workflows from '../services/git-actions'
 import * as actionsAi from '../services/git-actions-ai'
-import { setGitAiEngine } from '../services/git-ai-engine'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
 import * as envFiles from '../services/git-env'
@@ -201,7 +200,6 @@ import * as planningAttachments from '../services/planning/attachments'
 import { claudeExecState } from '../services/planning/claude-exec'
 import * as planningClosing from '../services/planning/closing'
 import * as planningDocs from '../services/planning/documents'
-import { setPlanningEngine } from '../services/planning/engine'
 import * as planningExec from '../services/planning/execute'
 import { checkRequirements } from '../services/planning/requirements-check'
 import * as planningRuns from '../services/planning/runs'
@@ -308,11 +306,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
-  ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput, engine: unknown) =>
-    mailReplyDraft(input, parseAiEngine(engine)),
-  )
-  ipcMain.handle(IPC.mail.summarize, (_event, messageId: string, engine: unknown) =>
-    mailSummarize(String(messageId ?? ''), notifyData, parseAiEngine(engine)),
+  ipcMain.handle(IPC.mail.replyDraft, (_event, input: MailReplyInput) => mailReplyDraft(input))
+  ipcMain.handle(IPC.mail.summarize, (_event, messageId: string) =>
+    mailSummarize(String(messageId ?? ''), notifyData),
   )
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
@@ -476,7 +472,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposRemove, (_event, id: string) => git.removeRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposOpen, (_event, id: string) => git.openRepo(String(id ?? '')))
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
-  ipcMain.handle(IPC.git.aiEngine, (_e, engine: unknown) => setGitAiEngine(engine))
   ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
   ipcMain.handle(IPC.git.ideVscode, (_e, dir: unknown) => gitOpen.openVscodeFolder(dir))
   ipcMain.handle(IPC.git.reposReadme, (_e, id: string) => gitReadme.readReadme(String(id ?? '')))
@@ -680,9 +675,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.claudeHookScripts, (_e, id: string) => claude.claudeHookScripts(claudeScope(id)))
   ipcMain.handle(IPC.git.claudePermissionsAi, (_e, id: string, input: unknown) =>
     claude.claudePermissionsAi(claudeScope(id), input),
-  )
-  ipcMain.handle(IPC.git.claudePlan, (_e, id: string, input: unknown) =>
-    claude.claudePlanStep(gid(id), input),
   )
   ipcMain.handle(IPC.git.ghReleases, (_e, id: string, page: unknown) => ghub.githubReleases(gid(id), page))
   ipcMain.handle(IPC.git.ghReleaseCreate, (_e, id: string, input: unknown) =>
@@ -892,7 +884,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.apiCollections.remove, (_event, id: string) =>
     getStorage().removeApiCollection(String(id ?? '')),
   )
-  ipcMain.handle(IPC.apiDocs.ai, (_event, ops: unknown, engine: unknown) => describeApi(ops, engine))
+  ipcMain.handle(IPC.apiDocs.ai, (_event, ops: unknown) => describeApi(ops))
   ipcMain.handle(IPC.apiEnvironments.list, () => getStorage().listApiEnvironments())
   ipcMain.handle(IPC.apiEnvironments.save, (_event, environment: ApiEnvironment) => {
     const problem = variablesError(environment?.variables ?? [])
@@ -927,13 +919,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.chat.list, () => listChats())
   ipcMain.handle(IPC.chat.load, (_event, id: string) => loadChatState(String(id ?? '')))
   ipcMain.handle(IPC.chat.create, () => createChat())
-  ipcMain.handle(IPC.chat.send, (_event, id: string, text: string, engine: unknown) =>
-    sendChat(
-      String(id ?? ''),
-      String(text ?? ''),
-      () => broadcast(IPC.events.dataDirChanged),
-      parseAiEngine(engine),
-    ),
+  ipcMain.handle(IPC.chat.send, (_event, id: string, text: string) =>
+    sendChat(String(id ?? ''), String(text ?? ''), () => broadcast(IPC.events.dataDirChanged)),
   )
   ipcMain.handle(IPC.chat.setSources, (_event, id: string, sources: unknown, picks: unknown) =>
     setChatSources(String(id ?? ''), sources, picks),
@@ -1179,10 +1166,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.execPauseEach, (_e, folder: unknown, id: unknown, value: unknown) =>
     planningExec.setPauseEachTask(folder, id, value),
   )
-  ipcMain.handle(IPC.planning.aiEngine, (_e, value: unknown) => setPlanningEngine(value))
-  ipcMain.handle(IPC.planning.execExecutor, (_e, folder: unknown, id: unknown, value: unknown) =>
-    planningExec.setExecutor(folder, id, value),
-  )
   ipcMain.handle(IPC.planning.execRun, (event, folder: unknown, id: unknown, runId: unknown) =>
     planningExec.runTask(folder, id, runId, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.planningProgress, progress)
@@ -1329,7 +1312,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.diagrams.list, () => getStorage().listDiagrams())
   ipcMain.handle(IPC.diagrams.save, (_event, diagram: Diagram) => getStorage().saveDiagram(diagram))
   ipcMain.handle(IPC.diagrams.remove, (_event, id: string) => getStorage().removeDiagram(String(id ?? '')))
-  ipcMain.handle(IPC.diagrams.ai, (_event, input: unknown, engine: unknown) => generateDiagram(input, engine))
+  ipcMain.handle(IPC.diagrams.ai, (_event, input: unknown) => generateDiagram(input))
   setRemoteListener(() => broadcast(IPC.events.remoteChanged))
   ipcMain.handle(IPC.remote.state, () => remoteState())
   ipcMain.handle(IPC.remote.start, (_event, input: RemoteStartInput) => startRemote(input, broadcast))
@@ -1472,9 +1455,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
 
   // ───── AI ─────
-  ipcMain.handle(IPC.ai.tools, (_event, kind: unknown, prompt: unknown, engine: unknown) =>
-    runToolsAi(kind, prompt, parseAiEngine(engine)),
-  )
+  ipcMain.handle(IPC.ai.tools, (_event, kind: unknown, prompt: unknown) => runToolsAi(kind, prompt))
+  ipcMain.handle(IPC.ai.engine, () => defaultEngine())
+  ipcMain.handle(IPC.ai.setEngine, async (_e, value: unknown) => {
+    const engine = await setAiEngine(value)
+    broadcast(IPC.events.aiEngineChanged)
+    return engine
+  })
   ipcMain.handle(IPC.ai.status, async () => {
     const s = await getStorage().readSettings()
     return { hasKey: await hasAiKey(), model: s.ai.model }
@@ -1483,23 +1470,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.models, () => ai.listModels())
   ipcMain.handle(IPC.ai.usage, () => aiUsage.readUsage())
   ipcMain.handle(IPC.ai.usageReset, () => aiUsage.resetUsage())
-  ipcMain.handle(IPC.ai.estimate, (_event, input, engine: unknown) =>
-    ai.estimateProject(input, parseAiEngine(engine)),
-  )
-  ipcMain.handle(IPC.ai.summarizeAnalysis, (_event, markdown: unknown, engine: unknown) =>
-    summarizeAnalysis(markdown, engine),
-  )
-  ipcMain.handle(IPC.ai.estimateTask, (_event, input: unknown, engine: unknown) =>
-    estimateTask(input, engine),
-  )
-  ipcMain.handle(IPC.ai.refineEstimate, (_event, input, engine: unknown) =>
-    ai.refineEstimate(input, parseAiEngine(engine)),
-  )
-  ipcMain.handle(IPC.ai.noteToTask, (_event, input, engine: unknown) =>
-    ai.noteToTask(input, parseAiEngine(engine)),
-  )
-  ipcMain.handle(IPC.ai.retrospective, (_event, input, engine: unknown) => retrospective(input, engine))
-  ipcMain.handle(IPC.ai.planWeek, (_event, input, engine: unknown) => ai.planWeek(input, engine))
+  ipcMain.handle(IPC.ai.estimate, (_event, input) => ai.estimateProject(input))
+  ipcMain.handle(IPC.ai.summarizeAnalysis, (_event, markdown: unknown) => summarizeAnalysis(markdown))
+  ipcMain.handle(IPC.ai.estimateTask, (_event, input: unknown) => estimateTask(input))
+  ipcMain.handle(IPC.ai.refineEstimate, (_event, input) => ai.refineEstimate(input))
+  ipcMain.handle(IPC.ai.noteToTask, (_event, input) => ai.noteToTask(input))
+  ipcMain.handle(IPC.ai.retrospective, (_event, input) => retrospective(input))
+  ipcMain.handle(IPC.ai.planWeek, (_event, input) => ai.planWeek(input))
 
   // ───── Allegati dei task ─────
   ipcMain.handle(IPC.attachments.pick, async (event, taskId: string) => {

@@ -159,9 +159,6 @@ describe.skipIf(!hasGit)('scheda Claude su repo vere', () => {
     await expect(cl.claudeGenerate(id, { kind: 'plan', name: '', request: '' })).rejects.toThrow(
       /Non inviare/,
     )
-    await expect(
-      cl.claudePlanStep(id, { kind: 'plan', requirements: 'x', qa: [], round: 1 }),
-    ).rejects.toThrow(/Non inviare/)
     expect(store.prompts).toHaveLength(0)
   })
 
@@ -179,31 +176,5 @@ describe.skipIf(!hasGit)('scheda Claude su repo vere', () => {
     await expect(cl.claudeGenerate(id, { kind: 'plan', name: '', request: '' })).rejects.toThrow(
       /non ha restituito/,
     )
-  })
-
-  it('pianificazione: domande, poi il documento; all’ultimo giro non chiede più', async () => {
-    const { id } = await makeRepo()
-    store.answers.push({ questions: ['Quale database?', 'Serve il login?'], document: '', notes: '' })
-    const s1 = await cl.claudePlanStep(id, { kind: 'plan', requirements: 'Una app', qa: [], round: 1 })
-    expect(s1).toEqual({ kind: 'questions', questions: ['Quale database?', 'Serve il login?'] })
-    store.answers.push({ questions: [], document: '# Piano\n\n1. Fase', notes: 'ipotesi: SQLite' })
-    const s2 = await cl.claudePlanStep(id, {
-      kind: 'plan',
-      requirements: 'Una app',
-      qa: [{ question: 'Quale database?', answer: 'SQLite' }],
-      round: 2,
-    })
-    expect(s2).toMatchObject({ kind: 'document', content: '# Piano\n\n1. Fase\n' })
-    expect(store.prompts[1]).toContain('SQLite')
-    store.answers.push({ questions: ['Ancora?'], document: '', notes: '' })
-    await expect(
-      cl.claudePlanStep(id, { kind: 'plan', requirements: 'x', qa: [], round: 99 }),
-    ).rejects.toThrow()
-    await expect(
-      cl.claudePlanStep(id, { kind: 'skill', requirements: 'x', qa: [], round: 1 }),
-    ).rejects.toThrow(/pianificazione/)
-    await expect(
-      cl.claudePlanStep(id, { kind: 'plan', requirements: ' ', qa: [], round: 1 }),
-    ).rejects.toThrow(/Scrivi/)
   })
 })

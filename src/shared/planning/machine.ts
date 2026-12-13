@@ -149,7 +149,7 @@ export function newSession(scenario: Scenario, id: string, now: Date): PlanningS
     recap: '',
     recapOf: [],
     messages: [],
-    settings: { checks: [], pauseEachTask: false, executor: 'api' },
+    settings: { checks: [], pauseEachTask: false },
     usage: { input: 0, output: 0 },
     git: { branch: null, baseCommit: null },
     createdAt: at,
@@ -278,7 +278,6 @@ export function normalizeSession(raw: unknown): PlanningSession | null {
         .map((c) => ({ name: text(c.name, 100), signature: text(c.signature) }))
         .filter((c) => c.name && c.signature),
       pauseEachTask: settings.pauseEachTask === true,
-      executor: settings.executor === 'claude-code' ? 'claude-code' : 'api',
     },
     usage: { input: Number(usage.input) || 0, output: Number(usage.output) || 0 },
     git: {

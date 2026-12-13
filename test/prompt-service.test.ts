@@ -7,7 +7,6 @@ const h = vi.hoisted(() => ({
   listGitRepos: vi.fn(),
   runGitOk: vi.fn(),
   model: 'claude-test-settings',
-  engine: '',
 }))
 
 vi.mock('../src/main/services/ai', () => ({
@@ -20,10 +19,7 @@ vi.mock('../src/main/services/ai', () => ({
   explain: (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
 }))
 vi.mock('../src/main/services/ai-engine-call', () => ({
-  callToolWith: (engine: string, ...rest: unknown[]) => {
-    h.engine = engine
-    return h.callTool(...rest)
-  },
+  callToolWith: (...rest: unknown[]) => h.callTool(...rest),
 }))
 vi.mock('../src/main/services/ai-usage', () => ({ recordUsage: h.recordUsage }))
 vi.mock('../src/main/services/app-config', () => ({
@@ -153,7 +149,7 @@ describe('contesto da repo', () => {
 })
 
 describe('controllo e rigenerazione', () => {
-  it('il controllo usa il motore scelto e normalizza la risposta', async () => {
+  it('il controllo normalizza la risposta', async () => {
     h.callTool.mockResolvedValue({
       input: {
         score: 14,
@@ -166,19 +162,15 @@ describe('controllo e rigenerazione', () => {
       },
       model: h.model,
     })
-    const out = await promptCheck({ kind: 'review', text: 'Rivedi {{file}}', engine: 'claude-code' })
-    expect(h.engine).toBe('claude-code')
+    const out = await promptCheck({ kind: 'review', text: 'Rivedi {{file}}' })
     expect(h.callTool.mock.calls[0][2].name).toBe('submit_prompt_check')
     expect(out.score).toBe(10)
     expect(out.items).toHaveLength(2)
     expect(out.items[1].level).toBe('media')
   })
 
-  it('motore sconosciuto = API; prompt vuoto rifiutato', async () => {
+  it('prompt vuoto rifiutato', async () => {
     await expect(promptCheck({ kind: 'review', text: '  ' })).rejects.toThrow('vuoto')
-    h.callTool.mockResolvedValue({ input: { score: 7, summary: 'Ok', items: [] }, model: h.model })
-    await promptCheck({ kind: 'review', text: 'x', engine: 'altro' })
-    expect(h.engine).toBe('api')
   })
 
   it('la rigenerazione passa i consigli e restituisce la proposta', async () => {

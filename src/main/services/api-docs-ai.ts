@@ -1,4 +1,3 @@
-import { parseAiEngine } from '@shared/ai-engine'
 import {
   API_DOCS_SYSTEM,
   type ApiDocNote,
@@ -35,15 +34,9 @@ const DOCS_TOOL = {
 }
 
 /** Testi di documentazione per le richieste indicate. Riceve solo nomi di campi, mai valori. */
-export async function describeApi(raw: unknown, engine?: unknown): Promise<Record<string, ApiDocNote>> {
+export async function describeApi(raw: unknown): Promise<Record<string, ApiDocNote>> {
   const ops = normalizeAiOps(raw)
   if (ops.length === 0) return {}
-  const { input } = await callToolWith(
-    parseAiEngine(engine),
-    API_DOCS_SYSTEM,
-    apiDocsPrompt(ops),
-    DOCS_TOOL,
-    8_192,
-  )
+  const { input } = await callToolWith(API_DOCS_SYSTEM, apiDocsPrompt(ops), DOCS_TOOL, 8_192)
   return normalizeDocNotes(input, new Set(ops.map((o) => o.id)))
 }

@@ -4,9 +4,7 @@ import { FileText, Loader2, Save, Send, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
 import { btnPrimary, btnSecondary, field, iconBtn, useToast } from '../../components/ui'
-import { useAiEngineChoice } from '../../lib/useAiEngineChoice'
 
 const errorText = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -57,7 +55,6 @@ export function BrowserAiPanel({ tab, onClose }: { tab: BrowserTabState; onClose
   const [summary, setSummary] = useState('')
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
-  const [engine, setEngine] = useAiEngineChoice('devhub.browser.aiEngine')
   const ready = !tab.loading
 
   // Nuova pagina: si riparte da zero e si rilegge ciò che partirebbe.
@@ -89,7 +86,6 @@ export function BrowserAiPanel({ tab, onClose }: { tab: BrowserTabState; onClose
         kind: 'ask',
         question: text,
         history: turns,
-        engine,
       })
       setTurns((all) => [...all, { role: 'user', text }, { role: 'assistant', text: r.text }])
       setQuestion('')
@@ -108,7 +104,6 @@ export function BrowserAiPanel({ tab, onClose }: { tab: BrowserTabState; onClose
         kind: 'summarize',
         question: '',
         history: [],
-        engine,
       })
       setSummary(r.text)
     } catch (err) {
@@ -143,7 +138,6 @@ export function BrowserAiPanel({ tab, onClose }: { tab: BrowserTabState; onClose
         {!ready && <p className="text-slate-400 text-sm">Attendo che la pagina finisca di caricare…</p>}
         {previewError && <p className="text-red-300 text-sm">{previewError}</p>}
         {preview && <PreviewInfo preview={preview} />}
-        <AiEngineSwitch engine={engine} onChange={setEngine} />
         <button
           type="button"
           className={`${btnSecondary} w-full`}
