@@ -14,6 +14,7 @@ import type {
   Project,
   Prompt,
   PublicSettings,
+  QuickTask,
   Snippet,
   Sprint,
   Task,
@@ -27,6 +28,7 @@ export const projectsAtom = atom<Project[]>([])
 export const sprintsAtom = atom<Sprint[]>([])
 export const tasksAtom = atom<Task[]>([])
 export const estimatesAtom = atom<Estimate[]>([])
+export const quickTasksAtom = atom<QuickTask[]>([])
 export const notesAtom = atom<Note[]>([])
 export const docsAtom = atom<Doc[]>([])
 export const emailsAtom = atom<EmailDraft[]>([])
