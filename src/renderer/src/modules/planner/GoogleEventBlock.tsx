@@ -1,5 +1,5 @@
 import type { CalendarEvent } from '@shared/planner/scheduler'
-import { CalendarDays, Check, Copy } from 'lucide-react'
+import { CalendarDays, Check, Copy, Video } from 'lucide-react'
 import type { CSSProperties } from 'react'
 
 const timeLabel = (iso: string) =>
@@ -39,22 +39,33 @@ export function GoogleEventBlock({
         <CalendarDays size={11} aria-label="Google Calendar" />
       </div>
       <span className="schedule-event-title">{event.title}</span>
-      {copied ? (
-        <span className="schedule-google-copied">
-          <Check size={11} aria-hidden /> Nel Planner
-        </span>
-      ) : (
-        !readOnly && (
-          <span className="schedule-google-actions">
-            <button
-              type="button"
-              aria-label={`Crea un meeting da «${event.title}»`}
-              onClick={() => onCopy(event)}
+      {(event.meetLink || (!copied && !readOnly) || copied) && (
+        <span className="schedule-google-actions">
+          {event.meetLink && (
+            <a
+              href={event.meetLink}
+              title={event.meetLink}
+              aria-label={`Entra nella call di «${event.title}»`}
             >
-              <Copy size={11} aria-hidden /> Meeting
-            </button>
-          </span>
-        )
+              <Video size={11} aria-hidden /> Entra
+            </a>
+          )}
+          {copied ? (
+            <span className="schedule-google-copied">
+              <Check size={11} aria-hidden /> Nel Planner
+            </span>
+          ) : (
+            !readOnly && (
+              <button
+                type="button"
+                aria-label={`Crea un meeting da «${event.title}»`}
+                onClick={() => onCopy(event)}
+              >
+                <Copy size={11} aria-hidden /> Meeting
+              </button>
+            )
+          )}
+        </span>
       )}
     </div>
   )

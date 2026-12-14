@@ -548,7 +548,8 @@ body {
   pointer-events: auto;
 }
 
-.schedule-google-actions button {
+.schedule-google-actions button,
+.schedule-google-actions a {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -560,7 +561,26 @@ body {
   cursor: pointer;
 }
 
-.schedule-google-actions button:hover {
+.schedule-google-actions button:hover,
+.schedule-google-actions a:hover {
+  border-color: var(--accent);
+}
+
+.schedule-event-join {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-strong);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.schedule-event-join:hover {
   border-color: var(--accent);
 }
 

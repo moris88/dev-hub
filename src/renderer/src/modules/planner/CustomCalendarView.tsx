@@ -20,6 +20,7 @@ import {
   Lock,
   Plus,
   StickyNote,
+  Video,
 } from 'lucide-react'
 import { useState } from 'react'
 import { GoogleEventBlock } from './GoogleEventBlock'
@@ -415,6 +416,28 @@ export function CustomCalendarView({
                         {google ? event.title : `${TYPE_LABELS[event.type]} · ${event.title}`}
                         {taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}
                       </span>
+                      {event.meetLink && (
+                        <span
+                          role="link"
+                          tabIndex={0}
+                          aria-label={`Entra nella call di «${event.title}»`}
+                          title={event.meetLink}
+                          className="schedule-event-join"
+                          onClick={(joinEvent) => {
+                            // Il clic non deve aprire anche l'editor del meeting: apre solo la call.
+                            joinEvent.stopPropagation()
+                            window.open(event.meetLink, '_blank')
+                          }}
+                          onKeyDown={(keyEvent) => {
+                            if (keyEvent.key !== 'Enter') return
+                            keyEvent.preventDefault()
+                            keyEvent.stopPropagation()
+                            window.open(event.meetLink, '_blank')
+                          }}
+                        >
+                          <Video size={10} aria-hidden /> Entra
+                        </span>
+                      )}
                       <span className="schedule-event-badge">{badge}</span>
                     </button>
                   )
