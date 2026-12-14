@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   gcalEventsInWeek,
+  gcalFromToday,
   icalUrlError,
   icsToGcalEvents,
   normalizeGcalEvents,
@@ -45,17 +46,18 @@ describe('icalUrlError', () => {
 })
 
 describe('icsToGcalEvents', () => {
-  it('importa gli eventi singoli e ignora i ricorrenti', () => {
+  it('importa gli eventi singoli ed espande le ricorrenze nella finestra', () => {
     const { events, skipped } = icsToGcalEvents('cal1', parseIcs(ICS), NOW)
-    expect(events).toHaveLength(1)
-    expect(skipped).toBe(1)
-    expect(events[0]).toMatchObject({
+    // Stand-up + 52 occorrenze settimanali (dal 10/12/2026 fino a prima della fine della finestra).
+    expect(events.filter((e) => e.title === 'Ricorrente')).toHaveLength(52)
+    expect(skipped).toBe(0)
+    expect(events.find((e) => e.title === 'Stand-up')).toMatchObject({
       title: 'Stand-up',
       type: 'MEETING',
       origin: 'google',
       meetLink: 'https://meet.google.com/abc',
     })
-    expect(events[0]?.id.startsWith('gcal-cal1-')).toBe(true)
+    expect(events.every((e) => e.id.startsWith('gcal-cal1-'))).toBe(true)
   })
 
   it('dà id stabili tra due sincronizzazioni', () => {
@@ -105,9 +107,38 @@ describe('gcalEventsInWeek', () => {
 })
 
 describe('finestra temporale', () => {
-  it('ignora gli eventi troppo vecchi o troppo lontani', () => {
+  it('limita le ricorrenze alla finestra, senza eventi fuori', () => {
     const items = parseIcs(ICS)
-    expect(icsToGcalEvents('c', items, new Date(2028, 0, 1)).events).toEqual([])
-    expect(icsToGcalEvents('c', items, new Date(2025, 0, 1)).events).toEqual([])
+    const at = new Date(2028, 0, 1)
+    const from = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime()
+    const to = at.getTime() + 365 * 86_400_000
+    const { events } = icsToGcalEvents('c', items, at)
+    expect(events.length).toBeGreaterThan(0)
+    for (const e of events) {
+      const t = new Date(e.start).getTime()
+      expect(t >= from && t <= to).toBe(true)
+    }
+  })
+})
+
+describe('solo eventi da oggi', () => {
+  it('scarta gli eventi di ieri e tiene quelli di oggi', () => {
+    const now = new Date(2026, 11, 9, 15, 30)
+    const base = {
+      title: 'x',
+      end: '2026-12-31T23:00:00',
+      type: 'MEETING' as const,
+      source: 'manual' as const,
+      origin: 'google' as const,
+    }
+    const kept = gcalFromToday(
+      [
+        { ...base, id: 'ieri', start: '2026-12-08T10:00:00' },
+        { ...base, id: 'oggi-mattina', start: '2026-12-09T08:00:00' },
+        { ...base, id: 'domani', start: '2026-12-10T09:00:00' },
+      ],
+      now,
+    )
+    expect(kept.map((e) => e.id)).toEqual(['oggi-mattina', 'domani'])
   })
 })

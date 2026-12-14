@@ -1,5 +1,6 @@
 import type { IcsEvent } from './ics'
 import type { CalendarEvent } from './planner/scheduler'
+import { addLocal, expandRule, parseRrule } from './recurrence'
 
 /** Sincronizzazione (solo importazione) dei calendari Google tramite il loro indirizzo iCal segreto. */
 
@@ -7,8 +8,7 @@ export const GCAL_INTERVALS = [0, 15, 30, 60] as const
 export type GcalInterval = (typeof GCAL_INTERVALS)[number]
 export const GCAL_MAX_CALENDARS = 10
 export const GCAL_MAX_BYTES = 30 * 1024 * 1024
-/** Finestra importata: da 30 giorni fa a un anno avanti (il feed di Google contiene tutto lo storico). */
-export const GCAL_PAST_DAYS = 30
+/** Finestra importata: da oggi (mezzanotte) a un anno avanti. Il feed di Google contiene anche lo storico, che non serve. */
 export const GCAL_FUTURE_DAYS = 365
 export const GCAL_TIMEOUT_MS = 20_000
 
@@ -106,7 +106,11 @@ function hash(text: string): string {
   return h.toString(36)
 }
 
-/** Converte gli eventi letti dal feed in meeting di sola lettura; salta ricorrenti e durate non valide. */
+/**
+ * Converte gli eventi letti dal feed in meeting di sola lettura. Le ricorrenze (RRULE) si espandono
+ * nelle singole date della finestra; le occorrenze sostituite da un'eccezione (RECURRENCE-ID) si tolgono.
+ * Salta solo ciò che non si può espandere (RDATE, regole non supportate, durate non valide).
+ */
 export function icsToGcalEvents(
   calendarId: string,
   items: IcsEvent[],
@@ -114,26 +118,49 @@ export function icsToGcalEvents(
 ): { events: CalendarEvent[]; skipped: number } {
   const events: CalendarEvent[] = []
   let skipped = 0
-  const from = now.getTime() - GCAL_PAST_DAYS * 86_400_000
+  const from = startOfDayMs(now)
   const to = now.getTime() + GCAL_FUTURE_DAYS * 86_400_000
+  // Occorrenze di una serie che un'eccezione sostituisce: la serie non le deve più generare.
+  const replaced = new Map<string, Set<string>>()
   for (const item of items) {
-    // Fuori finestra: non è un errore, semplicemente non serve al Planner.
-    const start = new Date(item.start).getTime()
-    if (start < from || start > to) continue
-    if (item.recurring || item.end <= item.start) {
-      skipped++
-      continue
-    }
+    if (!item.recurrenceId) continue
+    const key = item.uid ?? item.title
+    const set = replaced.get(key) ?? new Set<string>()
+    set.add(item.recurrenceId)
+    replaced.set(key, set)
+  }
+  const push = (item: IcsEvent, start: string, durationMs: number) => {
     events.push({
-      id: `gcal-${calendarId}-${hash(`${item.uid ?? item.title}|${item.start}`)}`,
+      id: `gcal-${calendarId}-${hash(`${item.uid ?? item.title}|${start}`)}`,
       title: item.title,
-      start: item.start,
-      end: item.end,
+      start,
+      end: addLocal(start, durationMs),
       type: 'MEETING',
       source: 'manual',
       origin: 'google',
       meetLink: item.meetLink,
     })
+  }
+  for (const item of items) {
+    const startMs = new Date(item.start).getTime()
+    const durationMs = new Date(item.end).getTime() - startMs
+    if (item.rdate || !(durationMs >= 0)) {
+      skipped++
+      continue
+    }
+    if (item.rrule) {
+      const rule = parseRrule(item.rrule)
+      if (!rule) {
+        skipped++
+        continue
+      }
+      const excluded = new Set([...(item.exdates ?? []), ...(replaced.get(item.uid ?? item.title) ?? [])])
+      for (const start of expandRule(item.start, rule, from, to, excluded)) push(item, start, durationMs)
+      continue
+    }
+    // Evento singolo (o eccezione di una serie): conta solo se cade nella finestra.
+    if (startMs < from || startMs > to) continue
+    push(item, item.start, durationMs)
   }
   return { events, skipped }
 }
@@ -158,6 +185,17 @@ export function normalizeGcalEvents(raw: unknown): CalendarEvent[] {
       },
     ]
   })
+}
+
+/** Inizio della giornata di `now` (mezzanotte locale), in millisecondi. */
+export function startOfDayMs(now = new Date()): number {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+}
+
+/** Tiene solo gli eventi che iniziano da oggi: quelli passati non si mostrano e non si salvano. */
+export function gcalFromToday(events: CalendarEvent[], now = new Date()): CalendarEvent[] {
+  const from = startOfDayMs(now)
+  return events.filter((event) => new Date(event.start).getTime() >= from)
 }
 
 /** Eventi Google che iniziano nella settimana [weekStart, weekStart + 7 giorni). */

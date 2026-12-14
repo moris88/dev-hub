@@ -25,4 +25,17 @@ describe('link della call dagli eventi .ics', () => {
     expect(meetingLinkOf('https://www.esempio.it/evento')).toBe('https://www.esempio.it/evento')
     expect(meetingLinkOf(undefined, 'sala 3')).toBeUndefined()
   })
+
+  it('non attacca il testo dopo il link quando la descrizione va a capo con \\n (Google)', () => {
+    const ics = [
+      'BEGIN:VEVENT',
+      'UID:def@google.com',
+      'DTSTART:20261214T100000',
+      'DTEND:20261214T110000',
+      'SUMMARY:Daily',
+      'DESCRIPTION:Partecipa con Google Meet:\\nhttps\\://meet.google.com/abc-defg-hij\\n\\nAltri numeri\\n',
+      'END:VEVENT',
+    ].join('\r\n')
+    expect(parseIcs(ics)[0]?.meetLink).toBe('https://meet.google.com/abc-defg-hij')
+  })
 })

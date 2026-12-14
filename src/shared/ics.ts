@@ -44,6 +44,14 @@ export interface IcsEvent {
   uid?: string
   /** true se l'evento ha una regola di ripetizione (RRULE/RDATE) o è un'eccezione (RECURRENCE-ID). */
   recurring?: boolean
+  /** Regola di ripetizione (RRULE), da espandere nelle singole date. */
+  rrule?: string
+  /** Date escluse dalla regola (EXDATE), come tempi locali. */
+  exdates?: string[]
+  /** Per un'eccezione: la data originale dell'occorrenza che sostituisce (RECURRENCE-ID), locale. */
+  recurrenceId?: string
+  /** RDATE: date aggiunte a mano, non supportate. */
+  rdate?: boolean
 }
 
 function parseIcsDate(value: string): string | null {
@@ -64,14 +72,32 @@ const URL_IN_TEXT = /https?:\/\/[^\s"<>]+/g
 
 /** Link della call: il primo indirizzo di riunione in URL, LOCATION o DESCRIPTION; altrimenti l'URL dell'evento. */
 export function meetingLinkOf(url?: string, ...texts: (string | undefined)[]): string | undefined {
-  // Google scrive i link con le barre escapate (https\://): si tolgono prima di cercare.
+  // Google scrive i link con le barre escapate (https\://) e va a capo con \n: l'a capo diventa uno spazio
+  // (altrimenti il link si attaccherebbe al testo successivo), poi si tolgono le altre barre.
   const found = [url, ...texts].flatMap(
-    (text) => (text ?? '').replace(/\\(.)/g, '$1').match(URL_IN_TEXT) ?? [],
+    (text) => (text ?? '').replace(/\\n/gi, ' ').replace(/\\(.)/g, '$1').match(URL_IN_TEXT) ?? [],
   )
   return found.find((link) => MEETING_HOST.test(link)) ?? (url && /^https?:\/\//.test(url) ? url : undefined)
 }
 
 const unescapeText = (t: string) => t.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1')
+
+/** Campi della ricorrenza (regola, eccezioni, occorrenza sostituita), solo quando ci sono. */
+function recurrenceFields(fieldAll: (name: string) => string[]): Partial<IcsEvent> {
+  const rrule = fieldAll('RRULE')[0]
+  const exdates = fieldAll('EXDATE')
+    .flatMap((value) => value.split(','))
+    .map((value) => parseIcsDate(value))
+    .filter((value): value is string => value !== null)
+  const recurrenceRaw = fieldAll('RECURRENCE-ID')[0]
+  const recurrenceId = recurrenceRaw ? (parseIcsDate(recurrenceRaw) ?? undefined) : undefined
+  return {
+    ...(rrule ? { rrule } : {}),
+    ...(exdates.length ? { exdates } : {}),
+    ...(recurrenceId ? { recurrenceId } : {}),
+    ...(fieldAll('RDATE').length ? { rdate: true } : {}),
+  }
+}
 
 /** Legge i VEVENT di un file .ics (eventi con data/ora; ignora ricorrenze e giornate intere). */
 export function parseIcs(text: string): IcsEvent[] {
@@ -79,12 +105,12 @@ export function parseIcs(text: string): IcsEvent[] {
   const events: IcsEvent[] = []
   for (const block of unfolded.split('BEGIN:VEVENT').slice(1)) {
     const body = block.split('END:VEVENT')[0] ?? ''
-    const field = (name: string): string | undefined => {
-      const line = body
-        .split(/\r?\n/)
-        .find((l) => l.toUpperCase().startsWith(`${name}:`) || l.toUpperCase().startsWith(`${name};`))
-      return line?.slice(line.indexOf(':') + 1)
-    }
+    const lines = body.split(/\r?\n/)
+    const fieldAll = (name: string): string[] =>
+      lines
+        .filter((l) => l.toUpperCase().startsWith(`${name}:`) || l.toUpperCase().startsWith(`${name};`))
+        .map((l) => l.slice(l.indexOf(':') + 1))
+    const field = (name: string): string | undefined => fieldAll(name)[0]
     const startRaw = field('DTSTART')
     const endRaw = field('DTEND')
     if (!startRaw || (startRaw.length < 15 && !startRaw.includes('T'))) continue
@@ -99,6 +125,7 @@ export function parseIcs(text: string): IcsEvent[] {
       meetLink: meetingLinkOf(url, field('LOCATION'), field('DESCRIPTION')),
       uid: field('UID'),
       recurring: Boolean(field('RRULE') || field('RDATE') || field('RECURRENCE-ID')),
+      ...recurrenceFields(fieldAll),
     })
   }
   return events
