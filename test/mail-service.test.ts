@@ -22,7 +22,10 @@ vi.mock('electron', () => ({
   safeStorage: {
     isAsyncEncryptionAvailable: async () => true,
     encryptStringAsync: async (s: string) => Buffer.from(`enc:${s}`),
-    decryptStringAsync: async (b: Buffer) => ({ result: b.toString().slice(4), shouldReEncrypt: false }),
+    decryptStringAsync: async (b: Buffer) => ({
+      result: b.toString().slice(4),
+      shouldReEncrypt: false,
+    }),
   },
 }))
 
@@ -31,6 +34,7 @@ vi.mock('../src/main/services/app-config', () => ({
     get dir() {
       return h.userData
     },
+    readSettings: async () => ({ mailImages: true }),
     listMailAccounts: async () => h.accounts,
     saveMailAccount: async (a: Record<string, unknown>) => {
       h.accounts = [...h.accounts.filter((x) => x.id !== a.id), a]
@@ -80,7 +84,9 @@ vi.mock('imapflow', () => ({
         yield {
           uid: m.uid,
           source: Buffer.from(m.raw),
-          envelope: { messageId: /^Message-ID: (.+)$/im.exec(m.raw)?.[1]?.trim() },
+          envelope: {
+            messageId: /^Message-ID: (.+)$/im.exec(m.raw)?.[1]?.trim(),
+          },
         }
     }
   },
@@ -219,7 +225,11 @@ describe('lettura in sola lettura', () => {
     ].join('\r\n')
     h.remote = [{ uid: 1, raw }]
     await mailFetch(acc.id, notify)
-    const m = h.messages[0] as { id: string; markdown: string; attachments: { savedId: string | null }[] }
+    const m = h.messages[0] as {
+      id: string
+      markdown: string
+      attachments: { savedId: string | null }[]
+    }
     expect(m.markdown).toContain('**Mario**')
     const savedId = m.attachments[0]?.savedId ?? ''
     expect(m.markdown).toContain(`![Logo](devhub-att:${m.id}/${savedId})`)
@@ -235,7 +245,10 @@ describe('lettura in sola lettura', () => {
     ]
     const first = await mailFetch(acc.id, notify)
     expect(first).toEqual({ added: 2, checked: 2, removed: 0 })
-    expect(h.lockCalls[0]).toMatchObject({ path: 'INBOX', opts: { readOnly: true } })
+    expect(h.lockCalls[0]).toMatchObject({
+      path: 'INBOX',
+      opts: { readOnly: true },
+    })
     const second = await mailFetch(acc.id, notify)
     expect(second.added).toBe(0)
     expect(h.messages).toHaveLength(2)
@@ -268,7 +281,9 @@ describe('segnalazioni', () => {
     const r = await mailReport(m.id, 'task', notify)
     expect(r.kind).toBe('task')
     expect(h.tasks).toHaveLength(1)
-    expect(h.tasks[0]).toMatchObject({ title: 'Segnalazione: Errore in pratica' })
+    expect(h.tasks[0]).toMatchObject({
+      title: 'Segnalazione: Errore in pratica',
+    })
     expect(String(h.tasks[0]?.description)).toContain('errore 500')
     expect(h.messages[0]?.links).toEqual([{ kind: 'task', id: r.id }])
   })
@@ -291,14 +306,23 @@ describe('segnalazioni', () => {
         ...(m as unknown as Record<string, unknown>),
         accountId: 'assente',
         attachments: [
-          { index: 0, name: 'log.txt', mime: 'text/plain', size: 4, savedId: file.id },
+          {
+            index: 0,
+            name: 'log.txt',
+            mime: 'text/plain',
+            size: 4,
+            savedId: file.id,
+          },
           { index: 1, name: 'foto.png', mime: 'image/png', size: 9 },
         ],
       },
     ]
     const t = await mailReport(m.id, 'task', notify)
     expect(t.missing).toEqual(['foto.png'])
-    const copied = (h.tasks[0]?.attachments ?? []) as { id: string; name: string }[]
+    const copied = (h.tasks[0]?.attachments ?? []) as {
+      id: string
+      name: string
+    }[]
     expect(copied.map((a) => a.name)).toEqual(['log.txt'])
     expect(new TextDecoder().decode(await readAttachment(t.id, copied[0]?.id ?? ''))).toBe('riga')
     await mailReport(m.id, 'note', notify)
@@ -345,7 +369,12 @@ describe('invio', () => {
 
   it('rifiuta destinatari non validi, oggetto vuoto e messaggio vuoto prima di connettersi', async () => {
     const acc = await mailAccountSave({ ...input, password: 'x' }, notify)
-    const base = { accountId: acc.id, cc: '', text: 'ciao', replyToMessageId: null }
+    const base = {
+      accountId: acc.id,
+      cc: '',
+      text: 'ciao',
+      replyToMessageId: null,
+    }
     await expect(mailSend({ ...base, to: 'non-un-indirizzo', subject: 'S' })).rejects.toThrow('destinatario')
     await expect(mailSend({ ...base, to: 'a@b.it', subject: ' ' })).rejects.toThrow('oggetto')
     await expect(mailSend({ ...base, to: 'a@b.it', subject: 'S', text: '  ' })).rejects.toThrow('vuoto')

@@ -1,26 +1,47 @@
 import { DEFAULT_SIGNATURE_HTML, escapeHtml } from '@shared/email/signature'
-import { useAtomValue } from 'jotai'
+import { useAtom, useAtomValue } from 'jotai'
 import { useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
 import { btnSecondary, field, Label, SectionTitle, useToast } from '../../components/ui'
 import { AUTO_REFRESH_OPTIONS, type EmailPrefs, loadEmailPrefs, saveEmailPrefs } from '../../lib/emailPrefs'
 import { useNow } from '../../lib/useNow'
-import { mailAccountsAtom, mailLastSyncAtom } from '../../store/atoms'
+import { mailAccountsAtom, mailLastSyncAtom, settingsAtom } from '../../store/atoms'
 import { MailAccountsPanel } from '../mail/MailAccountsPanel'
 
-/** Preferenze della sezione Email: valgono per questo computer. */
+/** Preferenze della sezione Email: valgono per questo computer, tranne le immagini (impostazioni dell'app). */
 export function EmailSettings() {
   const toast = useToast()
   const [prefs, setPrefs] = useState<EmailPrefs>(loadEmailPrefs)
   const accounts = useAtomValue(mailAccountsAtom)
+  const [settings, setSettings] = useAtom(settingsAtom)
 
   const commit = (next: EmailPrefs) => {
     setPrefs(next)
     saveEmailPrefs(next)
   }
 
+  const setMailImages = async (mailImages: boolean) => {
+    try {
+      setSettings(await window.desktop.data.saveSettings({ mailImages }))
+      toast('success', 'Impostazione salvata.')
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Salvataggio non riuscito.')
+    }
+  }
+
   return (
     <section className="space-y-3" aria-label="Email">
+      <SectionTitle>Immagini nelle email</SectionTitle>
+      <p className="text-slate-400 text-sm">
+        Con l’opzione attiva le immagini incorporate nelle email si scaricano con la posta e compaiono nel
+        corpo. Se la spegni, al loro posto resta un segnaposto: l’immagine la scarichi dagli allegati
+        dell’email. Le immagini prese dal web non si caricano mai: restano link, così il mittente non sa
+        quando apri l’email. Vale per le email scaricate da ora in poi.
+      </p>
+      <label className="flex items-center gap-2 text-slate-300 text-sm">
+        <Checkbox checked={settings.mailImages} onChange={(v) => void setMailImages(v)} />
+        Scarica le immagini incorporate
+      </label>
       <SectionTitle>Scrittura delle email</SectionTitle>
       <p className="text-slate-400 text-sm">
         La sezione Email usa la stessa chiave e lo stesso modello Anthropic dell'assistente (categoria

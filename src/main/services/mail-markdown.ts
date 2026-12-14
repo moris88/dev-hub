@@ -6,8 +6,10 @@ import TurndownService from 'turndown'
  * Converte l'HTML di un'email in Markdown. `images` collega il Content-ID di un'immagine incorporata
  * all'URL `devhub-att:<proprietario>/<id>` del file già salvato. Le immagini remote non si caricano:
  * diventano un link, così chi scrive non sa che l'email è stata aperta (pixel di tracciamento).
+ * Con `loadImages` falso le immagini incorporate non salvate diventano un segnaposto: il file resta
+ * scaricabile dagli allegati dell'email.
  */
-export function htmlToMarkdown(html: string, images: ReadonlyMap<string, string>): string {
+export function htmlToMarkdown(html: string, images: ReadonlyMap<string, string>, loadImages = true): string {
   const td = new TurndownService({
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
@@ -22,7 +24,9 @@ export function htmlToMarkdown(html: string, images: ReadonlyMap<string, string>
       const alt = (el.getAttribute('alt') ?? '').replace(/[[\]\n]/g, ' ').trim()
       if (src.toLowerCase().startsWith('cid:')) {
         const url = images.get(src.slice(4).replace(/^<|>$/g, ''))
-        return url ? `![${alt || 'immagine'}](${url})` : alt ? `[immagine: ${alt}]` : ''
+        if (url) return `![${alt || 'immagine'}](${url})`
+        if (!loadImages) return `[immagine non scaricata${alt ? `: ${alt}` : ''}]`
+        return alt ? `[immagine: ${alt}]` : ''
       }
       if (/^https?:\/\//i.test(src))
         return `[immagine esterna${alt ? `: ${alt}` : ''}](${src.replace(/[()\s]/g, encodeURIComponent)})`
