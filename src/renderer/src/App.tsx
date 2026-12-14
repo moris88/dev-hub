@@ -12,6 +12,7 @@ import { QuickMenu } from './components/QuickMenu'
 import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
+import { SeasonMark } from './components/SeasonMark'
 import { SidebarMusicControls } from './components/SidebarMusicControls'
 import { StartupScreen } from './components/StartupScreen'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
@@ -21,6 +22,7 @@ import { useNavItems } from './lib/nav'
 import { useIntroDone } from './lib/startup'
 import { useMusicCommands } from './lib/useMusicCommands'
 import { useNow } from './lib/useNow'
+import { useSeason } from './lib/useSeason'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
@@ -185,6 +187,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     }
   }, [collapsed])
   const toggleCollapsed = useCallback(() => setCollapsed((c) => !c), [])
+  const season = useSeason()
   const [toasts, setToasts] = useAtom(toastsAtom)
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
@@ -249,6 +252,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           <div className="flex min-w-0 items-center gap-2.5">
             <img src={appIcon} alt="" width={28} height={28} className="shrink-0" />
             {!collapsed && <span className="truncate">Dev Hub</span>}
+            {!collapsed && <SeasonMark />}
           </div>
           {!collapsed && (
             <button
@@ -297,7 +301,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           {sidebarOrder(sidebarPrefs, nav.ids)
             .map((id) => nav.byId[id])
             .filter((n) => n !== undefined)
-            .map((n) => (
+            .map((n, i) => (
               <li key={n.id}>
                 <button
                   type="button"
@@ -310,7 +314,13 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                   }}
                   className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
                 >
-                  <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
+                  <n.icon
+                    size={collapsed ? 24 : 16}
+                    className={`shrink-0 ${season?.id === 'natale' ? 'season-lights' : ''}`}
+                    style={
+                      season?.id === 'natale' ? { animationDelay: `${(i * 0.35).toFixed(2)}s` } : undefined
+                    }
+                  />
                   {!collapsed && <span className="truncate">{n.label}</span>}
                   {!collapsed && n.id === 'settings' && trashCount > 0 && (
                     <span

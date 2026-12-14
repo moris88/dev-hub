@@ -9,6 +9,8 @@ import {
 } from 'lucide-react'
 import appIcon from '../assets/icon.png'
 import { INTRO_MS } from '../lib/startup'
+import { useSeason } from '../lib/useSeason'
+import { SeasonArt } from './SeasonArt'
 
 const TILES = [
   { icon: CheckSquare, label: 'Task e progetti' },
@@ -32,6 +34,7 @@ export function StartupScreen({
   ready?: boolean
   error?: string
 }) {
+  const season = useSeason()
   return (
     <div
       role="status"
@@ -53,6 +56,7 @@ export function StartupScreen({
         </div>
 
         <div className="flex flex-col items-center gap-3">
+          {season && <SeasonArt id={season.id} />}
           <img src={appIcon} alt="" width={56} height={56} className="splash-logo" />
           <h1 className="font-semibold text-2xl text-slate-100">Dev Hub</h1>
           <p className="max-w-md text-slate-400 text-sm">

@@ -1,3 +1,5 @@
+import { seasonOn } from './seasons'
+
 /** Tema dell'interfaccia: modalità scura/chiara e colore primario (accent). Funzioni pure, testabili. */
 /** `dark` = scuro tendente al blu, `night` = Notte, quasi nero. */
 export type ThemeMode = 'dark' | 'night' | 'light' | 'system'
@@ -6,10 +8,16 @@ export interface ThemePrefs {
   mode: ThemeMode
   /** Colore primario in formato #rrggbb. */
   accent: string
+  /** Durante i periodi di festa il primario cambia col tema stagionale (vedi `shared/seasons.ts`). */
+  seasonal: boolean
 }
 
 export const DEFAULT_ACCENT = '#34d399'
-export const DEFAULT_THEME: ThemePrefs = { mode: 'system', accent: DEFAULT_ACCENT }
+export const DEFAULT_THEME: ThemePrefs = {
+  mode: 'system',
+  accent: DEFAULT_ACCENT,
+  seasonal: true,
+}
 export const THEME_STORAGE_KEY = 'devhub.theme'
 
 export const ACCENT_PRESETS: { id: string; label: string; hex: string }[] = [
@@ -39,7 +47,14 @@ export function normalizeTheme(raw: unknown): ThemePrefs {
         ? r.mode
         : DEFAULT_THEME.mode,
     accent: isHexColor(r.accent) ? r.accent.toLowerCase() : DEFAULT_ACCENT,
+    seasonal: typeof r.seasonal === 'boolean' ? r.seasonal : DEFAULT_THEME.seasonal,
   }
+}
+
+/** Colore primario da usare adesso: quello di stagione se il tema stagionale è attivo, altrimenti il tuo. */
+export function effectiveAccent(prefs: ThemePrefs, date: Date): string {
+  const season = prefs.seasonal ? seasonOn(date) : null
+  return season ? season.accent : prefs.accent
 }
 
 export const resolveDark = (mode: ThemeMode, systemDark: boolean): boolean =>
@@ -101,7 +116,10 @@ export function tagColors(accent: string, dark: boolean): TagColors {
   const [h, s] = hexToHsl(isHexColor(accent) ? accent : DEFAULT_ACCENT)
   const hue = (h + TAG_HUE_SHIFT) % 360
   const sat = clamp(s, 0.45, 0.8)
-  return { fg: hslToHex(hue, sat, dark ? 0.74 : 0.34), ink: hslToHex(hue, sat, 0.26) }
+  return {
+    fg: hslToHex(hue, sat, dark ? 0.74 : 0.34),
+    ink: hslToHex(hue, sat, 0.26),
+  }
 }
 
 export interface AccentScale {
