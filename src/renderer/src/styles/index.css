@@ -563,11 +563,6 @@ body {
   cursor: pointer;
 }
 
-.schedule-google-actions button:hover,
-.schedule-google-actions a:hover {
-  border-color: var(--accent);
-}
-
 .schedule-event-join {
   display: inline-flex;
   align-items: center;
@@ -1352,4 +1347,10 @@ html.light {
   .press:active {
     animation: none;
   }
+}
+
+/* Hover dei pulsanti e dei link del Google Calendar: in fondo, per non far scattare noDescendingSpecificity sui link del Markdown. */
+.schedule-google-actions button:hover,
+.schedule-google-actions a:hover {
+  border-color: var(--accent);
 }
