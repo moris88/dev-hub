@@ -1,4 +1,5 @@
 import { type BrowserSite, normalizeUrl, siteError } from '@shared/browser'
+import { DEFAULT_SITE_ICON, type SiteIconName } from '@shared/site-icons'
 import { useAtom, useSetAtom } from 'jotai'
 import { Check, Pencil, X } from 'lucide-react'
 import { useState } from 'react'
@@ -15,14 +16,16 @@ import {
 } from '../../components/ui'
 import { browserSitesAtom, browserTabsAtom } from '../../store/browser'
 import { MediaPermissions } from './MediaPermissions'
+import { SiteGlyph, SiteIconPicker } from './SiteIconPicker'
 
-/** Impostazioni → Generale → Browser: siti fissati e pulizia di cookie e cache. */
+/** Impostazioni → Browser: siti fissati e pulizia di cookie e cache. */
 export function BrowserSettings() {
   const [sites, setSites] = useAtom(browserSitesAtom)
   const setTabs = useSetAtom(browserTabsAtom)
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
+  const [icon, setIcon] = useState<SiteIconName>(DEFAULT_SITE_ICON)
   const toast = useToast()
 
   const add = async () => {
@@ -32,11 +35,13 @@ export function BrowserSettings() {
       id: crypto.randomUUID(),
       name,
       url: clean,
+      icon,
       createdAt: '',
       updatedAt: '',
     })
     setName('')
     setUrl('')
+    setIcon(DEFAULT_SITE_ICON)
   }
 
   const save = async (site: BrowserSite) => {
@@ -84,6 +89,7 @@ export function BrowserSettings() {
     setEditing(s.id)
     setName(s.name)
     setUrl(s.url)
+    setIcon(s.icon)
   }
 
   return (
@@ -97,39 +103,50 @@ export function BrowserSettings() {
         <ul className={listBox} aria-label="Siti fissati">
           {sites.map((s) =>
             editing === s.id ? (
-              <li key={s.id} className="flex items-center gap-2 p-2">
-                <input
-                  className={field}
-                  aria-label="Nome"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <input
-                  className={field}
-                  aria-label="Indirizzo"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className={iconBtn}
-                  aria-label="Salva"
-                  onClick={() => void save({ ...s, name, url: normalizeUrl(url) ?? url })}
-                >
-                  <Check size={14} />
-                </button>
-                <button
-                  type="button"
-                  className={iconBtn}
-                  aria-label="Annulla"
-                  onClick={() => setEditing(null)}
-                >
-                  <X size={14} />
-                </button>
+              <li key={s.id} className="space-y-2 p-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    className={field}
+                    aria-label="Nome"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <input
+                    className={field}
+                    aria-label="Indirizzo"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    aria-label="Salva"
+                    onClick={() =>
+                      void save({
+                        ...s,
+                        name,
+                        url: normalizeUrl(url) ?? url,
+                        icon,
+                      })
+                    }
+                  >
+                    <Check size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    aria-label="Annulla"
+                    onClick={() => setEditing(null)}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <SiteIconPicker value={icon} onChange={setIcon} />
               </li>
             ) : (
               <ListRow
                 key={s.id}
+                leading={<SiteGlyph icon={s.icon} />}
                 title={s.name}
                 subtitle={s.url}
                 actions={
@@ -150,24 +167,27 @@ export function BrowserSettings() {
         </ul>
       )}
       {editing === null && (
-        <div className="flex gap-2">
-          <input
-            className={field}
-            aria-label="Nome del sito"
-            placeholder="Nome (facoltativo)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <input
-            className={field}
-            aria-label="Indirizzo del sito"
-            placeholder="es. github.com"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <button type="button" className={btnPrimary} disabled={!url.trim()} onClick={() => void add()}>
-            Fissa
-          </button>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <input
+              className={field}
+              aria-label="Nome del sito"
+              placeholder="Nome (facoltativo)"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <input
+              className={field}
+              aria-label="Indirizzo del sito"
+              placeholder="es. github.com"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <button type="button" className={btnPrimary} disabled={!url.trim()} onClick={() => void add()}>
+              Fissa
+            </button>
+          </div>
+          <SiteIconPicker value={icon} onChange={setIcon} />
         </div>
       )}
       <MediaPermissions />

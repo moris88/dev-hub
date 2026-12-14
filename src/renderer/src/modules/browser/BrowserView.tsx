@@ -1,5 +1,6 @@
 import { type BrowserTabState, nextActiveTab, normalizeUrl, parseBarCommand, tabLabel } from '@shared/browser'
 import { bookmarkFor } from '@shared/browser-history'
+import { DEFAULT_SITE_ICON } from '@shared/site-icons'
 import { useAtom, useSetAtom } from 'jotai'
 import { Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -23,7 +24,14 @@ import { useBrowserSurface } from './useBrowserSurface'
 
 const newSite = (name: string, url: string) => {
   const now = new Date().toISOString()
-  return { id: crypto.randomUUID(), name, url, createdAt: now, updatedAt: now }
+  return {
+    id: crypto.randomUUID(),
+    name,
+    url,
+    icon: DEFAULT_SITE_ICON,
+    createdAt: now,
+    updatedAt: now,
+  }
 }
 
 /**

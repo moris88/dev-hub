@@ -1,10 +1,13 @@
 /** Browser interno: logica pura (indirizzi, siti fissati, schede). */
+import { normalizeSiteIcon, type SiteIconName } from './site-icons'
 
 /** Sito fissato come voce della sidebar: un file `browsersites/<id>.json`. */
 export interface BrowserSite {
   id: string
   name: string
   url: string
+  /** Icona nella sidebar, dal catalogo `shared/site-icons.ts`. */
+  icon: SiteIconName
   createdAt: string
   updatedAt: string
 }
@@ -122,6 +125,7 @@ export function normalizeBrowserSite(raw: Partial<BrowserSite>): BrowserSite {
     id: String(raw.id ?? ''),
     name: name || siteNameFromUrl(url),
     url,
+    icon: normalizeSiteIcon(raw.icon),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
   }

@@ -1,4 +1,5 @@
 import { siteNavId } from '@shared/browser'
+import { sectionLabel } from '@shared/sidebar'
 import { useAtomValue } from 'jotai'
 import {
   AlarmClock,
@@ -10,7 +11,6 @@ import {
   FileCode2,
   FolderKanban,
   GitBranch,
-  Globe,
   LayoutDashboard,
   ListChecks,
   Mail,
@@ -26,6 +26,8 @@ import {
 import { useMemo } from 'react'
 import type { View } from '../store/atoms'
 import { browserSitesAtom } from '../store/browser'
+import { sidebarPrefsAtom } from '../store/sidebar'
+import { SITE_ICON_COMPONENTS } from './site-icons'
 
 export interface NavEntry {
   id: View
@@ -60,7 +62,10 @@ export const NAV: NavEntry[] = [
 /** Voce della sidebar: una sezione fissa o un sito fissato del browser. */
 export interface NavItem {
   id: string
+  /** Nome mostrato in sidebar (quello personalizzato, se c'è). */
   label: string
+  /** Nome predefinito: serve a rinominare e a ripristinare la sezione. */
+  defaultLabel: string
   icon: typeof Settings
   view: View
   siteId: string | null
@@ -72,20 +77,28 @@ export function useNavItems(): {
   byId: Record<string, NavItem | undefined>
 } {
   const sites = useAtomValue(browserSitesAtom)
+  const prefs = useAtomValue(sidebarPrefsAtom)
   return useMemo(() => {
     const items: NavItem[] = [
       ...NAV.map((n) => ({ ...n, view: n.id, siteId: null })),
       ...sites.map((s) => ({
         id: siteNavId(s.id),
         label: s.name,
-        icon: Globe,
+        icon: SITE_ICON_COMPONENTS[s.icon],
         view: 'browser' as View,
         siteId: s.id,
       })),
-    ]
+    ].map((n) => ({
+      id: n.id,
+      defaultLabel: n.label,
+      label: sectionLabel(prefs, n.id, n.label),
+      icon: n.icon,
+      view: n.view,
+      siteId: n.siteId,
+    }))
     return {
       ids: items.map((i) => i.id),
       byId: Object.fromEntries(items.map((i) => [i.id, i])),
     }
-  }, [sites])
+  }, [sites, prefs])
 }
