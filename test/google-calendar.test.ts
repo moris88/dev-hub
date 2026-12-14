@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   gcalEventsInWeek,
   gcalFromToday,
+  icalOwnerOf,
   icalUrlError,
   icsToGcalEvents,
   normalizeGcalEvents,
@@ -140,5 +141,59 @@ describe('solo eventi da oggi', () => {
       now,
     )
     expect(kept.map((e) => e.id)).toEqual(['oggi-mattina', 'domani'])
+  })
+})
+
+describe('eventi rifiutati', () => {
+  const OWNER = 'mario.rossi@gmail.com'
+  const ev = (uid: string, attendee: string, extra: string[] = []) =>
+    [
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      'DTSTART:20261210T090000',
+      'DTEND:20261210T100000',
+      `SUMMARY:${uid}`,
+      `ATTENDEE;CN=Io;PARTSTAT=${attendee}:mailto:${OWNER}`,
+      ...extra,
+      'END:VEVENT',
+    ].join('\r\n')
+  const feed = (...events: string[]) => `BEGIN:VCALENDAR\r\n${events.join('\r\n')}\r\nEND:VCALENDAR`
+
+  it('non importa gli eventi che il proprietario ha rifiutato', () => {
+    const items = parseIcs(feed(ev('no', 'DECLINED'), ev('si', 'ACCEPTED')))
+    const { events } = icsToGcalEvents('c', items, NOW, OWNER)
+    expect(events.map((e) => e.title)).toEqual(['si'])
+  })
+
+  it('tiene gli eventi rifiutati da altri invitati', () => {
+    const other = [
+      'BEGIN:VEVENT',
+      'UID:altro',
+      'DTSTART:20261210T090000',
+      'DTEND:20261210T100000',
+      'SUMMARY:altro',
+      'ATTENDEE;PARTSTAT=DECLINED:mailto:collega@x.it',
+      'END:VEVENT',
+    ].join('\r\n')
+    const { events } = icsToGcalEvents('c', parseIcs(feed(other)), NOW, OWNER)
+    expect(events).toHaveLength(1)
+  })
+
+  it('senza indirizzo del proprietario non filtra nulla', () => {
+    const { events } = icsToGcalEvents('c', parseIcs(feed(ev('no', 'DECLINED'))), NOW)
+    expect(events).toHaveLength(1)
+  })
+
+  it('una serie rifiutata non si importa, né le sue occorrenze', () => {
+    const series = ev('serie', 'DECLINED', ['RRULE:FREQ=WEEKLY;COUNT=3'])
+    const { events } = icsToGcalEvents('c', parseIcs(feed(series)), NOW, OWNER)
+    expect(events).toEqual([])
+  })
+
+  it('legge l\u2019indirizzo del proprietario dal link iCal', () => {
+    expect(
+      icalOwnerOf('https://calendar.google.com/calendar/ical/Mario.Rossi%40gmail.com/private-abc/basic.ics'),
+    ).toBe('mario.rossi@gmail.com')
+    expect(icalOwnerOf('https://calendar.google.com/calendar/ical/cal123/basic.ics')).toBeUndefined()
   })
 })

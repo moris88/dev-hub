@@ -9,6 +9,7 @@ import {
   type GcalState,
   type GcalSyncResult,
   gcalFromToday,
+  icalOwnerOf,
   icalUrlError,
   icsToGcalEvents,
   isGcalInterval,
@@ -182,7 +183,12 @@ export function gcalSync(): Promise<GcalSyncResult> {
       try {
         const url = await readUrl(calendar.id)
         if (!url) throw new Error('indirizzo non salvato o non decifrabile: inseriscilo di nuovo')
-        const result = icsToGcalEvents(calendar.id, parseIcs(await download(url)))
+        const result = icsToGcalEvents(
+          calendar.id,
+          parseIcs(await download(url)),
+          new Date(),
+          icalOwnerOf(url),
+        )
         events.push(...result.events)
         skipped += result.skipped
       } catch (error) {

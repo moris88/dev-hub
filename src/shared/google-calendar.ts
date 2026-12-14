@@ -115,6 +115,7 @@ export function icsToGcalEvents(
   calendarId: string,
   items: IcsEvent[],
   now = new Date(),
+  owner?: string,
 ): { events: CalendarEvent[]; skipped: number } {
   const events: CalendarEvent[] = []
   let skipped = 0
@@ -141,7 +142,10 @@ export function icsToGcalEvents(
       meetLink: item.meetLink,
     })
   }
+  // Gli eventi che il proprietario del calendario ha rifiutato non si importano (né la serie, né le eccezioni).
+  const me = owner?.toLowerCase()
   for (const item of items) {
+    if (me && item.declinedBy?.includes(me)) continue
     const startMs = new Date(item.start).getTime()
     const durationMs = new Date(item.end).getTime() - startMs
     if (item.rdate || !(durationMs >= 0)) {
@@ -163,6 +167,20 @@ export function icsToGcalEvents(
     push(item, item.start, durationMs)
   }
   return { events, skipped }
+}
+
+/** Indirizzo del proprietario del calendario, letto dal link iCal di Google (…/ical/<indirizzo>/…). */
+export function icalOwnerOf(url: string): string | undefined {
+  try {
+    const segments = new URL(url).pathname.split('/')
+    const index = segments.indexOf('ical')
+    const raw = index >= 0 ? segments[index + 1] : undefined
+    if (!raw) return undefined
+    const owner = decodeURIComponent(raw).toLowerCase()
+    return owner.includes('@') ? owner : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export function normalizeGcalEvents(raw: unknown): CalendarEvent[] {

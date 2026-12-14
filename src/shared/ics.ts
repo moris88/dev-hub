@@ -52,6 +52,8 @@ export interface IcsEvent {
   recurrenceId?: string
   /** RDATE: date aggiunte a mano, non supportate. */
   rdate?: boolean
+  /** Partecipanti che hanno rifiutato l'invito (PARTSTAT=DECLINED), in minuscolo. */
+  declinedBy?: string[]
 }
 
 function parseIcsDate(value: string): string | null {
@@ -99,6 +101,23 @@ function recurrenceFields(fieldAll: (name: string) => string[]): Partial<IcsEven
   }
 }
 
+/** Chi ha rifiutato l'invito: righe ATTENDEE con PARTSTAT=DECLINED (solo se ci sono). */
+function declinedFields(lines: string[]): Partial<IcsEvent> {
+  const declinedBy = lines.flatMap((line) => {
+    const colon = line.indexOf(':')
+    if (colon < 0) return []
+    const params = line.slice(0, colon)
+    if (!/^ATTENDEE/i.test(params) || !/PARTSTAT=DECLINED/i.test(params)) return []
+    const mail = line
+      .slice(colon + 1)
+      .replace(/^mailto:/i, '')
+      .trim()
+      .toLowerCase()
+    return mail ? [mail] : []
+  })
+  return declinedBy.length ? { declinedBy } : {}
+}
+
 /** Legge i VEVENT di un file .ics (eventi con data/ora; ignora ricorrenze e giornate intere). */
 export function parseIcs(text: string): IcsEvent[] {
   const unfolded = text.replace(/\r?\n[ \t]/g, '')
@@ -126,6 +145,7 @@ export function parseIcs(text: string): IcsEvent[] {
       uid: field('UID'),
       recurring: Boolean(field('RRULE') || field('RDATE') || field('RECURRENCE-ID')),
       ...recurrenceFields(fieldAll),
+      ...declinedFields(lines),
     })
   }
   return events
