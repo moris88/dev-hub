@@ -1,7 +1,8 @@
-import type { MeetingGroup } from '@shared/meeting-groups'
+import { filterMeetingGroups, type MeetingGroup } from '@shared/meeting-groups'
 import type { ProjectMeetings } from '@shared/meetings'
 import { Plus } from 'lucide-react'
-import { askConfirm, btnPrimary, ListRow, listBox, SectionTitle } from '../../components/ui'
+import { useState } from 'react'
+import { askConfirm, btnPrimary, Empty, field, ListRow, listBox, SectionTitle } from '../../components/ui'
 import type { MeetingSelection } from './MeetingsView'
 
 const subtitleOf = (date: string, transcripts: number): string => {
@@ -23,6 +24,10 @@ export function MeetingsList({
   onAdd: () => void
   run: (op: () => Promise<ProjectMeetings>) => Promise<ProjectMeetings | null>
 }) {
+  const [projectKey, setProjectKey] = useState('all')
+  const [text, setText] = useState('')
+  const shown = filterMeetingGroups(groups, projectKey, text)
+
   const removeMeeting = async (key: string, id: string, title: string) => {
     const ok = await askConfirm({
       title: 'Togli la riunione',
@@ -44,7 +49,31 @@ export function MeetingsList({
           Riunione a mano
         </button>
       </div>
-      {groups.map((group) => (
+      <div className="flex flex-wrap gap-2">
+        <select
+          aria-label="Filtra per progetto"
+          className={`${field} max-w-xs`}
+          value={projectKey}
+          onChange={(event) => setProjectKey(event.target.value)}
+        >
+          <option value="all">Tutti i progetti</option>
+          {groups.map((g) => (
+            <option key={g.key} value={g.key}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="search"
+          className={`${field} max-w-xs`}
+          aria-label="Cerca riunione per nome"
+          placeholder="Cerca per nome o PDF…"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </div>
+      {shown.length === 0 && <Empty>Nessuna riunione corrisponde alla ricerca.</Empty>}
+      {shown.map((group) => (
         <section key={group.key} aria-label={group.name} className="space-y-2">
           <h3 className="text-xs font-medium tracking-wide text-slate-400 uppercase">{group.name}</h3>
           <ul className={listBox}>
