@@ -41,7 +41,7 @@ export interface BrowserBounds {
 }
 
 /** Comandi su una scheda accettati dal main. */
-export const TAB_ACTIONS = ['back', 'forward', 'reload', 'stop', 'devtools'] as const
+export const TAB_ACTIONS = ['back', 'forward', 'reload', 'stop'] as const
 export type TabAction = (typeof TAB_ACTIONS)[number]
 export const isTabAction = (v: unknown): v is TabAction =>
   typeof v === 'string' && (TAB_ACTIONS as readonly string[]).includes(v)

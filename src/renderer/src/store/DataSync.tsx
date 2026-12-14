@@ -1,7 +1,8 @@
 import type { CollectionMap, CollectionName, PlannerData, WeekPlannerData } from '@shared/types'
 import { type PrimitiveAtom, useAtom, useSetAtom } from 'jotai'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StartupScreen } from '../components/StartupScreen'
+import { useIntroDone, VIEWS_DELAY_MS } from '../lib/startup'
 import {
   contactsAtom,
   docsAtom,
@@ -59,6 +60,15 @@ function usePersistCollection<K extends CollectionName>(
  */
 export function DataSync({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useAtom(loadedAtom)
+  // Dati pronti e presentazione finita: un secondo di completamento, poi si aprono le viste (una volta sola).
+  const introDone = useIntroDone()
+  const ready = loaded && introDone
+  const [viewsOpen, setViewsOpen] = useState(false)
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(() => setViewsOpen(true), VIEWS_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [ready])
   const setProjects = useSetAtom(projectsAtom)
   const setSprints = useSetAtom(sprintsAtom)
   const setTasks = useSetAtom(tasksAtom)
@@ -83,7 +93,11 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     const text = e instanceof Error ? e.message : 'Salvataggio non riuscito.'
     setToasts((t) => [
       ...t,
-      { id: crypto.randomUUID(), kind: 'error', text: `Salvataggio non riuscito: ${text}` },
+      {
+        id: crypto.randomUUID(),
+        kind: 'error',
+        text: `Salvataggio non riuscito: ${text}`,
+      },
     ])
   }).current
 
@@ -197,6 +211,6 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer)
   }, [planner, loaded, reportError])
 
-  if (!loaded) return <StartupScreen busy />
+  if (!viewsOpen) return <StartupScreen busy={!loaded} ready={ready} />
   return <>{children}</>
 }

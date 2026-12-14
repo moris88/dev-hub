@@ -105,6 +105,7 @@ export const focusAttachmentAtom = atom<string | null>(null)
 export type SettingsCategory =
   | 'appearance'
   | 'general'
+  | 'sidebar'
   | 'notifications'
   | 'calendar'
   | 'ai'

@@ -47,11 +47,14 @@ export function RepoSections({
   value,
   onChange,
   changes,
+  offline = [],
 }: {
   value: GitSection
   onChange: (s: GitSection) => void
   /** File modificati, mostrati accanto a «Modifiche». */
   changes: number
+  /** Sezioni che richiedono un remoto: senza, sono disabilitate. */
+  offline?: GitSection[]
 }) {
   const [query, setQuery] = useState('')
   const nav = useRef<HTMLElement>(null)
@@ -116,6 +119,8 @@ export function RepoSections({
                           : undefined
                       }
                       className={navItem(active)}
+                      disabled={offline.includes(s.id)}
+                      title={offline.includes(s.id) ? 'Richiede un remoto: collega un «origin»' : undefined}
                       onClick={() => onChange(s.id)}
                     >
                       <Icon size={15} aria-hidden className="shrink-0" />

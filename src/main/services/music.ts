@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { readdir } from 'node:fs/promises'
+import { open, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   isMusicFile,
   MUSIC_SCHEME,
@@ -9,9 +8,13 @@ import {
   type MusicTrack,
   musicTitle,
   musicTrackUrl,
+  parseRange,
 } from '@shared/music'
-import { net, protocol } from 'electron'
+import { protocol } from 'electron'
 import { checkFolder } from './claude-terminal'
+
+/** Tipo dei brani: l'app accetta solo file .mp3 (vedi `isMusicFile`). */
+const MUSIC_MIME = 'audio/mpeg'
 
 /**
  * Brani dell'ultima cartella elencata: id casuale → percorso assoluto.
@@ -34,14 +37,47 @@ export function registerMusicScheme(): void {
   ])
 }
 
+/**
+ * Legge l'intervallo richiesto del brano. Il lettore può cambiare posizione solo se riceve `206`
+ * con `Content-Range` e `Accept-Ranges`: senza, il riavvolgimento riparte dall'inizio.
+ */
+async function readTrack(file: string, header: string | null): Promise<Response> {
+  const { size } = await stat(file)
+  const range = header ? parseRange(header, size) : null
+  if (header && !range) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': `bytes */${size}` },
+    })
+  }
+  const start = range?.start ?? 0
+  const end = range?.end ?? size - 1
+  const length = size === 0 ? 0 : end - start + 1
+  const bytes = Buffer.alloc(length)
+  if (length > 0) {
+    const handle = await open(file, 'r')
+    try {
+      await handle.read(bytes, 0, length, start)
+    } finally {
+      await handle.close()
+    }
+  }
+  const headers: Record<string, string> = {
+    'Content-Type': MUSIC_MIME,
+    'Accept-Ranges': 'bytes',
+    'Content-Length': String(length),
+  }
+  if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
+  return new Response(bytes, { status: range ? 206 : 200, headers })
+}
+
 /** Serve i brani elencati, con `Range` per il riavvolgimento. Id sconosciuti: 404. */
 export function registerMusicProtocol(): void {
   protocol.handle(MUSIC_SCHEME, async (request) => {
     const id = new URL(request.url).pathname.replace(/^\/+/, '')
     const file = tracks.get(id)
     if (!file) return new Response('Brano non trovato', { status: 404 })
-    const range = request.headers.get('range')
-    return net.fetch(pathToFileURL(file).toString(), range ? { headers: { range } } : {})
+    return readTrack(file, request.headers.get('range'))
   })
 }
 

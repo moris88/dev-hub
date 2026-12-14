@@ -201,7 +201,7 @@ const revealStatus = () =>
   document.getElementById(STATUS_ID)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 
 /** Menu «Sincronizza» accanto ad «Apri in…»: fetch, pull, push e strategia di pull. */
-export function SyncMenu({ sync }: { sync: SyncState }) {
+export function SyncMenu({ sync, noRemote = false }: { sync: SyncState; noRemote?: boolean }) {
   const { repo, busy, ahead, behind } = sync
   if (!repo) return null
   const strategy = PULL_STRATEGIES.find((s) => s.id === repo.pullStrategy)
@@ -209,11 +209,13 @@ export function SyncMenu({ sync }: { sync: SyncState }) {
     <MenuButton
       label={busy ? ACTION_LABEL[busy] : 'Sincronizza'}
       icon={ArrowDownUp}
-      disabled={!sync.status}
+      disabled={!sync.status || noRemote}
       title={
-        ahead || behind
-          ? `${ahead} commit da inviare, ${behind} da ricevere`
-          : 'Fetch, pull e push con il remoto'
+        noRemote
+          ? 'Nessun remoto: collega prima un «origin» con «Collega remoto»'
+          : ahead || behind
+            ? `${ahead} commit da inviare, ${behind} da ricevere`
+            : 'Fetch, pull e push con il remoto'
       }
       badge={
         (ahead > 0 || behind > 0) && (

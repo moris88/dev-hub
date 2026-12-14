@@ -144,6 +144,19 @@ export function setVolume(volume: number): void {
   update({ volume: next })
 }
 
+/** Sposta la posizione di `seconds` (negativo = indietro), senza uscire dal brano. */
+export function seekBy(seconds: number): void {
+  if (state.index < 0) return
+  const el = player()
+  const end = Number.isFinite(el.duration) ? el.duration : Number.POSITIVE_INFINITY
+  el.currentTime = Math.max(0, Math.min(el.currentTime + seconds, end))
+}
+
+/** Cambia il volume di `delta` (es. 0,05), arrotondando al passo del cursore. */
+export function changeVolume(delta: number): void {
+  setVolume(Math.round((state.volume + delta) * 20) / 20)
+}
+
 export function setRepeat(repeat: MusicRepeat): void {
   update({ repeat })
 }

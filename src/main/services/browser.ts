@@ -225,7 +225,6 @@ export function controlTab(win: BrowserWindow | undefined, id: string, action: T
     if (tab.error?.kind === 'network' && tab.failedUrl) void wc.loadURL(tab.failedUrl).catch(() => undefined)
     else wc.reload()
   } else if (action === 'stop') wc.stop()
-  else wc.openDevTools({ mode: 'detach' })
 }
 
 export function closeTab(id: string, win?: BrowserWindow): void {
@@ -262,5 +261,9 @@ export async function tabPageText(
   const value: unknown = await wc.executeJavaScriptInIsolatedWorld(1001, [
     { code: 'document.body ? document.body.innerText : ""' },
   ])
-  return { title: wc.getTitle(), url: wc.getURL(), text: typeof value === 'string' ? value : '' }
+  return {
+    title: wc.getTitle(),
+    url: wc.getURL(),
+    text: typeof value === 'string' ? value : '',
+  }
 }

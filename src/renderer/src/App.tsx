@@ -132,9 +132,6 @@ export function App() {
     )
   }
 
-  // La presentazione dura almeno INTRO_MS, anche se lo stato è già pronto.
-  if (!introDone) return <StartupScreen />
-
   return (
     <DataSync>
       <MailAutoRefresh />

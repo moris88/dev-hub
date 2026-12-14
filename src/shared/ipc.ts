@@ -360,6 +360,10 @@ export const IPC = {
     reposAdd: 'git:repos-add',
     reposClone: 'git:repos-clone',
     reposInit: 'git:repos-init',
+    folderProbe: 'git:folder-probe',
+    folderInit: 'git:folder-init',
+    hasOrigin: 'git:has-origin',
+    addOrigin: 'git:add-origin',
     globalIdentity: 'git:global-identity',
     identityGet: 'git:identity-get',
     identitySet: 'git:identity-set',
@@ -1198,6 +1202,14 @@ export interface DesktopApi {
       clone(request: CloneRequest): Promise<GitRepo>
       /** Crea la cartella, esegue `git init` e imposta autore e origin della sola repo. */
       init(request: InitRequest): Promise<InitResult>
+      /** La cartella è una repo git (anche sottocartella)? */
+      folderProbe(dir: string): Promise<{ folder: string; isRepo: boolean }>
+      /** `git init` nella cartella di lavoro e la salva nell'elenco. */
+      folderInit(dir: string): Promise<GitRepo>
+      /** La repo ha un remoto «origin»? */
+      hasOrigin(id: string): Promise<boolean>
+      /** Collega il remoto «origin» alla repo (nessun invio). */
+      addOrigin(id: string, url: string): Promise<void>
       /** Nome ed email globali di git, se impostati. */
       globalIdentity(): Promise<{ name: string; email: string }>
       /** Nome ed email di git visti dalla repo: globali e solo della repo. */

@@ -190,7 +190,9 @@ export async function claudeSave(id: string, raw: unknown): Promise<ClaudeSaveRe
   await fs.rename(tmp, target)
   let warning = ''
   if (kind === 'settings-local' && layout === 'repo') {
-    const r = await runGit(root, ['check-ignore', '-q', '--', rel], { literalPathspecs: false })
+    const r = await runGit(root, ['check-ignore', '-q', '--', rel], {
+      literalPathspecs: false,
+    })
     if (r.code !== 0)
       warning = 'settings.local.json non è ignorato da git: aggiungilo a .gitignore per non committarlo.'
   }
@@ -249,7 +251,13 @@ export async function buildContext(repo: GitRepo, root: string, skipPath: string
       .split('\n')
       .map((l) => `+${l}`)
       .join('\n')}`
-    const found = scanSecrets({ path: rel, patch: synthetic, additions: 0, deletions: 0, binary: false })
+    const found = scanSecrets({
+      path: rel,
+      patch: synthetic,
+      additions: 0,
+      deletions: 0,
+      binary: false,
+    })
     if (found.length > 0) {
       excluded.push({ path: rel, reason: 'possibile segreto' })
       continue
@@ -347,21 +355,29 @@ async function scriptsIn(dir: string): Promise<string[]> {
   return out.slice(0, 100)
 }
 
-/** Script .js/.mjs/.cjs in `~/.claude/hooks` e, per una repo, in `.claude/hooks`: comando pronto per l'hook. */
+/**
+ * Script .js/.mjs/.cjs da usare come hook. Per una repo solo quelli della repo (`.claude/hooks`, con
+ * `$CLAUDE_PROJECT_DIR`): gli hook sono per repo. In Claude generale, quelli di `~/.claude/hooks`.
+ */
 export async function claudeHookScripts(id: string): Promise<HookScript[]> {
+  if (id !== USER_SCOPE) {
+    const root = await rootOf(id)
+    const out: HookScript[] = []
+    for (const name of await scriptsIn(path.join(root, '.claude', 'hooks')))
+      out.push({
+        name,
+        place: 'repo',
+        command: `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${name}"`,
+      })
+    return out
+  }
   const home = await fs.realpath(os.homedir())
   const userDir = path.join(home, '.claude', 'hooks')
-  const out: HookScript[] = (await scriptsIn(userDir)).map((name) => ({
+  return (await scriptsIn(userDir)).map((name) => ({
     name,
     place: 'user',
     command: `node "${path.join(userDir, name).replaceAll('\\', '/')}"`,
   }))
-  if (id !== USER_SCOPE) {
-    const root = await rootOf(id)
-    for (const name of await scriptsIn(path.join(root, '.claude', 'hooks')))
-      out.push({ name, place: 'repo', command: `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${name}"` })
-  }
-  return out
 }
 
 /** Server MCP proposti dall'AI per la repo (solo richiesta, nomi dei server presenti e riassunto di package.json). */
@@ -401,7 +417,12 @@ export async function claudePermissionsAi(id: string, raw: unknown): Promise<Per
   } else if (!request.trim()) throw new Error('Scrivi cosa vuoi consentire, chiedere o vietare.')
   const { input } = await callToolWith(
     PERMISSIONS_SYSTEM,
-    buildPermissionsPrompt({ request, current, packageSummary, packageManager }),
+    buildPermissionsPrompt({
+      request,
+      current,
+      packageSummary,
+      packageManager,
+    }),
     PERMISSIONS_TOOL,
     4_000,
   )

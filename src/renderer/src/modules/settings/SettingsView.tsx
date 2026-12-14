@@ -9,6 +9,7 @@ import {
   Loader2,
   Mail,
   Palette,
+  PanelLeft,
   Paperclip,
   Settings2,
   Sparkles,
@@ -52,6 +53,7 @@ const CATEGORIES: {
 }[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
+  { id: 'sidebar', label: 'Sidebar e Browser', icon: PanelLeft },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
   { id: 'calendar', label: 'Calendario', icon: CalendarDays },
   { id: 'ai', label: 'Intelligenza artificiale', icon: Sparkles },
@@ -213,10 +215,14 @@ export function SettingsView({
             {category === 'appearance' && <AppearanceSettings />}
             {category === 'email' && <EmailSettings />}
             {category === 'git' && <GitSettingsPanel />}
-            {category === 'general' && (
+            {category === 'sidebar' && (
               <>
                 <SidebarSettings />
                 <BrowserSettings />
+              </>
+            )}
+            {category === 'general' && (
+              <>
                 <section className="space-y-3" aria-label="Cartella dati">
                   <SectionTitle>Cartella dati</SectionTitle>
                   <p className="text-slate-400 text-sm">

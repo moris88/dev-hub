@@ -185,6 +185,7 @@ async function oldFormatSnapshot() {
 // La presentazione all'avvio (3,6 s) è disattivata nei test: l'app appare subito.
 vi.mock('../src/renderer/src/lib/startup', () => ({
   INTRO_MS: 0,
+  VIEWS_DELAY_MS: 0,
   useIntroDone: () => true,
 }))
 
@@ -1081,7 +1082,10 @@ describe('sezione documenti', () => {
         }
       },
     }
-    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = {
+      engine: async () => 'api',
+      status: async () => ({ hasKey: true, model: 'm' }),
+    }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -1343,7 +1347,10 @@ describe('sezione email', () => {
       },
     }
     d.documents = { list: async () => [] }
-    d.ai = { engine: async () => 'api', status: async () => ({ hasKey, model: 'm' }) }
+    d.ai = {
+      engine: async () => 'api',
+      status: async () => ({ hasKey, model: 'm' }),
+    }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2028,7 +2035,7 @@ describe('impostazioni per categorie e tema', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Categorie delle impostazioni',
     })
-    expect(nav.querySelectorAll('button')).toHaveLength(10)
+    expect(nav.querySelectorAll('button')).toHaveLength(11)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))
@@ -2186,7 +2193,10 @@ describe('assistente AI', () => {
       ...chat,
     }
     d.documents = { list: async () => [] } // la vista corrente può restare 'docs' dal test precedente
-    d.ai = { engine: async () => 'api', status: async () => ({ hasKey, model: 'm' }) }
+    d.ai = {
+      engine: async () => 'api',
+      status: async () => ({ hasKey, model: 'm' }),
+    }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2522,7 +2532,10 @@ describe('sezioni Snippets e API', () => {
       cancel: async () => undefined,
     }
     d.documents = { list: async () => [] }
-    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = {
+      engine: async () => 'api',
+      status: async () => ({ hasKey: true, model: 'm' }),
+    }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2807,7 +2820,10 @@ describe('sezione SQL', () => {
       pickDbFile: async () => null,
     }
     d.documents = { list: async () => [] }
-    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = {
+      engine: async () => 'api',
+      status: async () => ({ hasKey: true, model: 'm' }),
+    }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -2999,7 +3015,10 @@ describe('sezione Backup', () => {
       schema: async () => [],
     }
     d.documents = { list: async () => [] }
-    d.ai = { engine: async () => 'api', status: async () => ({ hasKey: true, model: 'm' }) }
+    d.ai = {
+      engine: async () => 'api',
+      status: async () => ({ hasKey: true, model: 'm' }),
+    }
     ;(window as unknown as { desktop: unknown }).desktop = d
     window.matchMedia ??= (() => ({
       matches: false,
@@ -3492,6 +3511,8 @@ describe('sezione Git', () => {
         },
       repos: {
         list: async () => [...repos],
+        folderProbe: async (dir: string) => ({ folder: dir, isRepo: true }),
+        hasOrigin: async () => true,
         add: async () => {
           calls.push('add')
           return null
