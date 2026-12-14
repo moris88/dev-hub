@@ -64,6 +64,9 @@ vi.mock('imapflow', () => ({
     async connect() {
       if (h.connectError) throw h.connectError
     }
+    on() {
+      return this
+    }
     async logout() {}
     get mailbox() {
       return { exists: h.remote.length }
