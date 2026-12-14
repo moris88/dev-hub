@@ -47,12 +47,14 @@ export function GoogleEventBlock({
               title={event.meetLink}
               aria-label={`Entra nella call di «${event.title}»`}
             >
-              <Video size={11} aria-hidden /> Entra
+              <Video size={11} aria-hidden />
+              <span className="schedule-event-label">Entra</span>
             </a>
           )}
           {copied ? (
             <span className="schedule-google-copied">
-              <Check size={11} aria-hidden /> Nel Planner
+              <Check size={11} aria-hidden />
+              <span className="schedule-event-label">Nel Planner</span>
             </span>
           ) : (
             !readOnly && (
@@ -61,7 +63,8 @@ export function GoogleEventBlock({
                 aria-label={`Crea un meeting da «${event.title}»`}
                 onClick={() => onCopy(event)}
               >
-                <Copy size={11} aria-hidden /> Meeting
+                <Copy size={11} aria-hidden />
+                <span className="schedule-event-label">Meeting</span>
               </button>
             )
           )}

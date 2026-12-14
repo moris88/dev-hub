@@ -435,7 +435,8 @@ export function CustomCalendarView({
                             window.open(event.meetLink, '_blank')
                           }}
                         >
-                          <Video size={10} aria-hidden /> Entra
+                          <Video size={10} aria-hidden />
+                          <span className="schedule-event-label">Entra</span>
                         </span>
                       )}
                       <span className="schedule-event-badge">{badge}</span>
