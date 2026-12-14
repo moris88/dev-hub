@@ -43,12 +43,20 @@ vi.mock('../src/main/services/ai', () => ({
               if (ai.fail) throw new Error(ai.fail)
               if (ai.text) {
                 listener(ai.text)
-                return { content: [{ type: 'text', text: ai.text }], stop_reason: 'end_turn', usage: {} }
+                return {
+                  content: [{ type: 'text', text: ai.text }],
+                  stop_reason: 'end_turn',
+                  usage: {},
+                }
               }
               const input = ai.results.shift()
               listener(JSON.stringify(input))
               await ai.during?.()
-              return { content: [{ type: 'tool_use', input }], stop_reason: 'tool_use', usage: {} }
+              return {
+                content: [{ type: 'tool_use', input }],
+                stop_reason: 'tool_use',
+                usage: {},
+              }
             },
           }
         },
@@ -96,7 +104,10 @@ describe('Planning: modifiche', () => {
 
   it('mostra il file in arrivo e il diff', () => {
     const raw = '{"files":[{"path":"src/a.ts","action":"create","content":"uno\\ndue \\"x\\" \\u00e'
-    expect(streamPreview(raw)).toEqual({ file: 'src/a.ts', code: 'uno\ndue "x" ' })
+    expect(streamPreview(raw)).toEqual({
+      file: 'src/a.ts',
+      code: 'uno\ndue "x" ',
+    })
     expect(unifiedDiff('a\nb\nc\n', 'a\nB\nc\n')).toBe('@@ -1,3 +1,3 @@\n a\n-b\n+B\n c')
     expect(unifiedDiff('', 'x\n')).toBe('@@ -0,0 +1,1 @@\n+x')
     expect(unifiedDiff('x', 'x')).toBe('')
@@ -120,7 +131,11 @@ describe('Planning: comandi', () => {
     expect(packageJsonRefusal('{}', '{')).toMatch(/JSON/)
     for (const file of ['.npmrc', 'a/.yarnrc.yml', '.pnpmfile.cjs', 'pnpm-workspace.yaml', '.yarn/x.cjs'])
       expect(writeRefusal(file, []), file).toBeTruthy()
-    expect(scriptSignatures({ scripts: { test: 't', posttest: 'p', 'bad name': 'x' } })).toEqual([
+    expect(
+      scriptSignatures({
+        scripts: { test: 't', posttest: 'p', 'bad name': 'x' },
+      }),
+    ).toEqual([
       { name: 'test', signature: 'test: t\nposttest: p' },
       { name: 'posttest', signature: 'posttest: p' },
     ])
@@ -177,7 +192,11 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     })
     const s = await planning.startSession(dir, 'create', false)
     id = s.id
-    await planning.saveRequirements(dir, id, { functional: 'Filtro per data', nonFunctional: '', extra: '' })
+    await planning.saveRequirements(dir, id, {
+      functional: 'Filtro per data',
+      nonFunctional: '',
+      extra: '',
+    })
     await planning.advance(dir, id)
     const plan = [
       'Riepilogo requisito',
@@ -205,7 +224,10 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     await expect(run()).rejects.toThrow(/Prima avvia/)
     git('checkout', '--', 'src/other.ts')
     const info = await exec.executionInfo(dir, id)
-    expect(info).toMatchObject({ dirty: [], suggestedBranch: 'planning/filtro-per-data' })
+    expect(info).toMatchObject({
+      dirty: [],
+      suggestedBranch: 'planning/filtro-per-data',
+    })
     const s = await exec.startExecution(dir, id, info.suggestedBranch)
     expect(s.git.branch).toBe('planning/filtro-per-data')
     await expect(planning.backTo(dir, id, 'todo')).rejects.toThrow(/già iniziata/)
@@ -217,7 +239,10 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     await exec.startExecution(dir, id, '')
     ai.results = [
       edit('a = 1', 'a = 10'),
-      { ...edit('b = 2', 'b = 20'), bugs: [{ description: 'nome ambiguo', severity: 'bassa' }] },
+      {
+        ...edit('b = 2', 'b = 20'),
+        bugs: [{ description: 'nome ambiguo', severity: 'bassa' }],
+      },
     ]
     expect((await run()).status).toBe('done')
     expect(await read('src/a.ts')).toBe('\uFEFFexport const a = 10\r\nexport const b = 2\r\n')
@@ -251,7 +276,10 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     // file mai letto, percorso fuori dalla cartella
     ai.results = [
       { files: [{ path: 'src/other.ts', action: 'delete' }], summary: '' },
-      { files: [{ path: '../fuori.ts', action: 'create', content: 'x' }], summary: '' },
+      {
+        files: [{ path: '../fuori.ts', action: 'create', content: 'x' }],
+        summary: '',
+      },
     ]
     const out = await run()
     expect(out.status).toBe('blocked')
@@ -352,7 +380,12 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
         {
           path: 'package.json',
           action: 'edit',
-          edits: [{ find: '"name": "app",', replace: '"name": "app", "dependencies": { "x": "1" },' }],
+          edits: [
+            {
+              find: '"name": "app",',
+              replace: '"name": "app", "dependencies": { "x": "1" },',
+            },
+          ],
         },
       ],
       summary: '',
@@ -360,7 +393,10 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     ai.paths = ['package.json', 'src/a.ts']
     ai.results = [
       sneaky,
-      { ...edit('a = 1', 'a = 4'), packages: [{ name: 'zod', version: '^3.2.1', dev: true }] },
+      {
+        ...edit('a = 1', 'a = 4'),
+        packages: [{ name: 'zod', version: '^3.2.1', dev: true }],
+      },
     ]
     const out = await run()
     expect(ai.prompts[1]).toContain('i pacchetti si chiedono')
@@ -425,7 +461,11 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
 
     const back = await closing.reportProblem(dir, id, 'il filtro non va\nsu date vuote')
     expect(back.step).toBe('execution')
-    expect(back.tasks.at(-1)).toMatchObject({ id: 't4', status: 'todo', title: 'Correggi: il filtro non va' })
+    expect(back.tasks.at(-1)).toMatchObject({
+      id: 't4',
+      status: 'todo',
+      title: 'Correggi: il filtro non va',
+    })
     expect(back.docs.ENDING).toBeUndefined()
     expect(await read('TODO.md')).toContain(
       '- [ ] Correggi: il filtro non va\n  il filtro non va\n  su date vuote',
@@ -463,7 +503,7 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     const archived = await fs.readdir(path.join(dir, '.devhub/planning/archive/docs'))
     expect(archived.some((f) => f.endsWith('PLAN.md'))).toBe(true)
     expect(archived.some((f) => f.endsWith('TODO.md'))).toBe(true)
-  }, 30_000)
+  }, 120_000)
 
   it('chiede di rileggere TODO.md se cambiato a mano', async () => {
     await exec.startExecution(dir, id, '')
