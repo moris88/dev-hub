@@ -9,6 +9,7 @@ import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecyc
 import { setupContextMenu } from './services/context-menu'
 import { stopAllPackageRuns } from './services/git-packages'
 import { startGcal, stopGcal } from './services/google-calendar'
+import { registerMusicProtocol, registerMusicScheme } from './services/music'
 import { stopAllGlobalInstalls } from './services/node-packages'
 import { applyQuickShortcut, disposeQuickCapture } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
@@ -23,6 +24,9 @@ import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray, refreshTrayMenu } from './tray'
 import { APP_USER_MODEL_ID, createMainWindow } from './window'
+
+// Schema dei brani musicali: va dichiarato prima che l'app sia pronta.
+registerMusicScheme()
 
 // In sviluppo la CSP è tolta di proposito (React Refresh e HMR, vedi electron.vite.config.ts):
 // l'avviso di Electron sulla CSP mancante lì non serve. Nell'app installata la CSP c'è e l'avviso non esiste.
@@ -68,6 +72,7 @@ if (!gotLock) {
     await loadAiEngine()
     await loadWindowStates()
     registerIpcHandlers(showMainWindow)
+    registerMusicProtocol()
     mainWindow = createMainWindow()
     createTray(showMainWindow, () => void askToQuit(), createTrayRunner(showMainWindow))
 

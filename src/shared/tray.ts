@@ -25,6 +25,13 @@ export const TRAY_SECTIONS = [
 export const TRAY_TIMER_MINUTES = [5, 10, 15, 25, 30, 45, 60] as const
 export const trayTimerId = (min: number) => `timer-${min}`
 
+/** Comandi del lettore musicale nel menu dell'icona (la riproduzione sta nel renderer). */
+export const TRAY_MUSIC = [
+  { id: 'music-previous', command: 'previous', label: 'Musica: brano precedente' },
+  { id: 'music-toggle', command: 'toggle', label: 'Musica: riproduci o pausa' },
+  { id: 'music-next', command: 'next', label: 'Musica: brano successivo' },
+] as const
+
 export const TRAY_ITEMS: TrayItemDef[] = [
   { id: 'open-app', label: 'Apri Dev Hub', group: 'App' },
   ...TRAY_SECTIONS.map((s): TrayItemDef => ({ id: s.id, label: s.label, group: 'Sezioni' })),
@@ -36,6 +43,7 @@ export const TRAY_ITEMS: TrayItemDef[] = [
   { id: 'new-code', label: 'Nuovo snippet di codice', group: 'Crea' },
   { id: 'new-api', label: 'Nuova richiesta API', group: 'Crea' },
   { id: 'new-email', label: 'Nuova bozza email', group: 'Crea' },
+  ...TRAY_MUSIC.map((m): TrayItemDef => ({ id: m.id, label: m.label, group: 'Strumenti' })),
   { id: 'capture-region', label: 'Cattura una porzione dello schermo', group: 'Strumenti' },
   { id: 'capture-all', label: 'Cattura tutti gli schermi', group: 'Strumenti' },
   {

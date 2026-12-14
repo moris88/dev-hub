@@ -8,6 +8,8 @@ import {
   type GcalCalendarInput,
   type GcalState,
   type GcalSyncResult,
+  gcalFromToday,
+  icalOwnerOf,
   icalUrlError,
   icsToGcalEvents,
   isGcalInterval,
@@ -49,7 +51,8 @@ async function writeJson(name: string, value: unknown): Promise<void> {
 
 export const gcalState = async (): Promise<GcalState> => normalizeGcalState(await readJson(STATE))
 
-export const gcalEvents = async (): Promise<CalendarEvent[]> => normalizeGcalEvents(await readJson(EVENTS))
+export const gcalEvents = async (): Promise<CalendarEvent[]> =>
+  gcalFromToday(normalizeGcalEvents(await readJson(EVENTS)))
 
 async function readSecrets(): Promise<Record<string, string>> {
   const raw = await readJson(SECRETS)
@@ -180,7 +183,12 @@ export function gcalSync(): Promise<GcalSyncResult> {
       try {
         const url = await readUrl(calendar.id)
         if (!url) throw new Error('indirizzo non salvato o non decifrabile: inseriscilo di nuovo')
-        const result = icsToGcalEvents(calendar.id, parseIcs(await download(url)))
+        const result = icsToGcalEvents(
+          calendar.id,
+          parseIcs(await download(url)),
+          new Date(),
+          icalOwnerOf(url),
+        )
         events.push(...result.events)
         skipped += result.skipped
       } catch (error) {
@@ -188,16 +196,18 @@ export function gcalSync(): Promise<GcalSyncResult> {
         events.push(...previous.filter((e) => e.id.startsWith(`gcal-${calendar.id}-`)))
       }
     }
-    await writeJson(EVENTS, events)
+    // Si salvano solo gli eventi da oggi: i passati vengono tolti dal file, non solo nascosti.
+    const upcoming = gcalFromToday(events)
+    await writeJson(EVENTS, upcoming)
     await writeJson(STATE, {
       ...state,
       lastSyncAt: new Date().toISOString(),
       lastErrors: errors,
-      lastCount: events.length,
+      lastCount: upcoming.length,
       lastSkipped: skipped,
     })
     broadcast()
-    return { count: events.length, skipped, errors }
+    return { count: upcoming.length, skipped, errors }
   })().finally(() => {
     running = null
   })

@@ -215,6 +215,7 @@ import {
   meetingsUpdateAction,
   meetingsUpdateWarning,
 } from '../services/meetings'
+import { listMusicFolder } from '../services/music'
 import { nodeModulesList, nodeModulesRemove, nodeModulesSize } from '../services/node-modules'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
 import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
@@ -1516,6 +1517,16 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.remote.stop, () => stopRemote())
   ipcMain.handle(IPC.remote.revoke, (_event, ip: string) => revokeClient(String(ip ?? '')))
   ipcMain.handle(IPC.remote.files, () => listInbox())
+  ipcMain.handle(IPC.music.pickFolder, async (event) => {
+    const win = parentOf(event)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Scegli la cartella con gli MP3',
+      properties: ['openDirectory'],
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC.music.list, (_event, folder: unknown) => listMusicFolder(folder))
   ipcMain.handle(IPC.remote.readText, (_event, name: unknown) => readInboxText(String(name ?? '')))
   ipcMain.handle(IPC.remote.addFiles, async (event) => {
     const win = parentOf(event)

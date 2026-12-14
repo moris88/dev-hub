@@ -10,7 +10,7 @@ export const field =
 /** Come `field` ma senza larghezza piena: da usare con una larghezza fissa (w-36, w-48…). */
 export const fieldFixed = field.replace('w-full ', '')
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40'
+  'press inline-flex items-center justify-center gap-2 bg-emerald-400 px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-110 disabled:opacity-40'
 /** Torna dal dettaglio a tutta larghezza alla lista da cui si è aperto. */
 export function BackToList({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -21,17 +21,18 @@ export function BackToList({ label, onClick }: { label: string; onClick: () => v
 }
 
 export const btnSecondary =
-  'inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-emerald-400 hover:text-white disabled:opacity-40'
+  'press inline-flex items-center justify-center gap-2 border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:border-emerald-400 hover:text-white disabled:opacity-40'
 export const btnDanger =
-  'inline-flex items-center justify-center gap-2 border border-red-900 px-3 py-2 text-sm text-red-300 hover:bg-red-950/50 disabled:opacity-40'
-export const iconBtn = 'p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40'
-export const iconBtnDanger = 'p-1.5 text-slate-500 hover:bg-red-950/40 hover:text-red-300 disabled:opacity-40'
+  'press inline-flex items-center justify-center gap-2 border border-red-900 px-3 py-2 text-sm text-red-300 hover:bg-red-950/50 disabled:opacity-40'
+export const iconBtn = 'press p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40'
+export const iconBtnDanger =
+  'press p-1.5 text-slate-500 hover:bg-red-950/40 hover:text-red-300 disabled:opacity-40'
 
 /** Voce di un menu verticale (barra laterale, categorie delle impostazioni, strumenti). */
 export const navItem = (active: boolean): string =>
   `flex w-full items-center gap-2.5 border-l-2 px-3 py-2 text-left text-sm ${
     active
-      ? 'border-emerald-400 bg-slate-800 text-white'
+      ? 'nav-active border-emerald-400 bg-slate-800 text-white'
       : 'border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-100'
   }`
 
@@ -45,7 +46,7 @@ export const listItem = (active: boolean): string =>
 
 /** Pulsante a scelta (filtri, modalità): evidenziato quando è attivo. */
 /** Contenitore di ogni lista di elementi: stesso bordo in tutte le sezioni. */
-export const listBox = 'border border-slate-800'
+export const listBox = 'list-stagger border border-slate-800'
 
 /** Riga di una lista: selezione a sinistra, azioni (icone) a destra, stesso hover e stesso cestino ovunque. */
 export function ListRow({
@@ -219,12 +220,12 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
+    <div className="veil-in fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
       <section
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[90vh] w-full flex-col border border-slate-700 bg-slate-900 shadow-2xl ${xl ? 'h-[90vh] max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-lg'}`}
+        className={`pop-in flex max-h-[90vh] w-full flex-col border border-slate-700 bg-slate-900 shadow-2xl ${xl ? 'h-[90vh] max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-lg'}`}
       >
         <div className="flex items-center justify-between border-slate-800 border-b px-5 py-3">
           <h2 className="font-semibold">{title}</h2>
@@ -391,9 +392,10 @@ export function Tabs<T extends string>({
           {typeof badge === 'number'
             ? badge > 0 && (
                 <span
+                  key={badge}
                   role="img"
                   aria-label={badgeLabel}
-                  className="ml-0.5 min-w-5 rounded-full bg-emerald-400/20 px-1.5 text-center font-medium text-emerald-300 text-xs tabular-nums"
+                  className="badge-pop ml-0.5 min-w-5 rounded-full bg-emerald-400/20 px-1.5 text-center font-medium text-emerald-300 text-xs tabular-nums"
                 >
                   {badge > 99 ? '99+' : badge}
                 </span>
@@ -407,7 +409,7 @@ export function Tabs<T extends string>({
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <p className="border border-slate-800 border-dashed px-4 py-8 text-center text-slate-500 text-sm">
+    <p className="rise-in border border-slate-800 border-dashed px-4 py-8 text-center text-slate-500 text-sm">
       {children}
     </p>
   )
@@ -461,7 +463,7 @@ export function Toaster({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: st
         <div
           key={t.id}
           role="status"
-          className={`pointer-events-auto flex items-start gap-3 border-l-2 px-4 py-3 text-sm shadow-xl ${TOAST_TONE[t.kind]}`}
+          className={`toast-in pointer-events-auto flex items-start gap-3 border-l-2 px-4 py-3 text-sm shadow-xl ${TOAST_TONE[t.kind]}`}
         >
           <span className="flex-1">{t.text}</span>
           <button type="button" aria-label="Chiudi avviso" onClick={() => dismiss(t.id)}>

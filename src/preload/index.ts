@@ -1,5 +1,6 @@
 import type { BrowserTabState } from '@shared/browser'
 import { type DesktopApi, IPC, type QuickOpenTarget } from '@shared/ipc'
+import { isMusicCommand } from '@shared/music'
 import { contextBridge, ipcRenderer } from 'electron'
 
 /** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
@@ -147,6 +148,10 @@ const api: DesktopApi = {
     addFiles: () => invoke(IPC.remote.addFiles),
     removeFile: (name) => invoke(IPC.remote.removeFile, name),
     openFolder: () => invoke(IPC.remote.openFolder),
+  },
+  music: {
+    pickFolder: () => invoke(IPC.music.pickFolder),
+    list: (folder) => invoke(IPC.music.list, folder),
   },
   browser: {
     sites: () => invoke(IPC.browser.sites),
@@ -777,6 +782,15 @@ const api: DesktopApi = {
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
   onGcalChanged: (listener) => subscribe(IPC.events.gcalChanged, listener),
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
+  onMusicCommand: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, command: unknown) => {
+      if (isMusicCommand(command)) listener(command)
+    }
+    ipcRenderer.on(IPC.events.musicCommand, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.events.musicCommand, handler)
+    }
+  },
   onGitOutput: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
       const o = payload as Record<string, unknown> | null

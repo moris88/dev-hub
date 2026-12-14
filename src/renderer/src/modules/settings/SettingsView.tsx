@@ -185,7 +185,10 @@ export function SettingsView({
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
       <PageHeader title="Impostazioni" />
       <div className="grid min-h-0 flex-1 gap-6 pt-4 md:grid-cols-[13rem_1fr]">
-        <nav aria-label="Categorie delle impostazioni" className="space-y-1 md:overflow-y-auto">
+        <nav
+          aria-label="Categorie delle impostazioni"
+          className="space-y-1 md:overflow-y-auto overflow-x-hidden"
+        >
           {CATEGORIES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

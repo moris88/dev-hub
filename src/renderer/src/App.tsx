@@ -12,12 +12,14 @@ import { QuickMenu } from './components/QuickMenu'
 import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
 import { RunningTerminals } from './components/RunningTerminals'
+import { SidebarMusicControls } from './components/SidebarMusicControls'
 import { StartupScreen } from './components/StartupScreen'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
 import { useGitChangeCount } from './components/useGitChangeCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
 import { useNavItems } from './lib/nav'
 import { useIntroDone } from './lib/startup'
+import { useMusicCommands } from './lib/useMusicCommands'
 import { useNow } from './lib/useNow'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { BackupView } from './modules/backup/BackupView'
@@ -145,6 +147,7 @@ export function App() {
 }
 
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
+  useMusicCommands()
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
   // IDE a schermo intero: la barra delle sezioni si nasconde solo su quella sezione.
@@ -292,7 +295,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           </button>
           {!collapsed && <QuickMenu />}
         </div>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto scrollbar-gutter-both">
+        <SidebarMusicControls collapsed={collapsed} />
+        <ul className="list-stagger min-h-0 flex-1 space-y-0.5 overflow-y-auto scrollbar-gutter-both">
           {sidebarOrder(sidebarPrefs, nav.ids)
             .map((id) => nav.byId[id])
             .filter((n) => n !== undefined)
@@ -312,14 +316,20 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
                   <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
                   {!collapsed && <span className="truncate">{n.label}</span>}
                   {!collapsed && n.id === 'settings' && trashCount > 0 && (
-                    <span className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs">{trashCount}</span>
+                    <span
+                      key={trashCount}
+                      className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+                    >
+                      {trashCount}
+                    </span>
                   )}
                   {collapsed && n.id === 'settings' && trashCount > 0 && (
                     <span className="sr-only">{trashCount}</span>
                   )}
                   {!collapsed && n.id === 'git' && gitChanges > 0 && (
                     <span
-                      className="ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+                      key={gitChanges}
+                      className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
                       title={`${gitChanges} file modificati`}
                     >
                       {gitChanges}
@@ -359,7 +369,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="drag-region h-10 shrink-0" />
-        <div className="min-h-0 flex-1">
+        <div key={view} className="view-enter min-h-0 flex-1">
           {!loaded ? (
             <div className="p-6 text-slate-400">Caricamento dati…</div>
           ) : view === 'dashboard' ? (

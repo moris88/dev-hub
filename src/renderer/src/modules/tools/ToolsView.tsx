@@ -48,6 +48,7 @@ import {
   Hexagon,
   KeyRound,
   Link2,
+  Music,
   Palette,
   Pilcrow,
   Pipette,
@@ -81,6 +82,7 @@ import { Base64FileTool } from './Base64FileTool'
 import { DockerTool } from './DockerTool'
 import { JsonInput } from './JsonInput'
 import { JsonSearch, JsonSql } from './JsonQueryTool'
+import { MusicTool } from './MusicTool'
 import { NodeTool } from './NodeTool'
 import { QrTool } from './QrTool'
 import { RemoteTool } from './RemoteTool'
@@ -448,7 +450,12 @@ function UuidTool() {
   const [count, setCount] = useState(5)
   const [uuids, setUuids] = useState<string[]>(() => [crypto.randomUUID()])
   const [length, setLength] = useState(20)
-  const [sets, setSets] = useState({ lower: true, upper: true, digits: true, symbols: false })
+  const [sets, setSets] = useState({
+    lower: true,
+    upper: true,
+    digits: true,
+    symbols: false,
+  })
   const [password, setPassword] = useState('')
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -705,7 +712,10 @@ function CaseTool() {
       <Segmented
         value={style}
         onChange={setStyle}
-        options={(Object.keys(CASES) as (keyof typeof CASES)[]).map((id) => ({ id, label: id }))}
+        options={(Object.keys(CASES) as (keyof typeof CASES)[]).map((id) => ({
+          id,
+          label: id,
+        }))}
       />
       <Area label="Testo" value={text} onChange={setText} rows={5} placeholder="es. nome utente completo" />
       <Area label="Risultato" value={out} readOnly rows={5} />
@@ -850,7 +860,10 @@ function AwsScheduleTool() {
                 <td className="p-2 text-slate-500">{i + 1}</td>
                 <td className="p-2">{run.toISOString().replace('T', ' ').slice(0, 16)}</td>
                 <td className="p-2">
-                  {run.toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}
+                  {run.toLocaleString('it-IT', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  })}
                 </td>
               </tr>
             ))}
@@ -901,7 +914,10 @@ function ValidatorTool() {
   const [kind, setKind] = useState<ValidatorKind>('yaml')
   const [dialect, setDialect] = useState<SqlDialect>('mysql')
   const [text, setText] = useState('')
-  const [asyncResult, setAsyncResult] = useState<{ key: string; v: Validation } | null>(null)
+  const [asyncResult, setAsyncResult] = useState<{
+    key: string
+    v: Validation
+  } | null>(null)
 
   const key = `${kind}|${dialect}|${text}`
   const sync = useMemo<Validation | null>(() => {
@@ -1199,6 +1215,13 @@ const TOOLS: ToolItem[] = [
     render: () => <QrTool />,
   },
   {
+    id: 'music',
+    label: 'Musica',
+    icon: Music,
+    text: 'Ascolta gli MP3 di una cartella mentre lavori: un brano in loop o l’intera playlist, anche con la finestra chiusa in secondo piano.',
+    render: () => <MusicTool />,
+  },
+  {
     id: 'remote',
     label: 'Accesso remoto',
     icon: Smartphone,
@@ -1272,7 +1295,7 @@ export function ToolsView() {
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
       <PageHeader title="Strumenti" />
       <div className="grid min-h-0 flex-1 gap-6 pt-4 md:grid-cols-[13rem_1fr]">
-        <nav aria-label="Strumenti" className="space-y-1 md:overflow-y-auto">
+        <nav aria-label="Strumenti" className="space-y-1 md:overflow-y-auto overflow-x-hidden">
           {TOOLS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

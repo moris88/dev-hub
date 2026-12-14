@@ -25,7 +25,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                        |
 | ✍️ Scrittura      | Email, Documenti                                                                                                                                                                |
 | 💻 Sviluppo       | Git e GitHub, Claude Code, IDE, Terminale, Browser, Planning                                                                                                                    |
-| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                             |
+| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                     |
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, cattura rapida `Ctrl+Alt+N`, cattura dello schermo               |
 
 Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[STYLE.md](STYLE.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
@@ -149,6 +149,10 @@ Altre ricette utili:
 
 📖 Prima di mettere mano a un'area, leggi la voce corrispondente in **[CLAUDE.md](CLAUDE.md)**: raccoglie scelte,
 vincoli e trappole di ogni parte del progetto. Vale per le persone e per gli assistenti AI.
+
+## 🎞️ Movimento dell'interfaccia
+
+Le sezioni, le liste, i popup, gli avvisi e i conteggi si animano quando compaiono o cambiano. Le animazioni sono solo CSS (`src/renderer/src/styles/index.css`, blocco «Movimento dell'interfaccia») e usano le classi già presenti in `components/ui.tsx`. Non c'è un interruttore nell'app: se il sistema operativo chiede di ridurre il movimento, le animazioni si fermano da sole. Per aggiungerne una, mettila nello stesso blocco e nel `prefers-reduced-motion`.
 
 ## ✅ Test e verifiche
 
@@ -276,6 +280,10 @@ Editor per piccole correzioni, senza autocompletamento. Il main confina tutto ne
 - **Link nel browser interno**: `components/InAppLinks.tsx` intercetta i click su `a[href]` http(s) e apre una scheda con `useOpenInBrowser`; il main (`setWindowOpenHandler` in `window.ts`, `githubOpen`) usa `openInAppBrowser` (`services/browser.ts`) e il renderer segue l'evento `browserOpened` (`store/browser.ts`, che porta anche alla sezione Browser). `shell.openExternal` resta solo per le notifiche dei promemoria.
 
 Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.ts`.
+
+## Strumenti → Musica
+
+Scegli una cartella: l'app elenca i suoi file `.mp3` (solo il primo livello, in ordine alfabetico) e li ascolta in background, anche cambiando sezione. Si può ripetere il brano corrente, tutta la playlist o nessuna delle due, e regolare il volume. I comandi precedente, play/pausa e successivo sono anche nel menu dell'icona nell'area di notifica (da attivare in Impostazioni → Generale). Logica pura in `src/shared/music.ts`; il lettore sta in `src/renderer/src/lib/music-engine.ts`; i brani si servono dal protocollo `devhub-music` in `src/main/services/music.ts`. Test: `test/music.test.ts`.
 
 ## Strumenti → Node.js
 
