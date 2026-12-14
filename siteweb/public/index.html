@@ -491,6 +491,33 @@
                   type="button"
                   class="tab"
                   role="tab"
+                  id="tab-riunioni"
+                  aria-controls="panel-riunioni"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg
+                  >Riunioni
+                </button>
+                <button
+                  type="button"
+                  class="tab"
+                  role="tab"
                   id="tab-allarmi"
                   aria-controls="panel-allarmi"
                   aria-selected="false"
@@ -2389,6 +2416,84 @@
                       style="grid-column: 6; grid-row: 12 / 16"
                       ><small>14:00–16:00</small>Retrospettiva</span
                     >
+                  </div>
+                </div>
+              </div>
+              <div
+                class="panel"
+                role="tabpanel"
+                id="panel-riunioni"
+                aria-labelledby="tab-riunioni"
+                hidden
+              >
+                <div
+                  class="mock"
+                  role="img"
+                  aria-label="Anteprima di Riunioni di Dev Hub con dati di esempio"
+                >
+                  <div class="m-ph">
+                    <div>
+                      <p class="m-h1">Riunioni</p>
+                      <p class="m-sub">
+                        Trascrizioni PDF per progetto: riassunti, azioni da
+                        trasformare in task e avvisi sulle incongruenze.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="m-tabs">
+                    <span class="m-tab on"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>Riunioni</span>
+                    <span class="m-tab"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a1 1 0 0 1 1-1h3" /><path d="M9 4h6v4H9z" /><path d="M9 12h6" /><path d="M9 16h6" /></svg>Azioni</span>
+                    <span class="m-tab"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>Avvisi<span class="m-count">2</span></span>
+                  </div>
+                  <div style="display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 0.75rem">
+                    <div>
+                      <div class="m-ph" style="margin-bottom: 0.5rem">
+                        <p class="m-sub">Riunioni per progetto</p>
+                        <span class="m-btn primary"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>Riunione a mano</span>
+                      </div>
+                      <p class="m-xs" style="text-transform: uppercase; margin: 0.5rem 0 0.25rem">Progetto Alfa</p>
+                      <ul class="m-list">
+                        <li class="m-row on">
+                          <span class="m-rmain"><span class="m-rtitle">Revisione sprint</span><span class="m-rsub">10/12/2026 · 2 PDF</span></span>
+                        </li>
+                        <li class="m-row">
+                          <span class="m-rmain"><span class="m-rtitle">Kick-off nuovo modulo</span><span class="m-rsub">03/12/2026 · 1 PDF</span></span>
+                        </li>
+                      </ul>
+                      <p class="m-xs" style="text-transform: uppercase; margin: 0.75rem 0 0.25rem">Progetto Beta</p>
+                      <ul class="m-list">
+                        <li class="m-row">
+                          <span class="m-rmain"><span class="m-rtitle">Allineamento fornitori</span><span class="m-rsub">27/11/2026 · nessun PDF</span></span>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="m-col">
+                      <p class="m-rtitle">Progetto Alfa</p>
+                      <p class="m-sub">2 PDF in questo progetto</p>
+                      <div class="m-area" style="margin-top: 0.5rem">Clienti (alias) · 1 definito: Cliente A</div>
+                      <p class="m-xs" style="text-transform: uppercase; margin: 0.75rem 0 0.25rem">PDF del progetto</p>
+                      <ul class="m-list">
+                        <li class="m-row on">
+                          <span class="m-rmain"><span class="m-rtitle">verbale-revisione-sprint.pdf</span><span class="m-rsub">Revisione sprint · con riassunto</span></span>
+                        </li>
+                        <li class="m-row">
+                          <span class="m-rmain"><span class="m-rtitle">kick-off-modulo.pdf</span><span class="m-rsub">Kick-off nuovo modulo · senza riassunto</span></span>
+                        </li>
+                      </ul>
+                      <div class="m-box" style="margin-top: 0.75rem">
+                        <p class="m-rtitle">verbale-revisione-sprint.pdf</p>
+                        <p class="m-xs" style="text-transform: uppercase; margin: 0.5rem 0 0.25rem">Punti importanti</p>
+                        <ul class="m-list">
+                          <li class="m-row"><span class="m-rmain"><span class="m-rtitle">Demo spostata a venerdì</span></span></li>
+                          <li class="m-row"><span class="m-rmain"><span class="m-rtitle">Contratto da aggiornare con Cliente A</span></span></li>
+                        </ul>
+                        <p class="m-xs" style="text-transform: uppercase; margin: 0.5rem 0 0.25rem">Azioni proposte</p>
+                        <ul class="m-list">
+                          <li class="m-row"><span class="m-rmain"><span class="m-rtitle">Preparare la demo</span><span class="m-rsub">Marco · venerdì</span></span><span class="m-badge green">Task creato</span></li>
+                          <li class="m-row"><span class="m-rmain"><span class="m-rtitle">Inviare il verbale</span></span></li>
+                        </ul>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -6123,6 +6228,26 @@
               <li>Import ed export .ics</li>
             </ul>
           </div>
+          <div class="panel-text" id="text-riunioni" hidden>
+            <div>
+              <h3>Riunioni con PDF, riassunto e azioni</h3>
+              <p class="mist">
+                Ogni riunione sta sotto il suo progetto: carichi la trascrizione
+                in PDF e, se attivi il riassunto con AI, ottieni punti importanti
+                e azioni proposte.
+              </p>
+              <p class="mist more">
+                Le azioni si trasformano in task con «Crea task», oppure si
+                scartano. I clienti hanno un alias per progetto: all’AI arriva
+                solo l’alias, mai il nome reale.
+              </p>
+            </div>
+            <ul class="points">
+              <li>PDF e riassunto per progetto</li>
+              <li>Azioni che diventano task</li>
+              <li>Avvisi sulle incongruenze</li>
+            </ul>
+          </div>
           <div class="panel-text" id="text-note-adesive" hidden>
             <div>
               <h3>Post-it veri, sul desktop</h3>
@@ -7064,8 +7189,60 @@
         >
           <li class="current">
             <div class="release-head">
-              <h3>Versione 0.6.0</h3>
+              <h3>Versione 0.6.1</h3>
               <span class="badge">Corrente</span>
+            </div>
+            <ul class="changes">
+              <li>
+                Musica: i pulsanti «&lt;&lt;» e «&gt;&gt;» spostano il brano di
+                10 secondi con un clic e, tenuti premuti, lo scorrono
+                velocemente. Indietro riparte dal punto giusto invece che
+                dall’inizio del brano.
+              </li>
+              <li>
+                Musica: i pulsanti «−» e «+» regolano il volume accanto alla
+                barra.
+              </li>
+              <li>
+                Git: se la cartella di lavoro non è una repo, le funzioni Git
+                si oscurano e compare «Inizializza qui git». Dopo
+                l’inizializzazione si può collegare subito un remoto.
+              </li>
+              <li>
+                Git: senza remoto «Sincronizza» e le sezioni GitHub (Release,
+                Pull request, Issue, Actions) sono disattivate, con il pulsante
+                «Collega remoto» per aggiungere «origin».
+              </li>
+              <li>
+                Git: cambiando la cartella di lavoro, Git mostra la repo giusta
+                anche se la sezione era chiusa. Inizializzare una cartella
+                nuova non riapre più la repo precedente.
+              </li>
+              <li>
+                Git: l’audit delle vulnerabilità funziona anche su Windows.
+              </li>
+              <li>
+                Claude: gli hook di una repo usano solo gli script di quella
+                repo. Quelli globali restano nella configurazione generale.
+              </li>
+              <li>
+                All’avvio compare un’unica schermata di caricamento, che mostra
+                «Pronto» per un secondo prima di aprire le viste.
+              </li>
+              <li>
+                Browser: rimosso il pulsante degli strumenti per sviluppatori
+                dalla barra. Resta «Ispeziona» nel menu del tasto destro.
+              </li>
+              <li>
+                Impostazioni: la nuova sezione «Sidebar e Browser» raccoglie le
+                impostazioni della barra laterale e del browser.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head">
+              <h3>Versione 0.6.0</h3>
+              <span class="mist">14 dicembre 2026</span>
             </div>
             <ul class="changes">
               <li>

@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  Bug,
   ExternalLink,
   History,
   Loader2,
@@ -164,16 +163,6 @@ export function BrowserToolbar({
         onClick={onAi}
       >
         <Sparkles size={16} />
-      </button>
-      <button
-        type="button"
-        className={iconBtn}
-        aria-label="Strumenti per sviluppatori"
-        title="Strumenti per sviluppatori"
-        disabled={!current}
-        onClick={() => control(current, 'devtools')}
-      >
-        <Bug size={16} />
       </button>
       <span className="mx-1 h-5 border-slate-800 border-l" aria-hidden />
       <button

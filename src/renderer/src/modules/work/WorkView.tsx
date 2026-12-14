@@ -1,7 +1,17 @@
 import { isOverdue, localDateKey } from '@shared/dates'
 import { newProject, newSprint, PALETTE } from '@shared/factories'
+import { quickTaskToTask } from '@shared/quick-tasks'
 import { formatMinutes, isRunning, trackedMinutes } from '@shared/time'
-import type { Priority, Project, ProjectStatus, Sprint, SprintStatus, Status, Task } from '@shared/types'
+import type {
+  Priority,
+  Project,
+  ProjectStatus,
+  QuickTask,
+  Sprint,
+  SprintStatus,
+  Status,
+  Task,
+} from '@shared/types'
 import { useAtom, useAtomValue } from 'jotai'
 import {
   CalendarClock,
@@ -60,8 +70,10 @@ import { useWork } from '../../store/work'
 import { cleanError } from '../git/HistoryTab'
 import { KanbanBoard } from './KanbanBoard'
 import { OpenProjectRepo } from './OpenProjectRepo'
+import { QuickTasks } from './QuickTasks'
 import { SprintGantt } from './SprintGantt'
 import { TaskEditor } from './TaskEditor'
+import { useQuickTasks } from './useQuickTasks'
 import { useTaskToNote } from './useTaskToNote'
 
 type Tab = 'tasks' | 'projects' | 'sprints'
@@ -123,7 +135,15 @@ function TasksTab() {
   const [hideDone, setHideDone] = useState(true)
   const [sort, setSort] = useState<'priority' | 'due' | 'created'>('priority')
   const [layout, setLayout] = useState<'list' | 'kanban'>('list')
-  const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
+  // quickId: il task è la conversione di un task al volo, che si elimina al salvataggio.
+  const [editing, setEditing] = useState<{ task: Task; isNew: boolean; quickId?: string } | null>(null)
+  const quick = useQuickTasks()
+  const convertQuick = (item: QuickTask) =>
+    setEditing({
+      task: quickTaskToTask(item, work.newTask({ projectId: projectId || null, sprintId: sprintId || null })),
+      isNew: true,
+      quickId: item.id,
+    })
 
   // Apertura da altri moduli (es. dal calendario o dalle note).
   useEffect(() => {
@@ -410,12 +430,16 @@ function TasksTab() {
           })}
         </ul>
       )}
+      <QuickTasks onConvert={convertQuick} />
       {editing && (
         <TaskEditor
           task={editing.task}
           isNew={editing.isNew}
           onClose={() => setEditing(null)}
-          onSave={work.saveTask}
+          onSave={(task) => {
+            work.saveTask(task)
+            if (editing.quickId) quick.remove(editing.quickId)
+          }}
           onDelete={(t) => work.removeTask(t.id)}
         />
       )}

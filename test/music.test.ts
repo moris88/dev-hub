@@ -5,8 +5,25 @@ import {
   isMusicFile,
   musicTitle,
   musicTrackUrl,
+  parseRange,
   stepTrack,
 } from '../src/shared/music'
+
+describe('parseRange', () => {
+  it('legge bytes=a-b, bytes=a- e bytes=-n dentro il file', () => {
+    expect(parseRange('bytes=0-99', 1000)).toEqual({ start: 0, end: 99 })
+    expect(parseRange('bytes=500-', 1000)).toEqual({ start: 500, end: 999 })
+    expect(parseRange('bytes=-100', 1000)).toEqual({ start: 900, end: 999 })
+    expect(parseRange('bytes=0-5000', 1000)).toEqual({ start: 0, end: 999 })
+  })
+
+  it('rifiuta intervalli fuori dal file o non validi', () => {
+    expect(parseRange('bytes=1000-', 1000)).toBeNull()
+    expect(parseRange('bytes=50-10', 1000)).toBeNull()
+    expect(parseRange('bytes=-0', 1000)).toBeNull()
+    expect(parseRange('items=0-1', 1000)).toBeNull()
+  })
+})
 
 describe('isMusicFile', () => {
   it('accetta solo gli mp3, senza distinguere le maiuscole', () => {

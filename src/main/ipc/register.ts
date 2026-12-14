@@ -148,6 +148,7 @@ import * as actionsAi from '../services/git-actions-ai'
 import * as audit from '../services/git-audit'
 import * as claude from '../services/git-claude'
 import * as envFiles from '../services/git-env'
+import * as gitFolder from '../services/git-folder'
 import * as ghub from '../services/git-github'
 import { setOutputSink as setGitOutputSink } from '../services/git-hooks'
 import * as gitIdentity from '../services/git-identity'
@@ -624,6 +625,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     return dir ? git.addRepo(dir) : null
   })
   ipcMain.handle(IPC.git.reposInit, (_e, req: unknown) => gitInit.initRepo(req))
+  ipcMain.handle(IPC.git.folderProbe, (_e, dir: unknown) => gitFolder.probeFolder(dir))
+  ipcMain.handle(IPC.git.folderInit, (_e, dir: unknown) => gitFolder.initFolder(dir))
+  ipcMain.handle(IPC.git.hasOrigin, (_e, id: unknown) => gitFolder.hasOrigin(String(id)))
+  ipcMain.handle(IPC.git.addOrigin, (_e, id: unknown, url: unknown) => gitFolder.addOrigin(String(id), url))
   ipcMain.handle(IPC.git.globalIdentity, () => gitInit.globalIdentity())
   ipcMain.handle(IPC.git.identityGet, (_e, id: unknown) => gitIdentity.repoIdentity(String(id ?? '')))
   ipcMain.handle(IPC.git.identitySet, (_e, id: unknown, input: unknown) =>

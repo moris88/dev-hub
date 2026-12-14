@@ -97,6 +97,26 @@ export function stepTrack(index: number, length: number, delta: 1 | -1, repeat: 
   return target < 0 ? length - 1 : 0
 }
 
+/**
+ * Intervallo `bytes=a-b` (anche `a-`, o `-n` per gli ultimi n byte) dentro un file di `size` byte.
+ * Null se la richiesta non si può soddisfare.
+ */
+export function parseRange(header: string, size: number): { start: number; end: number } | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!match) return null
+  const [, from, to] = match
+  if (from === '' && to === '') return null
+  if (from === '') {
+    const suffix = Number(to)
+    if (suffix <= 0) return null
+    return { start: Math.max(0, size - suffix), end: size - 1 }
+  }
+  const start = Number(from)
+  const end = to === '' ? size - 1 : Math.min(Number(to), size - 1)
+  if (start >= size || start > end) return null
+  return { start, end }
+}
+
 /** Tempo in `m:ss`, oppure `h:mm:ss` oltre un'ora. Valori non validi diventano `0:00`. */
 export function formatMusicTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00'

@@ -28,7 +28,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                     |
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, cattura rapida `Ctrl+Alt+N`, cattura dello schermo               |
 
-Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[STYLE.md](STYLE.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
+Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[.claude/rules/style.md](.claude/rules/style.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
 
 ## 🚀 Avvio rapido
 
@@ -118,9 +118,10 @@ export interface DesktopApi {
 }
 
 // 2. src/preload/index.ts: il ponte
-count: () => invoke(IPC.notes.count),
-  // 3. src/main/ipc/register.ts: il lavoro (la logica non banale va in services/)
-  ipcMain.handle(IPC.notes.count, async () => (await getStorage().listNotes()).length)
+//    notes: { count: () => ipcRenderer.invoke(IPC.notes.count), … }
+
+// 3. src/main/ipc/register.ts: il lavoro (la logica non banale va in services/)
+ipcMain.handle(IPC.notes.count, async () => (await getStorage().listNotes()).length)
 
 // 4. nel renderer
 const total = await window.desktop.notes.count()
@@ -134,7 +135,8 @@ Altre ricette utili:
   `services/storage.ts`, così i file vecchi continuano ad aprirsi.
 - **Nuova chiamata AI:** passa da `services/ai.ts` e chiama `recordUsage` dopo ogni richiesta, altrimenti
   non compare nel consumo dei token.
-- **Nuova sezione:** una cartella in `modules/`, la vista in `store/atoms.ts` e la voce di menu in `App.tsx`.
+- **Nuova sezione:** una cartella `modules/<sezione>/` con la vista `<Sezione>View.tsx`, la voce in `lib/nav.ts`
+  (`NAV`, con l'icona) e il collegamento in `App.tsx`. Il layout è descritto in `.claude/rules/style.md`.
 
 ## 📐 Convenzioni
 
@@ -170,7 +172,7 @@ pnpm lint && pnpm test && pnpm build
 
 ### 🐧 Linux
 
-L'app gira anche su Linux (provata su Linux Mint 22, X11). Serve un compilatore C++ (`build-essential`) perché
+L'app è pensata per girare anche su Linux. Serve un compilatore C++ (`build-essential`) perché
 `node-pty` non ha binari pronti per Linux e si compila a `pnpm install`. La release Linux si compila su Ubuntu 22.04
 (glibc 2.35) e lo step «Check node-pty glibc» blocca la release se il modulo nativo chiede una glibc più recente,
 altrimenti l'AppImage non avvierebbe il terminale sulle distro più vecchie. Differenze rispetto a Windows:
@@ -191,9 +193,11 @@ Tutto resta sul tuo computer, in file JSON nella cartella scelta al primo avvio:
 
 ```
 settings.json  ai-usage.json  projects.json  sprints.json  tasks.json  estimates.json
-chats/  notes/  documents/  emails/  snippets/  requests/  gitrepos/  alarms/  timers/
-sqlqueries/  sqlconn/  sqlcsv/  browsersites/  browserbookmarks/  browser-history.json
-analyses/  jobdiagnoses/  calendar/  attachments/  backups/
+browser-history.json
+notes/  documents/  chats/  emails/  contacts/  snippets/  prompts/  requests/  apicollections/
+apienvs/  apiresponses/  apimocks/  sqlqueries/  sqlconn/  sqlcsv/  gitrepos/  analyses/
+jobdiagnoses/  retroreports/  meetingprojects/  diagrams/  alarms/  timers/  calendar/
+mailaccounts/  mailmessages/  browsersites/  browserbookmarks/  backups/  attachments/
 ```
 
 Il browser interno salva cookie e cache nella partizione `persist:browser` di Electron (cartella dell'app, non dei
@@ -218,7 +222,7 @@ crea archivi protetti da password dei tuoi progetti, con cifratura ZipCrypto, pi
 **Release:** crea il tag, poi pubblica la release su GitHub.
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.6.1 && git push origin v0.6.1
 ```
 
 `release.yml` usa il tag come versione, verifica tutto, compila l'installer NSIS e allega
@@ -283,7 +287,7 @@ Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.
 
 ## Strumenti → Musica
 
-Scegli una cartella: l'app elenca i suoi file `.mp3` (solo il primo livello, in ordine alfabetico) e li ascolta in background, anche cambiando sezione. Si può ripetere il brano corrente, tutta la playlist o nessuna delle due, e regolare il volume. I comandi precedente, play/pausa e successivo sono anche nel menu dell'icona nell'area di notifica (da attivare in Impostazioni → Generale). Logica pura in `src/shared/music.ts`; il lettore sta in `src/renderer/src/lib/music-engine.ts`; i brani si servono dal protocollo `devhub-music` in `src/main/services/music.ts`. Test: `test/music.test.ts`.
+Scegli una cartella: l'app elenca i suoi file `.mp3` (solo il primo livello, in ordine alfabetico) e li ascolta in background, anche cambiando sezione. Si può ripetere il brano corrente, tutta la playlist o nessuna delle due. Nel lettore: «indietro 10 s» e «avanti 10 s» spostano di 10 secondi a ogni tocco e scorrono se tenuti premuti; i pulsanti − e + regolano il volume (passi del 5%), accanto alla barra. I comandi precedente, play/pausa e successivo sono anche nel menu dell'icona nell'area di notifica (da attivare in Impostazioni → Generale). Logica pura in `src/shared/music.ts`; il lettore sta in `src/renderer/src/lib/music-engine.ts`; i brani si servono dal protocollo `devhub-music` in `src/main/services/music.ts`. Test: `test/music.test.ts`.
 
 ## Strumenti → Node.js
 
@@ -299,7 +303,7 @@ Le funzioni AI della sezione Git passano da `callToolWith` (`src/main/services/a
 
 ## Git: vista, sezioni e nuova repo
 
-`GitView.tsx` ha due livelli; il merge locale guidato (ramo locale → ramo locale o remoto, push della sola destinazione) sta in `LocalMergeTab.tsx` con `services/git-local-merge.ts` e la logica pura in `shared/git-local-merge.ts`; fetch, pull, push e strategia di pull sono nel menu «Sincronizza» (`SyncMenu` di `SyncBar.tsx`, stato in `useSync`, avanzamento ed errori in `SyncStatus`; l'operazione in corso si legge da `lib/hook-runs.ts` con `action`, quindi sopravvive al cambio di scheda e blocca un secondo fetch/pull/push; la voce «Visualizza operazione in corso» scorre a `SyncStatus` con id `git-sync-status`). I livelli sono l'elenco delle repo (`RepoList.tsx`) e la repo aperta a tutta larghezza. Le 14 sezioni della repo sono definite in `src/shared/git-sections.ts` (gruppi, descrizioni, parole chiave e `searchSections`, puro e testato in `test/git-sections.test.ts`) e mostrate da `RepoSections.tsx` come menu verticale con ricerca; una sezione nuova va aggiunta lì (con l'icona in `RepoSections.tsx`). «Nuova repo» (`NewRepoModal.tsx`) porta a `CloneModal`, `InitModal` (anche con creazione su GitHub) o `GithubCreate.tsx`; la creazione su GitHub passa da `github:repo-create` → `githubRepoCreate` → `POST /user/repos` (logica pura in `src/shared/github-create.ts`, test `test/github-create.test.ts`). Dalla scheda Issue, «Crea ramo e task» usa `useIssueFix.ts` e `IssueFixButton.tsx`: crea il ramo `fix/issue-N-…`, apre la bozza del task in `WorkView` (`newTaskDraftAtom`) e la pull request da quel ramo aggiunge «Closes #N» (`shared/git-issue-link.ts`, test `test/git-issue-link.test.ts`).
+`GitView.tsx` ha due livelli; il merge locale guidato (ramo locale → ramo locale o remoto, push della sola destinazione) sta in `LocalMergeTab.tsx` con `services/git-local-merge.ts` e la logica pura in `shared/git-local-merge.ts`; fetch, pull, push e strategia di pull sono nel menu «Sincronizza» (`SyncMenu` di `SyncBar.tsx`, stato in `useSync`, avanzamento ed errori in `SyncStatus`; l'operazione in corso si legge da `lib/hook-runs.ts` con `action`, quindi sopravvive al cambio di scheda e blocca un secondo fetch/pull/push; la voce «Visualizza operazione in corso» scorre a `SyncStatus` con id `git-sync-status`). I livelli sono l'elenco delle repo (`RepoList.tsx`) e la repo aperta a tutta larghezza. Le 15 sezioni della repo sono definite in `src/shared/git-sections.ts` (gruppi, descrizioni, parole chiave e `searchSections`, puro e testato in `test/git-sections.test.ts`) e mostrate da `RepoSections.tsx` come menu verticale con ricerca; una sezione nuova va aggiunta lì (con l'icona in `RepoSections.tsx`). «Nuova repo» (`NewRepoModal.tsx`) porta a `CloneModal`, `InitModal` (anche con creazione su GitHub) o `GithubCreate.tsx`; la creazione su GitHub passa da `github:repo-create` → `githubRepoCreate` → `POST /user/repos` (logica pura in `src/shared/github-create.ts`, test `test/github-create.test.ts`). Dalla scheda Issue, «Crea ramo e task» usa `useIssueFix.ts` e `IssueFixButton.tsx`: crea il ramo `fix/issue-N-…`, apre la bozza del task in `WorkView` (`newTaskDraftAtom`) e la pull request da quel ramo aggiunge «Closes #N» (`shared/git-issue-link.ts`, test `test/git-issue-link.test.ts`).
 
 ## Git: etichette della cronologia
 

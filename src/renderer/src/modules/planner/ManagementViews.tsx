@@ -14,7 +14,7 @@ import {
 import { CalendarPlus, Copy, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
-import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
+import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger, Modal } from '../../components/ui'
 import { useAiEngine } from '../../lib/useAiEngine'
 import { eventMinutes, formatDuration } from './duration'
 import { FixedBlocksEditor } from './FixedBlocksEditor'
@@ -419,13 +419,23 @@ export function MeetingsView({
   upcoming: UpcomingEvent[]
   onDelete: (weekKey: string, id: string) => void
 }) {
+  const [adding, setAdding] = useState(false)
   return (
     <div className="space-y-6">
       <ViewHeader
         title="Meeting"
         text="Programmati anche con largo anticipo, scegliendo la data. Hanno priorità su emergenze e progetti e non vengono mai spostati automaticamente."
       />
-      <MeetingForm />
+      <div>
+        <button type="button" className={btnPrimary} onClick={() => setAdding(true)}>
+          <Plus size={14} aria-hidden="true" /> Nuovo meeting
+        </button>
+      </div>
+      {adding && (
+        <Modal title="Nuovo meeting" wide onClose={() => setAdding(false)}>
+          <MeetingForm onCancel={() => setAdding(false)} onScheduled={() => setAdding(false)} />
+        </Modal>
+      )}
       <div>
         <h4 className="mb-2 font-semibold text-sm">
           Eventi Programmati (una volta passati non si possono più modificare/eliminare)

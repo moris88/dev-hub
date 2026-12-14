@@ -23,7 +23,15 @@ const TILES = [
  * Schermata di avvio: presenta l'app e a chi è rivolta. Dura almeno INTRO_MS; se i dati
  * non sono ancora pronti dopo la presentazione (`busy`) mostra anche un normale caricamento.
  */
-export function StartupScreen({ busy = false, error }: { busy?: boolean; error?: string }) {
+export function StartupScreen({
+  busy = false,
+  ready = false,
+  error,
+}: {
+  busy?: boolean
+  ready?: boolean
+  error?: string
+}) {
   return (
     <div
       role="status"
@@ -68,6 +76,7 @@ export function StartupScreen({ busy = false, error }: { busy?: boolean; error?:
               <Loader2 size={14} className="animate-spin" /> Caricamento…
             </p>
           )}
+          {ready && !error && <p className="text-emerald-300 text-sm">Pronto</p>}
           {error && <p className="text-red-300 text-sm">{error}</p>}
         </div>
 

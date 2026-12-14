@@ -69,7 +69,6 @@
       "Edit(./.github/workflows/**)",
       "Edit(./**/*.sqlite)",
       "Edit(./**/*.db)",
-      "Edit(./*.html)",
       "Bash(git push *)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",

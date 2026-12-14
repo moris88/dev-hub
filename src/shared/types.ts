@@ -533,6 +533,15 @@ export interface ApiEnvironment {
 }
 
 /** Tutto ciò che il renderer carica all'avvio. */
+/** Task al volo: solo titolo e descrizione, solo in memoria (si perdono alla chiusura), fuori da calendario e Planner. */
+export interface QuickTask {
+  id: string
+  title: string
+  description: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface DataSnapshot {
   settings: PublicSettings
   projects: Project[]

@@ -17,9 +17,15 @@ export function commandLine(command: string, args: string[]): string {
  * Avvia un gestore di pacchetti (pnpm, npm). Su Windows sono script .cmd: si passano a cmd.exe
  * senza `shell: true`, che Node segnala come rischio (DEP0190) quando si passano argomenti.
  */
+export function windowsShellArgs(command: string, args: string[]): string[] {
+  // Con /s cmd toglie solo la prima e l'ultima virgoletta: la riga va racchiusa in una coppia in più,
+  // altrimenti `"npm" "audit"` viene letto come un unico nome di programma.
+  return ['/d', '/s', '/c', `"${commandLine(command, args)}"`]
+}
+
 export function spawnPackageManager(command: string, args: string[], options: SpawnOptions): ChildProcess {
   if (process.platform !== 'win32') return spawn(command, args, options)
-  return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', commandLine(command, args)], {
+  return spawn(process.env.ComSpec || 'cmd.exe', windowsShellArgs(command, args), {
     ...options,
     windowsVerbatimArguments: true,
   })

@@ -133,3 +133,25 @@ export function storedMeeting(
 ): MeetingEntry | undefined {
   return stored.find((s) => s.id === key)?.meetings.find((m) => m.id === meetingId)
 }
+
+/** Filtra i gruppi per progetto (`all` = tutti) e per testo su titolo, data o nome del PDF. Puro. */
+export function filterMeetingGroups(
+  groups: MeetingGroup[],
+  projectKey: string,
+  text: string,
+): MeetingGroup[] {
+  const needle = text.trim().toLocaleLowerCase()
+  return groups
+    .filter((g) => projectKey === 'all' || g.key === projectKey)
+    .map((g) => ({
+      ...g,
+      meetings: g.meetings.filter((m) =>
+        !needle
+          ? true
+          : [m.title, m.date, ...m.transcripts.map((t) => t.fileName)].some((v) =>
+              v.toLocaleLowerCase().includes(needle),
+            ),
+      ),
+    }))
+    .filter((g) => g.meetings.length > 0)
+}

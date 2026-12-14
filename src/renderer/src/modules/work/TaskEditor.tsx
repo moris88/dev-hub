@@ -22,6 +22,7 @@ import { PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, STATUSES } from '../../lib/la
 import { projectsAtom, sprintsAtom, tasksAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { OpenInGit } from '../ide/OpenInGit'
+import { DuePresets } from './DuePresets'
 import { TaskHoursFields } from './TaskHoursFields'
 import { TimeSection } from './TimeSection'
 import { useTaskToNote } from './useTaskToNote'
@@ -85,6 +86,10 @@ export function TaskEditor({
     onClose()
   }
   const set = <K extends keyof Task>(key: K, value: Task[K]) => setDraft((d) => ({ ...d, [key]: value }))
+
+  // «Avvisami» si attiva da solo quando si mette una scadenza su un task nuovo; senza scadenza non ha effetto.
+  const setDueDate = (date: string | null) =>
+    setDraft((d) => ({ ...d, dueDate: date, notify: date ? (isNew ? true : d.notify) : false }))
 
   /** Il task com'è ora nel modulo, modifiche non ancora salvate comprese. */
   const current = (): Task => {
@@ -259,8 +264,9 @@ export function TaskEditor({
               type="date"
               className={field}
               value={draft.dueDate ?? ''}
-              onChange={(e) => set('dueDate', e.target.value || null)}
+              onChange={(e) => setDueDate(e.target.value || null)}
             />
+            <DuePresets current={draft.dueDate} onPick={setDueDate} />
           </Label>
           <TaskHoursFields
             hours={hours}
@@ -278,8 +284,8 @@ export function TaskEditor({
           <input className={field} value={tags} onChange={(e) => setTags(e.target.value)} />
         </Label>
         <label className="flex items-center gap-2 text-slate-300 text-sm">
-          <Checkbox checked={draft.notify} onChange={(v) => set('notify', v)} />
-          Avvisami quando è in scadenza o scaduto
+          <Checkbox checked={draft.notify} onChange={(v) => set('notify', v)} disabled={!draft.dueDate} />
+          Avvisami quando è in scadenza o scaduto (serve una scadenza)
         </label>
 
         <section>
