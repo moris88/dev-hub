@@ -157,6 +157,16 @@ export interface Doc {
   updatedAt: string
   /** Se valorizzato il documento è nel cestino. */
   deletedAt: string | null
+  /** Cartella (solo organizzazione visiva, non sul disco); null = senza cartella. */
+  folderId: string | null
+}
+
+/** Cartella dei documenti: un file `docfolders/<id>.json`. Piatta, non cambia nulla sul disco. */
+export interface DocFolder {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
 }
 
 /** Bozza di email: contesto, testo, parametri di scrittura e risultato dell'AI (sezione Email). */
@@ -364,6 +374,8 @@ export interface AppSettings {
   tray: TraySettings
   /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
   autoUpdate: boolean
+  /** Scarica con la posta le immagini incorporate nelle email (le remote non si caricano mai). */
+  mailImages: boolean
   retrospectiveAlertWeek: string
 }
 
@@ -380,6 +392,7 @@ export interface PublicSettings {
   reminders: ReminderSettings
   tray: TraySettings
   autoUpdate: boolean
+  mailImages: boolean
   retrospectiveAlertWeek: string
 }
 
@@ -395,6 +408,7 @@ export interface SettingsPatch {
   reminders?: ReminderSettings
   tray?: TraySettings
   autoUpdate?: boolean
+  mailImages?: boolean
   retrospectiveAlertWeek?: string
 }
 
@@ -550,6 +564,7 @@ export interface DataSnapshot {
   estimates: Estimate[]
   notes: Note[]
   documents: Doc[]
+  docFolders: DocFolder[]
   emails: EmailDraft[]
   snippets: Snippet[]
   prompts: Prompt[]

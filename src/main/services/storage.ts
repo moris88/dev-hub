@@ -19,6 +19,7 @@ import { normalizeAttachments } from '@shared/chat-attachments'
 import { type ClientAnalysisRecord, normalizeAnalysis } from '@shared/client-analysis'
 import { normalizeContact } from '@shared/contacts'
 import { type Diagram, normalizeDiagram } from '@shared/diagram'
+import { cleanFolderName, folderNameError } from '@shared/doc-folders'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { diagnosisId, type JobDiagnosisRecord, normalizeDiagnosisRecord } from '@shared/git-actions-ai'
@@ -55,6 +56,7 @@ import {
   type DataSnapshot,
   DEFAULT_REMINDERS,
   type Doc,
+  type DocFolder,
   type EmailDraft,
   type EmailReplyRef,
   type MailAccount,
@@ -91,6 +93,7 @@ export const defaultSettings = (): AppSettings => ({
   reminders: { ...DEFAULT_REMINDERS },
   tray: normalizeTray(null),
   autoUpdate: true,
+  mailImages: true,
   retrospectiveAlertWeek: '',
 })
 
@@ -106,6 +109,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   reminders: s.reminders,
   tray: s.tray,
   autoUpdate: s.autoUpdate,
+  mailImages: s.mailImages,
   retrospectiveAlertWeek: s.retrospectiveAlertWeek,
 })
 
@@ -139,6 +143,7 @@ export class DataStorage {
   async init(): Promise<void> {
     await fs.mkdir(this.file('notes'), { recursive: true })
     await fs.mkdir(this.file('documents'), { recursive: true })
+    await fs.mkdir(this.file('docfolders'), { recursive: true })
     await fs.mkdir(this.file('chats'), { recursive: true })
     await fs.mkdir(this.file('emails'), { recursive: true })
     await fs.mkdir(this.file('snippets'), { recursive: true })
@@ -311,6 +316,7 @@ export class DataStorage {
       reminders: { ...base.reminders, ...stored?.reminders },
       tray: normalizeTray(stored?.tray),
       autoUpdate: stored?.autoUpdate ?? true,
+      mailImages: stored?.mailImages ?? true,
       retrospectiveAlertWeek: stored?.retrospectiveAlertWeek ?? '',
     }
   }
@@ -336,6 +342,7 @@ export class DataStorage {
       reminders: patch.reminders ?? current.reminders,
       tray: patch.tray ? normalizeTray(patch.tray) : current.tray,
       autoUpdate: patch.autoUpdate ?? current.autoUpdate,
+      mailImages: patch.mailImages ?? current.mailImages,
       retrospectiveAlertWeek: patch.retrospectiveAlertWeek ?? current.retrospectiveAlertWeek,
     }
     await this.writeJson(this.file('settings.json'), next)
@@ -440,6 +447,7 @@ export class DataStorage {
         createdAt: d.createdAt ?? new Date(0).toISOString(),
         updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0).toISOString(),
         deletedAt: d.deletedAt ?? null,
+        folderId: typeof d.folderId === 'string' && ID_PATTERN.test(d.folderId) ? d.folderId : null,
       }))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
@@ -455,6 +463,60 @@ export class DataStorage {
   async removeDocument(id: string): Promise<void> {
     await this.backupOnce(this.docPath(id))
     await fs.rm(this.docPath(id), { force: true })
+  }
+
+  // ───────── Cartelle dei documenti (un file per cartella, solo organizzazione dell'app) ─────────
+
+  private docFolderPath(id: string): string {
+    if (!ID_PATTERN.test(id)) throw new Error(`ID cartella non valido: ${id}`)
+    return this.file('docfolders', `${id}.json`)
+  }
+
+  async listDocFolders(): Promise<DocFolder[]> {
+    let files: string[] = []
+    try {
+      files = (await fs.readdir(this.file('docfolders'))).filter((f) => f.endsWith('.json'))
+    } catch {
+      return []
+    }
+    const folders = await Promise.all(
+      files.map((f) => this.readJson<Partial<DocFolder>>(this.file('docfolders', f))),
+    )
+    return folders
+      .filter(
+        (f): f is Partial<DocFolder> & { id: string } =>
+          !!f && typeof f.id === 'string' && ID_PATTERN.test(f.id),
+      )
+      .map((f) => ({
+        id: f.id,
+        name: (typeof f.name === 'string' && cleanFolderName(f.name)) || 'Cartella',
+        createdAt: f.createdAt ?? new Date(0).toISOString(),
+        updatedAt: f.updatedAt ?? f.createdAt ?? new Date(0).toISOString(),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'it'))
+  }
+
+  async saveDocFolder(folder: DocFolder): Promise<DocFolder> {
+    const existing = await this.listDocFolders()
+    const error = folderNameError(folder.name, existing, folder.id)
+    if (error) throw new Error(error)
+    const saved = {
+      ...folder,
+      name: cleanFolderName(folder.name),
+      updatedAt: new Date().toISOString(),
+    }
+    await this.writeJson(this.docFolderPath(folder.id), saved)
+    return saved
+  }
+
+  /** Elimina la cartella: i suoi documenti (anche nel cestino) tornano senza cartella, senza cambiare data di modifica. */
+  async removeDocFolder(id: string): Promise<void> {
+    for (const doc of (await this.listDocuments()).filter((d) => d.folderId === id)) {
+      await this.backupOnce(this.docPath(doc.id))
+      await this.writeAtomic(this.docPath(doc.id), `${JSON.stringify({ ...doc, folderId: null }, null, 2)}\n`)
+    }
+    await this.backupOnce(this.docFolderPath(id))
+    await fs.rm(this.docFolderPath(id), { force: true })
   }
 
   // ───────── Bozze di email (un file per bozza) ─────────
@@ -775,6 +837,7 @@ export class DataStorage {
       estimates,
       notes,
       documents,
+      docFolders,
       emails,
       snippets,
       prompts,
@@ -791,6 +854,7 @@ export class DataStorage {
       this.readCollection('estimates'),
       this.listNotes(),
       this.listDocuments(),
+      this.listDocFolders(),
       this.listEmails(),
       this.listSnippets(),
       this.listPrompts(),
@@ -808,6 +872,7 @@ export class DataStorage {
       estimates,
       notes,
       documents,
+      docFolders,
       emails,
       snippets,
       prompts,

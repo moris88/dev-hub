@@ -4,6 +4,7 @@ import type {
   ApiEnvironment,
   ApiRequest,
   Doc,
+  DocFolder,
   EmailDraft,
   Note,
   Project,
@@ -101,8 +102,14 @@ export function newDoc(partial: Partial<Doc> = {}): Doc {
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+    folderId: null,
     ...partial,
   }
+}
+
+export function newDocFolder(partial: Partial<DocFolder> = {}): DocFolder {
+  const now = nowIso()
+  return { id: newId(), name: '', createdAt: now, updatedAt: now, ...partial }
 }
 
 export function newEmail(partial: Partial<EmailDraft> = {}): EmailDraft {

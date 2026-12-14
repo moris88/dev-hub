@@ -5,6 +5,7 @@ import { StartupScreen } from '../components/StartupScreen'
 import { useIntroDone, VIEWS_DELAY_MS } from '../lib/startup'
 import {
   contactsAtom,
+  docFoldersAtom,
   docsAtom,
   emailsAtom,
   estimatesAtom,
@@ -75,6 +76,7 @@ export function DataSync({ children }: { children: React.ReactNode }) {
   const setEstimates = useSetAtom(estimatesAtom)
   const setNotes = useSetAtom(notesAtom)
   const setDocs = useSetAtom(docsAtom)
+  const setDocFolders = useSetAtom(docFoldersAtom)
   const setEmails = useSetAtom(emailsAtom)
   const setSnippets = useSetAtom(snippetsAtom)
   const setPrompts = useSetAtom(promptsAtom)
@@ -126,6 +128,7 @@ export function DataSync({ children }: { children: React.ReactNode }) {
       setEstimates(data.estimates)
       setNotes(data.notes)
       setDocs(Array.isArray(data.documents) ? data.documents : [])
+      setDocFolders(Array.isArray(data.docFolders) ? data.docFolders : [])
       setEmails(Array.isArray(data.emails) ? data.emails : [])
       setSnippets(Array.isArray(data.snippets) ? data.snippets : [])
       setPrompts(Array.isArray(data.prompts) ? data.prompts : [])
@@ -164,6 +167,7 @@ export function DataSync({ children }: { children: React.ReactNode }) {
     setPlanner,
     setLoaded,
     reportError,
+    setDocFolders,
   ])
 
   // Le note cambiano anche dai post-it sul desktop.

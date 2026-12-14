@@ -5,6 +5,7 @@ import type {
   ApiRequest,
   Contact,
   Doc,
+  DocFolder,
   EmailDraft,
   Estimate,
   MailAccount,
@@ -31,6 +32,7 @@ export const estimatesAtom = atom<Estimate[]>([])
 export const quickTasksAtom = atom<QuickTask[]>([])
 export const notesAtom = atom<Note[]>([])
 export const docsAtom = atom<Doc[]>([])
+export const docFoldersAtom = atom<DocFolder[]>([])
 export const emailsAtom = atom<EmailDraft[]>([])
 export const snippetsAtom = atom<Snippet[]>([])
 export const promptsAtom = atom<Prompt[]>([])
@@ -48,6 +50,7 @@ export const settingsAtom = atom<PublicSettings>({
   reminders: DEFAULT_REMINDERS,
   tray: DEFAULT_TRAY,
   autoUpdate: true,
+  mailImages: true,
   retrospectiveAlertWeek: '',
 })
 
@@ -108,6 +111,7 @@ export type SettingsCategory =
   | 'appearance'
   | 'general'
   | 'sidebar'
+  | 'browser'
   | 'notifications'
   | 'calendar'
   | 'ai'

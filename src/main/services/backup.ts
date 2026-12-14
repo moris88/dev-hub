@@ -9,6 +9,7 @@ const ROOT_FILES = ['settings', 'projects', 'sprints', 'tasks', 'estimates', 'ch
 const NESTED = [
   { dir: 'notes', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'documents', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
+  { dir: 'docfolders', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'emails', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'alarms', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
   { dir: 'browsersites', pattern: /^[a-zA-Z0-9-]{1,64}\.json$/ },
