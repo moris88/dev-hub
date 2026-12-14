@@ -146,6 +146,7 @@ Altre ricette utili:
   Niente `window.confirm`: si usano `askConfirm` e `showAlert`.
 - **Stile squadrato**, senza esadecimali nei componenti. `emerald-*` significa «colore primario»
   (cambia con il tema), non «verde».
+- **Temi stagionali:** la logica dei periodi di festa è in `src/shared/seasons.ts` (date mobili di Pasqua e Carnevale calcolate ogni anno). Il colore primario cambia da solo nei periodi, l'interruttore sta in Impostazioni → Aspetto.
 - **Il preload resta CommonJS:** non aggiungere `"type": "module"` al `package.json`.
 - **Input del renderer = input non fidato:** il main valida percorsi, id e argomenti.
 

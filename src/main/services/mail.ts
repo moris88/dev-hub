@@ -62,7 +62,7 @@ function imapClient(input: {
   user: string
   password: string
 }): ImapFlowClient {
-  return new ImapFlow({
+  const client = new ImapFlow({
     host: input.host,
     port: input.port,
     secure: input.security === 'ssl',
@@ -71,6 +71,10 @@ function imapClient(input: {
     // Il certificato va verificato: un server che non lo presenta valido non è un server di posta sicuro.
     tls: { rejectUnauthorized: true },
   })
+  // Gli errori di connessione arrivano già come promesse rifiutate (connect, fetch): questo ascoltatore
+  // evita che un errore emesso senza richieste in corso faccia cadere il processo principale.
+  client.on('error', () => undefined)
+  return client
 }
 
 function smtpTransport(input: {
@@ -337,8 +341,8 @@ export async function mailFetch(
   let added = 0
   let checked = 0
   let removed = 0
-  await client.connect()
   try {
+    await client.connect()
     const folders: { path: string; direction: MailDirection }[] = [{ path: 'INBOX', direction: 'in' }]
     const sent = await sentFolderPath(client).catch(() => null)
     if (sent) folders.push({ path: sent, direction: 'out' })
@@ -386,6 +390,9 @@ export async function mailFetch(
         lock.release()
       }
     }
+  } catch (error) {
+    // Il server può chiudere la connessione a metà (timeout, limiti): si dice all'utente, senza bloccare l'app.
+    throw new Error(`Sincronizzazione della posta non riuscita: ${describe(error)}. Riprova tra poco.`)
   } finally {
     await client.logout().catch(() => undefined)
   }

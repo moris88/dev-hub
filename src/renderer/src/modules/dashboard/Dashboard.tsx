@@ -23,6 +23,7 @@ import {
   Meter,
   SERIES,
 } from '../../components/charts'
+import { SeasonBanner } from '../../components/SeasonBanner'
 import { Badge, chip, Empty, PageHeader } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL, STATUS_LABEL } from '../../lib/labels'
 import {
@@ -110,7 +111,10 @@ export function Dashboard() {
   const calendar = useMemo(() => {
     const events = planner.weeks[weekKey(getMonday(now))]?.events ?? []
     const byType = minutesByType(events)
-    return TYPE_ORDER.filter((t) => byType[t]).map((t) => ({ type: t, minutes: byType[t] ?? 0 }))
+    return TYPE_ORDER.filter((t) => byType[t]).map((t) => ({
+      type: t,
+      minutes: byType[t] ?? 0,
+    }))
   }, [planner.weeks, now])
 
   const today = new Date().toISOString().slice(0, 10)
@@ -182,6 +186,7 @@ export function Dashboard() {
     <div className="h-full overflow-y-auto px-6 py-5">
       <div className="space-y-4">
         <PageHeader title="Dashboard" text="Quadro d'insieme di progetti, sprint, task, calendario e note." />
+        <SeasonBanner />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-8">
           <Tile
@@ -348,7 +353,10 @@ export function Dashboard() {
               <p className="py-6 text-center text-slate-500 text-sm">Nessuno sprint attivo con task.</p>
             ) : (
               <LineChart
-                points={burn.map((b) => ({ label: dayMonth(b.date), values: [h(b.ideal), h(b.actual)] }))}
+                points={burn.map((b) => ({
+                  label: dayMonth(b.date),
+                  values: [h(b.ideal), h(b.actual)],
+                }))}
                 series={[
                   { label: 'Ideale', color: SERIES.blue, dashed: true },
                   { label: 'Reale', color: SERIES.orange },
@@ -412,7 +420,10 @@ export function Dashboard() {
           <ChartCard
             title="Ore in calendario questa settimana"
             subtitle={calendar.length ? `Totale ${hours(calendarTotal)} (slot rifiutati esclusi)` : undefined}
-            table={{ head: ['Tipo', 'Ore'], rows: calendarRows.map((r) => [r.label, r.text]) }}
+            table={{
+              head: ['Tipo', 'Ore'],
+              rows: calendarRows.map((r) => [r.label, r.text]),
+            }}
           >
             <HBars rows={calendarRows} color={SERIES.blue} empty="Nessuno slot questa settimana." />
           </ChartCard>

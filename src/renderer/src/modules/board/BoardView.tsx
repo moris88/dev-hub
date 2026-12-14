@@ -18,6 +18,7 @@ import type { Note } from '@shared/types'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { CalendarDays, ListTodo, Mail } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { SeasonBanner } from '../../components/SeasonBanner'
 import { Empty, PageHeader } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../lib/labels'
 import {
@@ -58,7 +59,10 @@ const saveLayout = (layout: BoardLayout) => {
 }
 
 const hhmm = (iso: string) =>
-  new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleTimeString('it-IT', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 /** Bacheca: task e appuntamenti di oggi + i post-it con scadenza, da spostare e ridimensionare. */
 export function BoardView() {
@@ -135,6 +139,7 @@ export function BoardView() {
         title="Bacheca"
         text="I task di oggi, gli appuntamenti e i post-it con scadenza. Trascina i post-it per spostarli, usa l'angolo per ridimensionarli."
       />
+      <SeasonBanner />
       <div className="grid gap-4 lg:grid-cols-3">
         <section aria-label="Task di oggi" className="flex h-80 min-h-0 flex-col border border-slate-800 p-4">
           <h3 className="mb-2 flex items-center gap-2 font-semibold text-sm">
@@ -279,7 +284,12 @@ function Sticky({
   const [live, setLive] = useState<BoardRect | null>(null)
   const latest = useRef<BoardRect | null>(null)
   const shown = live ?? rect
-  const drag = useRef<{ x: number; y: number; mode: 'move' | 'resize'; moved: boolean } | null>(null)
+  const drag = useRef<{
+    x: number
+    y: number
+    mode: 'move' | 'resize'
+    moved: boolean
+  } | null>(null)
   const state = note.dueDate ? dueState(note.dueDate, today) : 'later'
   // Leggera inclinazione stabile per ogni post-it, come su una bacheca vera.
   const tilt = ((index * 37) % 5) - 2
@@ -344,7 +354,9 @@ function Sticky({
         role="presentation"
         aria-hidden="true"
         className="absolute right-0 bottom-0 h-4 w-4 cursor-se-resize touch-none"
-        style={{ background: 'linear-gradient(135deg, transparent 50%, rgba(0,0,0,.35) 50%)' }}
+        style={{
+          background: 'linear-gradient(135deg, transparent 50%, rgba(0,0,0,.35) 50%)',
+        }}
         onPointerDown={start('resize')}
         onPointerMove={move}
         onPointerUp={end}

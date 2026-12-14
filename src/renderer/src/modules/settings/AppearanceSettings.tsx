@@ -1,6 +1,8 @@
+import { seasonOn } from '@shared/seasons'
 import { ACCENT_PRESETS, DEFAULT_ACCENT, isHexColor, type ThemeMode, type ThemePrefs } from '@shared/theme'
 import { Monitor, Moon, MoonStar, Sun } from 'lucide-react'
 import { useState } from 'react'
+import { Switch } from '../../components/Switch'
 import { Badge, btnPrimary, btnSecondary, chip, SectionTitle } from '../../components/ui'
 import { applyTheme, loadTheme, saveTheme } from '../../lib/theme'
 
@@ -14,6 +16,7 @@ const MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
 /** Tema (scuro, chiaro, come il sistema) e colore primario dei bottoni e degli elementi attivi. */
 export function AppearanceSettings() {
   const [prefs, setPrefs] = useState<ThemePrefs>(loadTheme)
+  const currentSeason = seasonOn(new Date())
 
   const update = (patch: Partial<ThemePrefs>) => {
     const next = { ...prefs, ...patch }
@@ -42,6 +45,21 @@ export function AppearanceSettings() {
               <Icon size={15} /> {label}
             </button>
           ))}
+        </div>
+      </section>
+      <section className="space-y-3" aria-label="Temi stagionali">
+        <SectionTitle>Temi stagionali</SectionTitle>
+        <p className="text-slate-400 text-sm">
+          Nei periodi di festa il colore primario prende la tonalità della ricorrenza: Natale (8 dic – 6 gen),
+          Carnevale (dal 7 gen al Martedì grasso), Pasqua (dalle Palme a Pasquetta), Halloween (1 ott – 2
+          nov), Estate (agosto). Fuori dai periodi resta il tuo colore.
+        </p>
+        <div className="flex items-center gap-3">
+          <Switch on={prefs.seasonal} label="Temi stagionali" onChange={(seasonal) => update({ seasonal })} />
+          <span className="text-slate-300 text-sm">
+            {prefs.seasonal ? 'Attivi' : 'Disattivati'}
+            {currentSeason && prefs.seasonal ? ` · in corso: ${currentSeason.label}` : ''}
+          </span>
         </div>
       </section>
       <section className="space-y-3" aria-label="Colore primario">

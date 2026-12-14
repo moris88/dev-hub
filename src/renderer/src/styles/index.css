@@ -1349,6 +1349,69 @@ html.light {
   }
 }
 
+/* Banner stagionale (Dashboard, Bacheca): luci che lampeggiano, elementi che ondeggiano o ruotano. */
+@keyframes season-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes season-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes season-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.season-twinkle {
+  animation: season-twinkle 1.6s ease-in-out infinite;
+}
+.season-bob {
+  animation: season-bob 3s ease-in-out infinite;
+}
+.season-spin {
+  animation: season-spin 16s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-twinkle,
+  .season-bob,
+  .season-spin {
+    animation: none;
+  }
+}
+
+/* Natale: le icone della barra laterale cambiano colore come luci di un albero. */
+@keyframes season-lights {
+  0%,
+  100% {
+    color: #e11d48;
+  }
+  33% {
+    color: #16a34a;
+  }
+  66% {
+    color: #fbbf24;
+  }
+}
+.season-lights {
+  animation: season-lights 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-lights {
+    animation: none;
+  }
+}
+
 /* Hover dei pulsanti e dei link del Google Calendar: in fondo, per non far scattare noDescendingSpecificity sui link del Markdown. */
 .schedule-google-actions button:hover,
 .schedule-google-actions a:hover {

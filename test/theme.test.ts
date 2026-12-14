@@ -5,7 +5,11 @@ describe('tema', () => {
   it('normalizza preferenze mancanti o sbagliate', () => {
     expect(normalizeTheme(undefined)).toEqual(DEFAULT_THEME)
     expect(normalizeTheme({ mode: 'blu', accent: 'rosso' })).toEqual(DEFAULT_THEME)
-    expect(normalizeTheme({ mode: 'light', accent: '#AABBCC' })).toEqual({ mode: 'light', accent: '#aabbcc' })
+    expect(normalizeTheme({ mode: 'light', accent: '#AABBCC' })).toEqual({
+      mode: 'light',
+      accent: '#aabbcc',
+      seasonal: true,
+    })
   })
   it('risolve la modalità di sistema', () => {
     expect(resolveDark('system', false)).toBe(false)
