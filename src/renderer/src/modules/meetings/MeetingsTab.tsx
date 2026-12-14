@@ -2,7 +2,7 @@ import type { MeetingGroup } from '@shared/meeting-groups'
 import type { ProjectMeetings } from '@shared/meetings'
 import { CalendarDays } from 'lucide-react'
 import { useState } from 'react'
-import { Empty } from '../../components/ui'
+import { Empty, Modal } from '../../components/ui'
 import { ManualMeetingForm } from './ManualMeetingForm'
 import { MeetingsList } from './MeetingsList'
 import type { MeetingSelection } from './MeetingsView'
@@ -30,7 +30,7 @@ export function MeetingsTab({
   return (
     <div className="space-y-6">
       {adding && (
-        <section aria-label="Nuova riunione a mano" className="border border-slate-800 bg-slate-900 p-5">
+        <Modal title="Nuova riunione a mano" wide onClose={() => setAdding(false)}>
           <ManualMeetingForm
             run={run}
             onCreated={(key, id) => {
@@ -39,14 +39,14 @@ export function MeetingsTab({
             }}
             onCancel={() => setAdding(false)}
           />
-        </section>
+        </Modal>
       )}
       <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)]">
         <MeetingsList
           groups={groups}
           selection={selection}
           onSelect={onSelect}
-          onAdd={() => setAdding((v) => !v)}
+          onAdd={() => setAdding(true)}
           run={run}
         />
         {group ? (

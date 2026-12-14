@@ -389,6 +389,9 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
   it('programma un meeting tra quattro settimane con un titolo libero', async () => {
     const iso = await setup(/^meeting/i)
     await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^nuovo meeting$/i }))
+    })
+    await act(async () => {
       fireEvent.change(screen.getByLabelText('Giorno meeting'), {
         target: { value: iso },
       })
