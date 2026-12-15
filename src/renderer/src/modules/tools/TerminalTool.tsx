@@ -1,19 +1,14 @@
 import type { TerminalShell, TerminalShellId } from '@shared/terminal'
 import { useAtomValue } from 'jotai'
-import { Play, RotateCcw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ActiveFolder } from '../../components/ActiveFolder'
-import { TerminalPane } from '../../components/TerminalPane'
-import { askConfirm, btnPrimary, btnSecondary, fieldFixed, PageHeader, useToast } from '../../components/ui'
-import { createTerminalController } from '../../lib/terminal-session'
+import { TerminalTabs } from '../../components/TerminalTabs'
+import { fieldFixed, PageHeader, useToast } from '../../components/ui'
+import { createTerminalGroup } from '../../lib/terminal-group'
 import { workFolderAtom } from '../../store/workFolder'
 
-const terminal = createTerminalController({
-  info: {
-    place: { view: 'terminal' },
-    label: (cwd) => ({ title: 'Terminale', detail: cwd || 'cartella utente' }),
-  },
-})
+/** I terminali della sezione: restano aperti cambiando sezione. */
+const terminals = createTerminalGroup({ place: { view: 'terminal' } })
 
 const SHELL_KEY = 'devhub.terminal.shell'
 
@@ -33,15 +28,14 @@ const write = (key: string, value: string) => {
   }
 }
 
-/** Strumenti → Terminale: la shell del computer dentro l'app. */
+/** Strumenti → Terminale: più shell del computer dentro l'app, ognuna in una sua scheda. */
 export function TerminalTool() {
   const toast = useToast()
-  const { status, error } = terminal.useState()
   const [shells, setShells] = useState<TerminalShell[]>([])
   const [shell, setShell] = useState<TerminalShellId | ''>('')
   // La cartella di partenza è la cartella di lavoro della barra laterale.
   const folder = useAtomValue(workFolderAtom)
-  const open = status !== 'idle'
+  const { tabs } = terminals.useState()
 
   useEffect(() => {
     let alive = true
@@ -59,24 +53,18 @@ export function TerminalTool() {
     }
   }, [toast])
 
-  const confirmEnd = async (action: string) =>
-    status !== 'running' ||
-    (await askConfirm({
-      title: `${action} il terminale?`,
-      text: 'I comandi in esecuzione verranno interrotti.',
-      confirmLabel: action,
-      danger: true,
-    }))
-
-  const start = async () => {
-    if (shell && (await confirmEnd('Riavviare'))) await terminal.start(shell, folder)
+  const openNew = () => {
+    if (!shell) return
+    void terminals
+      .add(`Terminale ${tabs.length + 1}`, folder || 'cartella utente')
+      .terminal.start(shell, folder)
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 py-5">
       <PageHeader
         title="Terminale"
-        text="La shell del computer dentro Dev Hub: resta aperta anche cambiando sezione."
+        text="Le shell del computer dentro Dev Hub: ogni terminale è indipendente e resta aperto anche cambiando sezione."
       >
         <select
           aria-label="Shell"
@@ -93,30 +81,14 @@ export function TerminalTool() {
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className={btnPrimary}
-          disabled={!shell || status === 'starting'}
-          onClick={() => void start()}
-        >
-          {open ? <RotateCcw size={15} /> : <Play size={15} />} {open ? 'Riavvia' : 'Avvia terminale'}
-        </button>
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={!open}
-          onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
-        >
-          <X size={15} /> Chiudi
-        </button>
       </PageHeader>
       <ActiveFolder folder={folder} empty="cartella utente" />
-      {error && (
-        <p role="alert" className="text-amber-300 text-sm">
-          {error}
-        </p>
-      )}
-      <TerminalPane terminal={terminal} empty="Nessun terminale aperto." />
+      <TerminalTabs
+        group={terminals}
+        newLabel="Nuovo terminale"
+        emptyText="Nessun terminale aperto: premi «Nuovo terminale»."
+        onNew={openNew}
+      />
     </div>
   )
 }

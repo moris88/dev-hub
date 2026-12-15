@@ -7,32 +7,27 @@ import {
   Files,
   FolderGit2,
   History,
-  Loader2,
   Maximize2,
   Minimize2,
-  RotateCcw,
   Settings2,
   SquareTerminal,
   Terminal,
-  X,
 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { ActiveFolder } from '../../components/ActiveFolder'
-import { TerminalPane } from '../../components/TerminalPane'
-import { askConfirm, Badge, btnPrimary, btnSecondary, Empty, PageHeader, Tabs } from '../../components/ui'
-import { createTerminalController } from '../../lib/terminal-session'
+import { TerminalTabs } from '../../components/TerminalTabs'
+import { Badge, btnPrimary, btnSecondary, Empty, PageHeader, Tabs } from '../../components/ui'
+import { createTerminalGroup } from '../../lib/terminal-group'
 import { claudeFullscreenAtom, viewAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { ClaudeTab } from '../git/ClaudeTab'
 import { OpenInGit } from '../ide/OpenInGit'
 import { ClaudeHistory } from './ClaudeHistory'
 
-const terminal = createTerminalController({
+/** Le istanze di Claude Code: ognuna è un processo separato, con la sua scheda. */
+const _instances = createTerminalGroup({
+  place: { view: 'claude' },
   shiftEnterNewline: true,
-  info: {
-    place: { view: 'claude' },
-    label: (cwd) => ({ title: 'Claude Code', detail: cwd }),
-  },
 })
 
 /** Impostazioni Claude della repo che contiene la cartella scelta nella scheda Claude Code. */
@@ -70,6 +65,12 @@ function RepoSettings({ folder }: { folder: string }) {
   )
 }
 
+/** Le istanze di Claude Code: ognuna è un processo separato, con la sua scheda. */
+const instances = createTerminalGroup({
+  place: { view: 'claude' },
+  shiftEnterNewline: true,
+})
+
 /** Sezione Claude: Claude Code nel terminale dell'app, nella cartella scelta. Senza cartella non parte. */
 export function ClaudeView() {
   // La cartella è la cartella di lavoro della barra laterale: qui non si sceglie.
@@ -82,9 +83,7 @@ export function ClaudeView() {
   // A schermo intero resta solo il terminale: niente schede.
   const activeTab = fullscreen ? 'terminale' : tab
   const [configTab, setConfigTab] = useState<'files' | 'history'>('files')
-  const session = terminal.useState()
-  const open = session.status !== 'idle'
-  const starting = session.status === 'starting'
+  const { tabs } = instances.useState()
   const dir = folder.trim()
 
   const check = useCallback(async () => {
@@ -99,22 +98,14 @@ export function ClaudeView() {
     void check()
   }, [check])
 
-  const confirmEnd = useCallback(
-    async (action: string) =>
-      session.status !== 'running' ||
-      (await askConfirm({
-        title: `${action} Claude Code?`,
-        text: 'La sessione in corso verrà chiusa.',
-        confirmLabel: action,
-        danger: true,
-      })),
-    [session.status],
-  )
-
-  const start = async (e: FormEvent) => {
+  // Ogni avvio apre una nuova istanza: le altre restano attive nelle loro schede.
+  const openNew = () => {
+    if (!dir || !state?.installed) return
+    void instances.add(`Claude ${tabs.length + 1}`, dir).terminal.start('claude', dir)
+  }
+  const start = (e: FormEvent) => {
     e.preventDefault()
-    if (!dir || !state?.installed || starting) return
-    if (await confirmEnd('Riavviare')) await terminal.start('claude', dir)
+    openNew()
   }
 
   return (
@@ -126,31 +117,14 @@ export function ClaudeView() {
         text="Claude Code dentro Dev Hub, nella cartella che scegli. Resta aperto anche cambiando sezione."
       >
         {activeTab === 'terminale' && (
-          <>
-            <button
-              type="submit"
-              form="claude-start"
-              className={btnPrimary}
-              disabled={!dir || !state?.installed || starting}
-            >
-              {starting ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : open ? (
-                <RotateCcw size={15} />
-              ) : (
-                <Terminal size={15} />
-              )}{' '}
-              {open ? 'Riavvia Claude Code' : 'Avvia Claude Code'}
-            </button>
-            <button
-              type="button"
-              className={btnSecondary}
-              disabled={!open}
-              onClick={() => void confirmEnd('Chiudere').then((ok) => ok && terminal.close())}
-            >
-              <X size={15} /> Chiudi
-            </button>
-          </>
+          <button
+            type="submit"
+            form="claude-start"
+            className={btnPrimary}
+            disabled={!dir || !state?.installed}
+          >
+            <Terminal size={15} /> Nuova istanza di Claude Code
+          </button>
         )}
         <button
           type="button"
@@ -167,14 +141,14 @@ export function ClaudeView() {
           className={btnSecondary}
           onClick={() => {
             // stessa cartella dell'IDE = si torna lì com'era; altrimenti l'IDE apre questa
-            const target = (open && session.cwd) || dir
+            const target = dir
             if (target) setWorkFolder(target)
             setView('ide')
           }}
         >
           <Code size={15} /> Apri nell'IDE
         </button>
-        {(open && session.cwd) || dir ? <OpenInGit dir={(open && session.cwd) || dir} /> : null}
+        {dir ? <OpenInGit dir={dir} /> : null}
       </PageHeader>
       {!fullscreen && (
         <Tabs
@@ -243,16 +217,15 @@ export function ClaudeView() {
                 </button>
               </>
             )}
-            {open && <span className="min-w-0 truncate text-slate-500">Aperto in {session.cwd}</span>}
             <ActiveFolder folder={dir} />
           </form>
           {!dir && <p className="text-slate-500 text-sm">{NO_FOLDER_MESSAGE}</p>}
-          {session.error && (
-            <p role="alert" className="text-amber-300 text-sm">
-              {session.error}
-            </p>
-          )}
-          <TerminalPane terminal={terminal} empty="Claude Code non è in esecuzione." />
+          <TerminalTabs
+            group={instances}
+            newLabel="Nuova istanza"
+            emptyText="Nessuna istanza di Claude Code aperta: scegli la cartella e premi «Nuova istanza»."
+            onNew={openNew}
+          />
         </>
       )}
     </div>
