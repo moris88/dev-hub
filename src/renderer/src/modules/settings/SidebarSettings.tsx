@@ -7,20 +7,25 @@ import {
 } from '@shared/sidebar'
 import { useAtom } from 'jotai'
 import { ArrowDown, ArrowUp, Eye, EyeOff, Lock } from 'lucide-react'
+import { SidebarRename } from '../../components/SidebarRename'
 import { btnSecondary, iconBtn, SectionTitle } from '../../components/ui'
 import { useNavItems } from '../../lib/nav'
 import { sidebarPrefsAtom } from '../../store/sidebar'
 
-/** Impostazioni → Generale → Sidebar: ordine delle sezioni e quali nascondere. */
+/** Impostazioni → Generale → Sidebar: ordine delle sezioni, nomi e quali nascondere. */
 export function SidebarSettings() {
   const [saved, setPrefs] = useAtom(sidebarPrefsAtom)
   const nav = useNavItems()
   const prefs = normalizeSidebar(saved, nav.ids)
   const label = (id: string) => nav.byId[id]?.label ?? id
+  const rename = (id: string) => (
+    <SidebarRename id={id} label={label(id)} defaultLabel={nav.byId[id]?.defaultLabel ?? id} />
+  )
   const fixed = (ids: string[]) =>
     ids.map((id) => (
       <li key={id} className="flex items-center gap-2 border border-slate-800 p-2 text-slate-500 text-sm">
         <span className="min-w-0 flex-1 truncate">{label(id)}</span>
+        {rename(id)}
         <Lock size={14} aria-label="Fissa" />
       </li>
     ))
@@ -42,6 +47,7 @@ export function SidebarSettings() {
               <span className={`min-w-0 flex-1 truncate ${hidden ? 'text-slate-500 line-through' : ''}`}>
                 {label(id)}
               </span>
+              {rename(id)}
               <button
                 type="button"
                 className={iconBtn}

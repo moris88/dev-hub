@@ -6,6 +6,7 @@ import {
   Database,
   FolderOpen,
   GitBranch,
+  Globe,
   Loader2,
   Mail,
   Palette,
@@ -53,7 +54,8 @@ const CATEGORIES: {
 }[] = [
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
-  { id: 'sidebar', label: 'Sidebar e Browser', icon: PanelLeft },
+  { id: 'sidebar', label: 'Sidebar', icon: PanelLeft },
+  { id: 'browser', label: 'Browser', icon: Globe },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
   { id: 'calendar', label: 'Calendario', icon: CalendarDays },
   { id: 'ai', label: 'Intelligenza artificiale', icon: Sparkles },
@@ -215,12 +217,8 @@ export function SettingsView({
             {category === 'appearance' && <AppearanceSettings />}
             {category === 'email' && <EmailSettings />}
             {category === 'git' && <GitSettingsPanel />}
-            {category === 'sidebar' && (
-              <>
-                <SidebarSettings />
-                <BrowserSettings />
-              </>
-            )}
+            {category === 'sidebar' && <SidebarSettings />}
+            {category === 'browser' && <BrowserSettings />}
             {category === 'general' && (
               <>
                 <section className="space-y-3" aria-label="Cartella dati">

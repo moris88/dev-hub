@@ -1,4 +1,5 @@
 import { DOC_AI_LABELS, type DocAiKind } from '@shared/doc-ai'
+import { type DocFolderFilter, docMatchesFolder } from '@shared/doc-folders'
 import { docTitle, parseTags, titleFromMarkdown } from '@shared/documents'
 import { REDACTION_LABELS } from '@shared/email/redact'
 import { newDoc, newId } from '@shared/factories'
@@ -37,7 +38,9 @@ import {
 } from '../../components/ui'
 import { useAiEngine } from '../../lib/useAiEngine'
 import { focusDocAtom } from '../../store/atoms'
+import { useDocFolders } from '../../store/documentFolders'
 import { useDocs } from '../../store/documents'
+import { DocFolders } from './DocFolders'
 import { docToHtml } from './docPdf'
 import { type DocImagesDraft, useDocImages } from './useDocImages'
 
@@ -47,6 +50,8 @@ interface Draft extends DocImagesDraft {
   title: string
   tags: string
   content: string
+  /** Cartella del documento (null = senza cartella). */
+  folderId: string | null
 }
 
 interface AiOutcome {
@@ -66,7 +71,11 @@ const cleanError = (e: unknown): string =>
   )
 
 const fmtDate = (iso: string): string =>
-  new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })
+  new Date(iso).toLocaleDateString('it-IT', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
 
 /** Pulsanti AI: riscrivere meglio o riassumere (la selezione, se c'è, altrimenti tutto il testo). */
 function AiBar({
@@ -112,8 +121,10 @@ function AiBar({
 export function DocsView() {
   const toast = useToast()
   const { docs, save, trash } = useDocs()
+  const { folders } = useDocFolders()
   const [focusDoc, setFocusDoc] = useAtom(focusDocAtom)
   const [selected, setSelected] = useState('')
+  const [folderFilter, setFolderFilter] = useState<DocFolderFilter>('all')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
@@ -138,14 +149,16 @@ export function DocsView() {
   }, [focusDoc, setFocusDoc])
 
   const tagFilter = useTagFilter(docs)
+  // Con una ricerca il filtro per cartella non vale: la ricerca copre tutti i documenti.
   const visible = useMemo(
     () =>
       docs.filter(
         (d) =>
+          (query.trim() !== '' || docMatchesFolder(d, folderFilter)) &&
           (!tagFilter.active || hasTag(d.tags, tagFilter.active)) &&
           matchesSearch(query, [docTitle(d), d.content], d.tags),
       ),
-    [docs, query, tagFilter.active],
+    [docs, query, tagFilter.active, folderFilter],
   )
   const current = docs.find((d) => d.id === selected) ?? (draft ? undefined : visible[0])
   const editing = draft !== null
@@ -174,7 +187,11 @@ export function DocsView() {
       toast('error', 'Non c’è nessun testo su cui lavorare.')
       return
     }
-    const source = { title: draft.title, tags: parseTags(draft.tags), content: draft.content }
+    const source = {
+      title: draft.title,
+      tags: parseTags(draft.tags),
+      content: draft.content,
+    }
     const run = ++aiRun.current
     setAiBusy(kind)
     try {
@@ -215,13 +232,19 @@ export function DocsView() {
   const applyReplace = () => {
     if (!outcome || !draft) return
     const [a, b] = outcome.range ?? [0, draft.content.length]
-    setDraft({ ...draft, content: draft.content.slice(0, a) + outcome.text + draft.content.slice(b) })
+    setDraft({
+      ...draft,
+      content: draft.content.slice(0, a) + outcome.text + draft.content.slice(b),
+    })
     setOutcome(null)
   }
   const applyAppend = () => {
     if (!outcome || !draft) return
     const base = draft.content.trimEnd()
-    setDraft({ ...draft, content: `${base}${base ? '\n\n' : ''}${outcome.text}\n` })
+    setDraft({
+      ...draft,
+      content: `${base}${base ? '\n\n' : ''}${outcome.text}\n`,
+    })
     setOutcome(null)
   }
   const copyOutcome = async () => {
@@ -235,7 +258,17 @@ export function DocsView() {
   }
 
   const startNew = () => {
-    setDraft({ id: null, fileId: newId(), title: '', tags: '', content: '', added: [] })
+    // Un nuovo documento nasce nella cartella aperta nell'elenco, se ce n'è una.
+    const folderId = folderFilter === 'all' ? null : folderFilter
+    setDraft({
+      id: null,
+      fileId: newId(),
+      title: '',
+      tags: '',
+      content: '',
+      added: [],
+      folderId,
+    })
   }
   const startEdit = (d: Doc) =>
     setDraft({
@@ -245,6 +278,7 @@ export function DocsView() {
       tags: d.tags.join(', '),
       content: d.content,
       added: [],
+      folderId: d.folderId,
     })
 
   const commit = async () => {
@@ -262,6 +296,7 @@ export function DocsView() {
         content: draft.content,
         attachments: [...(base?.attachments ?? []), ...draft.added],
         tags: parseTags(draft.tags),
+        folderId: draft.folderId,
       })
       setSelected(saved.id)
       setDraft(null)
@@ -287,7 +322,12 @@ export function DocsView() {
       const files = await window.desktop.documents.pickFiles()
       let last: Doc | undefined
       for (const f of files)
-        last = await save(newDoc({ title: titleFromMarkdown(f.name, f.content), content: f.content }))
+        last = await save(
+          newDoc({
+            title: titleFromMarkdown(f.name, f.content),
+            content: f.content,
+          }),
+        )
       if (last) setSelected(last.id)
       if (files.length)
         toast('success', files.length === 1 ? 'Documento importato.' : `${files.length} documenti importati.`)
@@ -392,6 +432,7 @@ export function DocsView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <DocFolders docs={docs} filter={folderFilter} onFilter={setFolderFilter} />
           <TagFilter filter={tagFilter} />
           {editing && <p className="text-slate-500 text-xs">Salva o annulla per cambiare documento.</p>}
           <ul aria-label="Elenco documenti" className={`min-h-0 flex-1 overflow-y-auto ${listBox}`}>
@@ -424,6 +465,19 @@ export function DocsView() {
                   value={draft.title}
                   onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 />
+                <select
+                  aria-label="Cartella del documento"
+                  className={fieldFixed}
+                  value={draft.folderId ?? ''}
+                  onChange={(e) => setDraft({ ...draft, folderId: e.target.value || null })}
+                >
+                  <option value="">Senza cartella</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
                 <input
                   aria-label="Tag del documento"
                   className={`${fieldFixed} w-56`}

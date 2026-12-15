@@ -23,6 +23,7 @@ import { projectsAtom, sprintsAtom, tasksAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { OpenInGit } from '../ide/OpenInGit'
 import { DuePresets } from './DuePresets'
+import { TaskAiRewrite } from './TaskAiRewrite'
 import { TaskHoursFields } from './TaskHoursFields'
 import { TimeSection } from './TimeSection'
 import { useTaskToNote } from './useTaskToNote'
@@ -89,7 +90,11 @@ export function TaskEditor({
 
   // «Avvisami» si attiva da solo quando si mette una scadenza su un task nuovo; senza scadenza non ha effetto.
   const setDueDate = (date: string | null) =>
-    setDraft((d) => ({ ...d, dueDate: date, notify: date ? (isNew ? true : d.notify) : false }))
+    setDraft((d) => ({
+      ...d,
+      dueDate: date,
+      notify: date ? (isNew ? true : d.notify) : false,
+    }))
 
   /** Il task com'è ora nel modulo, modifiche non ancora salvate comprese. */
   const current = (): Task => {
@@ -166,6 +171,13 @@ export function TaskEditor({
             onChange={(e) => set('title', e.target.value)}
           />
         </Label>
+        <TaskAiRewrite
+          kind="title"
+          current={draft.title}
+          title={draft.title}
+          description={draft.description}
+          onApply={(text) => set('title', text)}
+        />
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <span className="font-medium text-slate-400 text-xs">Descrizione (Markdown)</span>
@@ -193,6 +205,17 @@ export function TaskEditor({
               value={draft.description}
               onChange={(e) => set('description', e.target.value)}
             />
+          )}
+          {!preview && (
+            <div className="mt-2">
+              <TaskAiRewrite
+                kind="description"
+                current={draft.description}
+                title={draft.title}
+                description={draft.description}
+                onApply={(text) => set('description', text)}
+              />
+            </div>
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -338,6 +361,19 @@ export function TaskEditor({
                     {s.title}
                   </span>
                 )}
+                <TaskAiRewrite
+                  kind="subtask"
+                  compact
+                  current={s.title}
+                  title={draft.title}
+                  description={draft.description}
+                  onApply={(text) =>
+                    set(
+                      'subtasks',
+                      draft.subtasks.map((x) => (x.id === s.id ? { ...x, title: text } : x)),
+                    )
+                  }
+                />
                 <button
                   type="button"
                   className={iconBtn}

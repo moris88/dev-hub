@@ -59,3 +59,13 @@ describe('allegati dei documenti nella sezione Allegati', () => {
     expect(b?.source).toBe('orphan')
   })
 })
+
+describe('email: immagini non scaricate', () => {
+  it('con le immagini spente le incorporate diventano un segnaposto, quelle già salvate restano collegate', () => {
+    const html = '<img src="cid:nuova" alt="Nuova"><img src="cid:salvata" alt="Salvata">'
+    const md = htmlToMarkdown(html, new Map([['salvata', 'devhub-att:m1/a2']]), false)
+    expect(md).toContain('[immagine non scaricata: Nuova]')
+    expect(md).toContain('![Salvata](devhub-att:m1/a2)')
+    expect(md).not.toContain('![Nuova]')
+  })
+})

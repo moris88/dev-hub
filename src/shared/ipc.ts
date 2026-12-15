@@ -207,6 +207,7 @@ import type { RepoDoc } from './repo-docs'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
 import type { TaskEstimateInput, TaskEstimateResult } from './task-estimate'
+import type { TaskTextInput } from './task-text'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type { ToolsAiKind, ToolsAiResult } from './tools-ai'
@@ -222,6 +223,7 @@ import type {
   Contact,
   DataSnapshot,
   Doc,
+  DocFolder,
   EmailDraft,
   Estimate,
   EstimateInput,
@@ -268,6 +270,7 @@ export const IPC = {
     usageReset: 'ai:usage-reset',
     tools: 'ai:tools',
     estimateTask: 'ai:estimate-task',
+    rewriteTaskText: 'ai:rewrite-task-text',
     summarizeAnalysis: 'ai:summarize-analysis',
     engine: 'ai:engine',
     setEngine: 'ai:set-engine',
@@ -639,6 +642,8 @@ export const IPC = {
     list: 'documents:list',
     save: 'documents:save',
     remove: 'documents:remove',
+    folderSave: 'documents:folder-save',
+    folderRemove: 'documents:folder-remove',
     pickFiles: 'documents:pick-files',
     exportToFolder: 'documents:export-to-folder',
     exportPdf: 'documents:export-pdf',
@@ -1021,6 +1026,8 @@ export interface DesktopApi {
     estimate(input: EstimateInput): Promise<{ result: EstimateResult; model: string }>
     /** Stima di un singolo task (dal modulo, anche non salvato) con progetto e stima collegata. */
     estimateTask(input: TaskEstimateInput): Promise<TaskEstimateResult>
+    /** Riscrive titolo, descrizione o un sottotask del task (testo del modulo, anche non salvato). */
+    rewriteTaskText(input: TaskTextInput): Promise<string>
     /** Riscrive l'analisi con il cliente (Markdown) in requisiti leggibili per la stima. */
     summarizeAnalysis(markdown: string): Promise<string>
     /** Modifica una stima già generata seguendo un'istruzione; restituisce la stima intera aggiornata. */
@@ -1706,6 +1713,10 @@ export interface DesktopApi {
     save(doc: Doc): Promise<Doc>
     /** Eliminazione definitiva (dal cestino). */
     remove(id: string): Promise<void>
+    /** Crea o rinomina una cartella (solo organizzazione: nessun file sul disco). */
+    folderSave(folder: DocFolder): Promise<DocFolder>
+    /** Elimina una cartella: i suoi documenti restano, senza cartella. */
+    folderRemove(id: string): Promise<void>
     /** Apre la scelta di uno o più file .md/.txt e ne restituisce il contenuto (max 2 MB ciascuno). */
     pickFiles(): Promise<ImportedFile[]>
     /** Chiede una cartella e vi scrive tutti i documenti (non cestinati) come file .md; null se annullato. */

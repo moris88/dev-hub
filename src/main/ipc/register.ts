@@ -65,6 +65,7 @@ import type {
   Attachment,
   CollectionName,
   Doc,
+  DocFolder,
   EmailDraft,
   Note,
   Prompt,
@@ -259,6 +260,7 @@ import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
 import { ID_PATTERN, toPublicSettings } from '../services/storage'
 import { estimateTask } from '../services/task-estimate'
+import { rewriteTaskText } from '../services/task-text'
 import {
   resizeTerminal,
   startCommandTerminal,
@@ -1099,6 +1101,8 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.documents.list, () => getStorage().listDocuments())
   ipcMain.handle(IPC.documents.save, (_event, doc: Doc) => getStorage().saveDocument(doc))
   ipcMain.handle(IPC.documents.remove, (_event, id: string) => getStorage().removeDocument(id))
+  ipcMain.handle(IPC.documents.folderSave, (_event, folder: DocFolder) => getStorage().saveDocFolder(folder))
+  ipcMain.handle(IPC.documents.folderRemove, (_event, id: string) => getStorage().removeDocFolder(id))
   ipcMain.handle(IPC.documents.pickFiles, async (event) => {
     const win = parentOf(event)
     const options: Electron.OpenDialogOptions = {
@@ -1686,6 +1690,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ai.estimate, (_event, input) => ai.estimateProject(input))
   ipcMain.handle(IPC.ai.summarizeAnalysis, (_event, markdown: unknown) => summarizeAnalysis(markdown))
   ipcMain.handle(IPC.ai.estimateTask, (_event, input: unknown) => estimateTask(input))
+  ipcMain.handle(IPC.ai.rewriteTaskText, (_event, input: unknown) => rewriteTaskText(input))
   ipcMain.handle(IPC.ai.refineEstimate, (_event, input) => ai.refineEstimate(input))
   ipcMain.handle(IPC.ai.noteToTask, (_event, input) => ai.noteToTask(input))
   ipcMain.handle(IPC.ai.retrospective, (_event, input) => retrospective(input))

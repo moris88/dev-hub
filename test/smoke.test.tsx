@@ -1551,11 +1551,11 @@ describe('impostazioni per categorie e tema', () => {
     // la sezione non avvia la shell da sola
     expect(started).toHaveLength(0)
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Avvia terminale/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Nuovo terminale/ }))
       await new Promise((r) => setTimeout(r, 50))
     })
     expect(started).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /Riavvia/ })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Terminale 1/ })).toBeTruthy()
     // uscendo e rientrando la shell resta quella
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Strumenti' }))
@@ -1579,7 +1579,7 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.click(
         within(open).getByRole('button', {
-          name: 'Vai a Terminale (cartella utente)',
+          name: 'Vai a Terminale 1 (cartella utente)',
         }),
       )
     })
@@ -1588,7 +1588,7 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Termina Terminale (cartella utente)',
+          name: 'Termina Terminale 1 (cartella utente)',
         }),
       )
     })
@@ -1622,7 +1622,7 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
     })
     const start = screen.getByRole('button', {
-      name: /Avvia Claude Code/,
+      name: /Nuova istanza di Claude Code/,
     }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
     await act(async () => {
@@ -1637,10 +1637,10 @@ describe('impostazioni per categorie e tema', () => {
       await new Promise((r) => setTimeout(r, 50))
     })
     expect(started).toMatchObject([{ shell: 'claude', cwd: 'E:/Progetti/app' }])
-    expect(screen.getByRole('button', { name: /Riavvia Claude Code/ })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Claude 1/ })).toBeTruthy()
     expect(
       screen.getByRole('button', {
-        name: 'Vai a Claude Code (E:/Progetti/app)',
+        name: 'Vai a Claude 1 (E:/Progetti/app)',
       }),
     ).toBeTruthy()
   })
@@ -2038,7 +2038,7 @@ describe('impostazioni per categorie e tema', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Categorie delle impostazioni',
     })
-    expect(nav.querySelectorAll('button')).toHaveLength(11)
+    expect(nav.querySelectorAll('button')).toHaveLength(12)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))
@@ -5474,7 +5474,7 @@ describe('sezione Git', () => {
     expect(started).toHaveLength(0)
     await click(
       screen.getByRole('button', {
-        name: /Avvia Claude Code|Riavvia Claude Code/,
+        name: /Nuova istanza di Claude Code/,
       }),
     )
     // una sessione rimasta aperta da un test precedente chiede conferma prima di riavviare

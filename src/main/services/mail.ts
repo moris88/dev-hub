@@ -249,12 +249,15 @@ function toMessage(
  */
 async function withMarkdown(message: MailMessage, parsed: ParsedMail): Promise<MailMessage> {
   if (typeof parsed.html !== 'string' || !parsed.html.trim()) return message
+  // Con «Scarica le immagini» spento le immagini nuove non si salvano: restano segnaposto scaricabili dagli allegati.
+  const loadImages = (await getStorage().readSettings()).mailImages
   const images = new Map<string, string>()
   const saved = new Map<number, string>()
   for (const [index, part] of (parsed.attachments ?? []).entries()) {
     const cid = part.cid ?? part.contentId?.replace(/^<|>$/g, '')
     if (!cid || !part.contentType.startsWith('image/') || !parsed.html.includes(`cid:${cid}`)) continue
     const att = message.attachments.find((a) => a.index === index)
+    if (!loadImages && !att?.savedId) continue
     const file = att?.savedId
       ? { id: att.savedId }
       : await addAttachment(
@@ -268,7 +271,7 @@ async function withMarkdown(message: MailMessage, parsed: ParsedMail): Promise<M
   }
   return {
     ...message,
-    markdown: htmlToMarkdown(parsed.html, images),
+    markdown: htmlToMarkdown(parsed.html, images, loadImages),
     attachments: message.attachments.map((a) => {
       const id = saved.get(a.index)
       return id ? { ...a, savedId: id } : a
@@ -352,10 +355,15 @@ export async function mailFetch(
         const total = client.mailbox && typeof client.mailbox === 'object' ? client.mailbox.exists : 0
         if (total > 0) {
           const start = Math.max(1, total - MAIL_FETCH_LIMIT + 1)
-          for await (const msg of client.fetch(`${start}:${total}`, { source: true, uid: true })) {
+          for await (const msg of client.fetch(`${start}:${total}`, {
+            source: true,
+            uid: true,
+          })) {
             checked++
             if (!msg.source) continue
-            const parsed = await simpleParser(msg.source, { keepCidLinks: true })
+            const parsed = await simpleParser(msg.source, {
+              keepCidLinks: true,
+            })
             const fallbackId = `uid-${folder.direction}-${msg.uid}@${account.id}`
             const message = toMessage(parsed, {
               source: 'imap',
@@ -396,7 +404,10 @@ export async function mailFetch(
   } finally {
     await client.logout().catch(() => undefined)
   }
-  await storage.saveMailAccount({ ...account, lastFetchAt: new Date().toISOString() })
+  await storage.saveMailAccount({
+    ...account,
+    lastFetchAt: new Date().toISOString(),
+  })
   notify()
   return { added, checked, removed }
 }
@@ -492,7 +503,10 @@ export async function mailSend(input: MailSendInput): Promise<{ messageId: strin
       text: input.text,
       ...(input.html ? { html: input.html } : {}),
       ...(input.replyToMessageId
-        ? { inReplyTo: input.replyToMessageId, references: input.replyToMessageId }
+        ? {
+            inReplyTo: input.replyToMessageId,
+            references: input.replyToMessageId,
+          }
         : {}),
     })
     return { messageId: info.messageId }
@@ -517,7 +531,10 @@ async function replyContext(input: MailReplyInput): Promise<{
     if (found.aiBlocked)
       throw new Error('Questa repo è segnata come «Non inviare all’AI»: nulla di lei viene inviato.')
     const readme = await readReadme(found.id).catch(() => null)
-    repo = { name: found.name, readme: readme?.content.slice(0, MAIL_REPLY_README_MAX) ?? null }
+    repo = {
+      name: found.name,
+      readme: readme?.content.slice(0, MAIL_REPLY_README_MAX) ?? null,
+    }
   }
   const prompt = buildReplyPrompt({
     email: emailForReply(message).slice(0, MAIL_REPLY_CONTEXT_MAX + 1000),
@@ -525,7 +542,11 @@ async function replyContext(input: MailReplyInput): Promise<{
     instructions: input.instructions.slice(0, MAIL_REPLY_INSTRUCTIONS_MAX),
   })
   const session = input.redact ? createPrivacySession() : null
-  return { text: session ? session.redact(prompt) : prompt, session, repoName: repo?.name ?? null }
+  return {
+    text: session ? session.redact(prompt) : prompt,
+    session,
+    repoName: repo?.name ?? null,
+  }
 }
 
 /** Importa più file .eml scelti dall'utente. Ogni file oltre il limite o non regolare viene saltato. */
@@ -656,7 +677,9 @@ async function ensureSaved(
       // Email scaricate prima di questa funzione: si ritrova sul server dal Message-ID.
       remote ??= await findRemote(client, message)
       if (!remote) throw new Error('Email non più presente nella casella: impossibile scaricare l’allegato.')
-      const lock = await client.getMailboxLock(remote.folder, { readOnly: true })
+      const lock = await client.getMailboxLock(remote.folder, {
+        readOnly: true,
+      })
       try {
         const msg = await client.fetchOne(String(remote.uid), { source: true }, { uid: true })
         if (!msg) throw new Error('Email non trovata sul server.')

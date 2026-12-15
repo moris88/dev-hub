@@ -61,6 +61,8 @@ export interface TerminalController {
   /** Avvia un processo preparato altrove: `launch` riceve l'id e le dimensioni del terminale. */
   launch(label: string, launch: Launch): Promise<void>
   close(): void
+  /** Chiude il processo e toglie il terminale dall'elenco dei processi: non si riusa più. */
+  dispose(): void
   fit(): void
   /** Collega il terminale al riquadro della vista; la funzione restituita lo stacca senza chiuderlo. */
   attach(element: HTMLElement): () => void
@@ -196,7 +198,10 @@ export function createTerminalController(
       const theme = new MutationObserver(() => {
         term.options.theme = readTheme()
       })
-      theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
+      theme.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+      })
       const host = document.createElement('div')
       host.className = 'h-full w-full'
       session = {
@@ -237,13 +242,14 @@ export function createTerminalController(
   }
 
   const { info } = options
+  let reader: (() => RunningTerminal | null) | null = null
   if (info) {
     const key = ++nextKey
-    sources.add(() =>
+    reader = () =>
       state.status === 'running' || state.status === 'starting'
         ? { key, ...info.label(state.cwd), place: info.place, close }
-        : null,
-    )
+        : null
+    sources.add(reader)
   }
 
   return {
@@ -251,6 +257,12 @@ export function createTerminalController(
     start,
     launch: open,
     close,
+    dispose: () => {
+      close()
+      window.removeEventListener('beforeunload', discard)
+      if (reader) sources.delete(reader)
+      publish()
+    },
     fit: refit,
     attach: (element) => {
       container = element

@@ -20,7 +20,7 @@ export function ProblemsPanel({
   const warnings = (result?.problems.length ?? 0) - errors
   return (
     <div className="shrink-0 border-slate-800 border-t">
-      <div className="flex items-center gap-2 px-3 py-1 text-xs">
+      <div className="flex items-center gap-2 px-2 text-xs">
         <button
           type="button"
           className="flex flex-1 items-center gap-1 text-left text-slate-400 hover:text-white"
