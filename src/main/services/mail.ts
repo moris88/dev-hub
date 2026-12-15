@@ -389,7 +389,10 @@ export async function mailFetch(
             }
             const full = await withMarkdown(message, parsed)
             known.set(full.messageId, full)
-            await storage.saveMailMessage(full)
+            await storage.saveMailMessage({
+              ...full,
+              unseen: full.direction === 'in',
+            })
             added++
           }
         }
@@ -473,6 +476,15 @@ export async function mailSetTrashed(messageId: string, trashed: boolean, notify
     deletedAt: trashed ? new Date().toISOString() : null,
     updatedAt: new Date().toISOString(),
   })
+  notify()
+}
+
+/** Segna un'email arrivata come vista (quando la si apre). */
+export async function mailMarkSeen(messageId: string, notify: () => void): Promise<void> {
+  const storage = getStorage()
+  const message = (await storage.listMailMessages()).find((m) => m.id === messageId)
+  if (!message?.unseen) return
+  await storage.saveMailMessage({ ...message, unseen: false })
   notify()
 }
 

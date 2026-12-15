@@ -664,6 +664,8 @@ export interface MailMessage {
   updatedAt: string
   /** Se valorizzato l'email è nel cestino. */
   deletedAt: string | null
+  /** true = email in arrivo non ancora aperta; assente nelle email vecchie (già viste). */
+  unseen?: boolean
 }
 
 /** Contatto della rubrica; `callBack` lo segna come da richiamare. */

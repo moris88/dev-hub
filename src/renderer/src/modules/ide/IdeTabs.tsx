@@ -1,4 +1,5 @@
 import { X, XSquare } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { iconBtn } from '../../components/ui'
 
 export interface IdeTab {
@@ -13,12 +14,15 @@ export function IdeTabs({
   onSelect,
   onClose,
   onCloseAll,
+  actions,
 }: {
   tabs: IdeTab[]
   active: string | null
   onSelect: (path: string) => void
   onClose: (path: string) => void
   onCloseAll: () => void
+  /** Azioni sul file attivo: stanno nella stessa riga, dopo «Chiudi tutte le schede». */
+  actions?: ReactNode
 }) {
   return (
     <div className="flex shrink-0 border-slate-800 border-b">
@@ -74,6 +78,7 @@ export function IdeTabs({
       >
         <XSquare size={15} />
       </button>
+      {actions}
     </div>
   )
 }

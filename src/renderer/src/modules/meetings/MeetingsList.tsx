@@ -110,28 +110,30 @@ export function MeetingsList({
         </label>
       </div>
       {shown.length === 0 && <Empty>Nessuna riunione corrisponde alla ricerca.</Empty>}
-      {shown.map((group) => (
-        <section key={group.key} aria-label={group.name} className="space-y-2">
-          <h3 className="text-xs font-medium tracking-wide text-slate-400 uppercase">{group.name}</h3>
-          <ul className={listBox}>
-            {group.meetings.map((m) => (
-              <ListRow
-                key={`${m.key}:${m.id}`}
-                active={selection?.key === m.key && selection?.id === m.id}
-                title={m.title}
-                subtitle={subtitleOf(m.date, m.transcripts.length)}
-                onSelect={() => onSelect({ key: m.key, id: m.id })}
-                onDelete={
-                  m.transcripts.length > 0 || m.source === 'manual'
-                    ? () => removeMeeting(m.key, m.id, m.title)
-                    : undefined
-                }
-                deleteLabel="Togli la riunione"
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div className="h-[54vh] space-y-4 overflow-y-auto">
+        {shown.map((group) => (
+          <section key={group.key} aria-label={group.name} className="space-y-2">
+            <h3 className="text-xs font-medium tracking-wide text-slate-400 uppercase">{group.name}</h3>
+            <ul className={listBox}>
+              {group.meetings.map((m) => (
+                <ListRow
+                  key={`${m.key}:${m.id}`}
+                  active={selection?.key === m.key && selection?.id === m.id}
+                  title={m.title}
+                  subtitle={subtitleOf(m.date, m.transcripts.length)}
+                  onSelect={() => onSelect({ key: m.key, id: m.id })}
+                  onDelete={
+                    m.transcripts.length > 0 || m.source === 'manual'
+                      ? () => removeMeeting(m.key, m.id, m.title)
+                      : undefined
+                  }
+                  deleteLabel="Togli la riunione"
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }

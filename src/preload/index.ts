@@ -506,6 +506,7 @@ const api: DesktopApi = {
     fetch: (accountId) => invoke(IPC.mail.fetch, accountId),
     report: (messageId, kind, edited) => invoke(IPC.mail.report, messageId, kind, edited),
     trash: (messageId, trashed) => invoke(IPC.mail.trash, messageId, trashed),
+    seen: (messageId) => invoke(IPC.mail.seen, messageId),
     send: (input) => invoke(IPC.mail.send, input),
     replyContext: (input) => invoke(IPC.mail.replyContext, input),
     replyDraft: (input) => invoke(IPC.mail.replyDraft, input),
@@ -763,7 +764,6 @@ const api: DesktopApi = {
     review: (input) => invoke(IPC.ide.review, input),
     aiCancel: () => invoke(IPC.ide.aiCancel),
     search: (root, query, opts) => invoke(IPC.ide.search, root, query, opts),
-    check: (root, path) => invoke(IPC.ide.check, root, path),
     replace: (root, query, replacement, opts, paths) =>
       invoke(IPC.ide.replace, root, query, replacement, opts, paths),
     claudeState: () => invoke(IPC.ide.claudeState),

@@ -1,9 +1,10 @@
+import { isInvalidMeetLink, normalizeMeetLink } from '@shared/meet-link'
 import { DAY_NAMES, type FixedBlock, type Settings } from '@shared/planner/scheduler'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { btnSecondary, field, iconBtnDanger } from '../../components/ui'
 
-type BlockDraft = Omit<FixedBlock, 'id'>
+type BlockDraft = Omit<FixedBlock, 'id' | 'meetLink'> & { meetLink: string }
 
 const minutesOf = (value: string): number => {
   const [hours, minutes] = value.split(':').map(Number)
@@ -23,6 +24,7 @@ export function FixedBlocksEditor({
     start: '09:15',
     end: '10:00',
     title: '',
+    meetLink: '',
   })
   const weeklyMinutes = settings.fixedBlocks.reduce(
     (total, item) => total + minutesOf(item.end) - minutesOf(item.start),
@@ -34,10 +36,15 @@ export function FixedBlocksEditor({
       ...settings,
       fixedBlocks: [
         ...settings.fixedBlocks,
-        { ...block, title: block.title.trim(), id: crypto.randomUUID() },
+        {
+          ...block,
+          title: block.title.trim(),
+          meetLink: normalizeMeetLink(block.meetLink),
+          id: crypto.randomUUID(),
+        },
       ],
     })
-    setBlock({ ...block, title: '' })
+    setBlock({ ...block, title: '', meetLink: '' })
   }
 
   return (
@@ -85,12 +92,21 @@ export function FixedBlocksEditor({
           type="button"
           className={btnSecondary}
           aria-label="Aggiungi evento obbligatorio"
-          disabled={!block.title.trim() || block.end <= block.start}
+          disabled={!block.title.trim() || block.end <= block.start || isInvalidMeetLink(block.meetLink)}
           onClick={add}
         >
           <Plus size={14} aria-hidden="true" />
         </button>
       </div>
+      <input
+        className={field}
+        type="url"
+        placeholder="Link della call (facoltativo, es. meet.google.com/abc-defg-hij)"
+        aria-label="Link della call"
+        aria-invalid={isInvalidMeetLink(block.meetLink)}
+        value={block.meetLink}
+        onChange={(event) => setBlock({ ...block, meetLink: event.target.value })}
+      />
       <ul className="divide-y divide-slate-800 border-slate-800 border-y">
         {[...settings.fixedBlocks]
           .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start))
@@ -101,13 +117,21 @@ export function FixedBlocksEditor({
                 <span className="ml-2 font-mono text-slate-500 text-xs">
                   {DAY_NAMES[item.day]} · {item.start}–{item.end}
                 </span>
+                {item.meetLink && (
+                  <a href={item.meetLink} className="ml-2 text-emerald-300 text-xs hover:underline">
+                    Call
+                  </a>
+                )}
               </span>
               <button
                 type="button"
                 aria-label={`Elimina ${item.title}`}
                 className={iconBtnDanger}
                 onClick={() =>
-                  onChange({ ...settings, fixedBlocks: settings.fixedBlocks.filter((v) => v.id !== item.id) })
+                  onChange({
+                    ...settings,
+                    fixedBlocks: settings.fixedBlocks.filter((v) => v.id !== item.id),
+                  })
                 }
               >
                 <Trash2 size={14} aria-hidden="true" />

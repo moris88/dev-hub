@@ -332,6 +332,7 @@ export const IPC = {
     fetch: 'mail:fetch',
     report: 'mail:report',
     trash: 'mail:trash',
+    seen: 'mail:seen',
     send: 'mail:send',
     replyContext: 'mail:reply-context',
     replyDraft: 'mail:reply-draft',
@@ -777,7 +778,6 @@ export const IPC = {
     scripts: 'ide:scripts',
     ai: 'ide:ai',
     search: 'ide:search',
-    check: 'ide:check',
     replace: 'ide:replace',
     review: 'ide:review',
     aiCancel: 'ide:ai-cancel',
@@ -1164,6 +1164,8 @@ export interface DesktopApi {
       edited?: { title: string; content: string },
     ): Promise<{ kind: ReportKind; id: string; missing: string[] }>
     trash(messageId: string, trashed: boolean): Promise<void>
+    /** Segna un'email in arrivo come vista. */
+    seen(messageId: string): Promise<void>
     /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
     send(input: MailSendInput): Promise<{ messageId: string }>
     /** Cosa partirebbe verso l'AI per una risposta (con o senza oscuramento), prima di inviare. */
@@ -1959,8 +1961,6 @@ export interface DesktopApi {
     review(input: IdeAiRequest): Promise<IdeReview>
     aiCancel(): Promise<void>
     /** Cerca in tutti i file di testo della cartella (salta node_modules, .git, build…). */
-    /** Errori e avvisi da TypeScript (progetto) e Biome/ESLint/Prettier (file). */
-    check(root: string, path: string): Promise<import('./ide-problems').CheckResult>
     search(
       root: string,
       query: string,

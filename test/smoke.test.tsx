@@ -1543,7 +1543,7 @@ describe('impostazioni per categorie e tema', () => {
       onExit: () => () => undefined,
     }
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Terminale/ }))
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
@@ -1564,7 +1564,7 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Terminale/ }))
     })
     expect(started).toHaveLength(1)
     expect(stopped).toHaveLength(0)
@@ -2006,21 +2006,19 @@ describe('impostazioni per categorie e tema', () => {
     expect(saved).toEqual([{ aiMonthlyTokenBudget: 2000 }])
   })
 
-  it('sidebar: l’Assistente AI sta in fondo, le altre sezioni restano in alto', async () => {
+  it('sidebar: Dashboard in alto, Strumenti in fondo, Impostazioni accanto all’Assistente AI', async () => {
     await openSettings()
     const nav = screen.getByRole('navigation', { name: 'Sezioni' })
-    const names = within(nav)
-      .getAllByRole('button')
-      .map((b) => b.textContent?.trim() ?? '')
-    const assistant = names.findIndex((n) => n.startsWith('Assistente AI'))
-    expect(assistant).toBeGreaterThan(names.findIndex((n) => n.startsWith('Impostazioni')))
-    expect(names.findIndex((n) => n.startsWith('Dashboard'))).toBeLessThan(
-      names.findIndex((n) => n.startsWith('Stime e Analisi')),
-    )
+    const top = within(nav).getByRole('list', {
+      name: 'Sezioni fisse in alto',
+    })
+    expect(within(top).getAllByRole('button')[0]?.textContent?.trim()).toMatch(/^Dashboard/)
     const bottom = within(nav).getByRole('list', {
       name: 'Sezioni fisse in fondo',
     })
     expect(within(bottom).getAllByRole('button')).toHaveLength(1)
+    expect(within(nav).getByRole('button', { name: /^Chat AI/ })).toBeTruthy()
+    expect(within(nav).getByRole('button', { name: 'Impostazioni' })).toBeTruthy()
   })
 
   it('Generale mostra versione e data di build', async () => {
@@ -2215,7 +2213,7 @@ describe('assistente AI', () => {
     await act(async () => {
       fireEvent.click(
         screen.getAllByRole('button', {
-          name: /^assistente ai/i,
+          name: /^chat ai/i,
         })[0] as HTMLElement,
       )
     })

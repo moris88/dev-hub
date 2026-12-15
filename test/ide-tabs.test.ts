@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertDebuggerAt } from '../src/shared/ide-debugger'
+import { insertDebuggerAt, insertDebugLogAt } from '../src/shared/ide-debugger'
 import { MAX_TABS, normalizeIdeTabs } from '../src/shared/ide-tabs'
 
 describe('schede IDE ricordate', () => {
@@ -56,5 +56,20 @@ describe('debugger alla riga del cursore', () => {
 
   it('porta il cursore oltre la fine se è fuori dal testo', () => {
     expect(insertDebuggerAt('a', 99).caret).toBe(1 + 'debugger\n'.length)
+  })
+})
+
+describe('log di debug alla riga del cursore', () => {
+  it('inserisce console.log sopra la riga del cursore con la stessa indentazione', () => {
+    const src = 'function a() {\n  return 1\n}'
+    const caret = src.indexOf('return') + 2
+    const r = insertDebugLogAt(src, caret)
+    expect(r.content).toBe("function a() {\n  console.log('[DEBUG]')\n  return 1\n}")
+    expect(r.content.slice(r.caret)).toBe('turn 1\n}')
+  })
+
+  it('non cambia il comportamento del debugger', () => {
+    expect(insertDebugLogAt('x = 1', 0).content).toBe("console.log('[DEBUG]')\nx = 1")
+    expect(insertDebuggerAt('x = 1', 0).content).toBe('debugger\nx = 1')
   })
 })

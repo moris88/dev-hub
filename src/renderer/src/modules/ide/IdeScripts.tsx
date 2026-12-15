@@ -123,8 +123,7 @@ export function IdeTerminalPanel({ root }: { root: string }) {
           title={open ? 'Nascondi i terminali' : 'Mostra i terminali'}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          Terminali
+          Terminale
         </button>
         <div className="min-w-0 flex-1">
           <TerminalTabStrip group={ideTerminals} />

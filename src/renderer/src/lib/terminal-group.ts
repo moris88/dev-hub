@@ -20,6 +20,10 @@ export interface TerminalGroup {
   select(id: string): void
   /** Chiude il processo e toglie la scheda; se era attiva, si passa a quella vicina. */
   remove(id: string): void
+  /** Chiude tutti i processi e toglie tutte le schede. */
+  closeAll(): void
+  /** Numero di schede aperte in questo momento. */
+  count(): number
 }
 
 /**
@@ -44,6 +48,18 @@ export function createTerminalGroup(options: {
     }
   }
 
+  const remove = (id: string) => {
+    const index = state.tabs.findIndex((t) => t.id === id)
+    if (index < 0) return
+    state.tabs[index]?.terminal.dispose()
+    const tabs = state.tabs.filter((t) => t.id !== id)
+    const next = tabs[index] ?? tabs[index - 1]
+    set({
+      tabs,
+      activeId: state.activeId === id ? (next?.id ?? null) : state.activeId,
+    })
+  }
+
   return {
     useState: () => useSyncExternalStore(subscribe, () => state),
     add: (title, detail = '') => {
@@ -54,6 +70,8 @@ export function createTerminalGroup(options: {
         info: {
           place: options.place,
           label: (cwd) => ({ title, detail: detail || cwd }),
+          // Chiusura dalla barra laterale: la scheda non resta aperta vuota.
+          onClosed: () => remove(id),
         },
       })
       const tab: TerminalTab = { id, title, terminal }
@@ -63,16 +81,10 @@ export function createTerminalGroup(options: {
     select: (id) => {
       if (state.tabs.some((t) => t.id === id)) set({ ...state, activeId: id })
     },
-    remove: (id) => {
-      const index = state.tabs.findIndex((t) => t.id === id)
-      if (index < 0) return
-      state.tabs[index]?.terminal.dispose()
-      const tabs = state.tabs.filter((t) => t.id !== id)
-      const next = tabs[index] ?? tabs[index - 1]
-      set({
-        tabs,
-        activeId: state.activeId === id ? (next?.id ?? null) : state.activeId,
-      })
+    remove,
+    closeAll: () => {
+      for (const tab of [...state.tabs]) remove(tab.id)
     },
+    count: () => state.tabs.length,
   }
 }

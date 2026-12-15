@@ -142,7 +142,7 @@ export function frameEvents(weekStart: Date, settings: Settings, declinedFixed: 
             end: atTime(day.date, block.end),
           },
           'FIXED',
-          { declined: declinedFixed.includes(id) },
+          { declined: declinedFixed.includes(id), meetLink: block.meetLink },
         ),
       )
     }

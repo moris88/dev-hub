@@ -276,6 +276,11 @@ function EventEditor({
               {event.end.slice(11, 16)}
             </span>
           </p>
+          {event.meetLink && (
+            <a href={event.meetLink} className="block text-emerald-300 hover:underline">
+              Entra nella call: {event.meetLink}
+            </a>
+          )}
           <p className="text-slate-400 text-xs">
             Gli eventi obbligatori non si cancellano. Rifiutandolo lo slot resta a calendario (barrato), viene
             escluso dal report e puoi inserire al suo posto un permesso, un giorno di ferie o un meeting

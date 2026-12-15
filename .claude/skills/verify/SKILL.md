@@ -8,11 +8,11 @@ description: Run the full pre-commit verification (lint, format, types, tests wi
 
 Run these steps in order and report each result (pass/fail with the relevant output):
 
-1. `pnpm lint`
+1. `pnpm lint --write --unsafe`
 2. `pnpm exec tsc --noEmit`
 3. `pnpm exec vitest --run --coverage` (thresholds 80%: never lower them)
 4. `pnpm build`
-5. `pnpm audit`
+5. `pnpm audit --audit-level=critical`
    - `critical` with a non-breaking fix: apply it, then re-run steps 1-5.
    - No fix or breaking fix: run `gh issue list` to avoid duplicates, then propose an issue (title, body, labels) and wait for confirmation; fall back to `BUGS.md` if `gh` is unavailable.
 

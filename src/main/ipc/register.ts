@@ -181,13 +181,13 @@ import {
   ideSearch,
 } from '../services/ide'
 import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
-import { ideCheck } from '../services/ide-check'
 import {
   mailAccountRemove,
   mailAccountSave,
   mailAttachmentFile,
   mailDownloadAttachment,
   mailFetch,
+  mailMarkSeen,
   mailPurge,
   mailReplyContext,
   mailReplyDraft,
@@ -340,6 +340,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.mail.trash, (_event, messageId: string, trashed: boolean) =>
     mailSetTrashed(String(messageId ?? ''), Boolean(trashed), notifyData),
+  )
+  ipcMain.handle(IPC.mail.seen, (_event, messageId: string) =>
+    mailMarkSeen(String(messageId ?? ''), notifyData),
   )
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))
@@ -1501,7 +1504,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ide.ai, (_e, input: unknown) => ideAiEdit(input))
   ipcMain.handle(IPC.ide.review, (_e, input: unknown) => ideAiReview(input))
   ipcMain.handle(IPC.ide.aiCancel, () => ideAiCancel())
-  ipcMain.handle(IPC.ide.check, (_e, root: unknown, rel: unknown) => ideCheck(root, rel))
   ipcMain.handle(IPC.ide.search, (_e, root: unknown, query: unknown, opts: unknown) =>
     ideSearch(root, query, opts),
   )
