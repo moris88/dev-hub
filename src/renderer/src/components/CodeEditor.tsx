@@ -63,6 +63,7 @@ const EditorLine = memo(
     gutter,
     mark,
     active,
+    found,
   }: {
     line: Tok[]
     n: number
@@ -71,15 +72,19 @@ const EditorLine = memo(
     mark?: LineMark
     /** Riga dove si trova il cursore: sfondo leggero. */
     active?: boolean
+    /** Riga trovata dalla ricerca nel file: evidenziata in ambra. */
+    found?: boolean
   }) {
     const tone =
       mark === 'error'
         ? 'bg-red-500/10'
         : mark === 'warning'
           ? 'bg-amber-400/10'
-          : active
-            ? 'bg-slate-800/60'
-            : ''
+          : found
+            ? 'bg-amber-400/25'
+            : active
+              ? 'bg-slate-800/60'
+              : ''
     return (
       <div className={`relative min-h-5 ${WRAP} ${tone}`}>
         <span
@@ -99,7 +104,12 @@ const EditorLine = memo(
     )
   },
   (a, b) =>
-    a.sig === b.sig && a.n === b.n && a.gutter === b.gutter && a.mark === b.mark && a.active === b.active,
+    a.sig === b.sig &&
+    a.n === b.n &&
+    a.gutter === b.gutter &&
+    a.mark === b.mark &&
+    a.active === b.active &&
+    a.found === b.found,
 )
 
 const MapLine = memo(
@@ -125,6 +135,7 @@ export function CodeEditor({
   marks,
   caretAt,
   onCaret,
+  reveal,
 }: {
   value: string
   onChange: (v: string) => void
@@ -141,6 +152,8 @@ export function CodeEditor({
   caretAt?: number
   /** Chiamato a ogni spostamento del cursore. */
   onCaret?: (pos: number) => void
+  /** Corrispondenza da mostrare (ricerca nel file): si seleziona, si porta al centro e si evidenzia la riga. */
+  reveal?: { start: number; end: number }
 }) {
   const area = useRef<HTMLTextAreaElement>(null)
   useImperativeHandle(textareaRef, () => area.current as HTMLTextAreaElement)
@@ -169,6 +182,22 @@ export function CodeEditor({
     el.scrollTop = Math.max(0, (lineOf(value, caretAt) - 5) * 20)
   })
 
+  // Corrispondenza della ricerca: il focus resta nella barra di ricerca, la riga va al centro e si evidenzia.
+  const [found, setFound] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: si rivela solo quando cambia la corrispondenza
+  useEffect(() => {
+    const el = area.current
+    if (!reveal || !el) return
+    el.setSelectionRange(reveal.start, reveal.end)
+    syncCaret(el)
+    const line = lineOf(value, reveal.start)
+    setFound(line)
+    // ogni riga logica è un blocco del livello colorato: stessa altezza e padding della textarea
+    const block = layer.current?.children[line - 1]
+    if (block instanceof HTMLElement) el.scrollTop = Math.max(0, block.offsetTop - el.clientHeight / 2)
+    measure()
+  }, [reveal])
+
   const lines = useMemo(() => {
     const tokens: Tok[] =
       language === 'plain'
@@ -192,9 +221,10 @@ export function CodeEditor({
           sig={sigs[i] ?? ''}
           mark={marks?.get(i + 1)}
           active={i + 1 === activeLine}
+          found={i + 1 === found}
         />
       )),
-    [lines, sigs, gutter, marks, activeLine],
+    [lines, sigs, gutter, marks, activeLine, found],
   )
   const mapLines = useMemo(
     () => lines.map((line, i) => <MapLine key={i} line={line} sig={sigs[i] ?? ''} />),

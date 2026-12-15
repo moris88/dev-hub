@@ -1,5 +1,5 @@
 import type { IdeEntry } from '@shared/ide'
-import { ChevronDown, ChevronRight, FilePlus, Folder, FolderPlus, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, CornerLeftUp, FilePlus, Folder, FolderPlus, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { iconBtn } from '../../components/ui'
 import { FileIcon } from './FileIcon'
@@ -127,6 +127,17 @@ export function FileTree({
         <span className="min-w-0 flex-1 truncate text-slate-500 text-xs" title={target || 'radice'}>
           In: {target || 'radice'}
         </span>
+        {target && (
+          <button
+            type="button"
+            className={iconBtn}
+            aria-label="Torna alla radice"
+            title="Torna alla radice: le nuove voci vanno nella radice del progetto"
+            onClick={() => setTarget('')}
+          >
+            <CornerLeftUp size={14} />
+          </button>
+        )}
         <button
           type="button"
           className={iconBtn}

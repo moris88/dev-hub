@@ -2,11 +2,11 @@ import { ideLanguage } from '@shared/ide'
 import { insertDebuggerAt } from '@shared/ide-debugger'
 import type { Problem } from '@shared/ide-problems'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Maximize2, Minimize2 } from 'lucide-react'
+import { Maximize2, Minimize2, PanelLeft } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { ActiveFolder } from '../../components/ActiveFolder'
 import { CodeEditor } from '../../components/CodeEditor'
 import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
+import { usePersistedFlag } from '../../lib/usePersistedFlag'
 import { ideActiveAtom, ideFilesAtom, ideFullscreenAtom, pendingIdeOpenAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { FindBar, selectInEditor } from './FindBar'
@@ -54,9 +54,17 @@ export function IdeView() {
   const [active, setActive] = useAtom(ideActiveAtom)
   const [jumpTo, setJumpTo] = useAtom(pendingIdeOpenAtom)
   const [fullscreen, setFullscreen] = useAtom(ideFullscreenAtom)
+  // L'esploratore (colonna sinistra) si può nascondere per dare spazio al codice; la scelta resta.
+  const [explorer, setExplorer] = usePersistedFlag('devhub.ide.explorer', true)
   const [saving, setSaving] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
+  // Corrispondenza scelta nella ricerca nel file: vale solo per il file in cui è stata trovata.
+  const [reveal, setReveal] = useState<{
+    path: string
+    start: number
+    end: number
+  } | null>(null)
   const [sideTab, setSideTab] = useState<SideTab>('files')
   const editorRef = useRef<HTMLTextAreaElement>(null)
   const [pendingSelect, setPendingSelect] = useState<{
@@ -243,6 +251,18 @@ export function IdeView() {
   return (
     <div className={`flex h-full min-h-0 flex-col gap-3 ${fullscreen ? 'px-3 py-2' : 'px-6 py-5'}`}>
       <PageHeader title="IDE" text="Esplora i file di un progetto e fai piccole correzioni.">
+        {root && (
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => setExplorer((v) => !v)}
+            aria-pressed={!explorer}
+            title={explorer ? 'Nascondi l’esploratore dei file' : 'Mostra l’esploratore dei file'}
+          >
+            <PanelLeft size={14} />
+            {explorer ? 'Nascondi esplora file' : 'Mostra esplora file'}
+          </button>
+        )}
         <button
           type="button"
           className={btnSecondary}
@@ -257,25 +277,26 @@ export function IdeView() {
         {root && <OpenInTerminal dir={root} />}
         {root && <OpenInGit dir={root} />}
       </PageHeader>
-      <ActiveFolder folder={root} />
       {!root ? (
         <Empty>Scegli la cartella di una repo per vederne i file.</Empty>
       ) : (
         <div className="flex min-h-0 flex-1 border border-slate-800 bg-panel">
-          <IdeSidebar
-            root={root}
-            tab={sideTab}
-            onTab={setSideTab}
-            selected={current?.path ?? null}
-            dirtyPaths={files.filter(isDirty).map((f) => f.path)}
-            onOpen={(p) => void open(p)}
-            onOpenMatch={(path, m) => {
-              setPendingSelect({ path, start: m.start, end: m.end })
-              void open(path)
-            }}
-            onReplaced={(paths) => void reloadReplaced(paths)}
-            onError={onError}
-          />
+          {explorer && (
+            <IdeSidebar
+              root={root}
+              tab={sideTab}
+              onTab={setSideTab}
+              selected={current?.path ?? null}
+              dirtyPaths={files.filter(isDirty).map((f) => f.path)}
+              onOpen={(p) => void open(p)}
+              onOpenMatch={(path, m) => {
+                setPendingSelect({ path, start: m.start, end: m.end })
+                void open(path)
+              }}
+              onReplaced={(paths) => void reloadReplaced(paths)}
+              onError={onError}
+            />
+          )}
           <section className="flex min-w-0 flex-1 flex-col">
             {files.length > 0 && (
               <IdeTabs
@@ -302,7 +323,7 @@ export function IdeView() {
                 {findOpen && (
                   <FindBar
                     content={current.content}
-                    editor={editorRef}
+                    onReveal={(m) => setReveal({ path: current.path, ...m })}
                     onChange={(text) => update(current.path, { content: text })}
                     onClose={() => {
                       setFindOpen(false)
@@ -322,6 +343,7 @@ export function IdeView() {
                   marks={check.marks}
                   caretAt={memory.caretOf(current.path)}
                   onCaret={(pos) => memory.setCaret(current.path, pos)}
+                  reveal={reveal?.path === current.path ? reveal : undefined}
                 />
                 <div
                   role="status"
@@ -342,7 +364,7 @@ export function IdeView() {
                 onJump={(p) => void jump(p)}
               />
             )}
-            <IdeTerminalPanel />
+            <IdeTerminalPanel root={root} />
             {aiOpen && current && (
               <IdeAiPanel
                 root={current.root}

@@ -1,6 +1,6 @@
 import { buildMatcher, findMatches, replaceAll, type SearchOptions } from '@shared/ide-search'
 import { ArrowDown, ArrowUp, Replace, ReplaceAll, X } from 'lucide-react'
-import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { field, iconBtn } from '../../components/ui'
 import { SearchOptionsBar } from './SearchOptionsBar'
 
@@ -15,12 +15,13 @@ export function selectInEditor(el: HTMLTextAreaElement | null, start: number, en
 /** Cerca e sostituisci nel file aperto (Ctrl+F): le sostituzioni restano nell'editor finché non si salva. */
 export function FindBar({
   content,
-  editor,
+  onReveal,
   onChange,
   onClose,
 }: {
   content: string
-  editor: RefObject<HTMLTextAreaElement | null>
+  /** Porta la corrispondenza in vista nell'editor; il focus resta qui. */
+  onReveal: (match: { start: number; end: number }) => void
   onChange: (content: string) => void
   onClose: () => void
 }) {
@@ -50,7 +51,7 @@ export function FindBar({
     const next = (current + step + matches.length) % matches.length
     setIndex(next)
     const m = matches[next]
-    if (m) selectInEditor(editor.current, m.start, m.end)
+    if (m) onReveal({ start: m.start, end: m.end })
   }
 
   const replaceOne = () => {
