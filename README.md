@@ -272,6 +272,8 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 - **Ricerca nel codice** (Ctrl+K, gruppo «Codice», `useCodeHits.ts`): cerca nei file della repo aperta nella sezione corrente (IDE, Claude o Git) e apre il file nell'IDE alla riga (`pendingIdeOpenAtom`).
 - **Nomi della sidebar** (Impostazioni → Sidebar): ogni sezione si può rinominare, solo su questo computer; il nome del sito del browser non cambia.
 - **Rielabora con AI** nel form Task: titolo, descrizione e singoli sottotask si riscrivono con l'AI, con «Applica» o «Scarta».
+- **Più terminali**: Terminale, Claude e il pannello dell'IDE aprono più schede indipendenti, ognuna con il suo processo.
+- **Esploratore IDE**: si nasconde con un pulsante; «Torna alla radice» riporta le nuove cartelle alla radice del progetto.
 - **Repo collegata ai progetti** (`shared/project-repo.ts`): un progetto può avere una cartella Git; i task la aprono in Git da Task, Progetti e Calendario («Apri repo»).
 - **Link della call nei meeting** (`shared/meet-link.ts`): campo nel form Meeting e nell'editor dello slot; il link cliccabile apre il browser interno.
 
