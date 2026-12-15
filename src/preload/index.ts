@@ -435,6 +435,19 @@ const api: DesktopApi = {
     schema: (sourceId) => invoke(IPC.sql.schema, sourceId),
     test: (connection) => invoke(IPC.sql.test, connection),
   },
+  transcribe: {
+    recordingStart: () => invoke(IPC.transcribe.recordingStart),
+    recordingAppend: (id, pcm) => invoke(IPC.transcribe.recordingAppend, id, pcm),
+    recordingCancel: (id) => invoke(IPC.transcribe.recordingCancel, id),
+    recordingStop: (id) => invoke(IPC.transcribe.recordingStop, id),
+    recordingDiscard: (pendingId) => invoke(IPC.transcribe.recordingDiscard, pendingId),
+    transcriptAudio: (key, meetingId, transcriptId) =>
+      invoke(IPC.transcribe.transcriptAudio, key, meetingId, transcriptId),
+    recordingTranscribe: (id, key, meeting, summaryOn) =>
+      invoke(IPC.transcribe.recordingTranscribe, id, key, meeting, summaryOn),
+    engineStatus: () => invoke(IPC.transcribe.engineStatus),
+    engineInstall: () => invoke(IPC.transcribe.engineInstall),
+  },
   meetings: {
     list: () => invoke(IPC.meetings.list),
     saveAliases: (key, aliases) => invoke(IPC.meetings.saveAliases, key, aliases),

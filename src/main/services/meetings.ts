@@ -298,6 +298,7 @@ export function meetingsAddTranscript(
       text,
       summaryOn,
       summary: null,
+      audioId: null,
     }
     meeting.transcripts.push(transcript)
     // La trascrizione si salva prima dell'AI: se il riassunto fallisce non si perde.
@@ -312,6 +313,61 @@ export function meetingsAddTranscript(
     }
     return pm
   })
+}
+
+/**
+ * Trascrizione nata da una registrazione: stesso percorso del PDF, ma il testo arriva già pronto
+ * (niente PDF da leggere). Il riassunto segue le stesse regole, oscuramento incluso.
+ */
+export function meetingsAddRecordedTranscript(
+  key: string,
+  ref: MeetingRef,
+  fileName: string,
+  text: string,
+  audioId: string | null,
+  summaryOn: boolean,
+  notify: () => void,
+): Promise<ProjectMeetings> {
+  assertKey(key)
+  return withLock(key, async () => {
+    if (!text.trim()) throw new Error('La registrazione non contiene parlato.')
+    if (text.length > MEETING_LIMITS.transcriptMaxChars)
+      throw new Error('La trascrizione è troppo lunga per essere salvata.')
+
+    const pm = await loadProject(key)
+    const meeting = ensureMeeting(pm, ref)
+    const transcript: MeetingTranscript = {
+      id: newId(),
+      fileName: fileName.slice(0, 200),
+      pages: null,
+      addedAt: nowIso(),
+      text,
+      summaryOn,
+      summary: null,
+      audioId,
+    }
+    meeting.transcripts.push(transcript)
+    await saveProject(pm, notify)
+    if (!summaryOn) return pm
+    try {
+      await summarizeInto(pm, transcript, true)
+    } catch (error) {
+      throw new Error(`Trascrizione salvata, ma il riassunto non è riuscito: ${errorText(error)}`)
+    } finally {
+      await saveProject(pm, notify)
+    }
+    return pm
+  })
+}
+
+/** Id dell'audio collegato a una trascrizione, o null se non c'è. Serve al lettore audio. */
+export function meetingsTranscriptAudioId(
+  key: string,
+  meetingId: string,
+  transcriptId: string,
+): Promise<string | null> {
+  assertKey(key)
+  return loadProject(key).then((pm) => findTranscript(findMeeting(pm, meetingId), transcriptId).audioId)
 }
 
 /** Attiva o disattiva il riassunto; attivandolo senza riassunto lo genera. */

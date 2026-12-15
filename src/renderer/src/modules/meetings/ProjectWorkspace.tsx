@@ -3,6 +3,7 @@ import type { ClientAlias, MeetingWarning, ProjectMeetings } from '@shared/meeti
 import { FileText } from 'lucide-react'
 import { Empty, ListRow, listBox, SectionTitle } from '../../components/ui'
 import { AliasesPanel } from './AliasesPanel'
+import { RecordPanel } from './RecordPanel'
 import { TranscriptReader } from './TranscriptReader'
 import { TranscriptUpload } from './TranscriptUpload'
 
@@ -42,7 +43,10 @@ export function ProjectWorkspace({
       </header>
       <AliasesPanel groupKey={group.key} aliases={aliases} run={run} />
       {selectedRow ? (
-        <TranscriptUpload groupKey={group.key} row={selectedRow} aliases={aliases} run={run} />
+        <>
+          <TranscriptUpload groupKey={group.key} row={selectedRow} aliases={aliases} run={run} />
+          <RecordPanel groupKey={group.key} row={selectedRow} run={run} />
+        </>
       ) : (
         <p className="text-sm text-slate-500">Seleziona una riunione per caricarvi un PDF.</p>
       )}

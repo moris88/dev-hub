@@ -330,3 +330,7 @@ Il motore (API Anthropic o Claude Code installato sul computer) si sceglie una s
 ## Riunioni (sezione)
 
 Le riunioni per progetto (eventi Meeting del Calendario e riunioni a mano) hanno i PDF di trascrizione, i riassunti AI con le azioni, gli avvisi sulle incongruenze e gli alias dei clienti. Dati in `meetingprojects/`, logica in `src/shared/meetings*.ts`, servizio `src/main/services/meetings.ts`, UI `src/renderer/src/modules/meetings/`.
+
+La lista delle riunioni si filtra per progetto, testo, data e PDF. Il filtro di data ha preimpostazioni (Oggi, Ieri, Questa settimana, Settimana scorsa, Ultimi 30 giorni, Questo mese, Mese scorso) oppure una data precisa. Di default mostra solo le riunioni con almeno un PDF («Solo con PDF»). Logica in `src/shared/meeting-date.ts`.
+
+Una riunione si può anche registrare con il pulsante **Registra** (microfono e audio di sistema, solo Windows). **Ferma** conserva la registrazione senza trascriverla: la trascrizione parte solo con il pulsante **Trascrivi**, con un motore locale (whisper.cpp) che non invia l'audio a nessun servizio. Al primo uso l'app scarica motore e modello (circa 160 MB, una volta sola, dopo la tua conferma). L'audio resta negli allegati (Impostazioni → Allegati) e si riproduce dalla trascrizione. Logica in `src/shared/transcribe.ts`, servizi in `src/main/services/transcribe/`.

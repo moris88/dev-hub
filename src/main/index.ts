@@ -19,6 +19,8 @@ import { closeSqlDatabases } from './services/sql'
 import { markAppQuitting, restoreStickyWindows } from './services/sticky-manager'
 import { stopAllTerminals } from './services/terminal'
 import { startTimers, stopTimers } from './services/timers'
+import { discardAllRecordings } from './services/transcribe/recording'
+import { installSystemAudioHandler } from './services/transcribe/system-audio'
 import { createTrayRunner } from './services/tray-actions'
 import { scheduleUpdateChecks } from './services/updater'
 import { loadWindowStates } from './services/window-state-store'
@@ -65,6 +67,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     // Stesso id dell'appId di electron-builder: collegamento del menu Start, icona nella barra delle applicazioni e notifiche.
     app.setAppUserModelId(APP_USER_MODEL_ID)
+    installSystemAudioHandler()
     // Spegnimento o riavvio di Windows: lì non si può chiedere conferma, quindi si esce direttamente.
     powerMonitor.on('shutdown', markSessionEnding)
 
@@ -104,6 +107,7 @@ if (!gotLock) {
     stopReminders()
     stopAlarms()
     stopGcal()
+    void discardAllRecordings()
     void stopMockServer()
     void stopRemote()
     stopTimers()
