@@ -7,10 +7,17 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 import { CodeEditor } from '../../components/CodeEditor'
 import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
 import { usePersistedFlag } from '../../lib/usePersistedFlag'
-import { ideActiveAtom, ideFilesAtom, ideFullscreenAtom, pendingIdeOpenAtom } from '../../store/atoms'
+import {
+  ideActiveAtom,
+  ideClaudeOpenAtom,
+  ideFilesAtom,
+  ideFullscreenAtom,
+  pendingIdeOpenAtom,
+} from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { FindBar, selectInEditor } from './FindBar'
 import { IdeAiPanel } from './IdeAiPanel'
+import { IdeClaudePanel, ideClaudeTerminals, startIdeClaude } from './IdeClaudePanel'
 import { IdeFileBar } from './IdeFileBar'
 import { IdeTerminalPanel } from './IdeScripts'
 import { IdeSidebar, type SideTab } from './IdeSidebar'
@@ -58,6 +65,7 @@ export function IdeView() {
   const [explorer, setExplorer] = usePersistedFlag('devhub.ide.explorer', true)
   const [saving, setSaving] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
+  const [claudeOpen, setClaudeOpen] = useAtom(ideClaudeOpenAtom)
   const [findOpen, setFindOpen] = useState(false)
   // Corrispondenza scelta nella ricerca nel file: vale solo per il file in cui è stata trovata.
   const [reveal, setReveal] = useState<{
@@ -257,7 +265,7 @@ export function IdeView() {
             className={btnSecondary}
             onClick={() => setExplorer((v) => !v)}
             aria-pressed={!explorer}
-            title={explorer ? 'Nascondi l’esploratore dei file' : 'Mostra l’esploratore dei file'}
+            title={explorer ? 'Nascondi esplora file' : 'Mostra esplora file'}
           >
             <PanelLeft size={14} />
             {explorer ? 'Nascondi esplora file' : 'Mostra esplora file'}
@@ -273,8 +281,8 @@ export function IdeView() {
           {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
         </button>
-        {root && <OpenInClaude dir={root} />}
         {root && <OpenInTerminal dir={root} />}
+        {root && <OpenInClaude dir={root} />}
         {root && <OpenInGit dir={root} />}
       </PageHeader>
       {!root ? (
@@ -317,6 +325,12 @@ export function IdeView() {
                   onFind={() => setFindOpen(true)}
                   onDebugger={insertDebugger}
                   onAi={() => setAiOpen(true)}
+                  onClaude={() => {
+                    // Il pannello si apre; un'istanza parte solo se non ce n'è già una (niente doppioni).
+                    if (claudeOpen) return
+                    setClaudeOpen(true)
+                    if (ideClaudeTerminals.count() === 0) startIdeClaude(root, toast)
+                  }}
                   onReload={() => void reloadFile()}
                   onSave={() => void save()}
                 />
@@ -375,6 +389,7 @@ export function IdeView() {
               />
             )}
           </section>
+          {claudeOpen && <IdeClaudePanel onClose={() => setClaudeOpen(false)} />}
         </div>
       )}
     </div>

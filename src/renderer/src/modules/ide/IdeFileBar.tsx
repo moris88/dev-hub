@@ -1,4 +1,4 @@
-import { Bug, Save, Search, Sparkles, Undo2 } from 'lucide-react'
+import { Bug, Save, Search, Sparkles, Terminal, Undo2 } from 'lucide-react'
 import { btnPrimary, btnSecondary, iconBtn } from '../../components/ui'
 
 /** Barra sopra l'editor: percorso del file e le azioni su di esso. */
@@ -10,6 +10,7 @@ export function IdeFileBar({
   onFind,
   onDebugger,
   onAi,
+  onClaude,
   onReload,
   onSave,
 }: {
@@ -21,6 +22,8 @@ export function IdeFileBar({
   onFind: () => void
   onDebugger: () => void
   onAi: () => void
+  /** Apre il pannello di Claude Code a destra, nella cartella del progetto. */
+  onClaude: () => void
   onReload: () => void
   onSave: () => void
 }) {
@@ -51,6 +54,14 @@ export function IdeFileBar({
       )}
       <button type="button" className={btnSecondary} onClick={onAi}>
         <Sparkles size={14} /> Assistente AI
+      </button>
+      <button
+        type="button"
+        className={btnSecondary}
+        title="Apre Claude Code a destra, nella cartella del progetto"
+        onClick={onClaude}
+      >
+        <Terminal size={14} /> Claude
       </button>
       <button
         type="button"

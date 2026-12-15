@@ -153,6 +153,8 @@ export const ideFilesAtom = atom<{ root: string; path: string; content: string; 
 export const ideActiveAtom = atom<string | null>(null)
 /** IDE a schermo intero: nasconde la barra delle sezioni e lascia tutto lo spazio all'editor. */
 export const ideFullscreenAtom = atom(false)
+/** Pannello Claude a destra dell'IDE aperto: resta aperto anche cambiando sezione (le istanze continuano a girare). */
+export const ideClaudeOpenAtom = atom(false)
 /** Claude a schermo intero: stessa logica dell'IDE, solo nella sezione Claude. */
 export const claudeFullscreenAtom = atom(false)
 /** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */
