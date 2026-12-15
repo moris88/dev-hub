@@ -317,6 +317,8 @@ Le etichette di rami e tag accanto ai commit (`RefBadges` in `src/renderer/src/m
 
 ## Calendario: Registra, retrospettiva e proposta AI
 
+- **Eventi obbligatori** (`FixedBlock` in `settings.fixedBlocks`, editor `FixedBlocksEditor.tsx`): ogni blocco settimanale può avere un link permanente della call (`meetLink`, validato con `src/shared/meet-link.ts`). `frameEvents` in `src/shared/planner/scheduleEngine.ts` lo copia su ogni occorrenza; la finestra dell'evento lo mostra e il calendario lo rende cliccabile. Test: `test/fixed-meet-link.test.ts`.
+
 - **Registra** (fine giornata): `DayLogBar.tsx` + `LogTasksModal.tsx` sotto il calendario; `logTasks(day, items)` in `store/work.ts` aggiunge un intervallo al task e, con «terminato», lo chiude. Logica pura in `src/shared/planner/retro-stats.ts`.
 - **Retrospettiva**: `RetroSection.tsx` (schede Settimana / Report salvati), stima vs reale con `compareEstimates`, «Salva report» in `retroreports/<id>.json` (IPC `retroReports:*`, nel backup), statistiche in `RetroReports.tsx`, «Crea documento» con `retroMarkdown`. Riassunto AI in `src/main/services/retrospective-ai.ts`.
 - **Proponi la settimana con AI**: proposta in un riquadro sopra il calendario (`PlanWeekPanel.tsx`), `ai.planWeek(input)`.

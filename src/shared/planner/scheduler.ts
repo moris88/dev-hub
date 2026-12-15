@@ -80,7 +80,13 @@ export function normalizeWeekItems(raw: unknown): WeekItem[] {
     if (typeof v.id !== 'string' || typeof v.title !== 'string' || !v.title.trim()) return []
     const minutes = typeof v.minutes === 'number' && Number.isFinite(v.minutes) ? Math.round(v.minutes) : 0
     if (minutes < 15) return []
-    return [{ id: v.id, title: v.title.trim().slice(0, 200), minutes: Math.min(minutes, 2400) }]
+    return [
+      {
+        id: v.id,
+        title: v.title.trim().slice(0, 200),
+        minutes: Math.min(minutes, 2400),
+      },
+    ]
   })
 }
 
@@ -104,6 +110,8 @@ export interface FixedBlock {
   start: string
   end: string
   title: string
+  /** Link permanente della call (Meet, Teams…): ogni occorrenza settimanale lo eredita. */
+  meetLink?: string
 }
 
 export interface Settings {
@@ -175,7 +183,11 @@ export const DAILY_CAPS: Partial<Record<EventType, number>> = {
 export const maxProjectsOf = (settings: Pick<Settings, 'maxProjects'>, priority: ProjectPriority): number =>
   settings.maxProjects?.[priority] ?? DEFAULT_MAX_PROJECTS[priority]
 
-export const DEFAULT_MAX_PROJECTS: Record<ProjectPriority, number> = { P1: 2, P2: 3, P3: 8 }
+export const DEFAULT_MAX_PROJECTS: Record<ProjectPriority, number> = {
+  P1: 2,
+  P2: 3,
+  P3: 8,
+}
 
 export const WEEKLY_MAX: { P1: number; P2: number } = { P1: 1200, P2: 600 }
 
