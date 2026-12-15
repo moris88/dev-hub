@@ -2,7 +2,7 @@ import { Plus, SquareTerminal, X } from 'lucide-react'
 import type { TerminalGroup, TerminalTab } from '../lib/terminal-group'
 import type { TerminalController } from '../lib/terminal-session'
 import { TerminalPane } from './TerminalPane'
-import { askConfirm, btnSecondary, iconBtn } from './ui'
+import { askConfirm, btnSecondary } from './ui'
 
 /** Una scheda per terminale del gruppo, con chiusura: si può mettere in qualunque barra. */
 export function TerminalTabStrip({ group }: { group: TerminalGroup }) {
@@ -102,7 +102,7 @@ function TabChip({
 
   return (
     <div
-      className={`flex max-w-56 shrink-0 items-center gap-1 border pr-0.5 text-xs ${selected ? 'border-emerald-400/60 bg-slate-800 text-white' : 'border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}
+      className={`flex max-w-56 shrink-0 items-center gap-1 border px-3 py-2.5 text-xs ${selected ? 'border-emerald-400/60 bg-slate-800 text-white' : 'border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'}`}
     >
       <button
         type="button"
@@ -110,10 +110,10 @@ function TabChip({
         aria-selected={selected}
         title={cwd || tab.title}
         onClick={onSelect}
-        className="flex min-w-0 items-center gap-1.5 px-2 py-1 text-left"
+        className="flex min-w-0 items-center gap-1.5 text-left"
       >
         <SquareTerminal
-          size={12}
+          size={14}
           className={running ? 'shrink-0 text-emerald-400' : 'shrink-0 text-slate-500'}
         />
         <span className="truncate">{tab.title}</span>
@@ -121,11 +121,11 @@ function TabChip({
       </button>
       <button
         type="button"
-        className={iconBtn}
+        className="press text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40"
         aria-label={`Chiudi ${tab.title}`}
         onClick={() => void close()}
       >
-        <X size={12} />
+        <X size={14} />
       </button>
     </div>
   )

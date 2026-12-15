@@ -22,6 +22,8 @@ export interface TerminalInfo {
   place: TerminalPlace
   /** Come presentarlo; `cwd` è la cartella (o lo script) con cui è partito. */
   label(cwd: string): { title: string; detail: string }
+  /** Chiamato quando il terminale viene chiuso dalla barra laterale: la scheda va tolta dalla sua sezione. */
+  onClosed?(): void
 }
 
 export interface RunningTerminal {
@@ -247,7 +249,15 @@ export function createTerminalController(
     const key = ++nextKey
     reader = () =>
       state.status === 'running' || state.status === 'starting'
-        ? { key, ...info.label(state.cwd), place: info.place, close }
+        ? {
+            key,
+            ...info.label(state.cwd),
+            place: info.place,
+            close: () => {
+              close()
+              info.onClosed?.()
+            },
+          }
         : null
     sources.add(reader)
   }
