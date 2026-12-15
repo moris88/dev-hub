@@ -61,7 +61,7 @@ export function TranscriptReader({
         <ManualActionForm fixed={{ key: group.key, row }} run={run} />
         {manual.length === 0 ? (
           <p className="inline-flex items-center gap-2 text-sm text-slate-500">
-            <TriangleAlert size={14} /> Nessuna azione per questo PDF.
+            <TriangleAlert size={14} /> Nessuna azione per questa trascrizione.
           </p>
         ) : (
           <ul className="space-y-2">

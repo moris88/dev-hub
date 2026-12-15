@@ -63,7 +63,8 @@ export function MeetingsTab({
         ) : (
           <Empty>
             <span className="inline-flex items-center gap-2">
-              <CalendarDays size={16} /> Seleziona una riunione: qui trovi tutti i PDF del suo progetto.
+              <CalendarDays size={16} /> Seleziona una riunione: qui trovi tutte le trascrizioni del suo
+              progetto.
             </span>
           </Empty>
         )}

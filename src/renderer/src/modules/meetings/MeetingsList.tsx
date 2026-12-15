@@ -14,8 +14,8 @@ import { askConfirm, btnPrimary, Empty, field, ListRow, listBox, SectionTitle } 
 import type { MeetingSelection } from './MeetingsView'
 
 const subtitleOf = (date: string, transcripts: number): string => {
-  const pdf = transcripts === 1 ? '1 PDF' : `${transcripts} PDF`
-  return `${date || 'data non nota'} · ${transcripts === 0 ? 'nessun PDF' : pdf}`
+  const count = transcripts === 1 ? '1 trascrizione' : `${transcripts} trascrizioni`
+  return `${date || 'data non nota'} · ${transcripts === 0 ? 'nessuna trascrizione' : count}`
 }
 
 /** Elenco delle riunioni per progetto (solo i progetti con riunioni). Il form «Riunione a mano» sta sopra, a tutta larghezza. */
@@ -79,7 +79,7 @@ export function MeetingsList({
           type="search"
           className={`${field} max-w-xs`}
           aria-label="Cerca riunione per nome"
-          placeholder="Cerca per nome o PDF…"
+          placeholder="Cerca per nome o trascrizione…"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
@@ -105,8 +105,8 @@ export function MeetingsList({
           />
         )}
         <label className="flex items-center gap-2 px-2 text-sm text-slate-300">
-          <Checkbox checked={pdfOnly} onChange={setPdfOnly} label="Solo riunioni con PDF" />
-          Solo con PDF
+          <Checkbox checked={pdfOnly} onChange={setPdfOnly} label="Solo riunioni con trascrizione" />
+          Solo con trascrizione
         </label>
       </div>
       {shown.length === 0 && <Empty>Nessuna riunione corrisponde alla ricerca.</Empty>}
