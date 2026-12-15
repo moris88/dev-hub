@@ -181,7 +181,6 @@ import {
   ideSearch,
 } from '../services/ide'
 import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
-import { ideCheck } from '../services/ide-check'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -1505,7 +1504,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ide.ai, (_e, input: unknown) => ideAiEdit(input))
   ipcMain.handle(IPC.ide.review, (_e, input: unknown) => ideAiReview(input))
   ipcMain.handle(IPC.ide.aiCancel, () => ideAiCancel())
-  ipcMain.handle(IPC.ide.check, (_e, root: unknown, rel: unknown) => ideCheck(root, rel))
   ipcMain.handle(IPC.ide.search, (_e, root: unknown, query: unknown, opts: unknown) =>
     ideSearch(root, query, opts),
   )

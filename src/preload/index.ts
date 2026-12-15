@@ -764,7 +764,6 @@ const api: DesktopApi = {
     review: (input) => invoke(IPC.ide.review, input),
     aiCancel: () => invoke(IPC.ide.aiCancel),
     search: (root, query, opts) => invoke(IPC.ide.search, root, query, opts),
-    check: (root, path) => invoke(IPC.ide.check, root, path),
     replace: (root, query, replacement, opts, paths) =>
       invoke(IPC.ide.replace, root, query, replacement, opts, paths),
     claudeState: () => invoke(IPC.ide.claudeState),

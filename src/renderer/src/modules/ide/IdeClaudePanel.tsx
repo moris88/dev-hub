@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { TerminalTabBody, TerminalTabStrip } from '../../components/TerminalTabs'
-import { iconBtn, type useToast } from '../../components/ui'
+import { askConfirm, iconBtn, type useToast } from '../../components/ui'
 import { createTerminalGroup } from '../../lib/terminal-group'
 
 /** Le istanze di Claude Code aperte dal pannello dell'IDE (una scheda ciascuna). */
@@ -28,6 +28,20 @@ export function startIdeClaude(root: string, toast: ReturnType<typeof useToast>)
 
 /** Pannello a destra dell'IDE con le istanze di Claude Code. Non avvia nulla da solo. */
 export function IdeClaudePanel({ onClose }: { onClose: () => void }) {
+  // La X chiude il pannello e le istanze di Claude Code, con conferma se qualcuna è ancora in corso.
+  const close = async () => {
+    if (ideClaudeTerminals.count() > 0) {
+      const ok = await askConfirm({
+        title: 'Chiudere Claude Code?',
+        text: 'Chiudendo il pannello si fermano tutte le istanze di Claude Code aperte.',
+        confirmLabel: 'Chiudi',
+        danger: true,
+      })
+      if (!ok) return
+    }
+    ideClaudeTerminals.closeAll()
+    onClose()
+  }
   return (
     <aside
       aria-label="Claude Code"
@@ -42,7 +56,7 @@ export function IdeClaudePanel({ onClose }: { onClose: () => void }) {
           className={iconBtn}
           aria-label="Chiudi il pannello Claude"
           title="Chiudi il pannello Claude"
-          onClick={onClose}
+          onClick={() => void close()}
         >
           <X size={14} />
         </button>

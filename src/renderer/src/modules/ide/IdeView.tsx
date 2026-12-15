@@ -1,6 +1,5 @@
 import { ideLanguage } from '@shared/ide'
 import { insertDebuggerAt } from '@shared/ide-debugger'
-import type { Problem } from '@shared/ide-problems'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Maximize2, Minimize2, PanelLeft } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
@@ -25,8 +24,6 @@ import { IdeTabs } from './IdeTabs'
 import { OpenInClaude } from './OpenInClaude'
 import { OpenInGit } from './OpenInGit'
 import { OpenInTerminal } from './OpenInTerminal'
-import { ProblemsPanel } from './ProblemsPanel'
-import { useIdeCheck } from './useIdeCheck'
 import { useIdeTabsMemory } from './useIdeTabsMemory'
 
 type OpenFile = {
@@ -83,21 +80,7 @@ export function IdeView() {
   const isDirty = (f: OpenFile) => f.content !== f.original
   const current = files.find((f) => f.root === root && f.path === active) ?? null
   const dirty = Boolean(current && isDirty(current))
-  const check = useIdeCheck(root, current?.path, (e) => toast('error', cleanError(e)))
   const memory = useIdeTabsMemory(root, files, active, setFiles, setActive)
-
-  const jump = async (p: Problem) => {
-    if (p.path !== active) await open(p.path)
-    requestAnimationFrame(() => {
-      const el = editorRef.current
-      if (!el) return
-      const lines = el.value.split('\n')
-      let pos = 0
-      for (let i = 0; i < p.line - 1 && i < lines.length; i++) pos += (lines[i]?.length ?? 0) + 1
-      pos += Math.max(0, p.col - 1)
-      selectInEditor(el, pos, pos)
-    })
-  }
 
   // Un risultato della ricerca apre il file e ne seleziona la corrispondenza appena l'editor è pronto.
   useEffect(() => {
@@ -206,7 +189,6 @@ export function IdeView() {
       await window.desktop.ide.save(current.root, current.path, current.content, current.original)
       update(current.path, { original: current.content })
       toast('success', `${current.path} salvato.`)
-      if (check.result) void check.run(current.path)
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -325,6 +307,7 @@ export function IdeView() {
                   onFind={() => setFindOpen(true)}
                   onDebugger={insertDebugger}
                   onAi={() => setAiOpen(true)}
+                  claudeOpen={claudeOpen}
                   onClaude={() => {
                     // Il pannello si apre; un'istanza parte solo se non ce n'è già una (niente doppioni).
                     if (claudeOpen) return
@@ -354,7 +337,6 @@ export function IdeView() {
                   ariaLabel={`Contenuto di ${current.path}`}
                   language={ideLanguage(current.path)}
                   minimap
-                  marks={check.marks}
                   caretAt={memory.caretOf(current.path)}
                   onCaret={(pos) => memory.setCaret(current.path, pos)}
                   reveal={reveal?.path === current.path ? reveal : undefined}
@@ -369,14 +351,6 @@ export function IdeView() {
               </>
             ) : (
               <p className="m-auto text-slate-500 text-sm">Apri un file dall'albero a sinistra.</p>
-            )}
-            {current && (
-              <ProblemsPanel
-                result={check.result}
-                busy={check.busy}
-                onCheck={() => void check.run()}
-                onJump={(p) => void jump(p)}
-              />
             )}
             <IdeTerminalPanel root={root} />
             {aiOpen && current && (

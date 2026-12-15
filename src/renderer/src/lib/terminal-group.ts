@@ -20,6 +20,8 @@ export interface TerminalGroup {
   select(id: string): void
   /** Chiude il processo e toglie la scheda; se era attiva, si passa a quella vicina. */
   remove(id: string): void
+  /** Chiude tutti i processi e toglie tutte le schede. */
+  closeAll(): void
   /** Numero di schede aperte in questo momento. */
   count(): number
 }
@@ -80,6 +82,9 @@ export function createTerminalGroup(options: {
       if (state.tabs.some((t) => t.id === id)) set({ ...state, activeId: id })
     },
     remove,
+    closeAll: () => {
+      for (const tab of [...state.tabs]) remove(tab.id)
+    },
     count: () => state.tabs.length,
   }
 }

@@ -46,9 +46,6 @@ const renderTokens = (line: Tok[]) =>
 /** Firma di una riga: se non cambia, React non la ridisegna (scrivere tocca una riga sola). */
 const signature = (line: Tok[]) => line.map((t) => `${t.type ?? ''}\u0001${t.text}`).join('\u0000')
 
-/** Riga con un errore o un avviso (numero colorato e sfondo leggero). */
-export type LineMark = 'error' | 'warning'
-
 /** Numero di riga (da 1) in cui cade la posizione del cursore. */
 const lineOf = (text: string, pos: number): number => {
   let n = 1
@@ -61,7 +58,6 @@ const EditorLine = memo(
     line,
     n,
     gutter,
-    mark,
     active,
     found,
   }: {
@@ -69,32 +65,16 @@ const EditorLine = memo(
     n: number
     gutter: string
     sig: string
-    mark?: LineMark
     /** Riga dove si trova il cursore: sfondo leggero. */
     active?: boolean
     /** Riga trovata dalla ricerca nel file: evidenziata in ambra. */
     found?: boolean
   }) {
-    const tone =
-      mark === 'error'
-        ? 'bg-red-500/10'
-        : mark === 'warning'
-          ? 'bg-amber-400/10'
-          : found
-            ? 'bg-amber-400/25'
-            : active
-              ? 'bg-slate-800/60'
-              : ''
+    const tone = found ? 'bg-amber-400/25' : active ? 'bg-slate-800/60' : ''
     return (
       <div className={`relative min-h-5 ${WRAP} ${tone}`}>
         <span
-          className={`absolute top-0 select-none pr-3 text-right ${
-            mark === 'error'
-              ? 'font-bold text-red-400'
-              : mark === 'warning'
-                ? 'font-bold text-amber-400'
-                : 'text-slate-500'
-          }`}
+          className="absolute top-0 select-none pr-3 text-right text-slate-500"
           style={{ left: `calc(-1rem - ${gutter})`, width: gutter }}
         >
           {n}
@@ -104,12 +84,7 @@ const EditorLine = memo(
     )
   },
   (a, b) =>
-    a.sig === b.sig &&
-    a.n === b.n &&
-    a.gutter === b.gutter &&
-    a.mark === b.mark &&
-    a.active === b.active &&
-    a.found === b.found,
+    a.sig === b.sig && a.n === b.n && a.gutter === b.gutter && a.active === b.active && a.found === b.found,
 )
 
 const MapLine = memo(
@@ -132,7 +107,6 @@ export function CodeEditor({
   ariaLabel = 'Codice',
   language = 'javascript',
   minimap = false,
-  marks,
   caretAt,
   onCaret,
   reveal,
@@ -146,8 +120,6 @@ export function CodeEditor({
   language?: 'javascript' | 'yaml' | 'plain'
   /** Anteprima rimpicciolita del file sul lato destro, come in VS Code. */
   minimap?: boolean
-  /** Righe (da 1) con errori o avvisi. */
-  marks?: ReadonlyMap<number, LineMark>
   /** Posizione del cursore da ripristinare al primo disegno (es. tornando dalla sezione). */
   caretAt?: number
   /** Chiamato a ogni spostamento del cursore. */
@@ -219,12 +191,11 @@ export function CodeEditor({
           n={i + 1}
           gutter={gutter}
           sig={sigs[i] ?? ''}
-          mark={marks?.get(i + 1)}
           active={i + 1 === activeLine}
           found={i + 1 === found}
         />
       )),
-    [lines, sigs, gutter, marks, activeLine, found],
+    [lines, sigs, gutter, activeLine, found],
   )
   const mapLines = useMemo(
     () => lines.map((line, i) => <MapLine key={i} line={line} sig={sigs[i] ?? ''} />),

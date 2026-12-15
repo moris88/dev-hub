@@ -778,7 +778,6 @@ export const IPC = {
     scripts: 'ide:scripts',
     ai: 'ide:ai',
     search: 'ide:search',
-    check: 'ide:check',
     replace: 'ide:replace',
     review: 'ide:review',
     aiCancel: 'ide:ai-cancel',
@@ -1962,8 +1961,6 @@ export interface DesktopApi {
     review(input: IdeAiRequest): Promise<IdeReview>
     aiCancel(): Promise<void>
     /** Cerca in tutti i file di testo della cartella (salta node_modules, .git, build…). */
-    /** Errori e avvisi da TypeScript (progetto) e Biome/ESLint/Prettier (file). */
-    check(root: string, path: string): Promise<import('./ide-problems').CheckResult>
     search(
       root: string,
       query: string,

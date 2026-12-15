@@ -11,6 +11,7 @@ export function IdeFileBar({
   onDebugger,
   onAi,
   onClaude,
+  claudeOpen,
   onReload,
   onSave,
 }: {
@@ -24,6 +25,8 @@ export function IdeFileBar({
   onAi: () => void
   /** Apre il pannello di Claude Code a destra, nella cartella del progetto. */
   onClaude: () => void
+  /** Col pannello di Claude già aperto il pulsante si nasconde. */
+  claudeOpen: boolean
   onReload: () => void
   onSave: () => void
 }) {
@@ -55,14 +58,16 @@ export function IdeFileBar({
       <button type="button" className={btnSecondary} onClick={onAi}>
         <Sparkles size={14} /> Assistente AI
       </button>
-      <button
-        type="button"
-        className={btnSecondary}
-        title="Apre Claude Code a destra, nella cartella del progetto"
-        onClick={onClaude}
-      >
-        <Terminal size={14} /> Claude
-      </button>
+      {!claudeOpen && (
+        <button
+          type="button"
+          className={btnSecondary}
+          title="Apre Claude Code a destra, nella cartella del progetto"
+          onClick={onClaude}
+        >
+          <Terminal size={14} /> Claude
+        </button>
+      )}
       <button
         type="button"
         className={iconBtn}

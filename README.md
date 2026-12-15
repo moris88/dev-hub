@@ -277,19 +277,18 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 - **Repo collegata ai progetti** (`shared/project-repo.ts`): un progetto può avere una cartella Git; i task la aprono in Git da Task, Progetti e Calendario («Apri repo»).
 - **Link della call nei meeting** (`shared/meet-link.ts`): campo nel form Meeting e nell'editor dello slot; il link cliccabile apre il browser interno.
 
-Editor per piccole correzioni, senza autocompletamento. Il main confina tutto nella cartella scelta (`src/main/services/ide.ts`: niente link simbolici, solo testo ≤ 1 MB, salvataggio rifiutato se il file è cambiato su disco). Editor `src/renderer/src/components/CodeEditor.tsx`: textarea trasparente sopra le righe colorate, a capo solo a video, righe memorizzate (si ridisegna solo quella cambiata), minimappa e prop `marks` per gli errori. Funzioni:
+Editor per piccole correzioni, senza autocompletamento. Il main confina tutto nella cartella scelta (`src/main/services/ide.ts`: niente link simbolici, solo testo ≤ 1 MB, salvataggio rifiutato se il file è cambiato su disco). Editor `src/renderer/src/components/CodeEditor.tsx`: textarea trasparente sopra le righe colorate, a capo solo a video, righe memorizzate (si ridisegna solo quella cambiata), minimappa. Funzioni:
 
 - **Script** del `package.json` nel terminale integrato (`IdeScripts.tsx`, IPC `ide:scripts|script`).
 - **Cerca e sostituisci** nel file (`FindBar.tsx`) e nella cartella (`FolderSearch.tsx`); logica pura `src/shared/ide-search.ts`, IPC `ide:search|replace`.
 - **Modifica con AI** (`IdeAiEdit.tsx`): API con il tool `submit_ide_edit` oppure Claude Code headless senza strumenti in una cartella temporanea (`src/main/services/ide-ai.ts`, `src/shared/ide-ai.ts`); diff prima di applicare, nulla su disco.
-- **Problemi** (`ProblemsPanel.tsx`, `useIdeCheck.ts`): `src/main/services/ide-check.ts` lancia tsc (progetto), Biome, ESLint o Prettier (file) dalla `node_modules` del progetto con il Node di Electron, senza shell; parser puri in `src/shared/ide-problems.ts`.
 - **Apri in VS Code** (`ide:vscode`) e **Apri in Claude** (`OpenInClaude.tsx`); la sezione Claude torna all'IDE con `pendingIdeDirAtom`. **Apri in Git** (`OpenInGit.tsx`, IDE e Claude) passa la cartella con `pendingGitDirAtom`: la vista Git seleziona la repo che la contiene (`repoForFolder`).
 - **Dettaglio a tutta area** (Modifiche, Cronologia, Stash): la lista è la sola colonna accanto alle sezioni; dopo il clic su una riga il dettaglio la sostituisce, con `BackToList` (`components/ui.tsx`) per tornare alla lista. Lo stato è `wide` in `ChangesTab`, `HistoryTab` e `StashTab`.
 - **Commit AI divisi**: «Crea tutti i N commit» (`ChangesTab.commitAll`) per ogni gruppo fa unstage, stage dei suoi file e commit con il suo messaggio; si ferma al primo errore. Se gli hook non sono ancora approvati, chiede prima un commit normale.
 - **Stash, file scelti**: `StashTab` manda a `git:stash-push` i percorsi non esclusi (`paths`; senza esclusioni resta `[]` = tutto); per i rinominati si passano anche i nomi precedenti.
 - **Link nel browser interno**: `components/InAppLinks.tsx` intercetta i click su `a[href]` http(s) e apre una scheda con `useOpenInBrowser`; il main (`setWindowOpenHandler` in `window.ts`, `githubOpen`) usa `openInAppBrowser` (`services/browser.ts`) e il renderer segue l'evento `browserOpened` (`store/browser.ts`, che porta anche alla sezione Browser). `shell.openExternal` resta solo per le notifiche dei promemoria.
 
-Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`, `test/ide-problems.test.ts`.
+Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`.
 
 ## Strumenti → Musica
 
