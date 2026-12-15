@@ -37,9 +37,15 @@ export function useBrowserSurface(tabId: string | null) {
     const resize = new ResizeObserver(send)
     if (el) resize.observe(el)
     window.addEventListener('resize', send)
+    // ResizeObserver non vede i `transform` (come `view-enter`) né il cambio di posizione: a fine
+    // animazione o transizione si rimanda il rettangolo reale, altrimenti la scheda resta dov'era a metà.
+    document.addEventListener('animationend', send, true)
+    document.addEventListener('transitionend', send, true)
     return () => {
       resize.disconnect()
       window.removeEventListener('resize', send)
+      document.removeEventListener('animationend', send, true)
+      document.removeEventListener('transitionend', send, true)
       void window.desktop.browser.show(null, null)
     }
   }, [tabId, overlay])
