@@ -80,6 +80,8 @@ export function sectionLabel(prefs: SidebarPrefs, id: string, fallback: string):
 
 /** Imposta il nome di una sezione; un nome vuoto (dopo la pulizia) ripristina quello predefinito. */
 export function renameSection(prefs: SidebarPrefs, id: string, name: string): SidebarPrefs {
+  // Le sezioni fisse (in alto e in fondo) non si rinominano.
+  if (isFixed(id)) return prefs
   const clean = cleanSectionName(name)
   const labels: Record<string, string> = { ...prefs.labels }
   if (clean) labels[id] = clean

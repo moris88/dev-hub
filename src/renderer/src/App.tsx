@@ -1,9 +1,9 @@
 import type { AppState } from '@shared/ipc'
-import { sidebarOrder } from '@shared/sidebar'
+import { SIDEBAR_FIXED_BOTTOM, SIDEBAR_FIXED_TOP, sidebarOrder } from '@shared/sidebar'
 import { formatClock, isRunning } from '@shared/time'
 import { isToolSection } from '@shared/tools-sections'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Bot, PanelLeftClose, PanelLeftOpen, Search, type Settings, Square, Timer } from 'lucide-react'
+import { Bot, PanelLeftClose, PanelLeftOpen, Search, Settings, Square, Timer } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
@@ -16,9 +16,12 @@ import { SeasonMark } from './components/SeasonMark'
 import { SidebarMusicControls } from './components/SidebarMusicControls'
 import { StartupScreen } from './components/StartupScreen'
 import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './components/ui'
+import { useActiveAlarmCount } from './components/useActiveAlarmCount'
+import { useEmailUnseenCount } from './components/useEmailUnseenCount'
 import { useGitChangeCount } from './components/useGitChangeCount'
+import { useTerminalTabCount } from './components/useTerminalTabCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
-import { useNavItems } from './lib/nav'
+import { type NavItem, useNavItems } from './lib/nav'
 import { useIntroDone } from './lib/startup'
 import { useMusicCommands } from './lib/useMusicCommands'
 import { useNow } from './lib/useNow'
@@ -192,6 +195,9 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
   const gitChanges = useGitChangeCount()
+  const terminalTabs = useTerminalTabCount()
+  const emailUnseen = useEmailUnseenCount()
+  const alarmCount = useActiveAlarmCount()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
   const setFocusSnippet = useSetAtom(focusSnippetAtom)
   const setFocusPrompt = useSetAtom(focusPromptAtom)
@@ -237,6 +243,87 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         setConvertNoteId(id)
       }),
     [setView],
+  )
+
+  /** Una voce della sidebar: stesso aspetto in ogni gruppo (fissi in alto, spostabili, fissi in fondo). */
+  const renderNavItem = (n: NavItem, i: number) => (
+    <li key={n.id}>
+      <button
+        type="button"
+        title={n.label}
+        aria-label={collapsed ? n.label : undefined}
+        aria-current={isCurrent(n) ? 'page' : undefined}
+        onClick={() => {
+          if (n.view === 'browser') setBrowserSite(n.siteId)
+          setView(n.view)
+        }}
+        className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
+      >
+        <n.icon
+          size={collapsed ? 24 : 16}
+          className={`shrink-0 ${season?.id === 'natale' ? 'season-lights' : ''}`}
+          style={season?.id === 'natale' ? { animationDelay: `${(i * 0.35).toFixed(2)}s` } : undefined}
+        />
+        {!collapsed && <span className="truncate">{n.label}</span>}
+        {!collapsed && n.id === 'git' && gitChanges > 0 && (
+          <span
+            key={gitChanges}
+            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+            title={`${gitChanges} file modificati`}
+          >
+            {gitChanges}
+          </span>
+        )}
+        {collapsed && n.id === 'git' && gitChanges > 0 && (
+          <span className="sr-only">{gitChanges} file modificati</span>
+        )}
+        {!collapsed && n.id === 'terminal' && terminalTabs > 0 && (
+          <span
+            key={terminalTabs}
+            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+            title={`${terminalTabs} terminali aperti`}
+          >
+            {terminalTabs}
+          </span>
+        )}
+        {collapsed && n.id === 'terminal' && terminalTabs > 0 && (
+          <span className="sr-only">{terminalTabs} terminali aperti</span>
+        )}
+        {!collapsed && n.id === 'email' && emailUnseen > 0 && (
+          <span
+            key={emailUnseen}
+            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+            title={`${emailUnseen} email non lette`}
+          >
+            {emailUnseen}
+          </span>
+        )}
+        {collapsed && n.id === 'email' && emailUnseen > 0 && (
+          <span className="sr-only">{emailUnseen} email non lette</span>
+        )}
+        {!collapsed && n.id === 'alarms' && alarmCount > 0 && (
+          <span
+            key={alarmCount}
+            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
+            title={`${alarmCount} sveglie accese`}
+          >
+            {alarmCount}
+          </span>
+        )}
+        {collapsed && n.id === 'alarms' && alarmCount > 0 && (
+          <span className="sr-only">{alarmCount} sveglie accese</span>
+        )}
+      </button>
+    </li>
+  )
+  // Impostazioni non è in elenco: sta come icona accanto ad Assistente AI (vedi sotto).
+  const ordered = sidebarOrder(sidebarPrefs, nav.ids)
+    .map((id) => nav.byId[id])
+    .filter((n): n is NavItem => n !== undefined && n.id !== 'settings')
+  const topItems = ordered.filter((n) => SIDEBAR_FIXED_TOP.includes(n.id))
+  const bottomItems = ordered.filter((n) => SIDEBAR_FIXED_BOTTOM.includes(n.id))
+  const movableItems = ordered.filter(
+    (n) => !SIDEBAR_FIXED_TOP.includes(n.id) && !SIDEBAR_FIXED_BOTTOM.includes(n.id),
   )
 
   return (
@@ -297,78 +384,61 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           {!collapsed && <QuickMenu />}
         </div>
         <SidebarMusicControls collapsed={collapsed} />
+        {topItems.length > 0 && (
+          <ul
+            aria-label="Sezioni fisse in alto"
+            className="mb-1 shrink-0 space-y-0.5 border-slate-800 border-b pb-1 px-2.5"
+          >
+            {topItems.map((n, i) => renderNavItem(n, i))}
+          </ul>
+        )}
         <ul className="list-stagger min-h-0 flex-1 space-y-0.5 overflow-y-auto scrollbar-gutter-both">
-          {sidebarOrder(sidebarPrefs, nav.ids)
-            .map((id) => nav.byId[id])
-            .filter((n) => n !== undefined)
-            .map((n, i) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  title={n.label}
-                  aria-label={collapsed ? n.label : undefined}
-                  aria-current={isCurrent(n) ? 'page' : undefined}
-                  onClick={() => {
-                    if (n.view === 'browser') setBrowserSite(n.siteId)
-                    setView(n.view)
-                  }}
-                  className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
-                >
-                  <n.icon
-                    size={collapsed ? 24 : 16}
-                    className={`shrink-0 ${season?.id === 'natale' ? 'season-lights' : ''}`}
-                    style={
-                      season?.id === 'natale' ? { animationDelay: `${(i * 0.35).toFixed(2)}s` } : undefined
-                    }
-                  />
-                  {!collapsed && <span className="truncate">{n.label}</span>}
-                  {!collapsed && n.id === 'settings' && trashCount > 0 && (
-                    <span
-                      key={trashCount}
-                      className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
-                    >
-                      {trashCount}
-                    </span>
-                  )}
-                  {collapsed && n.id === 'settings' && trashCount > 0 && (
-                    <span className="sr-only">{trashCount}</span>
-                  )}
-                  {!collapsed && n.id === 'git' && gitChanges > 0 && (
-                    <span
-                      key={gitChanges}
-                      className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
-                      title={`${gitChanges} file modificati`}
-                    >
-                      {gitChanges}
-                    </span>
-                  )}
-                  {collapsed && n.id === 'git' && gitChanges > 0 && (
-                    <span className="sr-only">{gitChanges} file modificati</span>
-                  )}
-                </button>
-              </li>
-            ))}
+          {movableItems.map((n, i) => renderNavItem(n, i))}
         </ul>
-        <ul
-          aria-label="Sezioni fisse in fondo"
-          className="mt-1 shrink-0 space-y-0.5 border-slate-800 border-t px-2 pt-2"
+        {bottomItems.length > 0 && (
+          <ul
+            aria-label="Sezioni fisse in fondo"
+            className="shrink-0 space-y-0.5 border-slate-800 border-t pt-1 px-2.5"
+          >
+            {bottomItems.map((n, i) => renderNavItem(n, i))}
+          </ul>
+        )}
+        <div
+          className={`mt-1 shrink-0 border-slate-800 border-t px-2 pt-2 ${collapsed ? 'space-y-0.5' : 'flex items-center gap-1'}`}
         >
           {NAV_BOTTOM.map((n) => (
-            <li key={n.id}>
-              <button
-                type="button"
-                title={n.label}
-                aria-label={collapsed ? n.label : undefined}
-                aria-current={view === n.id ? 'page' : undefined}
-                onClick={() => setView(n.id)}
-                className={`${navItem(view === n.id)} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
-              >
-                <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
-                {!collapsed && <span className="truncate">{n.label}</span>}
-              </button>
-            </li>
+            <button
+              key={n.id}
+              type="button"
+              title={n.label}
+              aria-label={collapsed ? n.label : undefined}
+              aria-current={view === n.id ? 'page' : undefined}
+              onClick={() => setView(n.id)}
+              className={`${navItem(view === n.id)} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : 'flex-1'}`}
+            >
+              <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
+              {!collapsed && <span className="truncate">{n.label}</span>}
+            </button>
           ))}
-        </ul>
+          <button
+            type="button"
+            title="Impostazioni"
+            aria-label="Impostazioni"
+            aria-current={view === 'settings' ? 'page' : undefined}
+            onClick={() => setView('settings')}
+            className={`relative shrink-0 p-2 hover:text-slate-200 ${view === 'settings' ? 'text-slate-100' : 'text-slate-500'} ${collapsed ? 'mx-auto' : ''}`}
+          >
+            <Settings size={collapsed ? 24 : 18} />
+            {trashCount > 0 && (
+              <span
+                key={trashCount}
+                className="badge-pop absolute -top-0.5 -right-0.5 bg-slate-700 px-1 text-[10px] text-slate-300"
+              >
+                {trashCount}
+              </span>
+            )}
+          </button>
+        </div>
         <RunningTerminals compact={collapsed} />
         <RunningMocks compact={collapsed} />
         <RunningAlarms compact={collapsed} />

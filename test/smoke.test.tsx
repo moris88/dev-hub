@@ -1543,7 +1543,7 @@ describe('impostazioni per categorie e tema', () => {
       onExit: () => () => undefined,
     }
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Terminale/ }))
     })
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
@@ -1564,7 +1564,7 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Terminale' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Terminale/ }))
     })
     expect(started).toHaveLength(1)
     expect(stopped).toHaveLength(0)

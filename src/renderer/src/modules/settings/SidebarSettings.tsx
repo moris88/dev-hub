@@ -25,7 +25,6 @@ export function SidebarSettings() {
     ids.map((id) => (
       <li key={id} className="flex items-center gap-2 border border-slate-800 p-2 text-slate-500 text-sm">
         <span className="min-w-0 flex-1 truncate">{label(id)}</span>
-        {rename(id)}
         <Lock size={14} aria-label="Fissa" />
       </li>
     ))
