@@ -9,6 +9,7 @@ import {
   Globe,
   Loader2,
   Mail,
+  Mic,
   Palette,
   PanelLeft,
   Paperclip,
@@ -43,6 +44,7 @@ import { GitSettingsPanel } from './GitSettings'
 import { GoogleCalendarSettings } from './GoogleCalendarSettings'
 import { ReleaseNotes } from './ReleaseNotes'
 import { SidebarSettings } from './SidebarSettings'
+import { TranscribeSettingsPanel } from './TranscribeSettingsPanel'
 import { TraySettings } from './TraySettings'
 import { UsageSettings } from './UsageSettings'
 import { useClaudeModels } from './useClaudeModels'
@@ -60,6 +62,7 @@ const CATEGORIES: {
   { id: 'calendar', label: 'Calendario', icon: CalendarDays },
   { id: 'ai', label: 'Intelligenza artificiale', icon: Sparkles },
   { id: 'email', label: 'Email', icon: Mail },
+  { id: 'transcribe', label: 'Trascrizione', icon: Mic },
   { id: 'git', label: 'Git', icon: GitBranch },
   { id: 'data', label: 'Dati e backup', icon: Database },
   { id: 'attachments', label: 'Allegati', icon: Paperclip },
@@ -216,6 +219,7 @@ export function SettingsView({
           <div className="min-h-0 divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
             {category === 'appearance' && <AppearanceSettings />}
             {category === 'email' && <EmailSettings />}
+            {category === 'transcribe' && <TranscribeSettingsPanel />}
             {category === 'git' && <GitSettingsPanel />}
             {category === 'sidebar' && <SidebarSettings />}
             {category === 'browser' && <BrowserSettings />}

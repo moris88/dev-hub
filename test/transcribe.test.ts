@@ -5,8 +5,10 @@ import {
   formatClock,
   MAX_RECORDING_MS,
   MIN_RECORDING_MS,
+  normalizeTranscribeSettings,
   parseWhisperJson,
   parseWhisperModel,
+  progressPercent,
   recordingDurationError,
   recordingUnavailableReason,
   segmentsToText,
@@ -105,5 +107,56 @@ describe('segmentsToText', () => {
 
   it('senza segmenti il testo è vuoto', () => {
     expect(segmentsToText([])).toBe('')
+  })
+})
+
+describe('normalizeTranscribeSettings', () => {
+  it('usa i predefiniti quando mancano le impostazioni', () => {
+    expect(normalizeTranscribeSettings(undefined)).toEqual({
+      model: 'base',
+      language: 'auto',
+      microphoneId: '',
+    })
+  })
+
+  it('accetta i valori noti e scarta quelli sconosciuti', () => {
+    expect(
+      normalizeTranscribeSettings({
+        model: 'small',
+        language: 'it',
+        microphoneId: 'mic-1',
+      }),
+    ).toEqual({
+      model: 'small',
+      language: 'it',
+      microphoneId: 'mic-1',
+    })
+    expect(
+      normalizeTranscribeSettings({
+        model: 'large' as never,
+        language: 'xx' as never,
+        microphoneId: 42 as never,
+      }),
+    ).toEqual({
+      model: 'base',
+      language: 'auto',
+      microphoneId: '',
+    })
+  })
+
+  it('limita la lunghezza dell’id del microfono salvato', () => {
+    expect(normalizeTranscribeSettings({ microphoneId: 'x'.repeat(1000) }).microphoneId).toHaveLength(300)
+  })
+})
+
+describe('progressPercent', () => {
+  it('calcola la percentuale e la arrotonda', () => {
+    expect(progressPercent({ stage: 'model', receivedBytes: 50, totalBytes: 200 })).toBe(25)
+    expect(progressPercent({ stage: 'model', receivedBytes: 300, totalBytes: 200 })).toBe(100)
+  })
+
+  it('è null se la dimensione totale non è nota', () => {
+    expect(progressPercent({ stage: 'binary', receivedBytes: 50, totalBytes: null })).toBeNull()
+    expect(progressPercent({ stage: 'binary', receivedBytes: 50, totalBytes: 0 })).toBeNull()
   })
 })

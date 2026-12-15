@@ -385,7 +385,11 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       ),
   )
   ipcMain.handle(IPC.transcribe.engineStatus, () => engineStatus())
-  ipcMain.handle(IPC.transcribe.engineInstall, () => installEngine())
+  ipcMain.handle(IPC.transcribe.engineInstall, (event) =>
+    installEngine(undefined, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.events.transcribeProgress, progress)
+    }),
+  )
   ipcMain.handle(IPC.meetings.list, () => meetingsList())
   ipcMain.handle(IPC.meetings.saveAliases, (_event, key: string, aliases: unknown) =>
     meetingsSaveAliases(String(key ?? ''), aliases, notifyMeetings),

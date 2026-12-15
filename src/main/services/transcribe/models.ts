@@ -25,8 +25,8 @@ export const MODEL_FILES: Record<WhisperModel, ModelFile> = {
   small: {
     fileName: 'ggml-small.bin',
     url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',
-    sha256: null,
-    sizeMb: 466,
+    sha256: '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b',
+    sizeMb: 488,
   },
 }
 
@@ -69,6 +69,18 @@ async function* chunksOf(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8
   }
 }
 
+const NETWORK_MESSAGE = 'Download non riuscito: controlla la connessione a internet e riprova.'
+
+/**
+ * Errori di rete di fetch e dello stream (`TypeError`, es. «fetch failed») diventano un messaggio
+ * in italiano. Gli annullamenti e gli errori già in italiano passano invariati.
+ */
+function networkError(error: unknown): Error {
+  if (error instanceof Error && error.name === 'AbortError') return error
+  if (error instanceof TypeError) return new Error(NETWORK_MESSAGE)
+  return error instanceof Error ? error : new Error(NETWORK_MESSAGE)
+}
+
 /**
  * Scarica in `dest.part`, verifica il SHA-256 e solo allora rinomina.
  * Se qualcosa va storto (rete, checksum, annullamento) il file parziale viene rimosso.
@@ -77,7 +89,9 @@ export async function downloadVerified(opts: VerifiedDownload): Promise<void> {
   const partPath = `${opts.dest}.part`
   await mkdir(dirname(opts.dest), { recursive: true })
   try {
-    const response = await fetch(opts.url, { signal: opts.signal })
+    const response = await fetch(opts.url, { signal: opts.signal }).catch((error: unknown) => {
+      throw networkError(error)
+    })
     if (!response.ok || !response.body) {
       throw new Error(`Download del modello non riuscito (HTTP ${response.status}).`)
     }
@@ -99,7 +113,11 @@ export async function downloadVerified(opts: VerifiedDownload): Promise<void> {
         callback(null, chunk)
       },
     })
-    await pipeline(Readable.from(chunksOf(response.body)), counter, createWriteStream(partPath))
+    await pipeline(Readable.from(chunksOf(response.body)), counter, createWriteStream(partPath)).catch(
+      (error: unknown) => {
+        throw networkError(error)
+      },
+    )
     if (hash.digest('hex') !== opts.sha256) {
       throw new Error('Il file scaricato non corrisponde al checksum atteso: non è stato installato.')
     }

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  downloadModel,
   downloadVerified,
+  MODEL_FILES,
   modelPathFor,
   modelReady,
 } from '../src/main/services/transcribe/models'
@@ -77,8 +77,8 @@ describe('downloadVerified', () => {
 })
 
 describe('downloadModel', () => {
-  it('rifiuta un modello senza checksum verificato, senza scaricare', async () => {
-    await expect(downloadModel(dir, 'small')).rejects.toThrow('non è ancora disponibile')
+  it('ogni modello offerto ha un checksum SHA-256 verificato', () => {
+    for (const file of Object.values(MODEL_FILES)) expect(file.sha256).toMatch(/^[0-9a-f]{64}$/)
   })
 })
 

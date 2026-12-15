@@ -447,6 +447,25 @@ const api: DesktopApi = {
       invoke(IPC.transcribe.recordingTranscribe, id, key, meeting, summaryOn),
     engineStatus: () => invoke(IPC.transcribe.engineStatus),
     engineInstall: () => invoke(IPC.transcribe.engineInstall),
+    onEngineProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: unknown) => {
+        const p = progress as {
+          stage?: unknown
+          receivedBytes?: unknown
+          totalBytes?: unknown
+        }
+        if ((p?.stage === 'binary' || p?.stage === 'model') && typeof p.receivedBytes === 'number')
+          listener({
+            stage: p.stage,
+            receivedBytes: p.receivedBytes,
+            totalBytes: typeof p.totalBytes === 'number' ? p.totalBytes : null,
+          })
+      }
+      ipcRenderer.on(IPC.events.transcribeProgress, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.transcribeProgress, handler)
+      }
+    },
   },
   meetings: {
     list: () => invoke(IPC.meetings.list),

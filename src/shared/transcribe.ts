@@ -27,6 +27,66 @@ export interface EngineStatus {
   modelReady: boolean
 }
 
+/** Avanzamento dell'installazione: quale file è in scaricamento e quanti byte sono arrivati. */
+export interface EngineProgress {
+  stage: 'binary' | 'model'
+  receivedBytes: number
+  /** Dimensione totale se il server la dichiara, altrimenti null (barra indeterminata). */
+  totalBytes: number | null
+}
+
+/** Lingue offerte in Impostazioni → Trascrizione; `auto` lascia rilevare la lingua a whisper.cpp. */
+export const TRANSCRIBE_LANGUAGES = [
+  { code: 'auto', label: 'Rilevata automaticamente' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'en', label: 'Inglese' },
+  { code: 'fr', label: 'Francese' },
+  { code: 'de', label: 'Tedesco' },
+  { code: 'es', label: 'Spagnolo' },
+] as const
+export type TranscribeLanguage = (typeof TRANSCRIBE_LANGUAGES)[number]['code']
+
+/** Scelte di modello con la dimensione del download, mostrate in Impostazioni. */
+export const WHISPER_MODEL_OPTIONS: Record<WhisperModel, { label: string; download: string }> = {
+  base: { label: 'Base: più veloce, meno preciso', download: 'circa 160 MB' },
+  small: { label: 'Small: più preciso, più lento', download: 'circa 500 MB' },
+}
+
+export interface TranscribeSettings {
+  model: WhisperModel
+  language: TranscribeLanguage
+  /** Id del microfono scelto (`deviceId` del browser); stringa vuota = microfono predefinito. */
+  microphoneId: string
+}
+
+export const DEFAULT_TRANSCRIBE_SETTINGS: TranscribeSettings = {
+  model: DEFAULT_WHISPER_MODEL,
+  language: 'auto',
+  microphoneId: '',
+}
+
+/** Valori salvati letti in modo difensivo: modello o lingua sconosciuti tornano ai predefiniti. */
+export function normalizeTranscribeSettings(
+  raw: Partial<TranscribeSettings> | undefined,
+): TranscribeSettings {
+  const language = TRANSCRIBE_LANGUAGES.find((item) => item.code === raw?.language)?.code ?? 'auto'
+  const microphoneId = typeof raw?.microphoneId === 'string' ? raw.microphoneId.slice(0, MAX_DEVICE_ID) : ''
+  return {
+    model: parseWhisperModel(raw?.model) ?? DEFAULT_WHISPER_MODEL,
+    language,
+    microphoneId,
+  }
+}
+
+/** Lunghezza massima di un deviceId salvato (quelli del browser sono hash di 64 caratteri). */
+const MAX_DEVICE_ID = 300
+
+/** Percentuale 0–100 dell'avanzamento, o null se la dimensione totale non è nota. */
+export function progressPercent(progress: EngineProgress): number | null {
+  if (!progress.totalBytes || progress.totalBytes <= 0) return null
+  return Math.min(100, Math.round((progress.receivedBytes / progress.totalBytes) * 100))
+}
+
 export function parseWhisperModel(raw: unknown): WhisperModel | null {
   return WHISPER_MODELS.find((model) => model === raw) ?? null
 }

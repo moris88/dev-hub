@@ -17,8 +17,21 @@ const SOURCE_GAIN = 0.5
  * Mixa tutto a mono 16 kHz e passa i blocchi PCM 16 bit a `onChunk`.
  * Il microfono è obbligatorio; l'audio di sistema è facoltativo e segnala la sua assenza.
  */
-export async function startAudioCapture(onChunk: (pcm: Uint8Array) => void): Promise<AudioCapture> {
-  const mic = await navigator.mediaDevices.getUserMedia({ audio: true })
+export async function startAudioCapture(
+  onChunk: (pcm: Uint8Array) => void,
+  microphoneId = '',
+): Promise<AudioCapture> {
+  const mic = await navigator.mediaDevices
+    .getUserMedia({
+      audio: microphoneId ? { deviceId: { exact: microphoneId } } : true,
+    })
+    .catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'OverconstrainedError')
+        throw new Error(
+          'Il microfono scelto non è collegato. Sceglilo di nuovo in Impostazioni → Trascrizione.',
+        )
+      throw error
+    })
   const streams: MediaStream[] = [mic]
   const warnings: string[] = []
 

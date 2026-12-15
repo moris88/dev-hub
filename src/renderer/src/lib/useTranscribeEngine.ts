@@ -1,4 +1,4 @@
-import type { EngineStatus } from '@shared/transcribe'
+import type { EngineProgress, EngineStatus } from '@shared/transcribe'
 import { useCallback, useEffect, useState } from 'react'
 
 function messageOf(error: unknown): string {
@@ -9,6 +9,7 @@ function messageOf(error: unknown): string {
 export function useTranscribeEngine() {
   const [status, setStatus] = useState<EngineStatus | null>(null)
   const [installing, setInstalling] = useState(false)
+  const [progress, setProgress] = useState<EngineProgress | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -26,15 +27,19 @@ export function useTranscribeEngine() {
   const install = useCallback(async () => {
     setInstalling(true)
     setError(null)
+    setProgress(null)
+    const stopListening = window.desktop.transcribe.onEngineProgress(setProgress)
     try {
       await window.desktop.transcribe.engineInstall()
     } catch (caught) {
       setError(messageOf(caught))
     } finally {
+      stopListening()
+      setProgress(null)
       setInstalling(false)
       await refresh()
     }
   }, [refresh])
 
-  return { status, installing, error, install }
+  return { status, installing, progress, error, install }
 }

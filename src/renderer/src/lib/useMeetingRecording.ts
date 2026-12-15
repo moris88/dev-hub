@@ -22,7 +22,7 @@ interface Session {
  * Registrazione di una riunione: microfono e audio di sistema. Fermarla la conserva soltanto:
  * la trascrizione parte solo con un'azione esplicita, così la riunione non si trascrive da sola.
  */
-export function useMeetingRecording() {
+export function useMeetingRecording(microphoneId: string) {
   const [phase, setPhase] = useState<RecordPhase>('idle')
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -66,7 +66,7 @@ export function useMeetingRecording() {
         window.desktop.transcribe.recordingAppend(id, pcm).catch((caught: unknown) => {
           abortSession(messageOf(caught))
         })
-      })
+      }, microphoneId)
       session.current = { id, capture }
       setWarnings(capture.warnings)
       setNow(Date.now())
@@ -76,7 +76,7 @@ export function useMeetingRecording() {
       void window.desktop.transcribe.recordingCancel(id).catch(() => undefined)
       setError(messageOf(caught))
     }
-  }, [abortSession])
+  }, [abortSession, microphoneId])
 
   /** Ferma la cattura e conserva la registrazione: resta in attesa di «Trascrivi». */
   const stop = useCallback(async () => {

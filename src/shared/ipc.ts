@@ -211,7 +211,7 @@ import type { TaskTextInput } from './task-text'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type { ToolsAiKind, ToolsAiResult } from './tools-ai'
-import type { EngineStatus } from './transcribe'
+import type { EngineProgress, EngineStatus } from './transcribe'
 import type {
   ApiCollection,
   ApiEnvironment,
@@ -814,6 +814,7 @@ export const IPC = {
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
+    transcribeProgress: 'events:transcribe-progress',
     terminalData: 'events:terminal-data',
     terminalExit: 'events:terminal-exit',
     gitOutput: 'events:git-output',
@@ -1097,6 +1098,8 @@ export interface DesktopApi {
     engineStatus(): Promise<EngineStatus>
     /** Scarica motore e modello (solo dopo conferma dell'utente nella UI). */
     engineInstall(): Promise<void>
+    /** Avanzamento del download durante `engineInstall`. Ritorna la funzione per smettere di ascoltare. */
+    onEngineProgress(listener: (progress: EngineProgress) => void): () => void
   }
   meetings: {
     list(): Promise<ProjectMeetings[]>

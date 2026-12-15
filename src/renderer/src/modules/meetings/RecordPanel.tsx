@@ -1,17 +1,17 @@
 import type { MeetingRow } from '@shared/meeting-groups'
 import type { MeetingRef, ProjectMeetings } from '@shared/meetings'
-import { formatClock } from '@shared/transcribe'
+import { formatClock, WHISPER_MODEL_OPTIONS } from '@shared/transcribe'
+import { useAtomValue } from 'jotai'
 import { Download, FileAudio, Mic, Square, Trash2, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnDanger, btnPrimary, iconBtn } from '../../components/ui'
 import { useMeetingRecording } from '../../lib/useMeetingRecording'
 import { useTranscribeEngine } from '../../lib/useTranscribeEngine'
+import { settingsAtom } from '../../store/atoms'
+import { DownloadProgress } from './DownloadProgress'
 
 type Run = (op: () => Promise<ProjectMeetings>) => Promise<ProjectMeetings | null>
-
-/** Dimensioni indicative del download: motore whisper.cpp e modello base. */
-const DOWNLOAD_SIZE = '≈160 MB'
 
 interface Target {
   groupKey: string
@@ -25,7 +25,8 @@ interface Target {
  */
 export function RecordPanel({ groupKey, row, run }: { groupKey: string; row: MeetingRow; run: Run }) {
   const engine = useTranscribeEngine()
-  const recording = useMeetingRecording()
+  const { model, microphoneId } = useAtomValue(settingsAtom).transcribe
+  const recording = useMeetingRecording(microphoneId)
   const [summaryOn, setSummaryOn] = useState(true)
   // La riunione è quella scelta all'avvio: cambiare riga non sposta la registrazione in corso.
   const target = useRef<Target | null>(null)
@@ -61,7 +62,7 @@ export function RecordPanel({ groupKey, row, run }: { groupKey: string; row: Mee
   const install = async () => {
     const confirmed = await askConfirm({
       title: 'Scaricare il motore di trascrizione?',
-      text: `Verranno scaricati motore e modello di trascrizione (${DOWNLOAD_SIZE}). Succede una sola volta, dalla fonte ufficiale whisper.cpp e Hugging Face, con controllo del checksum.`,
+      text: `Verranno scaricati motore e modello di trascrizione «${WHISPER_MODEL_OPTIONS[model].label}» (${WHISPER_MODEL_OPTIONS[model].download}). Succede una sola volta, dalla fonte ufficiale whisper.cpp e Hugging Face, con controllo del checksum.`,
       confirmLabel: 'Scarica',
     })
     if (confirmed) await engine.install()
@@ -137,6 +138,7 @@ export function RecordPanel({ groupKey, row, run }: { groupKey: string; row: Mee
           </button>
         )}
       </div>
+      {engine.installing && engine.progress ? <DownloadProgress progress={engine.progress} /> : null}
       {recording.warnings.map((warning) => (
         <p key={warning} className="text-sm text-amber-300">
           {warning}
