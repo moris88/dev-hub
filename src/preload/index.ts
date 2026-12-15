@@ -506,6 +506,7 @@ const api: DesktopApi = {
     fetch: (accountId) => invoke(IPC.mail.fetch, accountId),
     report: (messageId, kind, edited) => invoke(IPC.mail.report, messageId, kind, edited),
     trash: (messageId, trashed) => invoke(IPC.mail.trash, messageId, trashed),
+    seen: (messageId) => invoke(IPC.mail.seen, messageId),
     send: (input) => invoke(IPC.mail.send, input),
     replyContext: (input) => invoke(IPC.mail.replyContext, input),
     replyDraft: (input) => invoke(IPC.mail.replyDraft, input),

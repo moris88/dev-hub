@@ -3,7 +3,7 @@ import { emailForReply, messageSubject, type ReportKind, reportBody, reportTitle
 import type { MailAccount, MailDirection, MailMessage } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Inbox, RefreshCw, Send } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   askConfirm,
   btnPrimary,
@@ -58,7 +58,14 @@ export function MailView() {
 
   /** Bozza vuota in Bozze AI per un'email nuova. */
   const copyNewToDrafts = () => {
-    void save(newEmail({ title: 'Nuova email', mode: 'write', context: '', tags: ['email'] }))
+    void save(
+      newEmail({
+        title: 'Nuova email',
+        mode: 'write',
+        context: '',
+        tags: ['email'],
+      }),
+    )
       .then((draft) => {
         setEmailTab('bozze')
         setFocusEmail(draft.id)
@@ -121,6 +128,16 @@ export function MailView() {
         )
         .sort((a, b) => (a.date ?? a.receivedAt).localeCompare(b.date ?? b.receivedAt))
     : []
+
+  // Aprire una conversazione segna come viste le sue email in arrivo (grassetto e conteggio in sidebar).
+  const unseenKey = conversation
+    .filter((m) => m.unseen)
+    .map((m) => m.id)
+    .join(',')
+  useEffect(() => {
+    if (!unseenKey) return
+    for (const id of unseenKey.split(',')) void window.desktop.mail.seen(id)
+  }, [unseenKey])
 
   const run = async (label: string, fn: () => Promise<string | undefined>) => {
     setBusy(true)
@@ -223,11 +240,12 @@ export function MailView() {
             const head = group[0]
             if (!head) return null
             const active = group.some((m) => m.id === selectedId)
+            const unseen = group.some((m) => m.unseen)
             return (
               <li key={threadOf(head)}>
                 <button
                   type="button"
-                  className={`w-full px-3 py-2 text-left text-sm ${active ? 'bg-slate-800 text-slate-100' : 'text-slate-300 hover:bg-slate-900'}`}
+                  className={`w-full px-3 py-2 text-left text-sm ${unseen ? 'font-semibold' : ''} ${active ? 'bg-slate-800 text-slate-100' : 'text-slate-300 hover:bg-slate-900'}`}
                   onClick={() => setSelectedId(head.id)}
                 >
                   <span className="block truncate">
@@ -367,7 +385,13 @@ export function MailView() {
         <ReplyModal
           accounts={accounts}
           initialAccountId={activeAccount?.id ?? accounts[0]?.id ?? null}
-          prefill={{ to: '', cc: '', subject: '', text: '', replyToMessageId: null }}
+          prefill={{
+            to: '',
+            cc: '',
+            subject: '',
+            text: '',
+            replyToMessageId: null,
+          }}
           onClose={() => setComposing(false)}
           onSent={() => setComposing(false)}
           onGenerateDraft={() => copyNewToDrafts()}
@@ -429,7 +453,10 @@ function ReportModal({
       if (!ok) return
       setBusy(true)
       try {
-        const r = await window.desktop.mail.report(message.id, kind, { title: title.trim(), content })
+        const r = await window.desktop.mail.report(message.id, kind, {
+          title: title.trim(),
+          content,
+        })
         if (r.missing.length) toast('error', `Creato, ma senza questi allegati: ${r.missing.join(', ')}.`)
         else toast('info', 'Creato.')
         onClose()

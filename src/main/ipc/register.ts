@@ -188,6 +188,7 @@ import {
   mailAttachmentFile,
   mailDownloadAttachment,
   mailFetch,
+  mailMarkSeen,
   mailPurge,
   mailReplyContext,
   mailReplyDraft,
@@ -340,6 +341,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.mail.trash, (_event, messageId: string, trashed: boolean) =>
     mailSetTrashed(String(messageId ?? ''), Boolean(trashed), notifyData),
+  )
+  ipcMain.handle(IPC.mail.seen, (_event, messageId: string) =>
+    mailMarkSeen(String(messageId ?? ''), notifyData),
   )
   ipcMain.handle(IPC.mail.send, (_event, input: MailSendInput) => mailSend(input))
   ipcMain.handle(IPC.mail.replyContext, (_event, input: MailReplyInput) => mailReplyContext(input))

@@ -332,6 +332,7 @@ export const IPC = {
     fetch: 'mail:fetch',
     report: 'mail:report',
     trash: 'mail:trash',
+    seen: 'mail:seen',
     send: 'mail:send',
     replyContext: 'mail:reply-context',
     replyDraft: 'mail:reply-draft',
@@ -1164,6 +1165,8 @@ export interface DesktopApi {
       edited?: { title: string; content: string },
     ): Promise<{ kind: ReportKind; id: string; missing: string[] }>
     trash(messageId: string, trashed: boolean): Promise<void>
+    /** Segna un'email in arrivo come vista. */
+    seen(messageId: string): Promise<void>
     /** Invia dalla casella scelta: va chiamata solo dopo la conferma dell'utente. */
     send(input: MailSendInput): Promise<{ messageId: string }>
     /** Cosa partirebbe verso l'AI per una risposta (con o senza oscuramento), prima di inviare. */
