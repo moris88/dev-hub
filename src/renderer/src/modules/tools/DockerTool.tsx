@@ -77,7 +77,15 @@ export function DockerTool() {
   }, [repoId])
 
   const act = async (kind: DockerKind, action: DockerAction, ref: string, ask?: string) => {
-    if (ask && !(await askConfirm({ title: 'Confermi?', text: ask, confirmLabel: 'Elimina', danger: true })))
+    if (
+      ask &&
+      !(await askConfirm({
+        title: 'Confermi?',
+        text: ask,
+        confirmLabel: 'Elimina',
+        danger: true,
+      }))
+    )
       return
     setBusy(`${kind}:${action}:${ref}`)
     try {
@@ -92,7 +100,10 @@ export function DockerTool() {
   const logs = async (ref: string) => {
     setBusy(`logs:${ref}`)
     try {
-      setOutput({ title: `Log di ${ref}`, text: (await window.desktop.docker.logs(ref)) || '(nessun log)' })
+      setOutput({
+        title: `Log di ${ref}`,
+        text: (await window.desktop.docker.logs(ref)) || '(nessun log)',
+      })
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -176,7 +187,7 @@ export function DockerTool() {
           <ul aria-label="Container" className="border border-slate-800">
             {state.containers.map((c) => (
               <li key={c.id} className={row}>
-                <span className="min-w-0 flex-1">
+                <span className="min-w-64 flex-1">
                   <b className="break-all">{c.name}</b> <span className="text-slate-500">{c.image}</span>
                   <span className="block text-slate-500 text-xs">
                     {c.status} {c.ports && `· ${c.ports}`}

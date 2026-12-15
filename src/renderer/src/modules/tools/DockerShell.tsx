@@ -47,7 +47,7 @@ export function DockerShell({ container, onClose }: { container: string; onClose
           <X size={15} />
         </button>
       </div>
-      <div className="h-80">
+      <div className="flex h-80 flex-col">
         <TerminalPane terminal={terminal} empty="La shell del container compare qui." />
       </div>
     </section>
