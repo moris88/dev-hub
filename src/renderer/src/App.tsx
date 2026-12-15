@@ -77,7 +77,7 @@ import { useWork } from './store/work'
 
 /** Voci fissate in fondo alla sidebar, sopra il timer: restano sempre a portata anche con molte sezioni. */
 const NAV_BOTTOM: { id: View; label: string; icon: typeof Settings }[] = [
-  { id: 'chat', label: 'Assistente AI', icon: Bot },
+  { id: 'chat', label: 'Chat AI', icon: Bot },
 ]
 
 export function App() {
@@ -245,6 +245,17 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     [setView],
   )
 
+  /** Contatore di una voce: accanto al testo a barra aperta, sull'icona a barra chiusa (come in Impostazioni). */
+  const counterBadge = (value: number, title: string) => (
+    <span
+      key={value}
+      className={`badge-pop bg-slate-700 text-slate-300 ${collapsed ? 'absolute -top-0.5 -right-0.5 px-1 text-[10px]' : 'ml-auto px-1.5 text-xs'}`}
+      title={title}
+    >
+      {value}
+    </span>
+  )
+
   /** Una voce della sidebar: stesso aspetto in ogni gruppo (fissi in alto, spostabili, fissi in fondo). */
   const renderNavItem = (n: NavItem, i: number) => (
     <li key={n.id}>
@@ -257,7 +268,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           if (n.view === 'browser') setBrowserSite(n.siteId)
           setView(n.view)
         }}
-        className={`${navItem(isCurrent(n))} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
+        className={`${navItem(isCurrent(n))} relative ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}
       >
         <n.icon
           size={collapsed ? 24 : 16}
@@ -265,51 +276,21 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           style={season?.id === 'natale' ? { animationDelay: `${(i * 0.35).toFixed(2)}s` } : undefined}
         />
         {!collapsed && <span className="truncate">{n.label}</span>}
-        {!collapsed && n.id === 'git' && gitChanges > 0 && (
-          <span
-            key={gitChanges}
-            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
-            title={`${gitChanges} file modificati`}
-          >
-            {gitChanges}
-          </span>
-        )}
+        {n.id === 'git' && gitChanges > 0 && counterBadge(gitChanges, `${gitChanges} file modificati`)}
         {collapsed && n.id === 'git' && gitChanges > 0 && (
           <span className="sr-only">{gitChanges} file modificati</span>
         )}
-        {!collapsed && n.id === 'terminal' && terminalTabs > 0 && (
-          <span
-            key={terminalTabs}
-            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
-            title={`${terminalTabs} terminali aperti`}
-          >
-            {terminalTabs}
-          </span>
-        )}
+        {n.id === 'terminal' &&
+          terminalTabs > 0 &&
+          counterBadge(terminalTabs, `${terminalTabs} terminali aperti`)}
         {collapsed && n.id === 'terminal' && terminalTabs > 0 && (
           <span className="sr-only">{terminalTabs} terminali aperti</span>
         )}
-        {!collapsed && n.id === 'email' && emailUnseen > 0 && (
-          <span
-            key={emailUnseen}
-            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
-            title={`${emailUnseen} email non lette`}
-          >
-            {emailUnseen}
-          </span>
-        )}
+        {n.id === 'email' && emailUnseen > 0 && counterBadge(emailUnseen, `${emailUnseen} email non lette`)}
         {collapsed && n.id === 'email' && emailUnseen > 0 && (
           <span className="sr-only">{emailUnseen} email non lette</span>
         )}
-        {!collapsed && n.id === 'alarms' && alarmCount > 0 && (
-          <span
-            key={alarmCount}
-            className="badge-pop ml-auto bg-slate-700 px-1.5 text-slate-300 text-xs"
-            title={`${alarmCount} sveglie accese`}
-          >
-            {alarmCount}
-          </span>
-        )}
+        {n.id === 'alarms' && alarmCount > 0 && counterBadge(alarmCount, `${alarmCount} sveglie accese`)}
         {collapsed && n.id === 'alarms' && alarmCount > 0 && (
           <span className="sr-only">{alarmCount} sveglie accese</span>
         )}
@@ -426,7 +407,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             aria-label="Impostazioni"
             aria-current={view === 'settings' ? 'page' : undefined}
             onClick={() => setView('settings')}
-            className={`relative shrink-0 p-2 hover:text-slate-200 ${view === 'settings' ? 'text-slate-100' : 'text-slate-500'} ${collapsed ? 'mx-auto' : ''}`}
+            className={`relative ${view === 'settings' ? 'flex items-center gap-2.5 text-left text-sm nav-active border-emerald-400 bg-slate-800 text-white' : 'flex items-center gap-2.5 text-left text-sm border-transparent text-white hover:bg-slate-900'} px-3 py-2 ${collapsed ? 'w-full justify-center border-l-2 border-r-2 border-r-transparent px-0' : 'justify-end'}`}
           >
             <Settings size={collapsed ? 24 : 18} />
             {trashCount > 0 && (
