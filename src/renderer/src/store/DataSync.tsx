@@ -141,8 +141,8 @@ export function DataSync({ children }: { children: React.ReactNode }) {
       setLoaded(true)
     }
     void load().catch(reportError)
+    // Ricaricamento senza azzerare `loaded`: così la vista aperta non viene smontata (e non torna al «Caricamento»).
     const off = window.desktop.onDataDirChanged(() => {
-      setLoaded(false)
       void load().catch(reportError)
     })
     return () => {
