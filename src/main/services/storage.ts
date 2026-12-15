@@ -41,6 +41,7 @@ import {
 import { normalizeSystemPrompt } from '@shared/system-prompt'
 import { cleanTags } from '@shared/tags'
 import { type CountdownTimer, normalizeTimer } from '@shared/timers'
+import { DEFAULT_TRANSCRIBE_SETTINGS, normalizeTranscribeSettings } from '@shared/transcribe'
 import { normalizeTray } from '@shared/tray'
 import {
   type ApiCollection,
@@ -95,6 +96,7 @@ export const defaultSettings = (): AppSettings => ({
   autoUpdate: true,
   mailImages: true,
   retrospectiveAlertWeek: '',
+  transcribe: { ...DEFAULT_TRANSCRIBE_SETTINGS },
 })
 
 export const toPublicSettings = (s: AppSettings): PublicSettings => ({
@@ -111,6 +113,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   autoUpdate: s.autoUpdate,
   mailImages: s.mailImages,
   retrospectiveAlertWeek: s.retrospectiveAlertWeek,
+  transcribe: s.transcribe,
 })
 
 /**
@@ -318,6 +321,7 @@ export class DataStorage {
       autoUpdate: stored?.autoUpdate ?? true,
       mailImages: stored?.mailImages ?? true,
       retrospectiveAlertWeek: stored?.retrospectiveAlertWeek ?? '',
+      transcribe: normalizeTranscribeSettings(stored?.transcribe),
     }
   }
 
@@ -344,6 +348,7 @@ export class DataStorage {
       autoUpdate: patch.autoUpdate ?? current.autoUpdate,
       mailImages: patch.mailImages ?? current.mailImages,
       retrospectiveAlertWeek: patch.retrospectiveAlertWeek ?? current.retrospectiveAlertWeek,
+      transcribe: patch.transcribe ? normalizeTranscribeSettings(patch.transcribe) : current.transcribe,
     }
     await this.writeJson(this.file('settings.json'), next)
     return next

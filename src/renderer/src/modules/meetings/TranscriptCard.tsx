@@ -42,7 +42,7 @@ export function TranscriptCard({
 
   const remove = async () => {
     const ok = await askConfirm({
-      title: 'Togli il PDF',
+      title: 'Togli la trascrizione',
       text: `«${transcript.fileName}» e il suo riassunto saranno eliminati dall'app.`,
       confirmLabel: 'Togli',
       danger: true,
@@ -80,7 +80,7 @@ export function TranscriptCard({
               <RefreshCw size={14} className={busy ? 'animate-spin' : ''} />
             </button>
           )}
-          <button type="button" className={iconBtnDanger} aria-label="Togli il PDF" onClick={remove}>
+          <button type="button" className={iconBtnDanger} aria-label="Togli la trascrizione" onClick={remove}>
             <Trash2 size={14} />
           </button>
         </div>
@@ -123,7 +123,7 @@ export function TranscriptCard({
         <p className="text-sm text-slate-500">
           {transcript.summaryOn
             ? 'Riassunto non ancora disponibile: usa il pulsante per rigenerarlo.'
-            : 'Riassunto disattivato: leggi il testo del PDF qui sotto e crea le azioni a mano.'}
+            : 'Riassunto disattivato: leggi il testo qui sotto e crea le azioni a mano.'}
         </p>
       )}
     </article>

@@ -32,8 +32,9 @@ export function ReaderWarnings({
     setFinding(false)
     if (!pm) return
     const added = pm.warnings.filter((w) => w.sourceTranscriptId === transcriptId).length - warnings.length
-    if (added > 0) toast('success', `Trovati ${added} ${added === 1 ? 'avviso' : 'avvisi'} nel PDF.`)
-    else toast('info', 'Nessun nuovo avviso importante in questo PDF.')
+    if (added > 0)
+      toast('success', `Trovati ${added} ${added === 1 ? 'avviso' : 'avvisi'} nella trascrizione.`)
+    else toast('info', 'Nessun nuovo avviso importante in questa trascrizione.')
   }
 
   const add = async (event: FormEvent) => {
@@ -56,7 +57,7 @@ export function ReaderWarnings({
   }
 
   return (
-    <section aria-label="Avvisi di questo PDF" className="space-y-2">
+    <section aria-label="Avvisi di questa trascrizione" className="space-y-2">
       <SectionTitle>Avvisi da questa riunione ({warnings.length})</SectionTitle>
       <form onSubmit={add} className="space-y-3 border border-slate-800 bg-slate-900 p-3">
         <label className="block font-medium text-slate-400 text-xs">
@@ -80,7 +81,7 @@ export function ReaderWarnings({
       </form>
       {warnings.length === 0 ? (
         <p className="inline-flex items-center gap-2 text-sm text-slate-500">
-          <TriangleAlert size={14} /> Nessun avviso per questo PDF.
+          <TriangleAlert size={14} /> Nessun avviso per questa trascrizione.
         </p>
       ) : (
         <ul className="space-y-2">

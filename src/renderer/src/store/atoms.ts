@@ -1,5 +1,6 @@
 import { DEFAULT_GIT_SETTINGS } from '@shared/git'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import { DEFAULT_TRANSCRIBE_SETTINGS } from '@shared/transcribe'
 import { DEFAULT_TRAY } from '@shared/tray'
 import type {
   ApiRequest,
@@ -52,6 +53,7 @@ export const settingsAtom = atom<PublicSettings>({
   autoUpdate: true,
   mailImages: true,
   retrospectiveAlertWeek: '',
+  transcribe: DEFAULT_TRANSCRIBE_SETTINGS,
 })
 
 /** Calendario: impostazioni del planner + settimane. Persistito come settings.json + calendar/<lunedì>.json. */
@@ -116,6 +118,7 @@ export type SettingsCategory =
   | 'calendar'
   | 'ai'
   | 'email'
+  | 'transcribe'
   | 'git'
   | 'data'
   | 'attachments'

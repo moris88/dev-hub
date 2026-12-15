@@ -1,4 +1,11 @@
-import { isTextFileName, REMOTE_DEFAULT_PORT, type RemoteFile, type RemoteState } from '@shared/remote'
+import {
+  isTextFileName,
+  isVirtualAdapter,
+  preferredAddress,
+  REMOTE_DEFAULT_PORT,
+  type RemoteFile,
+  type RemoteState,
+} from '@shared/remote'
 import { Copy, FolderOpen, Play, Plus, Square, TriangleAlert } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useState } from 'react'
@@ -34,7 +41,7 @@ export function RemoteTool() {
     const [s, f] = await Promise.all([window.desktop.remote.state(), window.desktop.remote.files()])
     setState(s)
     setFiles(f)
-    setAddress((a) => a || s.addresses[0] || '')
+    setAddress((a) => a || preferredAddress(s.addresses)?.address || '')
   }, [])
 
   useEffect(() => {
@@ -105,9 +112,17 @@ export function RemoteTool() {
             <span className="block">Rete</span>
             <select className={field} value={address} onChange={(e) => setAddress(e.target.value)}>
               {state.addresses.map((a) => (
-                <option key={a}>{a}</option>
+                <option key={a.address} value={a.address}>
+                  {a.name} · {a.address}
+                  {isVirtualAdapter(a.name) ? ' (virtuale)' : ''}
+                </option>
               ))}
             </select>
+            {isVirtualAdapter(state.addresses.find((a) => a.address === address)?.name ?? '') && (
+              <span className="block text-amber-200 text-xs">
+                Adattatore virtuale: il telefono di solito non lo raggiunge. Scegli la rete Wi-Fi o Ethernet.
+              </span>
+            )}
           </label>
           <label className="w-32 space-y-1 text-slate-300 text-sm">
             <span className="block">Porta</span>

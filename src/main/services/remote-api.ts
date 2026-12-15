@@ -129,8 +129,14 @@ export async function handleData(
     }
 
     case 'notes':
-      return textItems(method, id, body, await storage.listNotes(), storage.saveNote, newNote, () =>
-        changed(IPC.events.notesChanged),
+      return textItems(
+        method,
+        id,
+        body,
+        await storage.listNotes(),
+        (n) => storage.saveNote(n),
+        newNote,
+        () => changed(IPC.events.notesChanged),
       )
     case 'docs':
       return textItems(
@@ -138,7 +144,7 @@ export async function handleData(
         id,
         body,
         await storage.listDocuments(),
-        storage.saveDocument,
+        (d) => storage.saveDocument(d),
         (p) => newDoc({ title: 'Nuovo documento', ...p }),
         () => changed(),
       )

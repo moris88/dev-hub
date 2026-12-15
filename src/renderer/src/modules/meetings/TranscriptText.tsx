@@ -11,9 +11,9 @@ export function TranscriptText({ text }: { text: string }) {
   const { parts, count } = splitMatches(text, query)
 
   return (
-    <section aria-label="Testo del PDF" className="space-y-2">
+    <section aria-label="Testo della trascrizione" className="space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <SectionTitle>Testo del PDF</SectionTitle>
+        <SectionTitle>Testo della trascrizione</SectionTitle>
         <button
           type="button"
           className={btnSecondary}
@@ -29,7 +29,7 @@ export function TranscriptText({ text }: { text: string }) {
           <input
             type="search"
             className={`${field} max-w-sm`}
-            aria-label="Cerca nel testo del PDF"
+            aria-label="Cerca nel testo della trascrizione"
             placeholder="Cerca una parola nel testo…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -46,7 +46,7 @@ export function TranscriptText({ text }: { text: string }) {
       {open && (
         <pre className="h-96 overflow-y-auto whitespace-pre-wrap border border-slate-800 bg-canvas p-3 text-sm leading-relaxed">
           {empty
-            ? 'Nessun testo estratto dal PDF.'
+            ? 'Nessun testo da mostrare.'
             : parts.map((part, index) =>
                 part.match ? (
                   <mark key={index} className="bg-emerald-400 text-on-accent">

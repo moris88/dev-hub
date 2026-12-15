@@ -42,7 +42,8 @@ export function ActionsTab({ groups, run }: { groups: MeetingGroup[]; run: Run }
       {total === 0 ? (
         <Empty>
           <span className="inline-flex items-center gap-2">
-            <ListChecks size={16} /> Nessuna azione aperta: creale dal lettore di un PDF o dal form qui sopra.
+            <ListChecks size={16} /> Nessuna azione aperta: creale dal lettore di una trascrizione o dal form
+            qui sopra.
           </span>
         </Empty>
       ) : (

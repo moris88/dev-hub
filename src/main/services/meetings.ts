@@ -29,8 +29,10 @@ import {
   summaryPrompt,
   warningsPrompt,
 } from '@shared/meetings-ai'
+import { MEETINGS_AUDIO_OWNER } from '@shared/stored-files'
 import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
+import { removeAttachment } from './attachments'
 import { pdfText } from './chat-files'
 
 const KEY_PATTERN = /^[a-zA-Z0-9-]{1,64}$/
@@ -268,6 +270,29 @@ export function meetingsRemove(key: string, meetingId: string, notify: () => voi
   })
 }
 
+/**
+ * Salva una trascrizione nella riunione e, con `summaryOn`, ne genera il riassunto.
+ * Il testo si salva prima dell'AI: se il riassunto fallisce non si perde.
+ */
+async function storeTranscript(
+  pm: ProjectMeetings,
+  ref: MeetingRef,
+  transcript: MeetingTranscript,
+  notify: () => void,
+): Promise<ProjectMeetings> {
+  ensureMeeting(pm, ref).transcripts.push(transcript)
+  await saveProject(pm, notify)
+  if (!transcript.summaryOn) return pm
+  try {
+    await summarizeInto(pm, transcript, true)
+  } catch (error) {
+    throw new Error(`Trascrizione salvata, ma il riassunto non è riuscito: ${errorText(error)}`)
+  } finally {
+    await saveProject(pm, notify)
+  }
+  return pm
+}
+
 /** Aggiunge un PDF di trascrizione; con `summaryOn` ne genera subito riassunto e avvisi. */
 export function meetingsAddTranscript(
   key: string,
@@ -289,29 +314,70 @@ export function meetingsAddTranscript(
       throw new Error(`«${fileName}» è troppo lungo per essere letto.`)
 
     const pm = await loadProject(key)
-    const meeting = ensureMeeting(pm, ref)
-    const transcript: MeetingTranscript = {
-      id: newId(),
-      fileName: fileName.slice(0, 200),
-      pages,
-      addedAt: nowIso(),
-      text,
-      summaryOn,
-      summary: null,
-    }
-    meeting.transcripts.push(transcript)
-    // La trascrizione si salva prima dell'AI: se il riassunto fallisce non si perde.
-    await saveProject(pm, notify)
-    if (!summaryOn) return pm
-    try {
-      await summarizeInto(pm, transcript, true)
-    } catch (error) {
-      throw new Error(`Trascrizione salvata, ma il riassunto non è riuscito: ${errorText(error)}`)
-    } finally {
-      await saveProject(pm, notify)
-    }
-    return pm
+    return storeTranscript(
+      pm,
+      ref,
+      {
+        id: newId(),
+        fileName: fileName.slice(0, 200),
+        pages,
+        addedAt: nowIso(),
+        text,
+        summaryOn,
+        summary: null,
+        audioId: null,
+      },
+      notify,
+    )
   })
+}
+
+/**
+ * Trascrizione nata da una registrazione: stesso percorso del PDF, ma il testo arriva già pronto
+ * (niente PDF da leggere). Il riassunto segue le stesse regole, oscuramento incluso.
+ */
+export function meetingsAddRecordedTranscript(
+  key: string,
+  ref: MeetingRef,
+  fileName: string,
+  text: string,
+  audioId: string | null,
+  summaryOn: boolean,
+  notify: () => void,
+): Promise<ProjectMeetings> {
+  assertKey(key)
+  return withLock(key, async () => {
+    if (!text.trim()) throw new Error('La registrazione non contiene parlato.')
+    if (text.length > MEETING_LIMITS.transcriptMaxChars)
+      throw new Error('La trascrizione è troppo lunga per essere salvata.')
+
+    const pm = await loadProject(key)
+    return storeTranscript(
+      pm,
+      ref,
+      {
+        id: newId(),
+        fileName: fileName.slice(0, 200),
+        pages: null,
+        addedAt: nowIso(),
+        text,
+        summaryOn,
+        summary: null,
+        audioId,
+      },
+      notify,
+    )
+  })
+}
+
+/** Id dell'audio collegato a una trascrizione, o null se non c'è. Serve al lettore audio. */
+export function meetingsTranscriptAudioId(
+  key: string,
+  meetingId: string,
+  transcriptId: string,
+): Promise<string | null> {
+  assertKey(key)
+  return loadProject(key).then((pm) => findTranscript(findMeeting(pm, meetingId), transcriptId).audioId)
 }
 
 /** Attiva o disattiva il riassunto; attivandolo senza riassunto lo genera. */
@@ -372,8 +438,12 @@ export function meetingsRemoveTranscript(
   return withLock(key, async () => {
     const pm = await loadProject(key)
     const meeting = findMeeting(pm, meetingId)
+    const audioId = findTranscript(meeting, transcriptId).audioId
     meeting.transcripts = meeting.transcripts.filter((t) => t.id !== transcriptId)
-    return saveProject(pm, notify)
+    const saved = await saveProject(pm, notify)
+    // L'audio va via solo dopo il salvataggio: se la scrittura fallisce la trascrizione resta con il suo audio.
+    if (audioId) await removeAttachment(MEETINGS_AUDIO_OWNER, audioId)
+    return saved
   })
 }
 

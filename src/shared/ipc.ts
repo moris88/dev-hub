@@ -211,6 +211,7 @@ import type { TaskTextInput } from './task-text'
 import type { TerminalData, TerminalExit, TerminalShell, TerminalStartInput } from './terminal'
 import type { CountdownTimer } from './timers'
 import type { ToolsAiKind, ToolsAiResult } from './tools-ai'
+import type { EngineProgress, EngineStatus } from './transcribe'
 import type {
   ApiCollection,
   ApiEnvironment,
@@ -288,6 +289,17 @@ export const IPC = {
     copy: 'attachments:copy',
   },
   files: { saveText: 'files:save-text', openText: 'files:open-text' },
+  transcribe: {
+    recordingStart: 'transcribe:recording-start',
+    recordingAppend: 'transcribe:recording-append',
+    recordingCancel: 'transcribe:recording-cancel',
+    recordingStop: 'transcribe:recording-stop',
+    recordingDiscard: 'transcribe:recording-discard',
+    recordingTranscribe: 'transcribe:recording-transcribe',
+    transcriptAudio: 'transcribe:transcript-audio',
+    engineStatus: 'transcribe:engine-status',
+    engineInstall: 'transcribe:engine-install',
+  },
   meetings: {
     list: 'meetings:list',
     saveAliases: 'meetings:save-aliases',
@@ -802,6 +814,7 @@ export const IPC = {
     notesChanged: 'events:notes-changed',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
+    transcribeProgress: 'events:transcribe-progress',
     terminalData: 'events:terminal-data',
     terminalExit: 'events:terminal-exit',
     gitOutput: 'events:git-output',
@@ -1063,6 +1076,30 @@ export interface DesktopApi {
   files: {
     saveText(defaultName: string, content: string, filterName: string, ext: string): Promise<boolean>
     openText(filterName: string, exts: string[]): Promise<{ name: string; content: string } | null>
+  }
+  transcribe: {
+    /** Apre una registrazione (microfono + audio di sistema su Windows); ritorna il suo id. */
+    recordingStart(): Promise<string>
+    recordingAppend(id: string, pcm: Uint8Array): Promise<void>
+    recordingCancel(id: string): Promise<void>
+    /** Ferma la registrazione e la tiene in attesa: non parte nessuna trascrizione. */
+    recordingStop(id: string): Promise<{ pendingId: string; durationMs: number }>
+    /** Scarta una registrazione in attesa, senza trascriverla. */
+    recordingDiscard(pendingId: string): Promise<void>
+    /** Trascrive una registrazione in attesa (solo su click di «Trascrivi») e la salva nella riunione. */
+    recordingTranscribe(
+      pendingId: string,
+      key: string,
+      meeting: MeetingRef,
+      summaryOn: boolean,
+    ): Promise<ProjectMeetings>
+    /** Audio di una trascrizione salvata, per il lettore; null se non ne ha. */
+    transcriptAudio(key: string, meetingId: string, transcriptId: string): Promise<Uint8Array | null>
+    engineStatus(): Promise<EngineStatus>
+    /** Scarica motore e modello (solo dopo conferma dell'utente nella UI). */
+    engineInstall(): Promise<void>
+    /** Avanzamento del download durante `engineInstall`. Ritorna la funzione per smettere di ascoltare. */
+    onEngineProgress(listener: (progress: EngineProgress) => void): () => void
   }
   meetings: {
     list(): Promise<ProjectMeetings[]>

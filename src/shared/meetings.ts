@@ -56,6 +56,8 @@ export interface MeetingTranscript {
   /** Se attiva, dal PDF si genera il riassunto (checkbox nella scheda). */
   summaryOn: boolean
   summary: MeetingSummary | null
+  /** Id dell'allegato con l'audio della registrazione (proprietario `riunioni`), o null per i PDF. */
+  audioId: string | null
 }
 
 export interface MeetingEntry {
@@ -146,6 +148,7 @@ function normalizeTranscript(raw: unknown): MeetingTranscript | null {
     text: typeof o.text === 'string' ? o.text : '',
     summaryOn: bool(o.summaryOn),
     summary: normalizeSummary(o.summary),
+    audioId: typeof o.audioId === 'string' && o.audioId ? o.audioId : null,
   }
 }
 

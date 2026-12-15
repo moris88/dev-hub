@@ -2,6 +2,7 @@ import type { MeetingGroup, MeetingRow } from '@shared/meeting-groups'
 import type { ClientAlias, MeetingTranscript, MeetingWarning, ProjectMeetings } from '@shared/meetings'
 import { TriangleAlert } from 'lucide-react'
 import { askConfirm, SectionTitle } from '../../components/ui'
+import { AudioPlayer } from './AudioPlayer'
 import { ManualActionForm } from './ManualActionForm'
 import { ReaderWarnings } from './ReaderWarnings'
 import { TextItemEditor } from './TextItemEditor'
@@ -44,6 +45,9 @@ export function TranscriptReader({
       <p className="text-xs text-slate-500">
         {row.title} · {row.date || 'data non nota'}
       </p>
+      {transcript.audioId ? (
+        <AudioPlayer groupKey={group.key} meetingId={row.id} transcriptId={transcript.id} />
+      ) : null}
       <TranscriptCard
         groupKey={group.key}
         meetingId={row.id}
@@ -57,7 +61,7 @@ export function TranscriptReader({
         <ManualActionForm fixed={{ key: group.key, row }} run={run} />
         {manual.length === 0 ? (
           <p className="inline-flex items-center gap-2 text-sm text-slate-500">
-            <TriangleAlert size={14} /> Nessuna azione per questo PDF.
+            <TriangleAlert size={14} /> Nessuna azione per questa trascrizione.
           </p>
         ) : (
           <ul className="space-y-2">

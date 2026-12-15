@@ -3,6 +3,7 @@ import type { ClientAlias, MeetingWarning, ProjectMeetings } from '@shared/meeti
 import { FileText } from 'lucide-react'
 import { Empty, ListRow, listBox, SectionTitle } from '../../components/ui'
 import { AliasesPanel } from './AliasesPanel'
+import { RecordPanel } from './RecordPanel'
 import { TranscriptReader } from './TranscriptReader'
 import { TranscriptUpload } from './TranscriptUpload'
 
@@ -37,20 +38,23 @@ export function ProjectWorkspace({
       <header>
         <h2 className="font-semibold text-lg">{group.name}</h2>
         <p className="text-sm text-slate-400">
-          {pdfs.length === 1 ? '1 PDF' : `${pdfs.length} PDF`} in questo progetto
+          {pdfs.length === 1 ? '1 trascrizione' : `${pdfs.length} trascrizioni`} in questo progetto
         </p>
       </header>
       <AliasesPanel groupKey={group.key} aliases={aliases} run={run} />
       {selectedRow ? (
-        <TranscriptUpload groupKey={group.key} row={selectedRow} aliases={aliases} run={run} />
+        <>
+          <TranscriptUpload groupKey={group.key} row={selectedRow} aliases={aliases} run={run} />
+          <RecordPanel groupKey={group.key} row={selectedRow} run={run} />
+        </>
       ) : (
-        <p className="text-sm text-slate-500">Seleziona una riunione per caricarvi un PDF.</p>
+        <p className="text-sm text-slate-500">Seleziona una riunione per caricarvi un PDF o registrarla.</p>
       )}
-      <SectionTitle>PDF del progetto</SectionTitle>
+      <SectionTitle>Trascrizioni del progetto</SectionTitle>
       {pdfs.length === 0 ? (
         <Empty>
           <span className="inline-flex items-center gap-2">
-            <FileText size={16} /> Nessun PDF: caricane uno sulla riunione selezionata.
+            <FileText size={16} /> Nessuna trascrizione: caricane un PDF o registra la riunione selezionata.
           </span>
         </Empty>
       ) : (

@@ -1,5 +1,6 @@
 import type { GitSettings } from './git'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
+import type { TranscribeSettings } from './transcribe'
 import type { TraySettings } from './tray'
 
 export type {
@@ -377,6 +378,8 @@ export interface AppSettings {
   /** Scarica con la posta le immagini incorporate nelle email (le remote non si caricano mai). */
   mailImages: boolean
   retrospectiveAlertWeek: string
+  /** Modello e lingua della trascrizione delle riunioni (motore locale). */
+  transcribe: TranscribeSettings
 }
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
@@ -394,6 +397,7 @@ export interface PublicSettings {
   autoUpdate: boolean
   mailImages: boolean
   retrospectiveAlertWeek: string
+  transcribe: TranscribeSettings
 }
 
 export interface SettingsPatch {
@@ -409,6 +413,7 @@ export interface SettingsPatch {
   tray?: TraySettings
   autoUpdate?: boolean
   mailImages?: boolean
+  transcribe?: TranscribeSettings
   retrospectiveAlertWeek?: string
 }
 

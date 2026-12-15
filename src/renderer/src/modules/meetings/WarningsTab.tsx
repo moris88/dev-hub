@@ -45,8 +45,8 @@ export function WarningsTab({
       {count === 0 ? (
         <Empty>
           <span className="inline-flex items-center gap-2">
-            <TriangleAlert size={16} /> Nessun avviso: si creano dal lettore di un PDF oppure compaiono quando
-            una nuova trascrizione contraddice le precedenti.
+            <TriangleAlert size={16} /> Nessun avviso: si creano dal lettore di una trascrizione oppure
+            compaiono quando una nuova trascrizione contraddice le precedenti.
           </span>
         </Empty>
       ) : (
@@ -77,7 +77,12 @@ function WarningItem({
   const [comment, setComment] = useState(warning.comment)
 
   const setVisto = (resolved: boolean) =>
-    run(() => window.desktop.meetings.resolveWarning(projectKey, warning.id, { resolved, comment }))
+    run(() =>
+      window.desktop.meetings.resolveWarning(projectKey, warning.id, {
+        resolved,
+        comment,
+      }),
+    )
 
   const discard = () => run(() => window.desktop.meetings.removeWarning(projectKey, warning.id))
 

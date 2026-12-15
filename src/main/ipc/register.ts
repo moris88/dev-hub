@@ -273,6 +273,14 @@ import {
 import { codeFromText, sqlFromText } from '../services/text-to-code'
 import { refreshTimers } from '../services/timers'
 import { runToolsAi } from '../services/tools-ai'
+import { engineStatus, installEngine } from '../services/transcribe/engine'
+import {
+  discardPending,
+  stopRecording,
+  transcribePending,
+  transcriptAudio,
+} from '../services/transcribe/meeting'
+import { appendRecording, cancelRecording, startRecording } from '../services/transcribe/recording'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
 import { refreshTrayMenu } from '../tray'
@@ -341,6 +349,47 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.contacts.save, (_event, input: ContactSaveInput) => contactSave(input, notifyData))
   ipcMain.handle(IPC.contacts.remove, (_event, id: string) => contactRemove(String(id ?? ''), notifyData))
+  ipcMain.handle(IPC.transcribe.recordingStart, (event) => startRecording(event.sender.id))
+  ipcMain.handle(IPC.transcribe.recordingAppend, (event, id: string, pcm: unknown) => {
+    if (!(pcm instanceof Uint8Array)) throw new Error('Blocco audio non valido.')
+    return appendRecording(event.sender.id, String(id ?? ''), pcm)
+  })
+  ipcMain.handle(IPC.transcribe.recordingCancel, (event, id: string) =>
+    cancelRecording(event.sender.id, String(id ?? '')),
+  )
+  ipcMain.handle(IPC.transcribe.recordingStop, (event, id: string) =>
+    stopRecording(event.sender.id, String(id ?? '')),
+  )
+  ipcMain.handle(IPC.transcribe.recordingDiscard, (_event, pendingId: string) =>
+    discardPending(String(pendingId ?? '')),
+  )
+  ipcMain.handle(
+    IPC.transcribe.transcriptAudio,
+    (_event, key: string, meetingId: string, transcriptId: string) =>
+      transcriptAudio(String(key ?? ''), String(meetingId ?? ''), String(transcriptId ?? '')),
+  )
+  ipcMain.handle(
+    IPC.transcribe.recordingTranscribe,
+    (_event, pendingId: string, key: string, meeting: MeetingRef, summaryOn: boolean) =>
+      transcribePending(
+        String(pendingId ?? ''),
+        String(key ?? ''),
+        {
+          id: String(meeting?.id ?? ''),
+          source: meeting?.source === 'manual' ? 'manual' : 'planner',
+          title: String(meeting?.title ?? ''),
+          date: String(meeting?.date ?? ''),
+        },
+        Boolean(summaryOn),
+        notifyMeetings,
+      ),
+  )
+  ipcMain.handle(IPC.transcribe.engineStatus, () => engineStatus())
+  ipcMain.handle(IPC.transcribe.engineInstall, (event) =>
+    installEngine(undefined, (progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.events.transcribeProgress, progress)
+    }),
+  )
   ipcMain.handle(IPC.meetings.list, () => meetingsList())
   ipcMain.handle(IPC.meetings.saveAliases, (_event, key: string, aliases: unknown) =>
     meetingsSaveAliases(String(key ?? ''), aliases, notifyMeetings),

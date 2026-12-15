@@ -5,16 +5,28 @@ import type { Attachment, Doc, Estimate, MailMessage, Note, Task } from './types
 export const CAPTURES_OWNER = 'catture'
 /** Cartella dei file scaricati dal browser dell'app e salvati negli allegati. */
 export const DOWNLOADS_OWNER = 'download'
+/** Cartella dell'audio delle registrazioni delle riunioni (collegato alla trascrizione con `audioId`). */
+export const MEETINGS_AUDIO_OWNER = 'riunioni'
 
 export interface StoredFile extends Attachment {
   ownerId: string
 }
 
-export type FileSource = 'capture' | 'download' | 'task' | 'note' | 'doc' | 'estimate' | 'mail' | 'orphan'
+export type FileSource =
+  | 'capture'
+  | 'download'
+  | 'meeting'
+  | 'task'
+  | 'note'
+  | 'doc'
+  | 'estimate'
+  | 'mail'
+  | 'orphan'
 
 export const SOURCE_LABEL: Record<FileSource, string> = {
   capture: 'Catture e file liberi',
   download: 'Download dal browser',
+  meeting: 'Registrazioni delle riunioni',
   task: 'Task',
   note: 'Note adesive',
   doc: 'Documenti',
@@ -33,7 +45,13 @@ export interface ListedFile extends StoredFile {
 
 export function classifyFiles(
   files: StoredFile[],
-  data: { tasks: Task[]; notes: Note[]; estimates: Estimate[]; mails?: MailMessage[]; docs?: Doc[] },
+  data: {
+    tasks: Task[]
+    notes: Note[]
+    estimates: Estimate[]
+    mails?: MailMessage[]
+    docs?: Doc[]
+  },
 ): ListedFile[] {
   const tasks = new Map(data.tasks.map((t) => [t.id, t]))
   const notes = new Map(data.notes.map((n) => [n.id, n]))
@@ -50,6 +68,7 @@ export function classifyFiles(
     })
     if (file.ownerId === CAPTURES_OWNER) return as('capture', '')
     if (file.ownerId === DOWNLOADS_OWNER) return as('download', '')
+    if (file.ownerId === MEETINGS_AUDIO_OWNER) return as('meeting', '')
     // collegato solo se l'elemento elenca davvero quel file
     const find = (list: Attachment[] | undefined) => list?.find((a) => a.id === file.id)
     const task = tasks.get(file.ownerId)

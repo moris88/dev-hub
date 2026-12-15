@@ -16,11 +16,13 @@ import {
   REMOTE_MAX_JSON,
   REMOTE_MAX_TEXT,
   REMOTE_MAX_UPLOAD,
+  type RemoteAddress,
   type RemoteFile,
   type RemoteStartInput,
   type RemoteState,
   remoteUrl,
   safeFileName,
+  sortAddresses,
   textFileName,
   uniqueName,
   validPort,
@@ -64,12 +66,12 @@ const SECURITY_HEADERS = {
     "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'",
 }
 
-/** Indirizzi IPv4 non interni (Wi-Fi, Ethernet…). */
-export function lanAddresses(): string[] {
-  const out: string[] = []
-  for (const list of Object.values(networkInterfaces()))
-    for (const n of list ?? []) if (n.family === 'IPv4' && !n.internal) out.push(n.address)
-  return out
+/** Indirizzi IPv4 non interni (Wi-Fi, Ethernet…) con il nome dell'adattatore, prima quelli reali. */
+export function lanAddresses(): RemoteAddress[] {
+  const out: RemoteAddress[] = []
+  for (const [name, list] of Object.entries(networkInterfaces()))
+    for (const n of list ?? []) if (n.family === 'IPv4' && !n.internal) out.push({ address: n.address, name })
+  return sortAddresses(out)
 }
 
 export function remoteState(): RemoteState {
@@ -117,7 +119,9 @@ async function handleText(req: http.IncomingMessage, res: http.ServerResponse): 
   try {
     text = parseTextSend(await readJson(req))
   } catch (e) {
-    return send(res, 400, { error: e instanceof Error ? e.message : 'Testo non valido.' })
+    return send(res, 400, {
+      error: e instanceof Error ? e.message : 'Testo non valido.',
+    })
   }
   const dir = inboxDir()
   await mkdir(dir, { recursive: true })
@@ -282,7 +286,7 @@ function handler(notify: Notify) {
 
 export async function startRemote(input: RemoteStartInput, notify: Notify): Promise<RemoteState> {
   if (current) return remoteState()
-  if (!isIpv4(input?.address) || !lanAddresses().includes(input.address))
+  if (!isIpv4(input?.address) || !lanAddresses().some((a) => a.address === input.address))
     throw new Error('Indirizzo di rete non valido.')
   if (!validPort(input.port)) throw new Error('Porta non valida (1024-65535).')
   getStorage()

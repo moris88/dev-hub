@@ -112,7 +112,11 @@ export function TasksView() {
               checked={t.completed}
               onChange={() => void toggle(t)}
             />
-            <button type="button" className={`${row} border-b-0`} onClick={() => setOpenId(t.id)}>
+            <button
+              type="button"
+              className={`${row} min-w-0 flex-1 border-b-0`}
+              onClick={() => setOpenId(t.id)}
+            >
               <span className="min-w-0 flex-1">
                 <span className={`block truncate ${t.completed ? 'text-slate-500 line-through' : ''}`}>
                   {t.title || '(senza titolo)'}

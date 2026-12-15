@@ -10,11 +10,17 @@ export const REMOTE_MAX_JSON = 2 * 1024 * 1024
 export const REMOTE_MAX_FAILS = 10
 export const REMOTE_BLOCK_MS = 5 * 60_000
 
+/** Indirizzo IPv4 di un adattatore di rete del PC (es. «Wi-Fi» → 192.168.1.17). */
+export interface RemoteAddress {
+  address: string
+  name: string
+}
+
 export interface RemoteState {
   running: boolean
   url: string | null
-  /** Indirizzi IPv4 della rete locale disponibili. */
-  addresses: string[]
+  /** Indirizzi IPv4 della rete locale disponibili, prima quelli reali e poi quelli virtuali. */
+  addresses: RemoteAddress[]
   port: number
   /** Dispositivi che hanno usato il token (indirizzo + ultimo accesso). */
   clients: { ip: string; lastSeen: string }[]
@@ -36,6 +42,25 @@ export const validPort = (p: unknown): p is number =>
 
 export const isIpv4 = (s: unknown): s is string =>
   typeof s === 'string' && /^(\d{1,3})(\.\d{1,3}){3}$/.test(s) && s.split('.').every((n) => Number(n) <= 255)
+
+/**
+ * Adattatori virtuali o di tunnel (Hyper-V, WSL, Docker, VPN…): il telefono non li raggiunge,
+ * quindi non sono mai l'indirizzo predefinito. Nomi Windows (es. «vEthernet (WSL)») e Linux (docker0, br-…).
+ */
+const VIRTUAL_ADAPTER =
+  /\b(vethernet|wsl|hyper-v|virtualbox|vmware|docker\d*|veth\w*|br-\w*|virbr\d*|tailscale|zerotier|wireguard|openvpn|vpn|tun\d*|tap\d*|loopback)\b/i
+
+export const isVirtualAdapter = (name: string): boolean => VIRTUAL_ADAPTER.test(name)
+
+/** Ordina gli indirizzi: prima quelli di adattatori reali, poi i virtuali (ordine interno invariato). */
+export function sortAddresses(list: RemoteAddress[]): RemoteAddress[] {
+  return [...list].sort((a, b) => Number(isVirtualAdapter(a.name)) - Number(isVirtualAdapter(b.name)))
+}
+
+/** Indirizzo da proporre di default: il primo di un adattatore reale, altrimenti il primo disponibile. */
+export function preferredAddress(list: RemoteAddress[]): RemoteAddress | null {
+  return list.find((a) => !isVirtualAdapter(a.name)) ?? list[0] ?? null
+}
 
 /** URL da mettere nel QR: il token sta nel frammento, che il browser non manda mai al server. */
 export const remoteUrl = (address: string, port: number, token: string): string =>
