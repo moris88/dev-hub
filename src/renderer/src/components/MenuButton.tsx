@@ -35,6 +35,7 @@ export function MenuButton({
   badge,
   disabled = false,
   title,
+  iconOnly = false,
 }: {
   label: string
   icon: LucideIcon
@@ -44,6 +45,8 @@ export function MenuButton({
   badge?: ReactNode
   disabled?: boolean
   title?: string
+  /** Solo icona (il nome resta come aria-label): per barre strette. */
+  iconOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -71,9 +74,16 @@ export function MenuButton({
         aria-expanded={open}
         disabled={disabled}
         title={title}
+        aria-label={iconOnly ? label : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon size={14} /> {label} {badge} <ChevronDown size={14} className="text-slate-500" />
+        {iconOnly ? (
+          <Icon size={14} />
+        ) : (
+          <>
+            <Icon size={14} /> {label} {badge} <ChevronDown size={14} className="text-slate-500" />
+          </>
+        )}
       </button>
       {open && (
         <div

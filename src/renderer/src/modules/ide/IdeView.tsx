@@ -1,5 +1,5 @@
 import { ideLanguage } from '@shared/ide'
-import { insertDebuggerAt } from '@shared/ide-debugger'
+import { insertDebuggerAt, insertDebugLogAt } from '@shared/ide-debugger'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Maximize2, Minimize2, PanelLeft } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
@@ -17,7 +17,7 @@ import { workFolderAtom } from '../../store/workFolder'
 import { FindBar, selectInEditor } from './FindBar'
 import { IdeAiPanel } from './IdeAiPanel'
 import { IdeClaudePanel, ideClaudeTerminals, startIdeClaude } from './IdeClaudePanel'
-import { IdeFileBar } from './IdeFileBar'
+import { IdeFileActions } from './IdeFileActions'
 import { IdeTerminalPanel } from './IdeScripts'
 import { IdeSidebar, type SideTab } from './IdeSidebar'
 import { IdeTabs } from './IdeTabs'
@@ -207,14 +207,20 @@ export function IdeView() {
     }
   }
 
-  /** Inserisce `debugger` alla riga del cursore: il frontend si ferma lì quando gli strumenti sono aperti. */
-  const insertDebugger = () => {
+  /** Applica un inserimento sopra la riga del cursore e riposiziona il cursore dopo il testo aggiunto. */
+  const insertAtCaret = (insert: (content: string, caret: number) => { content: string; caret: number }) => {
     const el = editorRef.current
     if (!current || !el) return
-    const r = insertDebuggerAt(current.content, el.selectionStart)
+    const r = insert(current.content, el.selectionStart)
     update(current.path, { content: r.content })
     requestAnimationFrame(() => selectInEditor(editorRef.current, r.caret, r.caret))
   }
+
+  /** Inserisce `debugger` alla riga del cursore: il frontend si ferma lì quando gli strumenti sono aperti. */
+  const insertDebugger = () => insertAtCaret(insertDebuggerAt)
+
+  /** Inserisce `console.log('[DEBUG]')` alla riga del cursore, per un log veloce durante il debug. */
+  const insertLog = () => insertAtCaret(insertDebugLogAt)
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
@@ -295,28 +301,32 @@ export function IdeView() {
                 onSelect={setActive}
                 onClose={(p) => void close(p)}
                 onCloseAll={() => void closeAll()}
+                actions={
+                  current && (
+                    <IdeFileActions
+                      dirty={dirty}
+                      saving={saving}
+                      debuggable={ideLanguage(current.path) === 'javascript'}
+                      onFind={() => setFindOpen(true)}
+                      onDebugger={insertDebugger}
+                      onLog={insertLog}
+                      onAi={() => setAiOpen(true)}
+                      claudeOpen={claudeOpen}
+                      onClaude={() => {
+                        // Il pannello si apre; un'istanza parte solo se non ce n'è già una (niente doppioni).
+                        if (claudeOpen) return
+                        setClaudeOpen(true)
+                        if (ideClaudeTerminals.count() === 0) startIdeClaude(root, toast)
+                      }}
+                      onReload={() => void reloadFile()}
+                      onSave={() => void save()}
+                    />
+                  )
+                }
               />
             )}
             {current ? (
               <>
-                <IdeFileBar
-                  path={current.path}
-                  dirty={dirty}
-                  saving={saving}
-                  debuggable={ideLanguage(current.path) === 'javascript'}
-                  onFind={() => setFindOpen(true)}
-                  onDebugger={insertDebugger}
-                  onAi={() => setAiOpen(true)}
-                  claudeOpen={claudeOpen}
-                  onClaude={() => {
-                    // Il pannello si apre; un'istanza parte solo se non ce n'è già una (niente doppioni).
-                    if (claudeOpen) return
-                    setClaudeOpen(true)
-                    if (ideClaudeTerminals.count() === 0) startIdeClaude(root, toast)
-                  }}
-                  onReload={() => void reloadFile()}
-                  onSave={() => void save()}
-                />
                 {findOpen && (
                   <FindBar
                     content={current.content}
