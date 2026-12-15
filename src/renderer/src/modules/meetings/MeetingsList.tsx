@@ -1,7 +1,15 @@
+import {
+  applyMeetingFilters,
+  DATE_PRESETS,
+  type DatePreset,
+  localIsoDate,
+  rangeOf,
+} from '@shared/meeting-date'
 import { filterMeetingGroups, type MeetingGroup } from '@shared/meeting-groups'
 import type { ProjectMeetings } from '@shared/meetings'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnPrimary, Empty, field, ListRow, listBox, SectionTitle } from '../../components/ui'
 import type { MeetingSelection } from './MeetingsView'
 
@@ -26,7 +34,11 @@ export function MeetingsList({
 }) {
   const [projectKey, setProjectKey] = useState('all')
   const [text, setText] = useState('')
-  const shown = filterMeetingGroups(groups, projectKey, text)
+  const [datePreset, setDatePreset] = useState<DatePreset>('any')
+  const [exactDate, setExactDate] = useState('')
+  const [pdfOnly, setPdfOnly] = useState(true)
+  const range = rangeOf(datePreset, localIsoDate(new Date()), exactDate)
+  const shown = applyMeetingFilters(filterMeetingGroups(groups, projectKey, text), { range, pdfOnly })
 
   const removeMeeting = async (key: string, id: string, title: string) => {
     const ok = await askConfirm({
@@ -71,6 +83,31 @@ export function MeetingsList({
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
+        <select
+          aria-label="Filtra per data"
+          className={`${field} max-w-xs`}
+          value={datePreset}
+          onChange={(event) => setDatePreset(event.target.value as DatePreset)}
+        >
+          {DATE_PRESETS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        {datePreset === 'exact' && (
+          <input
+            type="date"
+            className={`${field} max-w-xs`}
+            aria-label="Data della riunione"
+            value={exactDate}
+            onChange={(event) => setExactDate(event.target.value)}
+          />
+        )}
+        <label className="flex items-center gap-2 px-2 text-sm text-slate-300">
+          <Checkbox checked={pdfOnly} onChange={setPdfOnly} label="Solo riunioni con PDF" />
+          Solo con PDF
+        </label>
       </div>
       {shown.length === 0 && <Empty>Nessuna riunione corrisponde alla ricerca.</Empty>}
       {shown.map((group) => (
