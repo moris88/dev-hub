@@ -5510,7 +5510,8 @@ describe('sezione Git', () => {
         content: '{ "name": "x" }',
         scripts: [{ name: 'dev', command: 'vite' }],
       }),
-      script: async (_id: string, name: string) => void runs.push(`script:${name}`),
+      script: async (_id: string, name: string, args: string) =>
+        void runs.push(`script:${name}${args ? ` ${args}` : ''}`),
       save: async (_id: string, content: string) => void saved.push(content),
       run: async (_id: string, _runId: string, action: unknown) => {
         runs.push(action)
@@ -5546,6 +5547,8 @@ describe('sezione Git', () => {
       onExit: () => () => undefined,
     }
     await click(screen.getByRole('button', { name: 'Esegui dev' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Esegui' }))
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
     })

@@ -1354,8 +1354,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   }
   ipcMain.handle(IPC.terminal.shells, () => terminalShells())
   ipcMain.handle(IPC.terminal.start, (event, input: unknown) => startTerminal(input, terminalOwner(event)))
-  ipcMain.handle(IPC.git.packagesScript, async (event, id: string, name: unknown, input: unknown) =>
-    startCommandTerminal(input, await packages.scriptCommand(gid(id), name), terminalOwner(event)),
+  ipcMain.handle(
+    IPC.git.packagesScript,
+    async (event, id: string, name: unknown, args: unknown, input: unknown) =>
+      startCommandTerminal(input, await packages.scriptCommand(gid(id), name, args), terminalOwner(event)),
   )
   ipcMain.handle(IPC.docker.exec, (event, ref: unknown, input: unknown) =>
     startCommandTerminal(input, dockerExecCommand(ref), terminalOwner(event)),

@@ -352,7 +352,7 @@ const api: DesktopApi = {
       save: (id, content, expected) => invoke(IPC.git.packagesSave, id, content, expected),
       run: (id, runId, action) => invoke(IPC.git.packagesRun, id, runId, action),
       stop: (id) => invoke(IPC.git.packagesStop, id),
-      script: (id, name, terminal) => invoke(IPC.git.packagesScript, id, name, terminal),
+      script: (id, name, args, terminal) => invoke(IPC.git.packagesScript, id, name, args, terminal),
       outdated: (id) => invoke(IPC.git.packagesOutdated, id),
       updateAssessment: (id, pkg) => invoke(IPC.git.packagesUpdateAi, id, pkg),
     },

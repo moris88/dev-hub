@@ -1448,8 +1448,13 @@ export interface DesktopApi {
       /** Installa, aggiunge o rimuove; l'output arriva da `onGitOutput` (hookId `packages`). */
       run(id: string, runId: string, action: PackageAction): Promise<PackagesRunResult>
       stop(id: string): Promise<void>
-      /** Avvia uno script del package.json in un terminale; input e output come per `terminal`. */
-      script(id: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
+      /** Avvia uno script del package.json in un terminale; `args` sono i flag extra (testo, validato dal main). */
+      script(
+        id: string,
+        name: string,
+        args: string,
+        terminal: { id: string; cols: number; rows: number },
+      ): Promise<void>
       /** Pacchetti con una versione più recente (solo lettura; npm o pnpm). */
       outdated(id: string): Promise<PackagesOutdated>
       /** Valutazione AI di un aggiornamento: impegno, rischi per la repo e passi. */

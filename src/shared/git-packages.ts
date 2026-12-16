@@ -38,6 +38,26 @@ export interface PackageScript {
 /** Il nome finisce sulla riga di comando (su Windows passa da cmd): solo caratteri innocui. */
 export const isScriptName = (name: string): boolean => name.length <= 100 && /^[\w][\w:.@/-]*$/.test(name)
 
+export const MAX_SCRIPT_ARGS_LENGTH = 300
+const SCRIPT_ARG = /^[\w@+=:.,/-]+$/
+
+/**
+ * Argomenti da aggiungere dopo lo script (es. `--flag ciao`): separati da spazi, senza virgolette né caratteri di shell,
+ * perché finiscono sulla riga di comando (su Windows passano da cmd). Restituisce i singoli argomenti.
+ */
+export function parseScriptArgs(raw: string): string[] {
+  const text = raw.trim()
+  if (text.length > MAX_SCRIPT_ARGS_LENGTH) throw new Error('Gli argomenti sono troppo lunghi.')
+  if (!text) return []
+  const args = text.split(/\s+/)
+  const bad = args.find((a) => !SCRIPT_ARG.test(a))
+  if (bad)
+    throw new Error(
+      `Argomento non consentito: «${bad}». Usa solo lettere, numeri e i simboli - _ = . : , / @ +`,
+    )
+  return args
+}
+
 export function listScripts(pkg: Record<string, unknown>): PackageScript[] {
   const scripts = pkg.scripts
   if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts)) return []

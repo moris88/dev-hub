@@ -6,11 +6,12 @@ import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process'
  * Rifiuta solo ciò che tra virgolette non si può rendere in sicurezza: virgolette, % e a capo.
  */
 export function commandLine(command: string, args: string[]): string {
-  const values = [command, ...args]
-  for (const value of values) {
+  // Il nome del programma resta senza virgolette: cmd non lo cerca nel PATH se è tra virgolette («Impossibile trovare il percorso specificato»).
+  if (!/^[a-z]+$/.test(command)) throw new Error(`Programma non consentito: ${command}`)
+  for (const value of args) {
     if (/["%\r\n]/.test(value)) throw new Error(`Argomento non consentito: ${value}`)
   }
-  return values.map((value) => `"${value}"`).join(' ')
+  return [command, ...args.map((value) => `"${value}"`)].join(' ')
 }
 
 /**
