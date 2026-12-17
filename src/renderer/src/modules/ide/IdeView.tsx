@@ -1,4 +1,4 @@
-import { ideLanguage } from '@shared/ide'
+import { ideLanguage, remapPath } from '@shared/ide'
 import { insertDebuggerAt, insertDebugLogAt } from '@shared/ide-debugger'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Maximize2, Minimize2, PanelLeft } from 'lucide-react'
@@ -182,6 +182,18 @@ export function IdeView() {
     setActive(null)
   }
 
+  /** Rinomina o eliminazione nell'albero: le schede aperte di questa cartella seguono il nuovo percorso, o si chiudono. */
+  const pathChanged = (from: string, to: string | null) => {
+    setFiles((all) =>
+      all.flatMap((f) => {
+        if (f.root !== root) return [f]
+        const p = remapPath(f.path, from, to)
+        return p === null ? [] : [{ ...f, path: p }]
+      }),
+    )
+    setActive((a) => (a === null ? null : remapPath(a, from, to)))
+  }
+
   const save = async () => {
     if (!current || !dirty || saving) return
     setSaving(true)
@@ -285,6 +297,7 @@ export function IdeView() {
               selected={current?.path ?? null}
               dirtyPaths={files.filter(isDirty).map((f) => f.path)}
               onOpen={(p) => void open(p)}
+              onPathChange={pathChanged}
               onOpenMatch={(path, m) => {
                 setPendingSelect({ path, start: m.start, end: m.end })
                 void open(path)

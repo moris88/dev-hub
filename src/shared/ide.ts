@@ -63,3 +63,39 @@ export function ideLanguage(name: string): IdeLanguage {
 export function looksBinary(bytes: Uint8Array): boolean {
   return bytes.subarray(0, 8192).includes(0)
 }
+
+/** Cartella di un percorso relativo (`''` se la voce sta nella radice). */
+export function parentRel(rel: string): string {
+  const i = rel.lastIndexOf('/')
+  return i < 0 ? '' : rel.slice(0, i)
+}
+
+/** Vero se `rel` è `parent` stesso o una voce dentro `parent`. */
+export function isInsideRel(rel: string, parent: string): boolean {
+  return rel === parent || rel.startsWith(`${parent}/`)
+}
+
+/**
+ * Percorso di `path` dopo aver rinominato `from` in `to` (o eliminato, con `to` = `null`).
+ * Ritorna `null` se il percorso sparisce insieme a `from`.
+ */
+export function remapPath(path: string, from: string, to: string | null): string | null {
+  if (path === from) return to
+  if (!path.startsWith(`${from}/`)) return path
+  return to === null ? null : `${to}${path.slice(from.length)}`
+}
+
+/**
+ * Nome per una copia: «nome copia», «nome copia 2»… (prima del punto dell'estensione nei file).
+ * `taken` sono i nomi già presenti nella cartella di destinazione, in minuscolo.
+ */
+export function copyName(name: string, isDir: boolean, taken: Set<string>): string {
+  if (!taken.has(name.toLowerCase())) return name
+  const dot = isDir ? -1 : name.lastIndexOf('.')
+  const base = dot > 0 ? name.slice(0, dot) : name
+  const ext = dot > 0 ? name.slice(dot) : ''
+  for (let n = 1; ; n++) {
+    const candidate = `${base} copia${n > 1 ? ` ${n}` : ''}${ext}`
+    if (!taken.has(candidate.toLowerCase())) return candidate
+  }
+}
