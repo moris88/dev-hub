@@ -7,7 +7,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const store = vi.hoisted(() => ({
   repos: new Map<string, unknown>(),
-  settings: { git: { verifyConventional: true, commitLanguage: 'it', cloneDir: '' } },
+  settings: {
+    git: { verifyConventional: true, commitLanguage: 'it', cloneDir: '' },
+  },
   prompts: [] as string[],
   answers: [] as Record<string, unknown>[],
 }))
@@ -81,7 +83,12 @@ describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () =>
   beforeEach(async () => {
     store.prompts.length = 0
     store.answers.length = 0
-    update({ aiBlocked: false, aiExclude: [], secretAllow: [], commitInstructions: '' })
+    update({
+      aiBlocked: false,
+      aiExclude: [],
+      secretAllow: [],
+      commitInstructions: '',
+    })
     sh(root, 'reset', '-q')
     await fs.writeFile(path.join(root, 'a.ts'), 'uno\ndue\n')
     await fs.rm(path.join(root, '.env'), { force: true })
@@ -125,8 +132,11 @@ describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () =>
     await fs.writeFile(path.join(root, 'CONTRIBUTING.md'), 'Usa i commit convenzionali.\nAltro.\n')
     sh(root, 'add', '-f', 'a.ts', 'pnpm-lock.yaml', 'CONTRIBUTING.md')
     const p = await git.commitAiPreview('r1', [])
-    expect(p.included.map((f) => f.path).sort()).toEqual(['CONTRIBUTING.md', 'a.ts'])
-    expect(p.excluded).toEqual([{ path: 'pnpm-lock.yaml', reason: 'lockfile' }])
+    expect(p.included.map((f) => f.path)).toEqual(['a.ts'])
+    expect([...p.excluded].sort((x, y) => x.path.localeCompare(y.path))).toEqual([
+      { path: 'CONTRIBUTING.md', reason: 'documentazione' },
+      { path: 'pnpm-lock.yaml', reason: 'lockfile' },
+    ])
     expect(p.rulesFrom).toEqual(['CONTRIBUTING.md'])
     expect(store.prompts).toHaveLength(0)
     await fs.rm(path.join(root, 'CONTRIBUTING.md'))
@@ -167,7 +177,7 @@ describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () =>
   it('rispetta le esclusioni della repo', async () => {
     sh(root, 'add', 'a.ts')
     update({ aiExclude: ['*.ts'] })
-    await expect(git.commitAiSuggest('r1', [])).rejects.toThrow(/Tutti i file in stage sono esclusi/)
+    await expect(git.commitAiSuggest('r1', [])).rejects.toThrow(/Nessun file di codice in stage/)
   })
 
   it('rigenera una volta se il messaggio non è conforme', async () => {
@@ -197,7 +207,11 @@ describe.skipIf(!hasGit)('commit con AI: raccolta, esclusioni e risposta', () =>
       notes: 'Mancano i test',
       split: [
         { files: ['a.ts'], message: 'feat(ui): a', reason: 'ui' },
-        { files: ['b.ts', 'inventato.ts'], message: 'chore: b', reason: 'altro' },
+        {
+          files: ['b.ts', 'inventato.ts'],
+          message: 'chore: b',
+          reason: 'altro',
+        },
         { files: ['inventato.ts'], message: 'chore: z', reason: 'x' },
       ],
     })
