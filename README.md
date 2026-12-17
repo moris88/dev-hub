@@ -112,22 +112,19 @@ Mettiamo di voler contare le note. È un esempio, non c'è nel codice: servono q
 
 ```ts
 // 1. src/shared/ipc.ts: il canale e il contratto
-export const IPC = { notes: { count: "notes:count" /* … */ } };
+export const IPC = { notes: { count: 'notes:count' /* … */ } }
 export interface DesktopApi {
-  notes: { count(): Promise<number> /* … */ };
+  notes: { count(): Promise<number> /* … */ }
 }
 
 // 2. src/preload/index.ts: il ponte
 //    notes: { count: () => ipcRenderer.invoke(IPC.notes.count), … }
 
 // 3. src/main/ipc/register.ts: il lavoro (la logica non banale va in services/)
-ipcMain.handle(
-  IPC.notes.count,
-  async () => (await getStorage().listNotes()).length,
-);
+ipcMain.handle(IPC.notes.count, async () => (await getStorage().listNotes()).length)
 
 // 4. nel renderer
-const total = await window.desktop.notes.count();
+const total = await window.desktop.notes.count()
 ```
 
 Poi riavvia `pnpm dev`, aggiungi un test e passa le [verifiche](#-test-e-verifiche).
