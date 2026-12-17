@@ -1,8 +1,27 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openAsBlob,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import AdmZip from 'adm-zip'
+import { BlobReader, BlobWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it } from 'vitest'
+
+/** Nomi delle voci di uno ZIP, ordinati (letti con la stessa libreria del servizio). */
+async function zipNames(zipPath: string): Promise<string[]> {
+  const reader = new ZipReader(new BlobReader(await openAsBlob(zipPath)))
+  try {
+    return (await reader.getEntries()).map((e) => e.filename).sort()
+  } finally {
+    await reader.close()
+  }
+}
+
 import { compress, extract, generateArchivePassword, listFolder } from '../src/main/services/archive'
 import {
   DEFAULT_EXCLUDED,
@@ -93,10 +112,7 @@ describe('backup ZIP con password', () => {
     )
     expect(res.password).toHaveLength(14)
     expect(res.fileCount).toBe(4)
-    const names = new AdmZip(out)
-      .getEntries()
-      .map((e) => e.entryName)
-      .sort()
+    const names = await zipNames(out)
     expect(names).toEqual(['.env', 'README.md', 'src/[id]/page.tsx', 'src/index.ts'])
     // i contenuti non si leggono senza password
     expect(readFileSync(out).includes('console.log(1)')).toBe(false)
@@ -127,12 +143,7 @@ describe('backup ZIP con password', () => {
       },
       () => undefined,
     )
-    expect(
-      new AdmZip(out)
-        .getEntries()
-        .map((e) => e.entryName)
-        .sort(),
-    ).toEqual(['README.md', 'node_modules/pkg/index.js'])
+    expect(await zipNames(out)).toEqual(['README.md', 'node_modules/pkg/index.js'])
   })
 
   it('password sbagliata: errore chiaro e nessuna cartella lasciata', async () => {
@@ -148,16 +159,13 @@ describe('backup ZIP con password', () => {
   })
 
   it('rifiuta percorsi che uscirebbero dalla cartella (zip slip)', async () => {
-    const zip = new AdmZip()
-    zip.addFile('xx/fuori.txt', Buffer.from('x')) // adm-zip ripulisce «..»: lo scrivo dopo nei byte del file
+    const writer = new ZipWriter(new BlobWriter('application/zip'))
+    await writer.add('../fuori.txt', new BlobReader(new Blob(['x'])))
     const path = join(tmp(), 'evil.zip')
-    writeFileSync(
-      path,
-      Buffer.from(zip.toBuffer().toString('latin1').replaceAll('xx/fuori.txt', '../fuori.txt'), 'latin1'),
-    )
+    writeFileSync(path, Buffer.from(await (await writer.close()).arrayBuffer()))
     const dest = tmp()
     await expect(extract({ zipPath: path, destinationDir: dest, password: 'x' })).rejects.toThrow(
-      /non sicuro/,
+      /Unsafe filename|non sicuro/,
     )
     expect(existsSync(join(dest, '..', 'fuori.txt'))).toBe(false)
     expect(readdirSync(dest)).toEqual([])
@@ -207,10 +215,7 @@ describe('voci personalizzate del backup', () => {
       },
       () => undefined,
     )
-    const names = new AdmZip(out)
-      .getEntries()
-      .map((e) => e.entryName)
-      .sort()
+    const names = await zipNames(out)
     expect(names).toEqual(['README.md', 'node_modules/pkg/index.js', 'note/appunti.txt'])
   })
 })

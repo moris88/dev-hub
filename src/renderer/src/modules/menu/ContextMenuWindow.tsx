@@ -1,5 +1,4 @@
 import type { ContextAction, ContextItem } from '@shared/context-menu'
-import { MENU_ITEM_HEIGHT } from '@shared/context-menu'
 import {
   ClipboardPaste,
   Copy,
@@ -11,6 +10,7 @@ import {
   TextSelect,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { type MenuGroup, MenuGroupsList, menuPanelClass } from '../../components/MenuButton'
 
 const ICONS: Record<ContextAction, LucideIcon> = {
   cut: Scissors,
@@ -22,17 +22,33 @@ const ICONS: Record<ContextAction, LucideIcon> = {
   inspect: SearchCode,
 }
 
-const item =
-  'flex w-full items-center gap-2.5 px-3 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 focus:bg-slate-800 focus:outline-none disabled:opacity-50 disabled:hover:bg-transparent'
+/** Le voci arrivano con l'apertura; i separatori diventano gruppi, come nel menu «Altro». */
+function toGroups(items: ContextItem[]): MenuGroup[] {
+  const groups: MenuGroup[] = []
+  for (const i of items) {
+    if (i.separator || groups.length === 0) groups.push({ items: [] })
+    groups[groups.length - 1].items.push({
+      label: i.label,
+      hint: i.hint,
+      icon: ICONS[i.action],
+      disabled: !i.enabled,
+      onSelect: () => void window.desktop.contextMenu.pick(i.action),
+    })
+  }
+  return groups
+}
 
-/** Menu del tasto destro in una finestra a parte, con lo stesso stile del menu «Altro». */
+/** Menu del tasto destro in una finestra a parte: stesso stile e stessa apertura animata del menu «Altro». */
 export function ContextMenuWindow() {
-  const [items, setItems] = useState<ContextItem[]>([])
+  // `key` cambia a ogni apertura: il pannello rifà l'animazione d'ingresso.
+  const [shown, setShown] = useState<{ id: number; groups: MenuGroup[] }>({ id: 0, groups: [] })
 
   useEffect(() => {
-    const load = () => void window.desktop.contextMenu.items().then(setItems)
-    load()
-    const off = window.desktop.contextMenu.onShow(load)
+    let id = 0
+    const off = window.desktop.contextMenu.onShow((items) => {
+      id += 1
+      setShown({ id, groups: toGroups(items) })
+    })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') void window.desktop.contextMenu.close()
     }
@@ -45,29 +61,12 @@ export function ContextMenuWindow() {
 
   return (
     <div
+      key={shown.id}
       role="menu"
       aria-label="Menu"
-      className="h-screen overflow-hidden border border-slate-700 bg-slate-950 py-1"
+      className={`h-screen overflow-hidden ${menuPanelClass}`}
     >
-      {items.map((i) => {
-        const Icon = ICONS[i.action]
-        return (
-          <div key={i.action}>
-            {i.separator && <div className="my-1 border-slate-800 border-t" />}
-            <button
-              type="button"
-              role="menuitem"
-              className={item}
-              style={{ height: MENU_ITEM_HEIGHT }}
-              disabled={!i.enabled}
-              onClick={() => void window.desktop.contextMenu.pick(i.action)}
-            >
-              <Icon size={15} className="shrink-0 text-slate-400" />
-              {i.label}
-            </button>
-          </div>
-        )
-      })}
+      <MenuGroupsList groups={shown.groups} />
     </div>
   )
 }

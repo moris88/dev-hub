@@ -113,8 +113,12 @@ vi.mock('electron', () => ({
     }
   },
   BrowserWindow: {
+    getFocusedWindow: () => null,
     getAllWindows: () => [
-      { isDestroyed: () => false, webContents: { send: (c: string) => mocks.sent.push(c) } },
+      {
+        isDestroyed: () => false,
+        webContents: { send: (c: string) => mocks.sent.push(c) },
+      },
     ],
   },
 }))
@@ -140,7 +144,12 @@ describe('sveglie: servizio', () => {
   it('mostra la notifica, segna l’ultimo squillo e spegne le sveglie singole', async () => {
     const { checkAlarms } = await import('../src/main/services/alarms')
     mocks.alarms = [
-      make({ id: 'once', label: 'Pausa & caffè', time: '08:00', date: '2026-12-03' }),
+      make({
+        id: 'once',
+        label: 'Pausa & caffè',
+        time: '08:00',
+        date: '2026-12-03',
+      }),
       make({ id: 'rep', time: '08:00', days: [4] }),
       make({ id: 'later', time: '20:00', days: [4] }),
     ]

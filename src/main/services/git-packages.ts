@@ -14,6 +14,7 @@ import {
   packageArgs,
   parsePackageAction,
   parsePackageJson,
+  parseScriptArgs,
 } from '@shared/git-packages'
 import { repoPath } from './git'
 import { emitOutput } from './git-hooks'
@@ -38,7 +39,11 @@ export async function detect(root: string, declared: string): Promise<PmDetectio
   const found = detectPackageManager(files, declared, files.includes('.yarnrc.yml'))
   if (found) return found
   const pm = (/^(pnpm|npm|yarn)@/.exec(declared)?.[1] ?? 'npm') as PmDetection['pm']
-  return { pm, lockfile: '', berry: pm === 'yarn' && !/^yarn@1\./.test(declared) }
+  return {
+    pm,
+    lockfile: '',
+    berry: pm === 'yarn' && !/^yarn@1\./.test(declared),
+  }
 }
 
 async function installedVersion(root: string, name: string): Promise<string | null> {
@@ -73,7 +78,10 @@ export async function packagesInfo(id: string): Promise<PackagesInfo> {
   const pkg = lenient(content)
   const d = await detect(root, declaredPm(pkg))
   const packages: PackageEntry[] = await Promise.all(
-    listDependencies(pkg).map(async (p) => ({ ...p, installed: await installedVersion(root, p.name) })),
+    listDependencies(pkg).map(async (p) => ({
+      ...p,
+      installed: await installedVersion(root, p.name),
+    })),
   )
   const modules = await fs.stat(path.join(root, 'node_modules')).catch(() => null)
   return {
@@ -118,8 +126,13 @@ export async function refuseShadow(root: string, pm: string): Promise<void> {
 }
 
 /** Cosa lanciare nel terminale per uno script: il nome deve esistere nel package.json salvato. */
-export async function scriptCommand(id: string, rawName: unknown): Promise<{ cwd: string; parts: string[] }> {
+export async function scriptCommand(
+  id: string,
+  rawName: unknown,
+  rawArgs: unknown = '',
+): Promise<{ cwd: string; parts: string[] }> {
   const name = typeof rawName === 'string' ? rawName : ''
+  const args = parseScriptArgs(typeof rawArgs === 'string' ? rawArgs : '')
   const { root, content } = await packageFile(id)
   const pkg = parsePackageJson(content)
   if (!listScripts(pkg).some((s) => s.name === name))
@@ -128,7 +141,7 @@ export async function scriptCommand(id: string, rawName: unknown): Promise<{ cwd
     throw new Error('Il nome dello script contiene caratteri che non posso passare al terminale.')
   const { pm } = await detect(root, declaredPm(pkg))
   await refuseShadow(root, pm)
-  return { cwd: root, parts: [pm, 'run', name] }
+  return { cwd: root, parts: [pm, 'run', name, ...args] }
 }
 
 interface Run {
@@ -183,7 +196,12 @@ export async function packagesRun(
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
         // senza terminale pnpm si fermerebbe a chiedere conferma prima di rifare node_modules
-        env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', npm_config_confirm_modules_purge: 'false' },
+        env: {
+          ...process.env,
+          NO_COLOR: '1',
+          FORCE_COLOR: '0',
+          npm_config_confirm_modules_purge: 'false',
+        },
       })
       run.child = child
       const timer = setTimeout(() => {
@@ -213,7 +231,11 @@ export async function packagesRun(
         done = true
         clearTimeout(timer)
         const ok = code === 0 && !run.stopped && !timedOut
-        resolve({ ok, stopped: run.stopped, note: ok ? '' : explain(code, missing) })
+        resolve({
+          ok,
+          stopped: run.stopped,
+          note: ok ? '' : explain(code, missing),
+        })
       }
       child.once('error', () => finish(null, true))
       child.once('close', (code) => finish(code, false))

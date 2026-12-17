@@ -236,9 +236,7 @@ export function parseContactsFile(
 
 /** Operazioni massive sulla rubrica: si applicano alla selezione in un solo passaggio. */
 export type ContactBulkOp =
-  | { kind: 'addTags'; tags: string[] }
-  | { kind: 'removeTags'; tags: string[] }
-  | { kind: 'remove' }
+  { kind: 'addTags'; tags: string[] } | { kind: 'removeTags'; tags: string[] } | { kind: 'remove' }
 
 export interface ContactBulkInput {
   ids: string[]

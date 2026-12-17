@@ -35,10 +35,7 @@ export const severityLabel = (id: ReviewSeverity) => REVIEW_SEVERITIES.find((s) 
 
 /** Cosa rivedere. */
 export type ReviewScope =
-  | { kind: 'staged' }
-  | { kind: 'all' }
-  | { kind: 'commit'; hash: string }
-  | { kind: 'branch'; base: string }
+  { kind: 'staged' } | { kind: 'all' } | { kind: 'commit'; hash: string } | { kind: 'branch'; base: string }
 
 export interface ReviewOptions {
   /** Percorsi da non inviare, scelti dall'utente (ad esempio dopo un possibile segreto). */

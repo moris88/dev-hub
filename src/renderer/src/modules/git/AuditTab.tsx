@@ -17,6 +17,17 @@ import { useDocs } from '../../store/documents'
 import { cleanError } from './HistoryTab'
 import { useHookOutput } from './HookOutput'
 
+// produzione = finisce nell'app distribuita (attenzione); sviluppo = solo build e test
+const SCOPE_LABEL: Record<NonNullable<AuditVuln['scope']>, string> = {
+  prod: 'Produzione',
+  dev: 'Sviluppo',
+}
+
+const SCOPE_TONE: Record<NonNullable<AuditVuln['scope']>, string> = {
+  prod: 'border-amber-400/50 bg-amber-500/10 text-amber-200',
+  dev: 'border-slate-700 bg-slate-900 text-slate-400',
+}
+
 const TONE: Record<Severity, string> = {
   critical: 'border-red-400/60 bg-red-500/10 text-red-200',
   high: 'border-orange-400/60 bg-orange-500/10 text-orange-200',
@@ -46,7 +57,10 @@ export function AuditTab({ repo, onChanged }: { repo: GitRepo; onChanged: () => 
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<Severity | ''>('')
   const [fixNote, setFixNote] = useState('')
-  const [migrating, setMigrating] = useState<{ vuln: AuditVuln; guide: string | null } | null>(null)
+  const [migrating, setMigrating] = useState<{
+    vuln: AuditVuln
+    guide: string | null
+  } | null>(null)
 
   const run = async () => {
     setBusy('audit')
@@ -235,6 +249,11 @@ export function AuditTab({ repo, onChanged }: { repo: GitRepo; onChanged: () => 
                     {v.name}
                     {v.installed ? ` ${v.installed}` : ''}
                   </span>
+                  {v.scope && (
+                    <span className={`border px-1.5 py-0.5 text-xs ${SCOPE_TONE[v.scope]}`}>
+                      {SCOPE_LABEL[v.scope]}
+                    </span>
+                  )}
                   <span className="text-slate-500 text-xs">
                     {v.direct === null ? '' : v.direct ? 'diretta' : 'indiretta'}
                     {v.advisories > 1 ? ` · ${v.advisories} avvisi` : ''}

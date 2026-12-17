@@ -13,15 +13,7 @@ export interface StoredFile extends Attachment {
 }
 
 export type FileSource =
-  | 'capture'
-  | 'download'
-  | 'meeting'
-  | 'task'
-  | 'note'
-  | 'doc'
-  | 'estimate'
-  | 'mail'
-  | 'orphan'
+  'capture' | 'download' | 'meeting' | 'task' | 'note' | 'doc' | 'estimate' | 'mail' | 'orphan'
 
 export const SOURCE_LABEL: Record<FileSource, string> = {
   capture: 'Catture e file liberi',

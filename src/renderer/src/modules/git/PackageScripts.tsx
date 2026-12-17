@@ -1,10 +1,12 @@
 import type { PackageScript } from '@shared/git-packages'
 import { isScriptName } from '@shared/git-packages'
 import { Play, X } from 'lucide-react'
+import { useState } from 'react'
 import { TerminalPane } from '../../components/TerminalPane'
 import { askConfirm, btnSecondary, Empty, ListRow, listBox } from '../../components/ui'
 import type { TerminalController } from '../../lib/terminal-session'
 import { createTerminalController } from '../../lib/terminal-session'
+import { ScriptArgsModal } from './ScriptArgsModal'
 
 /** Un terminale per repo: lo script resta in esecuzione anche cambiando scheda o sezione. */
 const terminals = new Map<string, TerminalController>()
@@ -16,7 +18,10 @@ const terminalOf = (repoId: string, repoName: string): TerminalController => {
     createTerminalController({
       info: {
         place: { view: 'git', repoId },
-        label: (script) => ({ title: `Script ${script}`, detail: names.get(repoId) ?? '' }),
+        label: (script) => ({
+          title: `Script ${script}`,
+          detail: names.get(repoId) ?? '',
+        }),
       },
     })
   terminals.set(repoId, found)
@@ -37,6 +42,8 @@ export function PackageScripts({
 }) {
   const terminal = terminalOf(repoId, repoName)
   const { status, cwd: current, error } = terminal.useState()
+  /** Script in attesa degli argomenti nel popup (null = nessun popup). */
+  const [pending, setPending] = useState<string | null>(null)
 
   const confirmEnd = async (action: string) =>
     status !== 'running' ||
@@ -47,14 +54,25 @@ export function PackageScripts({
       danger: true,
     }))
 
-  const run = async (name: string) => {
+  const run = async (name: string, args: string) => {
     if (!(await confirmEnd('Interrompere'))) return
-    await terminal.launch(name, (size) => window.desktop.git.packages.script(repoId, name, size))
+    await terminal.launch(name, (size) => window.desktop.git.packages.script(repoId, name, args, size))
   }
 
   if (scripts.length === 0) return <Empty>Nessuno script nel package.json.</Empty>
   return (
     <div className="flex flex-col gap-3">
+      {pending && (
+        <ScriptArgsModal
+          command={`${pm} run ${pending}`}
+          onCancel={() => setPending(null)}
+          onRun={(args) => {
+            const name = pending
+            setPending(null)
+            void run(name, args)
+          }}
+        />
+      )}
       <ul aria-label="Script" className={listBox}>
         {scripts.map((s) => (
           <ListRow
@@ -72,7 +90,7 @@ export function PackageScripts({
                     : 'Il nome contiene caratteri che non posso passare al terminale'
                 }
                 disabled={!isScriptName(s.name) || status === 'starting'}
-                onClick={() => void run(s.name)}
+                onClick={() => setPending(s.name)}
               >
                 <Play size={13} /> Esegui
               </button>

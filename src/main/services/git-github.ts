@@ -34,6 +34,7 @@ import {
   type PrDraft,
   type PrPreview,
   type PullCreateResult,
+  parseAssignees,
   parseBaseBranch,
   parseGithubRemote,
   parseIssueDraft,
@@ -57,6 +58,7 @@ import { getStorage } from './app-config'
 import { openInAppBrowser } from './browser'
 import { findRepo, repoPath, status } from './git'
 import { runGit, runGitOk } from './git-run'
+import { currentBranch } from './git-sync'
 import * as api from './github'
 import { clearToken, readToken, tokenStatus as storedTokenStatus, writeToken } from './github-token'
 
@@ -360,10 +362,27 @@ function closeIssueIn(branch: string, body: string): string {
   return number === null ? body : withClosingKeyword(body, number)
 }
 
+/** Gli assegnatari devono essere collaboratori della repo: GitHub ignora in silenzio gli altri. */
+async function assertAssignable(gh: api.GhContext, assignees: string[]): Promise<void> {
+  if (assignees.length === 0) return
+  const allowed = (await api.getMeta(gh)).assignees
+  const unknown = assignees.filter((a) => !allowed.includes(a))
+  if (unknown.length) throw new Error(`Non sono collaboratori di questa repo: ${unknown.join(', ')}.`)
+}
+
+/** Cambia gli assegnatari di una PR, scelti dall'elenco dei collaboratori (lista sostituita intera). */
+export async function githubPrAssignees(id: string, number: unknown, raw: unknown): Promise<void> {
+  const assignees = parseAssignees(raw)
+  const { gh } = await githubContext(id)
+  await assertAssignable(gh, assignees)
+  await api.setPullAssignees(gh, parseNumber(number), assignees)
+}
+
 /** Crea la PR dal ramo corrente, che deve essere già pubblicato. */
 export async function githubPrCreate(id: string, raw: unknown): Promise<PullCreateResult> {
   const input = parsePullInput(raw)
   const { gh } = await githubContext(id)
+  await assertAssignable(gh, input.assignees)
   const st = await status(id)
   if (!st.branch) throw new Error('Sei su un HEAD staccato: passa a un ramo per aprire una pull request.')
   if (st.branch === input.base) throw new Error(`Sei già sul ramo di base «${input.base}».`)
@@ -432,6 +451,15 @@ export async function githubIssueComment(id: string, number: unknown, body: unkn
   const text = typeof body === 'string' ? body.trim() : ''
   if (!text) throw new Error('Scrivi il commento.')
   return api.addComment((await githubContext(id)).gh, parseNumber(number), text.slice(0, 60_000))
+}
+
+/** La PR aperta del ramo corrente, o null se il ramo non ne ha una. Non scrive nulla su GitHub. */
+export async function githubPrForBranch(id: string): Promise<GithubPull | null> {
+  const { cwd, gh } = await githubContext(id)
+  const branch = await currentBranch(cwd)
+  if (!branch)
+    throw new Error('La repo è su un commit staccato (HEAD): passa a un ramo per trovare la sua PR.')
+  return api.findOpenPull(gh, branch)
 }
 
 /** Bozza di issue da un testo libero: all'AI va solo il testo scritto dall'utente e i nomi delle etichette. */

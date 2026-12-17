@@ -25,7 +25,7 @@ import { checkFolder } from './claude-terminal'
 import { detect, refuseShadow } from './git-packages'
 
 /** Risolve un percorso dentro la radice: niente link simbolici, niente uscite dalla cartella. */
-async function resolveInside(rootInput: unknown, relInput: unknown) {
+export async function resolveInside(rootInput: unknown, relInput: unknown) {
   const root = await fs.realpath(await checkFolder(rootInput))
   const rel = safeIdePath(relInput)
   const full = path.join(root, rel)

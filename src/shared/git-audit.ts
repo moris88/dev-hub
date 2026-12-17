@@ -28,7 +28,11 @@ export interface AuditVuln {
   fixVersion: string
   /** Quanti avvisi riguardano il pacchetto. */
   advisories: number
+  /** `prod` se il pacchetto arriva nell'app distribuita, `dev` se serve solo a sviluppo e build; null se non si sa (npm e Yarn). */
+  scope: AuditScope
 }
+
+export type AuditScope = 'prod' | 'dev' | null
 
 export interface AuditReport {
   pm: PackageManager
@@ -46,6 +50,15 @@ export interface PmDetection {
   /** Yarn 2+ (usa `yarn npm audit`). */
   berry: boolean
   lockfile: string
+  /** Nomi delle dipendenze di produzione dal package.json (per il badge produzione/sviluppo di pnpm). */
+  prodDeps?: string[]
+}
+
+/** Nomi delle dipendenze che finiscono nell'app: `dependencies` e `optionalDependencies`. */
+export function productionDeps(pkg: Record<string, unknown>): string[] {
+  return ['dependencies', 'optionalDependencies'].flatMap((key) =>
+    isObj(pkg[key]) ? Object.keys(pkg[key]) : [],
+  )
 }
 
 const LOCKFILES: [string, PackageManager][] = [
@@ -68,7 +81,11 @@ export function detectPackageManager(
   if (!hit) return null
   const [lockfile, pm] = hit
   const major = Number(/^yarn@(\d+)/.exec(packageManagerField)?.[1] ?? 0)
-  return { pm, lockfile, berry: pm === 'yarn' && (major >= 2 || (major === 0 && hasYarnrcYml)) }
+  return {
+    pm,
+    lockfile,
+    berry: pm === 'yarn' && (major >= 2 || (major === 0 && hasYarnrcYml)),
+  }
 }
 
 /** Argomenti dell'audit (sempre costanti). */
@@ -120,7 +137,13 @@ const toSeverity = (v: unknown): Severity => {
 }
 const rank = (s: Severity) => SEVERITIES.indexOf(s)
 
-const emptyCounts = (): Record<Severity, number> => ({ critical: 0, high: 0, moderate: 0, low: 0, info: 0 })
+const emptyCounts = (): Record<Severity, number> => ({
+  critical: 0,
+  high: 0,
+  moderate: 0,
+  low: 0,
+  info: 0,
+})
 
 function finish(
   pm: PackageManager,
@@ -173,6 +196,7 @@ export function parseNpmAudit(raw: unknown, ranAt: string): AuditReport {
       fix,
       fixVersion,
       advisories: Math.max(advisories.length, 1),
+      scope: null,
     })
   }
   return finish('npm', false, vulns, isObj(o.metadata) ? o.metadata.vulnerabilities : null, ranAt)
@@ -195,6 +219,7 @@ interface Advisory {
   patched: string
   installed: string
   paths: string[]
+  scope?: AuditScope
 }
 
 /** Raggruppa gli avvisi per pacchetto: gravità massima, avviso peggiore e correzione. */
@@ -227,6 +252,11 @@ function group(advisories: Advisory[], isDirect: (a: Advisory) => boolean): Audi
             : 'safe',
       fixVersion: unfixable ? '' : fixVersion,
       advisories: list.length,
+      scope: list.some((a) => a.scope === 'prod')
+        ? 'prod'
+        : list.some((a) => a.scope === 'dev')
+          ? 'dev'
+          : null,
     })
   }
   return out
@@ -239,13 +269,27 @@ function cmp(a: string, b: string): number {
   return 0
 }
 
-/** `pnpm audit --json`. */
-export function parsePnpmAudit(raw: unknown, ranAt: string): AuditReport {
+/**
+ * Produzione se un percorso del avviso passa da una dipendenza di produzione (`.>radice>…`, la radice è il secondo
+ * elemento); sviluppo se tutti i percorsi partono da dipendenze di sviluppo; null senza percorsi o senza elenco.
+ */
+function pnpmScope(paths: string[], prodDeps: Set<string> | null): AuditScope {
+  if (!prodDeps || paths.length === 0) return null
+  const roots = paths.map((p) => p.split('>')[1] ?? '')
+  return roots.some((r) => prodDeps.has(r)) ? 'prod' : 'dev'
+}
+
+/** `pnpm audit --json`. `prodDeps` = dipendenze di produzione del package.json (senza, il badge non si mostra). */
+export function parsePnpmAudit(raw: unknown, ranAt: string, prodDeps?: string[]): AuditReport {
   const o = isObj(raw) ? raw : {}
+  const prod = prodDeps ? new Set(prodDeps) : null
   const list: Advisory[] = []
   for (const adv of Object.values(isObj(o.advisories) ? o.advisories : {})) {
     if (!isObj(adv)) continue
     const findings = Array.isArray(adv.findings) ? adv.findings.filter(isObj) : []
+    const paths = findings.flatMap((f) =>
+      Array.isArray(f.paths) ? f.paths.filter((p): p is string => typeof p === 'string') : [],
+    )
     list.push({
       name: str(adv.module_name),
       severity: toSeverity(adv.severity),
@@ -254,9 +298,8 @@ export function parsePnpmAudit(raw: unknown, ranAt: string): AuditReport {
       vulnerable: str(adv.vulnerable_versions),
       patched: str(adv.patched_versions),
       installed: str(findings[0]?.version),
-      paths: findings.flatMap((f) =>
-        Array.isArray(f.paths) ? f.paths.filter((p): p is string => typeof p === 'string') : [],
-      ),
+      paths,
+      scope: pnpmScope(paths, prod),
     })
   }
   // un percorso `.>pacchetto` è una dipendenza diretta; `.>altro>pacchetto` passa da un altro pacchetto
@@ -336,14 +379,24 @@ export function parseYarnBerryAudit(text: string, ranAt: string): AuditReport {
   return finish(
     'yarn',
     true,
-    group(list, () => false).map((v) => ({ ...v, direct: null, fix: 'unknown' })),
+    group(list, () => false).map((v) => ({
+      ...v,
+      direct: null,
+      fix: 'unknown',
+    })),
     null,
     ranAt,
   )
 }
 
 /** Sceglie il parser giusto; lancia se l'output non è riconoscibile. */
-export function parseAudit(pm: PackageManager, berry: boolean, stdout: string, ranAt: string): AuditReport {
+export function parseAudit(
+  pm: PackageManager,
+  berry: boolean,
+  stdout: string,
+  ranAt: string,
+  prodDeps?: string[],
+): AuditReport {
   if (pm === 'yarn') {
     const r = berry ? parseYarnBerryAudit(stdout, ranAt) : parseYarnClassicAudit(stdout, ranAt)
     if (r.total === 0 && stdout.trim() && !/auditSummary/.test(stdout) && !stdout.includes('"children"'))
@@ -359,7 +412,7 @@ export function parseAudit(pm: PackageManager, berry: boolean, stdout: string, r
   if (isObj(json) && isObj(json.error))
     throw new Error(str(json.error.summary) || str(json.error.code) || 'L’audit ha restituito un errore.')
   if (pm === 'npm') return parseNpmAudit(json, ranAt)
-  return parsePnpmAudit(json, ranAt)
+  return parsePnpmAudit(json, ranAt, prodDeps)
 }
 
 // ───────── Report Markdown ─────────

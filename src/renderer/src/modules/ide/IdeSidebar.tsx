@@ -18,6 +18,7 @@ export function IdeSidebar({
   selected,
   dirtyPaths,
   onOpen,
+  onPathChange,
   onOpenMatch,
   onReplaced,
   onError,
@@ -28,6 +29,7 @@ export function IdeSidebar({
   selected: string | null
   dirtyPaths: string[]
   onOpen: (path: string) => void
+  onPathChange: (from: string, to: string | null) => void
   onOpenMatch: (path: string, match: TextMatch) => void
   onReplaced: (paths: string[]) => void
   onError: (message: string) => void
@@ -88,7 +90,14 @@ export function IdeSidebar({
       )}
       {tab === 'comments' && <IdeComments root={root} onOpen={onOpenMatch} onError={onError} />}
       <div className="min-h-0 flex-1 overflow-auto" hidden={tab !== 'files'}>
-        <FileTree root={root} selected={selected} onOpen={onOpen} onError={onError} reloadKey={reloadKey} />
+        <FileTree
+          root={root}
+          selected={selected}
+          onOpen={onOpen}
+          onError={onError}
+          onPathChange={onPathChange}
+          reloadKey={reloadKey}
+        />
       </div>
       <IdeScriptList key={`${root}-${reloadKey}`} root={root} />
     </aside>

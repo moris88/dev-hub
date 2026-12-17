@@ -18,6 +18,7 @@ import type { Note } from '@shared/types'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { CalendarDays, ListTodo, Mail } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { MascotTipPanel } from '../../components/MascotTipPanel'
 import { SeasonBanner } from '../../components/SeasonBanner'
 import { Empty, PageHeader } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../lib/labels'
@@ -134,7 +135,10 @@ export function BoardView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5">
-      <p className="-mb-2 font-semibold text-slate-300 text-sm capitalize">{dateLabel}</p>
+      <section aria-label="Oggi" className="space-y-3 border border-slate-800 bg-panel p-4">
+        <p className="font-semibold text-slate-300 text-sm capitalize">{dateLabel}</p>
+        <MascotTipPanel bare />
+      </section>
       <PageHeader
         title="Bacheca"
         text="I task di oggi, gli appuntamenti e i post-it con scadenza. Trascina i post-it per spostarli, usa l'angolo per ridimensionarli."

@@ -126,3 +126,21 @@ export function formatMusicTime(seconds: number): string {
   const s = String(total % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
+
+/**
+ * Indice di un brano a caso per «Brano casuale». Con più brani non ripete quello in ascolto.
+ * `random` è iniettabile per i test. Null se la playlist è vuota.
+ */
+export function randomTrackIndex(
+  length: number,
+  current: number,
+  random: () => number = Math.random,
+): number | null {
+  if (length <= 0) return null
+  if (length === 1) return 0
+  // Nessun brano in ascolto: si sceglie tra tutti.
+  if (current < 0 || current >= length) return Math.min(length - 1, Math.floor(random() * length))
+  // Con un brano in ascolto si sceglie tra gli altri (length - 1) e si salta quello corrente.
+  const pick = Math.min(length - 2, Math.floor(random() * (length - 1)))
+  return pick >= current ? pick + 1 : pick
+}

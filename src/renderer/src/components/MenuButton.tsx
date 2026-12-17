@@ -23,8 +23,87 @@ export interface MenuGroup {
   items: MenuEntry[]
 }
 
-const item =
+/** Una voce di menu: la usano il menu «Altro» e il menu del tasto destro, così hanno lo stesso stile. */
+export const menuItemClass =
   'flex w-full items-start gap-2.5 px-3 py-2 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50'
+
+/** Pannello di un menu (senza posizione): bordo, sfondo, ombra e apertura animata. */
+export const menuPanelClass = 'menu-in z-30 w-72 border border-slate-700 bg-slate-950 py-1 shadow-xl'
+
+/** Gruppi di voci con titoli e separatori: il contenuto di un pannello di menu. `onDone` (se c'è) chiude il menu prima dell'azione. */
+export function MenuGroupsList({ groups, onDone }: { groups: MenuGroup[]; onDone?: () => void }) {
+  return (
+    <>
+      {groups.map((g, gi) => (
+        <div key={g.title ?? gi} className={gi > 0 ? 'mt-1 border-slate-800 border-t pt-1' : ''}>
+          {g.title && (
+            <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
+              {g.title}
+            </div>
+          )}
+          {g.items.map((i) => {
+            const body = (
+              <>
+                <i.icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
+                <span className="min-w-0 flex-1">
+                  <span className="block">{i.label}</span>
+                  {i.hint && <span className="block text-slate-500 text-xs">{i.hint}</span>}
+                </span>
+                {i.extra}
+              </>
+            )
+            if (i.selected !== undefined)
+              return (
+                <button
+                  key={i.label}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={i.selected}
+                  className={menuItemClass}
+                  disabled={i.disabled}
+                  onClick={() => {
+                    onDone?.()
+                    i.onSelect()
+                  }}
+                >
+                  {body}
+                  {i.selected && <Check size={15} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden />}
+                </button>
+              )
+            return i.checked === undefined ? (
+              <button
+                key={i.label}
+                type="button"
+                role="menuitem"
+                className={menuItemClass}
+                disabled={i.disabled}
+                onClick={() => {
+                  onDone?.()
+                  i.onSelect()
+                }}
+              >
+                {body}
+              </button>
+            ) : (
+              <button
+                key={i.label}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={i.checked}
+                className={menuItemClass}
+                disabled={i.disabled}
+                onClick={i.onSelect}
+              >
+                {body}
+                <SwitchTrack on={i.checked} />
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+}
 
 /** Bottone che apre un menu di azioni raggruppate; si chiude con clic fuori, Esc o dopo la scelta. */
 export function MenuButton({
@@ -89,77 +168,9 @@ export function MenuButton({
         <div
           role="menu"
           aria-label={label}
-          className={`absolute top-full z-30 mt-1 w-72 border border-slate-700 bg-slate-950 py-1 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-full mt-1 ${menuPanelClass} ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
-          {groups.map((g, gi) => (
-            <div key={g.title ?? gi} className={gi > 0 ? 'mt-1 border-slate-800 border-t pt-1' : ''}>
-              {g.title && (
-                <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
-                  {g.title}
-                </div>
-              )}
-              {g.items.map((i) => {
-                const body = (
-                  <>
-                    <i.icon size={15} className="mt-0.5 shrink-0 text-slate-400" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block">{i.label}</span>
-                      {i.hint && <span className="block text-slate-500 text-xs">{i.hint}</span>}
-                    </span>
-                    {i.extra}
-                  </>
-                )
-                if (i.selected !== undefined)
-                  return (
-                    <button
-                      key={i.label}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={i.selected}
-                      className={item}
-                      disabled={i.disabled}
-                      onClick={() => {
-                        setOpen(false)
-                        i.onSelect()
-                      }}
-                    >
-                      {body}
-                      {i.selected && (
-                        <Check size={15} className="mt-0.5 shrink-0 text-emerald-300" aria-hidden />
-                      )}
-                    </button>
-                  )
-                return i.checked === undefined ? (
-                  <button
-                    key={i.label}
-                    type="button"
-                    role="menuitem"
-                    className={item}
-                    disabled={i.disabled}
-                    onClick={() => {
-                      setOpen(false)
-                      i.onSelect()
-                    }}
-                  >
-                    {body}
-                  </button>
-                ) : (
-                  <button
-                    key={i.label}
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={i.checked}
-                    className={item}
-                    disabled={i.disabled}
-                    onClick={i.onSelect}
-                  >
-                    {body}
-                    <SwitchTrack on={i.checked} />
-                  </button>
-                )
-              })}
-            </div>
-          ))}
+          <MenuGroupsList groups={groups} onDone={() => setOpen(false)} />
         </div>
       )}
     </div>

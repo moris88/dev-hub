@@ -1,4 +1,5 @@
-import { FolderOpen, Music } from 'lucide-react'
+import { randomTrackIndex } from '@shared/music'
+import { FolderOpen, Music, Shuffle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { btnSecondary, Empty, ListRow, listBox, useToast } from '../../components/ui'
 import { getMusicState, playTrack, setLibrary } from '../../lib/music-engine'
@@ -59,7 +60,26 @@ export function MusicTool() {
         </button>
       </div>
 
-      <MusicPlayer music={music} />
+      {/* Il lettore resta in cima mentre si scorre la playlist. */}
+      <div className="sticky top-0 z-10 bg-canvas pb-2">
+        <MusicPlayer music={music} />
+      </div>
+
+      {music.tracks.length > 0 && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => {
+              const i = randomTrackIndex(music.tracks.length, music.index)
+              if (i !== null) playTrack(i)
+            }}
+            title="Riproduce un brano a caso (non quello in ascolto)"
+          >
+            <Shuffle size={14} /> Brano casuale
+          </button>
+        </div>
+      )}
 
       {music.tracks.length === 0 ? (
         <Empty>

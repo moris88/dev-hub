@@ -2,6 +2,7 @@ import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } fr
 import { useAtom, useSetAtom } from 'jotai'
 import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, X } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
+import { MascotTipPanel } from '../../components/MascotTipPanel'
 import {
   askConfirm,
   btnSecondary,
@@ -297,7 +298,7 @@ export function ChatView() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-5">
       <PageHeader
-        title="Assistente AI"
+        title="Chat AI"
         text="Risponde in base ai tuoi dati (scegli quali nel riquadro sotto). Sola lettura: per creare cose usa i comandi /task e /note. Scrivi / per l'elenco dei comandi."
       >
         <button
@@ -309,6 +310,8 @@ export function ChatView() {
           <MessageSquarePlus size={14} /> Nuova conversazione
         </button>
       </PageHeader>
+
+      <MascotTipPanel />
 
       {!canAsk && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-amber-800 bg-amber-950/30 px-3 py-2 text-amber-200 text-sm">
@@ -374,7 +377,14 @@ export function ChatView() {
             {pending !== null && (
               <>
                 {!pending.startsWith('/') && (
-                  <Bubble m={{ id: 'pending', role: 'user', content: pending, createdAt: '' }} />
+                  <Bubble
+                    m={{
+                      id: 'pending',
+                      role: 'user',
+                      content: pending,
+                      createdAt: '',
+                    }}
+                  />
                 )}
                 <p className="text-slate-500 text-sm" role="status">
                   {pending.startsWith('/compact')

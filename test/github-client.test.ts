@@ -3,7 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-const env = vi.hoisted(() => ({ dir: '', available: true, reEncrypt: false, encrypts: 0 }))
+const env = vi.hoisted(() => ({
+  dir: '',
+  available: true,
+  reEncrypt: false,
+  encrypts: 0,
+}))
 vi.mock('electron', () => ({
   app: { getPath: () => env.dir },
   safeStorage: {
@@ -22,7 +27,11 @@ vi.mock('electron', () => ({
 import * as gh from '../src/main/services/github'
 import { clearToken, readToken, tokenStatus, writeToken } from '../src/main/services/github-token'
 
-const ctx = { token: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', owner: 'o', repo: 'r' }
+const ctx = {
+  token: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789',
+  owner: 'o',
+  repo: 'r',
+}
 interface Call {
   url: string
   method: string
@@ -30,7 +39,11 @@ interface Call {
   auth: string | null
 }
 const calls: Call[] = []
-let queue: { status?: number; body?: unknown; headers?: Record<string, string> }[] = []
+let queue: {
+  status?: number
+  body?: unknown
+  headers?: Record<string, string>
+}[] = []
 
 beforeAll(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -81,7 +94,13 @@ describe('client GitHub', () => {
         },
       },
       { status: 200, body: [] },
-      { status: 422, body: { message: 'Validation Failed', errors: [{ message: 'reviewer non valido' }] } },
+      {
+        status: 422,
+        body: {
+          message: 'Validation Failed',
+          errors: [{ message: 'reviewer non valido' }],
+        },
+      },
     )
     const out = await gh.createPull(ctx, 'feature/x', {
       base: 'main',
@@ -90,6 +109,7 @@ describe('client GitHub', () => {
       draft: true,
       labels: ['bug'],
       reviewers: ['zz'],
+      assignees: [],
     })
     expect(out.pull.number).toBe(9)
     expect(calls[0]).toMatchObject({
@@ -103,9 +123,22 @@ describe('client GitHub', () => {
   })
 
   it('le issue non includono le pull request e la paginazione segue la pagina piena', async () => {
-    const issue = (n: number) => ({ number: n, title: `I${n}`, state: 'open', user: { login: 'a' } })
-    queue.push({ body: [issue(1), { ...issue(2), pull_request: {} }, issue(3)] })
-    const page = await gh.listIssues(ctx, { state: 'open', label: 'bug', assignee: '', text: '', page: 1 })
+    const issue = (n: number) => ({
+      number: n,
+      title: `I${n}`,
+      state: 'open',
+      user: { login: 'a' },
+    })
+    queue.push({
+      body: [issue(1), { ...issue(2), pull_request: {} }, issue(3)],
+    })
+    const page = await gh.listIssues(ctx, {
+      state: 'open',
+      label: 'bug',
+      assignee: '',
+      text: '',
+      page: 1,
+    })
     expect(page.items.map((i) => i.number)).toEqual([1, 3])
     expect(page.hasMore).toBe(false)
     expect(calls[0]?.url).toContain('labels=bug')
@@ -128,7 +161,10 @@ describe('client GitHub', () => {
       { status: 201, body: { id: 1, body: 'ok', user: { login: 'm' } } },
     )
     expect((await gh.setIssueState(ctx, 4, 'not_planned')).stateReason).toBe('not_planned')
-    expect(calls[0]?.body).toEqual({ state: 'closed', state_reason: 'not_planned' })
+    expect(calls[0]?.body).toEqual({
+      state: 'closed',
+      state_reason: 'not_planned',
+    })
     await gh.setIssueState(ctx, 4, 'open')
     expect(calls[1]?.body).toEqual({ state: 'open', state_reason: 'reopened' })
     expect((await gh.addComment(ctx, 4, 'ok')).body).toBe('ok')
@@ -140,7 +176,10 @@ describe('client GitHub', () => {
     [404, {}, {}, /Non trovato.*privata/],
     [
       422,
-      { message: 'Validation Failed', errors: [{ message: 'No commits between main and x' }] },
+      {
+        message: 'Validation Failed',
+        errors: [{ message: 'No commits between main and x' }],
+      },
       {},
       /No commits between/,
     ],
@@ -160,12 +199,20 @@ describe('client GitHub', () => {
 describe('token cifrato', () => {
   it('si salva cifrato in userData, si rilegge e si cancella', async () => {
     env.dir = await fs.mkdtemp(path.join(os.tmpdir(), 'devhub-tok-'))
-    expect(await tokenStatus()).toEqual({ available: true, configured: false, login: null })
+    expect(await tokenStatus()).toEqual({
+      available: true,
+      configured: false,
+      login: null,
+    })
     await writeToken(ctx.token, 'maurizio')
     const onDisk = await fs.readFile(path.join(env.dir, 'github-token.bin'), 'utf-8')
     expect(onDisk).not.toContain(ctx.token)
     expect(await readToken()).toBe(ctx.token)
-    expect(await tokenStatus()).toEqual({ available: true, configured: true, login: 'maurizio' })
+    expect(await tokenStatus()).toEqual({
+      available: true,
+      configured: true,
+      login: 'maurizio',
+    })
     await clearToken()
     expect(await readToken()).toBeNull()
     expect((await tokenStatus()).configured).toBe(false)
@@ -195,7 +242,14 @@ describe('token cifrato', () => {
   })
 
   it('release: crea, aggiorna, elimina (204) e genera le note tra due tag', async () => {
-    const rel = { id: 7, tag_name: 'v1.0.0', name: 'v1', body: 'x', draft: true, html_url: 'u' }
+    const rel = {
+      id: 7,
+      tag_name: 'v1.0.0',
+      name: 'v1',
+      body: 'x',
+      draft: true,
+      html_url: 'u',
+    }
     queue.push({ status: 201, body: rel }, { body: { ...rel, draft: false } }, { status: 204 })
     const created = await gh.createRelease(ctx, {
       tag: 'v1.0.0',
@@ -206,17 +260,36 @@ describe('token cifrato', () => {
       prerelease: false,
     })
     expect(created).toMatchObject({ id: 7, tag: 'v1.0.0', draft: true })
-    expect(calls[0]).toMatchObject({ url: 'https://api.github.com/repos/o/r/releases', method: 'POST' })
+    expect(calls[0]).toMatchObject({
+      url: 'https://api.github.com/repos/o/r/releases',
+      method: 'POST',
+    })
     expect(calls[0]?.body).not.toHaveProperty('target_commitish')
-    const upd = await gh.updateRelease(ctx, { id: 7, name: 'v1', body: 'x', draft: false, prerelease: false })
+    const upd = await gh.updateRelease(ctx, {
+      id: 7,
+      name: 'v1',
+      body: 'x',
+      draft: false,
+      prerelease: false,
+    })
     expect(upd.draft).toBe(false)
-    expect(calls[1]).toMatchObject({ url: 'https://api.github.com/repos/o/r/releases/7', method: 'PATCH' })
+    expect(calls[1]).toMatchObject({
+      url: 'https://api.github.com/repos/o/r/releases/7',
+      method: 'PATCH',
+    })
     await gh.deleteRelease(ctx, 7)
     expect(calls[2]).toMatchObject({ method: 'DELETE' })
     queue.push({ body: { name: 'v1.1.0', body: '## Novità' } })
-    const notes = await gh.generateReleaseNotes(ctx, { tag: 'v1.1.0', previousTag: 'v1.0.0', target: '' })
+    const notes = await gh.generateReleaseNotes(ctx, {
+      tag: 'v1.1.0',
+      previousTag: 'v1.0.0',
+      target: '',
+    })
     expect(notes).toEqual({ name: 'v1.1.0', body: '## Novità' })
-    expect(calls[3]?.body).toEqual({ tag_name: 'v1.1.0', previous_tag_name: 'v1.0.0' })
+    expect(calls[3]?.body).toEqual({
+      tag_name: 'v1.1.0',
+      previous_tag_name: 'v1.0.0',
+    })
   })
 })
 
@@ -236,7 +309,13 @@ describe('review di una pull request', () => {
       },
       {
         body: [
-          { filename: 'a.ts', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1 @@\n-a\n+b' },
+          {
+            filename: 'a.ts',
+            status: 'modified',
+            additions: 1,
+            deletions: 0,
+            patch: '@@ -1 +1 @@\n-a\n+b',
+          },
         ],
       },
       {
@@ -285,7 +364,16 @@ describe('review di una pull request', () => {
       comments: [{ path: 'a.ts', line: 1, side: 'RIGHT', body: 'nome?' }],
     })
     queue = [
-      { body: { id: 6, user: { login: 'm' }, body: 'fatto', in_reply_to_id: 5, path: 'a.ts', line: 1 } },
+      {
+        body: {
+          id: 6,
+          user: { login: 'm' },
+          body: 'fatto',
+          in_reply_to_id: 5,
+          path: 'a.ts',
+          line: 1,
+        },
+      },
     ]
     const r = await gh.replyToReviewComment(ctx, 9, 5, 'fatto')
     expect(r).toMatchObject({ id: 6, inReplyTo: 5 })
@@ -298,16 +386,32 @@ describe('review di una pull request', () => {
 
 describe('client GitHub: Actions', () => {
   it('elenca le esecuzioni con i filtri e avvia, rilancia, annulla', async () => {
-    queue.push({ body: { total_count: 31, workflow_runs: [{ id: 5, name: 'CI', status: 'queued' }] } })
-    const runs = await gh.listRuns(ctx, { workflowId: 7, branch: 'fix/x', page: 1 })
-    expect(runs).toMatchObject({ hasMore: true, items: [{ id: 5, status: 'queued' }] })
+    queue.push({
+      body: {
+        total_count: 31,
+        workflow_runs: [{ id: 5, name: 'CI', status: 'queued' }],
+      },
+    })
+    const runs = await gh.listRuns(ctx, {
+      workflowId: 7,
+      branch: 'fix/x',
+      page: 1,
+    })
+    expect(runs).toMatchObject({
+      hasMore: true,
+      items: [{ id: 5, status: 'queued' }],
+    })
     expect(calls[0]?.url).toBe(
       'https://api.github.com/repos/o/r/actions/workflows/7/runs?per_page=30&page=1&branch=fix%2Fx',
     )
     queue.push({ status: 201 }, { status: 202 }, { status: 204 })
     await gh.controlRun(ctx, 5, 'rerun-failed')
     await gh.controlRun(ctx, 5, 'cancel')
-    await gh.dispatchWorkflow(ctx, { workflowId: 7, ref: 'main', inputs: { a: 'b' } })
+    await gh.dispatchWorkflow(ctx, {
+      workflowId: 7,
+      ref: 'main',
+      inputs: { a: 'b' },
+    })
     expect(calls.slice(1).map((c) => c.url.split('/actions/')[1])).toEqual([
       'runs/5/rerun-failed-jobs',
       'runs/5/cancel',
@@ -319,10 +423,16 @@ describe('client GitHub: Actions', () => {
   it('scarica il log dall’indirizzo temporaneo senza mandare il token', async () => {
     queue.push({ status: 302, headers: { location: 'https://logs.example.com/x' } }, { body: 'riga' })
     expect(await gh.jobLog(ctx, 9)).toEqual({ text: '"riga"', cut: false })
-    expect(calls[1]).toMatchObject({ url: 'https://logs.example.com/x', auth: null })
+    expect(calls[1]).toMatchObject({
+      url: 'https://logs.example.com/x',
+      auth: null,
+    })
     queue.push({ status: 404 })
     await expect(gh.jobLog(ctx, 9)).rejects.toThrow(/non è disponibile/)
-    queue.push({ status: 302, headers: { location: 'http://logs.example.com/x' } })
+    queue.push({
+      status: 302,
+      headers: { location: 'http://logs.example.com/x' },
+    })
     await expect(gh.jobLog(ctx, 9)).rejects.toThrow(/non valido/)
   })
 })

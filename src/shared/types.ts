@@ -1,5 +1,7 @@
 import type { GitSettings } from './git'
+import type { MascotSettings } from './mascot'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
+import type { ShortcutSettings } from './shortcuts'
 import type { TranscribeSettings } from './transcribe'
 import type { TraySettings } from './tray'
 
@@ -13,15 +15,7 @@ export type { CalendarEvent, PlannerProject, PlannerSettings }
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 export type Status =
-  | 'backlog'
-  | 'todo'
-  | 'progress'
-  | 'review'
-  | 'testing'
-  | 'blocked'
-  | 'paused'
-  | 'done'
-  | 'archived'
+  'backlog' | 'todo' | 'progress' | 'review' | 'testing' | 'blocked' | 'paused' | 'done' | 'archived'
 export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived'
 export type SprintStatus = 'planning' | 'active' | 'completed' | 'cancelled'
 
@@ -371,6 +365,8 @@ export interface AppSettings {
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
+  /** Scorciatoie da tastiera dell'app (Impostazioni → Scorciatoie). */
+  shortcuts: ShortcutSettings
   /** Voci del menu dell'icona nell'area di notifica. */
   tray: TraySettings
   /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
@@ -380,6 +376,8 @@ export interface AppSettings {
   retrospectiveAlertWeek: string
   /** Modello e lingua della trascrizione delle riunioni (motore locale). */
   transcribe: TranscribeSettings
+  /** Robottino della barra laterale: movimento e notifiche. */
+  mascot: MascotSettings
 }
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
@@ -393,11 +391,14 @@ export interface PublicSettings {
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
+  shortcuts: ShortcutSettings
   tray: TraySettings
   autoUpdate: boolean
   mailImages: boolean
   retrospectiveAlertWeek: string
   transcribe: TranscribeSettings
+  /** Robottino della barra laterale: movimento e notifiche. */
+  mascot: MascotSettings
 }
 
 export interface SettingsPatch {
@@ -410,10 +411,12 @@ export interface SettingsPatch {
   git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings
+  shortcuts?: ShortcutSettings
   tray?: TraySettings
   autoUpdate?: boolean
   mailImages?: boolean
   transcribe?: TranscribeSettings
+  mascot?: MascotSettings
   retrospectiveAlertWeek?: string
 }
 

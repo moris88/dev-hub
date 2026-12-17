@@ -1,0 +1,191 @@
+/* Robottino del sito: stessa figura e stesse animazioni di quello della barra laterale dell'app
+   (src/renderer/src/components/Mascot.tsx e styles/index.css). Fisso in basso a destra. */
+
+.site-robot {
+  position: fixed;
+  right: 1.25rem;
+  /* Sopra la striscia delle parole in fondo alla prima schermata, che non deve restare coperta. */
+  bottom: 6.5rem;
+  z-index: 40;
+  width: 4.5rem;
+}
+
+.robot-figure {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.robot-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.robot-fill {
+  fill: currentColor;
+}
+
+.robot-body {
+  fill: var(--panel);
+  stroke: currentColor;
+}
+
+.origin-top {
+  transform-origin: top;
+}
+
+.mascot-bob {
+  animation: mascot-bob 1.8s ease-in-out infinite;
+}
+
+.mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.2s ease-in-out infinite;
+}
+
+.mascot-antenna {
+  animation: mascot-antenna 1.2s steps(2, end) infinite;
+}
+
+.mascot-wave {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: mascot-wave 5s ease-in-out infinite;
+}
+
+@keyframes mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes mascot-antenna {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes mascot-wave {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  78% {
+    transform: rotate(-35deg);
+  }
+  86% {
+    transform: rotate(10deg);
+  }
+  94% {
+    transform: rotate(-25deg);
+  }
+}
+
+/* Il fumetto sta a sinistra del robottino, in basso. */
+.robot-bubble {
+  position: absolute;
+  right: calc(100% + 0.75rem);
+  bottom: 1.25rem;
+  width: 17rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.robot-bubble::after {
+  content: "";
+  position: absolute;
+  right: -0.45rem;
+  bottom: 1.1rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-top: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-strong);
+  background: var(--panel);
+  transform: rotate(45deg);
+}
+
+.robot-bubble[hidden] {
+  display: none;
+}
+
+.robot-bubble p {
+  margin: 0;
+}
+
+/* Il pulsante della guida sta sopra il robottino, così non esce dallo schermo. */
+.robot-controls {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: 9rem;
+  margin-bottom: 0.4rem;
+}
+
+.robot-guide-toggle {
+  display: block;
+  margin: 0 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.robot-guide-toggle[aria-pressed="true"] {
+  color: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .site-robot {
+    width: 3.25rem;
+    right: 0.5rem;
+    bottom: 5.5rem;
+  }
+
+  .robot-bubble {
+    width: min(15rem, calc(100vw - 6rem));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bob,
+  .mascot-eye,
+  .mascot-antenna,
+  .mascot-wave {
+    animation: none;
+  }
+}

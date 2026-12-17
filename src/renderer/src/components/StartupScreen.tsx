@@ -11,6 +11,7 @@ import appIcon from '../assets/icon.png'
 import { INTRO_MS } from '../lib/startup'
 import { useSeason } from '../lib/useSeason'
 import { SeasonArt } from './SeasonArt'
+import { StartupMascot } from './StartupMascot'
 
 const TILES = [
   { icon: CheckSquare, label: 'Task e progetti' },
@@ -18,7 +19,7 @@ const TILES = [
   { icon: StickyNote, label: 'Note e documenti' },
   { icon: GitBranch, label: 'Git e GitHub' },
   { icon: SquareTerminal, label: 'IDE e terminale' },
-  { icon: Sparkles, label: 'Assistente AI' },
+  { icon: Sparkles, label: 'Chat AI' },
 ]
 
 /**
@@ -58,6 +59,7 @@ export function StartupScreen({
         <div className="flex flex-col items-center gap-3">
           {season && <SeasonArt id={season.id} />}
           <img src={appIcon} alt="" width={56} height={56} className="splash-logo" />
+          <StartupMascot />
           <h1 className="font-semibold text-2xl text-slate-100">Dev Hub</h1>
           <p className="max-w-md text-slate-400 text-sm">
             Il tuo spazio da sviluppatore: task, progetti, calendario, note, documenti, codice, Git e Claude

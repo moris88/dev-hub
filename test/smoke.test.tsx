@@ -12,6 +12,7 @@ import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
 import { viewAtom } from '../src/renderer/src/store/atoms'
 import { newNote, newTask } from '../src/shared/factories'
 import { DEFAULT_GIT_SETTINGS } from '../src/shared/git'
+import { DEFAULT_MASCOT } from '../src/shared/mascot'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
 
@@ -21,6 +22,7 @@ const snapshot = {
     planner: DEFAULT_SETTINGS,
     reminders: DEFAULT_REMINDERS,
     tray: { items: ['open-app', 'quick'] },
+    mascot: DEFAULT_MASCOT,
     retrospectiveAlertWeek: '',
     git: DEFAULT_GIT_SETTINGS,
   },
@@ -77,6 +79,7 @@ function desktop() {
         onOpened: noop,
       },
       onNotesChanged: noop,
+      onMascotBubble: noop,
       onDataDirChanged: noop,
       onMusicCommand: () => noop,
       onAiEngineChanged: noop,
@@ -2036,7 +2039,7 @@ describe('impostazioni per categorie e tema', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Categorie delle impostazioni',
     })
-    expect(nav.querySelectorAll('button')).toHaveLength(13)
+    expect(nav.querySelectorAll('button')).toHaveLength(14)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))
@@ -2133,6 +2136,10 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(document.documentElement.classList.contains('light')).toBe(true)
     expect(document.documentElement.classList.contains('dark')).toBe(false)
+    // Con un tema stagionale in corso il colore è bloccato: per scegliere un colore lo disattiviamo.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Temi stagionali' }))
+    })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Rosa' }))
     })
@@ -3789,6 +3796,7 @@ describe('sezione Git', () => {
               state: 'open',
               draft: false,
               author: 'ann',
+              assignees: [],
               head: 'fix/form',
               base: 'main',
               headSha: 'a'.repeat(40),
@@ -3834,6 +3842,7 @@ describe('sezione Git', () => {
                 state: 'open',
                 draft: false,
                 author: 'ann',
+                assignees: [],
                 head: 'fix/form',
                 base: 'main',
                 url: 'https://github.com/o/r/pull/4',
@@ -3883,6 +3892,7 @@ describe('sezione Git', () => {
                 state: 'open',
                 draft: input.draft === true,
                 author: 'm',
+                assignees: [],
                 head: 'feature/x',
                 base: String(input.base),
                 url: 'https://github.com/o/r/pull/9',
@@ -5510,7 +5520,8 @@ describe('sezione Git', () => {
         content: '{ "name": "x" }',
         scripts: [{ name: 'dev', command: 'vite' }],
       }),
-      script: async (_id: string, name: string) => void runs.push(`script:${name}`),
+      script: async (_id: string, name: string, args: string) =>
+        void runs.push(`script:${name}${args ? ` ${args}` : ''}`),
       save: async (_id: string, content: string) => void saved.push(content),
       run: async (_id: string, _runId: string, action: unknown) => {
         runs.push(action)
@@ -5546,6 +5557,8 @@ describe('sezione Git', () => {
       onExit: () => () => undefined,
     }
     await click(screen.getByRole('button', { name: 'Esegui dev' }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Esegui' }))
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
     })

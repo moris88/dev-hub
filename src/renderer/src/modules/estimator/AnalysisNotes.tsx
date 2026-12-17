@@ -22,7 +22,7 @@ export function AnalysisNotes({
         <textarea
           ref={ref}
           rows={24}
-          className={`${field} resize-y lg:h-[calc(100vh-11rem)]`}
+          className={`${field} resize-y lg:h-[calc(100vh-25rem)]`}
           value={notes}
           onChange={(e) => onChange(e.target.value)}
         />

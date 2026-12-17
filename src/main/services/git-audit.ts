@@ -12,6 +12,7 @@ import {
   type PmDetection,
   parseAudit,
   parseMigration,
+  productionDeps,
   type UsageSite,
 } from '@shared/git-audit'
 import { excludeReason, scanSecrets } from '@shared/git-diff'
@@ -76,7 +77,7 @@ function runPm(
   })
 }
 
-async function detect(root: string): Promise<PmDetection & { pkg: Record<string, unknown> }> {
+async function detect(root: string): Promise<PmDetection> {
   const files = await fs.readdir(root)
   let pkg: Record<string, unknown> = {}
   try {
@@ -93,7 +94,7 @@ async function detect(root: string): Promise<PmDetection & { pkg: Record<string,
     throw new Error(
       'Non trovo un lockfile (package-lock.json, pnpm-lock.yaml o yarn.lock): senza, l’audit non può sapere quali versioni sono installate.',
     )
-  return { ...found, pkg }
+  return { ...found, prodDeps: productionDeps(pkg) }
 }
 
 function explainFailure(r: PmResult, pm: string): string {
@@ -119,7 +120,7 @@ async function runAudit(root: string, d: PmDetection): Promise<AuditReport> {
   const r = await runPm(d.pm, root, auditArgs(d.pm, d.berry), AUDIT_TIMEOUT)
   if (r.missing || r.timedOut || !r.stdout.trim()) throw new Error(explainFailure(r, d.pm))
   try {
-    return parseAudit(d.pm, d.berry, r.stdout, new Date().toISOString())
+    return parseAudit(d.pm, d.berry, r.stdout, new Date().toISOString(), d.prodDeps)
   } catch (e) {
     throw new Error(`${e instanceof Error ? e.message : String(e)} ${explainFailure(r, d.pm)}`.trim())
   }
@@ -129,7 +130,11 @@ export async function auditRun(id: string): Promise<AuditRunResult> {
   const root = await fs.realpath(await repoPath(id))
   const d = await detect(root)
   const report = await runAudit(root, d)
-  return { report, lockfile: d.lockfile, fixAvailable: fixArgs(d.pm, d.berry, ['x']) !== null }
+  return {
+    report,
+    lockfile: d.lockfile,
+    fixAvailable: fixArgs(d.pm, d.berry, ['x']) !== null,
+  }
 }
 
 export interface AuditFixResult {
@@ -172,7 +177,12 @@ export async function auditFix(id: string, rawRunId: unknown, force = false): Pr
         : 'Nessuna correzione automatica da applicare.',
     )
   if (!force && safe.length === 0 && d.pm === 'yarn')
-    return { before, after: before, ok: true, note: 'Nessun pacchetto ha una correzione compatibile.' }
+    return {
+      before,
+      after: before,
+      ok: true,
+      note: 'Nessun pacchetto ha una correzione compatibile.',
+    }
   const emit = (text: string, stream: 'stdout' | 'stderr') =>
     emitOutput({ repoId: id, runId, hookId: 'audit', stream, text })
   let r: PmResult | null = null
@@ -226,7 +236,9 @@ const MIGRATION_TOOL = {
   description: 'Consegna la guida alla migrazione in Markdown.',
   input_schema: {
     type: 'object' as const,
-    properties: { guide: { type: 'string', description: 'Guida completa in Markdown' } },
+    properties: {
+      guide: { type: 'string', description: 'Guida completa in Markdown' },
+    },
     required: ['guide'],
   },
 }
@@ -263,7 +275,15 @@ export async function findUsages(root: string, name: string, aiExclude: string[]
     if (NOISE.test(file) || excludeReason(file, aiExclude)) continue
     const text = (m[3] ?? '').trim().slice(0, 200)
     const synthetic = `@@ -0,0 +1,1 @@\n+${text}`
-    if (scanSecrets({ path: file, patch: synthetic, additions: 0, deletions: 0, binary: false }).length > 0)
+    if (
+      scanSecrets({
+        path: file,
+        patch: synthetic,
+        additions: 0,
+        deletions: 0,
+        binary: false,
+      }).length > 0
+    )
       continue
     out.push({ path: file, line: Number(m[2]), text })
     if (out.length >= MAX_USAGES) break

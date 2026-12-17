@@ -1,11 +1,13 @@
-import { ideLanguage } from '@shared/ide'
+import { ideLanguage, remapPath } from '@shared/ide'
 import { insertDebuggerAt, insertDebugLogAt } from '@shared/ide-debugger'
+import { matchesShortcut } from '@shared/shortcuts'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Maximize2, Minimize2, PanelLeft } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
 import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
 import { usePersistedFlag } from '../../lib/usePersistedFlag'
+import { useShortcuts } from '../../lib/useShortcuts'
 import {
   ideActiveAtom,
   ideClaudeOpenAtom,
@@ -47,8 +49,9 @@ const confirmDiscard = (text: string) =>
     danger: true,
   })
 
-/** IDE minimale: albero dei file di una cartella e un editor per piccole correzioni, senza autocompletamento. */
+/** IDE minimale: albero dei file di una cartella e un editor per piccole correzioni, con suggerimenti in JavaScript. */
 export function IdeView() {
+  const shortcuts = useShortcuts()
   const toast = useToast()
   // La cartella dell'IDE è la cartella di lavoro della barra laterale: qui non si sceglie.
   const workFolder = useAtomValue(workFolderAtom)
@@ -182,6 +185,18 @@ export function IdeView() {
     setActive(null)
   }
 
+  /** Rinomina o eliminazione nell'albero: le schede aperte di questa cartella seguono il nuovo percorso, o si chiudono. */
+  const pathChanged = (from: string, to: string | null) => {
+    setFiles((all) =>
+      all.flatMap((f) => {
+        if (f.root !== root) return [f]
+        const p = remapPath(f.path, from, to)
+        return p === null ? [] : [{ ...f, path: p }]
+      }),
+    )
+    setActive((a) => (a === null ? null : remapPath(a, from, to)))
+  }
+
   const save = async () => {
     if (!current || !dirty || saving) return
     setSaving(true)
@@ -223,13 +238,13 @@ export function IdeView() {
   const insertLog = () => insertAtCaret(insertDebugLogAt)
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+    if (matchesShortcut(e, shortcuts.findInFolder)) {
       e.preventDefault()
       setSideTab('search')
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    } else if (matchesShortcut(e, shortcuts.find)) {
       e.preventDefault()
       setFindOpen(true)
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    } else if (matchesShortcut(e, shortcuts.save)) {
       e.preventDefault()
       void save()
     } else if (e.key === 'Tab' && !e.shiftKey && current) {
@@ -285,6 +300,7 @@ export function IdeView() {
               selected={current?.path ?? null}
               dirtyPaths={files.filter(isDirty).map((f) => f.path)}
               onOpen={(p) => void open(p)}
+              onPathChange={pathChanged}
               onOpenMatch={(path, m) => {
                 setPendingSelect({ path, start: m.start, end: m.end })
                 void open(path)
@@ -346,6 +362,7 @@ export function IdeView() {
                   onKeyDown={onKeyDown}
                   ariaLabel={`Contenuto di ${current.path}`}
                   language={ideLanguage(current.path)}
+                  completions={ideLanguage(current.path) === 'javascript'}
                   minimap
                   caretAt={memory.caretOf(current.path)}
                   onCaret={(pos) => memory.setCaret(current.path, pos)}

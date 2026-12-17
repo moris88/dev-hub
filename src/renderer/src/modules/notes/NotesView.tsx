@@ -1,4 +1,5 @@
 import { newNote } from '@shared/factories'
+import { matchesShortcut } from '@shared/shortcuts'
 import { type Attachment, NOTE_COLORS, type Note, type NoteColor } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
@@ -34,6 +35,7 @@ import {
   Tag,
   useToast,
 } from '../../components/ui'
+import { useShortcuts } from '../../lib/useShortcuts'
 import { focusNoteAtom, focusTaskAtom, notesAtom, viewAtom } from '../../store/atoms'
 import { displayTitle, NOTE_BG, NOTE_COLOR_LABEL, useNotes } from '../../store/notes'
 import { ConvertToTask } from './ConvertToTask'
@@ -258,6 +260,7 @@ function NoteEditor({
   onClose: () => void
   onSave: (n: Note) => Promise<void>
 }) {
+  const shortcuts = useShortcuts()
   const [draft, setDraft] = useState(note)
   const [tags, setTags] = useState(note.tags.join(', '))
   const [busy, setBusy] = useState(false)
@@ -390,12 +393,12 @@ function NoteEditor({
                 value={draft.content}
                 onChange={(e) => setDraft({ ...draft, content: e.target.value })}
                 onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'i')) {
+                  if (matchesShortcut(e, shortcuts.bold) || matchesShortcut(e, shortcuts.italic)) {
                     e.preventDefault()
                     runMarkdownAction(
                       area.current,
                       draft.content,
-                      e.key === 'b' ? 'bold' : 'italic',
+                      matchesShortcut(e, shortcuts.bold) ? 'bold' : 'italic',
                       (content) => setDraft((d) => ({ ...d, content })),
                     )
                   }

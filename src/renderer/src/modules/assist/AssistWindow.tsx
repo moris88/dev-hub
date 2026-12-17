@@ -1,7 +1,9 @@
 import { ASSIST_LANGUAGES, ASSIST_MAX_PROMPT, ASSIST_MAX_TEXT, type AssistKind } from '@shared/assist'
+import { matchesShortcut, shortcutLabel } from '@shared/shortcuts'
 import { Copy, Languages, Loader2, Sparkles } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useState } from 'react'
 import { btnPrimary, btnSecondary, field, Markdown } from '../../components/ui'
+import { useShortcuts } from '../../lib/useShortcuts'
 
 const LANG_KEY = 'devhub.assist.language'
 
@@ -28,6 +30,7 @@ const cleanError = (e: unknown): string =>
 
 /** Finestra del tasto destro: traduce il testo selezionato o risponde a una domanda. Niente viene salvato. */
 export function AssistWindow() {
+  const shortcuts = useShortcuts()
   const [kind, setKind] = useState<AssistKind>('ask')
   const [text, setText] = useState('')
   const [ready, setReady] = useState(false)
@@ -70,7 +73,7 @@ export function AssistWindow() {
   }
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (matchesShortcut(e, shortcuts.run)) {
       e.preventDefault()
       void run()
     }
@@ -118,7 +121,9 @@ export function AssistWindow() {
             </select>
           </label>
         )}
-        <span className="flex-1 text-slate-500 text-xs">Ctrl+Invio · non viene salvato nulla</span>
+        <span className="flex-1 text-slate-500 text-xs">
+          {shortcutLabel(shortcuts.run)} · non viene salvato nulla
+        </span>
         <button
           type="button"
           className={btnPrimary}

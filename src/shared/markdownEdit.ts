@@ -1,14 +1,5 @@
 export type MarkdownAction =
-  | 'bold'
-  | 'italic'
-  | 'strike'
-  | 'code'
-  | 'heading'
-  | 'bullet'
-  | 'numbered'
-  | 'task'
-  | 'quote'
-  | 'link'
+  'bold' | 'italic' | 'strike' | 'code' | 'heading' | 'bullet' | 'numbered' | 'task' | 'quote' | 'link'
 
 export interface EditResult {
   text: string

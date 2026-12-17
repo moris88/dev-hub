@@ -162,6 +162,7 @@ import type {
   MailTestResult,
   ReportKind,
 } from './mail'
+import type { MascotBubble } from './mascot'
 import type { ClientAlias, MeetingActionStatus, MeetingRef, ProjectMeetings } from './meetings'
 import type { ClaudeModel } from './models'
 import type { MusicCommand, MusicLibrary } from './music'
@@ -249,6 +250,7 @@ export const IPC = {
     openDataDir: 'app:open-data-dir',
     deleteDataDir: 'app:delete-data-dir',
     setTitleBar: 'app:set-title-bar',
+    notify: 'app:notify',
   },
   data: {
     loadAll: 'data:load-all',
@@ -482,6 +484,8 @@ export const IPC = {
     ghPullReply: 'github:pull-reply',
     ghPrPreview: 'github:pr-preview',
     ghPrDraft: 'github:pr-draft',
+    ghPrForBranch: 'github:pr-for-branch',
+    ghPrAssignees: 'github:pr-assignees',
     ghPrCreate: 'github:pr-create',
     ghIssues: 'github:issues',
     ghIssue: 'github:issue',
@@ -773,6 +777,9 @@ export const IPC = {
     pickFolder: 'ide:pick-folder',
     list: 'ide:list',
     create: 'ide:create',
+    rename: 'ide:rename',
+    copy: 'ide:copy',
+    trash: 'ide:trash',
     read: 'ide:read',
     save: 'ide:save',
     scripts: 'ide:scripts',
@@ -798,7 +805,6 @@ export const IPC = {
   assist: { init: 'assist:init', run: 'assist:run' },
   textToCode: { sql: 'text-to-code:sql', code: 'text-to-code:code' },
   contextMenu: {
-    items: 'context-menu:items',
     pick: 'context-menu:pick',
     close: 'context-menu:close',
   },
@@ -817,6 +823,7 @@ export const IPC = {
     transcribeProgress: 'events:transcribe-progress',
     terminalData: 'events:terminal-data',
     terminalExit: 'events:terminal-exit',
+    mascotBubble: 'events:mascot-bubble',
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
@@ -1010,6 +1017,8 @@ export interface DesktopApi {
     deleteDataDir(): Promise<AppState>
     /** Colori della barra del titolo (tema chiaro/scuro). */
     setTitleBar(color: string, symbols: string): Promise<void>
+    /** Notifica informativa dell'app: di sistema o nel fumetto del robottino, secondo le impostazioni. */
+    notify(title: string, body: string): Promise<void>
   }
   data: {
     loadAll(): Promise<DataSnapshot>
@@ -1365,6 +1374,10 @@ export interface DesktopApi {
         preview(id: string, base: string, excludePaths: string[]): Promise<PrPreview>
         draft(id: string, base: string, excludePaths: string[]): Promise<PrDraft>
         create(id: string, input: PullCreateInput): Promise<PullCreateResult>
+        /** La PR aperta del ramo corrente, o null. Non scrive nulla. */
+        forBranch(id: string): Promise<GithubPull | null>
+        /** Sostituisce gli assegnatari di una PR con quelli scelti tra i collaboratori. */
+        setAssignees(id: string, number: number, assignees: string[]): Promise<void>
         /** Dettaglio per la review: file con diff e commenti sulle righe. */
         review(id: string, number: number): Promise<PrReviewDetail>
         /** Invia la review (commenti in sospeso + commenta / approva / richiedi modifiche). */
@@ -1448,8 +1461,13 @@ export interface DesktopApi {
       /** Installa, aggiunge o rimuove; l'output arriva da `onGitOutput` (hookId `packages`). */
       run(id: string, runId: string, action: PackageAction): Promise<PackagesRunResult>
       stop(id: string): Promise<void>
-      /** Avvia uno script del package.json in un terminale; input e output come per `terminal`. */
-      script(id: string, name: string, terminal: { id: string; cols: number; rows: number }): Promise<void>
+      /** Avvia uno script del package.json in un terminale; `args` sono i flag extra (testo, validato dal main). */
+      script(
+        id: string,
+        name: string,
+        args: string,
+        terminal: { id: string; cols: number; rows: number },
+      ): Promise<void>
       /** Pacchetti con una versione più recente (solo lettura; npm o pnpm). */
       outdated(id: string): Promise<PackagesOutdated>
       /** Valutazione AI di un aggiornamento: impegno, rischi per la repo e passi. */
@@ -1948,6 +1966,12 @@ export interface DesktopApi {
     list(root: string, rel: string): Promise<IdeEntry[]>
     /** Crea un file vuoto o una cartella chiamata `name` dentro `parentRel`; ritorna il percorso creato. */
     create(root: string, parentRel: string, name: string, kind: 'file' | 'dir'): Promise<string>
+    /** Rinomina nella stessa cartella; ritorna il nuovo percorso relativo. */
+    rename(root: string, rel: string, name: string): Promise<string>
+    /** Copia un file o una cartella dentro `toDirRel`; ritorna il percorso della copia. */
+    copy(root: string, fromRel: string, toDirRel: string): Promise<string>
+    /** Sposta nel cestino del sistema (mai cancellazione definitiva). */
+    trash(root: string, rel: string): Promise<void>
     read(root: string, rel: string): Promise<string>
     /** Rifiuta se il file su disco non è più `expected`. */
     save(root: string, rel: string, content: string, expected: string): Promise<void>
@@ -2002,10 +2026,9 @@ export interface DesktopApi {
   }
   /** Finestra del menu del tasto destro. */
   contextMenu: {
-    items(): Promise<import('./context-menu').ContextItem[]>
     pick(action: import('./context-menu').ContextAction): Promise<void>
     close(): Promise<void>
-    onShow(listener: () => void): () => void
+    onShow(listener: (items: import('./context-menu').ContextItem[]) => void): () => void
   }
   assist: {
     init(): Promise<{ kind: import('./assist').AssistKind; text: string }>
@@ -2031,6 +2054,7 @@ export interface DesktopApi {
   onAiEngineChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
+  onMascotBubble(listener: (bubble: MascotBubble) => void): () => void
   onGcalChanged(listener: () => void): () => void
   onRemoteChanged(listener: () => void): () => void
   /** Comando del menu dell'icona per il lettore musicale. */

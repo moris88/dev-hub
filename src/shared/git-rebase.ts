@@ -17,9 +17,7 @@ export const isRebaseAction = (v: unknown): v is RebaseAction => typeof v === 's
 
 /** Cosa riscrivere. */
 export type RebaseRange =
-  | { kind: 'unpublished' }
-  | { kind: 'count'; count: number }
-  | { kind: 'base'; base: string }
+  { kind: 'unpublished' } | { kind: 'count'; count: number } | { kind: 'base'; base: string }
 
 export interface RebaseCommit {
   hash: string

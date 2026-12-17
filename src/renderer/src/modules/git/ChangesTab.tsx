@@ -29,6 +29,7 @@ import {
 } from '../../components/ui'
 import { cancelRunWithOutput, runWithOutput, useHookRun } from '../../lib/hook-runs'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
+import { AiBusyOverlay } from './AiBusyOverlay'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { CommitTemplates } from './CommitTemplates'
 import { EmojiPicker } from './EmojiPicker'
@@ -300,6 +301,8 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
   const [lastHooks, setLastHooks] = useState<HookResult[]>([])
   const [commitStep, setCommitStep] = useState<string | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
+  // Vero solo mentre l'AI analizza il diff: in quel caso la pagina resta bloccata.
+  const [aiRunning, setAiRunning] = useState(false)
   const [pending, setPending] = useState<CommitAiPreview | null>(null)
   const [suggestion, setSuggestion] = useState<CommitSuggestion | null>(null)
   // Gruppo proposto dall'AI messo in stage con «Prepara il commit»: dopo il commit si toglie solo lui.
@@ -308,6 +311,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
 
   const requestSuggestion = async (excludePaths: string[]) => {
     setAiBusy(true)
+    setAiRunning(true)
     try {
       const result = await window.desktop.git.commitAi.suggest(repo.id, excludePaths)
       onMessage(result.message)
@@ -323,6 +327,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       toast('error', cleanError(e))
     } finally {
       setAiBusy(false)
+      setAiRunning(false)
     }
   }
 
@@ -640,6 +645,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       {stagedCount === 0 && (
         <p className="text-slate-500 text-xs">Metti in stage almeno un file per poter committare.</p>
       )}
+      {aiRunning && <AiBusyOverlay />}
       {busyNow && !skip && (
         <CommitProgress
           repo={repo}

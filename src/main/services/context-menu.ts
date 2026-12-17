@@ -1,4 +1,10 @@
-import { type ContextAction, type ContextItem, contextItems, menuSize } from '@shared/context-menu'
+import {
+  type ContextAction,
+  type ContextItem,
+  contextItems,
+  MENU_WIDTH,
+  menuSize,
+} from '@shared/context-menu'
 import { IPC } from '@shared/ipc'
 import { app, BrowserWindow, type ContextMenuParams, screen, type WebContents } from 'electron'
 import { loadRenderer, SECURE_WEB_PREFERENCES } from '../window'
@@ -12,10 +18,17 @@ let current: { items: ContextItem[]; wc: WebContents; params: ContextMenuParams 
 function ensureMenu(): { win: BrowserWindow; ready: Promise<void> } {
   if (menuWin && !menuWin.isDestroyed() && ready) return { win: menuWin, ready }
   const win = new BrowserWindow({
-    width: 240,
+    width: MENU_WIDTH,
     height: 200,
     show: false,
     frame: false,
+    // Trasparente e senza ombra di sistema: colore, bordo e ombra li dà il pannello, come nell'IDE (e nel tema chiaro).
+    transparent: true,
+    hasShadow: false,
+    // Windows 11 disegnerebbe un bordo colorato e gli angoli arrotondati attorno a una finestra senza cornice:
+    // li spegniamo, così il menu è quadrato e con lo stesso bordo di quello dell'IDE.
+    thickFrame: false,
+    roundedCorners: false,
     resizable: false,
     movable: false,
     minimizable: false,
@@ -23,7 +36,6 @@ function ensureMenu(): { win: BrowserWindow; ready: Promise<void> } {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    backgroundColor: '#080d12',
     webPreferences: SECURE_WEB_PREFERENCES,
   })
   win.on('blur', () => hideMenu())
@@ -51,14 +63,10 @@ async function showMenu(items: ContextItem[], wc: WebContents, params: ContextMe
   const x = point.x + width > a.x + a.width ? point.x - width : point.x
   const y = point.y + height > a.y + a.height ? Math.max(a.y, point.y - height) : point.y
   win.setBounds({ x: Math.max(a.x, x), y, width, height })
-  win.webContents.send(IPC.events.contextMenu)
+  // Le voci viaggiano insieme all'apertura: niente secondo giro IPC prima di disegnare il menu.
+  win.webContents.send(IPC.events.contextMenu, items)
   win.show()
   win.focus()
-}
-
-/** Il menu chiede le sue voci; solo la finestra del menu può farlo. */
-export function contextMenuItems(sender: WebContents): ContextItem[] {
-  return sender === menuWin?.webContents && current ? current.items : []
 }
 
 /** Voce scelta nel menu: esegue l'azione sulla pagina da cui è partito il clic destro. */
@@ -108,6 +116,8 @@ function attach(wc: WebContents): void {
 }
 
 export function setupContextMenu(): void {
+  // La finestra del menu si crea all'avvio: la prima apertura non aspetta il caricamento della pagina.
+  app.whenReady().then(() => ensureMenu())
   app.on('web-contents-created', (_e, wc) => {
     // I DevTools stessi hanno già il loro menu.
     if (wc.getType() === 'webview' || wc.getURL().startsWith('devtools://')) return

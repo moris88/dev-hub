@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   contextItems,
+  MENU_HINT_HEIGHT,
   MENU_ITEM_HEIGHT,
   MENU_SEPARATOR_HEIGHT,
   MENU_WIDTH,
@@ -49,5 +50,19 @@ describe('menuSize', () => {
       width: MENU_WIDTH,
       height: 2 * MENU_ITEM_HEIGHT + MENU_SEPARATOR_HEIGHT + 10,
     })
+  })
+})
+
+describe('descrizioni del menu', () => {
+  it('ogni voce ha una descrizione e l’altezza la include', () => {
+    const items = contextItems(base)
+    expect(items.every((i) => i.hint && i.hint.length > 0)).toBe(true)
+    const withHints = items.filter((i) => i.hint).length
+    expect(menuSize(items).height).toBe(
+      items.length * MENU_ITEM_HEIGHT +
+        withHints * MENU_HINT_HEIGHT +
+        items.filter((i) => i.separator).length * MENU_SEPARATOR_HEIGHT +
+        10,
+    )
   })
 })

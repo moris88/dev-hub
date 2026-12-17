@@ -149,6 +149,29 @@ export function matchesGlob(path: string, glob: string): boolean {
   return /\/$/.test(glob) ? p.startsWith(glob.replace(/\\/g, '/')) : false
 }
 
+/** Linguaggi di programmazione e di markup, che il commit può inviare all'AI. */
+const CODE_FILE =
+  /\.(js|mjs|cjs|jsx|ts|mts|cts|tsx|html|htm|css|scss|sass|less|vue|svelte|py|java|kt|kts|go|rs|rb|php|cs|cpp|cc|c|h|hpp|swift|dart|scala|lua|r|sh|bash|ps1|bat|cmd)$/
+const CONFIG_FILE = /\.config\.[cm]?[jt]sx?$|^tsconfig|rc\.[cm]?js$/
+
+/**
+ * Per il messaggio di commit l'AI riceve solo file di codice (JavaScript, TypeScript, HTML, CSS,
+ * Python, Java e altri linguaggi): documenti, dati, configurazioni, database e lockfile non vanno mai inviati.
+ */
+export function commitAiExclude(path: string): string | null {
+  const name = (path.replace(/\\/g, '/').split('/').pop() ?? '').toLowerCase()
+  if (/^\.env(\.|$)/.test(name)) return 'file di ambiente (segreti)'
+  if (/\.lock$|^(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml)$/.test(name)) return 'lockfile'
+  if (/\.(md|mdx|markdown|txt|rst)$/.test(name)) return 'documentazione'
+  if (/\.(db|sqlite3?|sql|mdb|accdb)$/.test(name)) return 'database'
+  if (/\.(pptx|docx|xlsx|odt|ods|odp|pdf|csv|rtf)$/.test(name)) return 'documento o foglio'
+  if (/\.(json|jsonc|json5|ya?ml|toml|ini|cfg|conf|xml|properties)$/.test(name))
+    return 'file di configurazione'
+  if (!CODE_FILE.test(name)) return 'non è un file di codice'
+  if (CONFIG_FILE.test(name)) return 'file di configurazione'
+  return null
+}
+
 export function excludeReason(path: string, aiExclude: string[], manual: string[] = []): string | null {
   if (manual.includes(path)) return 'escluso da te'
   const base = defaultExcludeReason(path)
@@ -265,6 +288,8 @@ export function prepareDiff(
     secretAllow?: string[]
     excludePaths?: string[]
     maxTokens?: number
+    /** Regola in più (es. solo codice JS/TS per il commit): restituisce il motivo di esclusione o null. */
+    extraExclude?: (path: string) => string | null
   } = {},
 ): PreparedDiff {
   const aiExclude = options.aiExclude ?? []
@@ -272,7 +297,8 @@ export function prepareDiff(
   const excluded: ExcludedFile[] = []
   const usable: DiffFile[] = []
   for (const f of all) {
-    const reason = excludeReason(f.path, aiExclude, options.excludePaths)
+    const reason =
+      excludeReason(f.path, aiExclude, options.excludePaths) ?? options.extraExclude?.(f.path) ?? null
     if (reason) excluded.push({ path: f.path, reason })
     else usable.push(f)
   }
