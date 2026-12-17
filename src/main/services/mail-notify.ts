@@ -1,7 +1,6 @@
-import { Notification } from 'electron'
+import { notifyApp } from './app-notify'
 
-/** Notifica di Windows per le nuove email. Il testo è già breve: qui si limita solo la lunghezza. */
+/** Notifica per le nuove email (di sistema o nel fumetto del robottino). Il testo è già breve: qui si limita solo la lunghezza. */
 export function mailNotify(body: string): void {
-  if (!Notification.isSupported()) return
-  new Notification({ title: 'Dev Hub · Posta', body: body.slice(0, 240) }).show()
+  void notifyApp('Dev Hub · Posta', body.slice(0, 240))
 }

@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState } from 'react'
 import appIcon from './assets/icon.png'
 import { GlobalSearch } from './components/GlobalSearch'
 import { InAppLinks } from './components/InAppLinks'
+import { Mascot } from './components/Mascot'
+import { MascotBubble } from './components/MascotBubble'
 import { QuickMenu } from './components/QuickMenu'
 import { RunningAlarms } from './components/RunningAlarms'
 import { RunningMocks } from './components/RunningMocks'
@@ -23,6 +25,9 @@ import { useTerminalTabCount } from './components/useTerminalTabCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
 import { type NavItem, useNavItems } from './lib/nav'
 import { useIntroDone } from './lib/startup'
+import { useMascotActivity } from './lib/useMascotActivity'
+import { useMascotMusic } from './lib/useMascotMusic'
+import { useMascotTalk } from './lib/useMascotTalk'
 import { useMusicCommands } from './lib/useMusicCommands'
 import { useNow } from './lib/useNow'
 import { useSeason } from './lib/useSeason'
@@ -63,6 +68,7 @@ import {
   pendingAskAtom,
   pendingToolAtom,
   searchOpenAtom,
+  settingsAtom,
   settingsCategoryAtom,
   tasksAtom,
   toastsAtom,
@@ -72,6 +78,7 @@ import {
 import { BrowserSync, browserSiteAtom } from './store/browser'
 import { DataSync } from './store/DataSync'
 import { DiagramsSync } from './store/diagrams'
+import { mascotActivityAtom } from './store/mascot'
 import { sidebarPrefsAtom } from './store/sidebar'
 import { useWork } from './store/work'
 
@@ -191,6 +198,11 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   }, [collapsed])
   const toggleCollapsed = useCallback(() => setCollapsed((c) => !c), [])
   const season = useSeason()
+  const mascot = useAtomValue(settingsAtom).mascot
+  const mascotPose = useAtomValue(mascotActivityAtom)
+  useMascotTalk(mascot.talk)
+  useMascotMusic(mascot.talk)
+  useMascotActivity(mascot.motion)
   const [toasts, setToasts] = useAtom(toastsAtom)
   const setSearchOpen = useSetAtom(searchOpenAtom)
   const trashCount = useTrashCount()
@@ -379,7 +391,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         {bottomItems.length > 0 && (
           <ul
             aria-label="Sezioni fisse in fondo"
-            className="shrink-0 space-y-0.5 border-slate-800 border-t pt-1 px-2.5"
+            className="shrink-0 space-y-0.5 border-slate-800 border-t py-1 px-2.5"
           >
             {bottomItems.map((n, i) => renderNavItem(n, i))}
           </ul>
@@ -397,7 +409,16 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
               onClick={() => setView(n.id)}
               className={`${navItem(view === n.id)} ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : 'flex-1'}`}
             >
-              <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
+              {n.id === 'chat' ? (
+                <Mascot
+                  size={collapsed ? 24 : 16}
+                  animated={mascot.motion}
+                  activity={mascotPose}
+                  anchor="sidebar"
+                />
+              ) : (
+                <n.icon size={collapsed ? 24 : 16} className="shrink-0" />
+              )}
               {!collapsed && <span className="truncate">{n.label}</span>}
             </button>
           ))}
@@ -478,6 +499,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
       <GlobalSearch />
       <Toaster toasts={toasts} dismiss={dismiss} />
       <DialogHost />
+      <MascotBubble />
     </div>
   )
 }

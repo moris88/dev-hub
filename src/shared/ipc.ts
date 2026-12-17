@@ -162,6 +162,7 @@ import type {
   MailTestResult,
   ReportKind,
 } from './mail'
+import type { MascotBubble } from './mascot'
 import type { ClientAlias, MeetingActionStatus, MeetingRef, ProjectMeetings } from './meetings'
 import type { ClaudeModel } from './models'
 import type { MusicCommand, MusicLibrary } from './music'
@@ -249,6 +250,7 @@ export const IPC = {
     openDataDir: 'app:open-data-dir',
     deleteDataDir: 'app:delete-data-dir',
     setTitleBar: 'app:set-title-bar',
+    notify: 'app:notify',
   },
   data: {
     loadAll: 'data:load-all',
@@ -775,6 +777,9 @@ export const IPC = {
     pickFolder: 'ide:pick-folder',
     list: 'ide:list',
     create: 'ide:create',
+    rename: 'ide:rename',
+    copy: 'ide:copy',
+    trash: 'ide:trash',
     read: 'ide:read',
     save: 'ide:save',
     scripts: 'ide:scripts',
@@ -800,7 +805,6 @@ export const IPC = {
   assist: { init: 'assist:init', run: 'assist:run' },
   textToCode: { sql: 'text-to-code:sql', code: 'text-to-code:code' },
   contextMenu: {
-    items: 'context-menu:items',
     pick: 'context-menu:pick',
     close: 'context-menu:close',
   },
@@ -819,6 +823,7 @@ export const IPC = {
     transcribeProgress: 'events:transcribe-progress',
     terminalData: 'events:terminal-data',
     terminalExit: 'events:terminal-exit',
+    mascotBubble: 'events:mascot-bubble',
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
@@ -1012,6 +1017,8 @@ export interface DesktopApi {
     deleteDataDir(): Promise<AppState>
     /** Colori della barra del titolo (tema chiaro/scuro). */
     setTitleBar(color: string, symbols: string): Promise<void>
+    /** Notifica informativa dell'app: di sistema o nel fumetto del robottino, secondo le impostazioni. */
+    notify(title: string, body: string): Promise<void>
   }
   data: {
     loadAll(): Promise<DataSnapshot>
@@ -1959,6 +1966,12 @@ export interface DesktopApi {
     list(root: string, rel: string): Promise<IdeEntry[]>
     /** Crea un file vuoto o una cartella chiamata `name` dentro `parentRel`; ritorna il percorso creato. */
     create(root: string, parentRel: string, name: string, kind: 'file' | 'dir'): Promise<string>
+    /** Rinomina nella stessa cartella; ritorna il nuovo percorso relativo. */
+    rename(root: string, rel: string, name: string): Promise<string>
+    /** Copia un file o una cartella dentro `toDirRel`; ritorna il percorso della copia. */
+    copy(root: string, fromRel: string, toDirRel: string): Promise<string>
+    /** Sposta nel cestino del sistema (mai cancellazione definitiva). */
+    trash(root: string, rel: string): Promise<void>
     read(root: string, rel: string): Promise<string>
     /** Rifiuta se il file su disco non è più `expected`. */
     save(root: string, rel: string, content: string, expected: string): Promise<void>
@@ -2013,10 +2026,9 @@ export interface DesktopApi {
   }
   /** Finestra del menu del tasto destro. */
   contextMenu: {
-    items(): Promise<import('./context-menu').ContextItem[]>
     pick(action: import('./context-menu').ContextAction): Promise<void>
     close(): Promise<void>
-    onShow(listener: () => void): () => void
+    onShow(listener: (items: import('./context-menu').ContextItem[]) => void): () => void
   }
   assist: {
     init(): Promise<{ kind: import('./assist').AssistKind; text: string }>
@@ -2042,6 +2054,7 @@ export interface DesktopApi {
   onAiEngineChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
+  onMascotBubble(listener: (bubble: MascotBubble) => void): () => void
   onGcalChanged(listener: () => void): () => void
   onRemoteChanged(listener: () => void): () => void
   /** Comando del menu dell'icona per il lettore musicale. */

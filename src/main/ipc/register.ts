@@ -81,6 +81,7 @@ import { summarizeAnalysis } from '../services/analysis-ai'
 import { describeApi } from '../services/api-docs-ai'
 import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, deleteDataDir, getStorage, setDataDir } from '../services/app-config'
+import { notifyApp } from '../services/app-notify'
 import {
   compress as compressArchive,
   extract as extractArchive,
@@ -125,7 +126,7 @@ import * as history from '../services/claude-history'
 import { claudeCodeState } from '../services/claude-terminal'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { contactBulk, contactImport, contactRemove, contactSave } from '../services/contacts'
-import { contextMenuClose, contextMenuItems, contextMenuPick } from '../services/context-menu'
+import { contextMenuClose, contextMenuPick } from '../services/context-menu'
 import { generateDiagram } from '../services/diagram-ai'
 import { runDocAi } from '../services/doc-ai'
 import { exportDocPdf } from '../services/doc-pdf'
@@ -181,6 +182,7 @@ import {
   ideSearch,
 } from '../services/ide'
 import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
+import { ideCopy, ideRename, ideTrash } from '../services/ide-files'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -1231,6 +1233,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (dataDir) await shell.openPath(dataDir)
   })
 
+  ipcMain.handle(IPC.app.notify, (_event, title: unknown, body: unknown) => {
+    if (typeof title !== 'string' || typeof body !== 'string') return
+    return notifyApp(title, body)
+  })
   ipcMain.handle(IPC.app.setTitleBar, (event, color: unknown, symbols: unknown) => {
     const hex = /^#[0-9a-fA-F]{6}$/
     if (typeof color !== 'string' || typeof symbols !== 'string' || !hex.test(color) || !hex.test(symbols))
@@ -1501,6 +1507,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ide.create, (_e, root: unknown, parentRel: unknown, name: unknown, kind: unknown) =>
     ideCreate(root, parentRel, name, kind),
   )
+  ipcMain.handle(IPC.ide.rename, (_e, root: unknown, rel: unknown, name: unknown) =>
+    ideRename(root, rel, name),
+  )
+  ipcMain.handle(IPC.ide.copy, (_e, root: unknown, fromRel: unknown, toDirRel: unknown) =>
+    ideCopy(root, fromRel, toDirRel),
+  )
+  ipcMain.handle(IPC.ide.trash, (_e, root: unknown, rel: unknown) => ideTrash(root, rel))
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>
@@ -1541,7 +1554,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.assist.run, (_e, req: unknown) => assistRun(req))
   ipcMain.handle(IPC.textToCode.sql, (_e, input: unknown) => sqlFromText(input))
   ipcMain.handle(IPC.textToCode.code, (_e, input: unknown) => codeFromText(input))
-  ipcMain.handle(IPC.contextMenu.items, (event) => contextMenuItems(event.sender))
   ipcMain.handle(IPC.contextMenu.pick, (event, action: unknown) => contextMenuPick(event.sender, action))
   ipcMain.handle(IPC.contextMenu.close, (event) => contextMenuClose(event.sender))
   ipcMain.handle(IPC.nodePackages.modulesList, () => nodeModulesList())

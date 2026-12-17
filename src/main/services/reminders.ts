@@ -1,5 +1,6 @@
-import { type BrowserWindow, Notification, shell } from 'electron'
+import { type BrowserWindow, shell } from 'electron'
 import { getStorage, hasStorage } from './app-config'
+import { notifyApp } from './app-notify'
 
 /** Chiavi già notificate in questa esecuzione (una notifica per scadenza/call). */
 const fired = new Set<string>()
@@ -13,11 +14,9 @@ const CHECK_EVERY_MS = 30_000
 const GRACE_MS = 10 * 60_000
 
 function notify(key: string, title: string, body: string, onClick: () => void): void {
-  if (fired.has(key) || !Notification.isSupported()) return
+  if (fired.has(key)) return
   fired.add(key)
-  const n = new Notification({ title, body })
-  n.on('click', onClick)
-  n.show()
+  void notifyApp(title, body, { onClick })
 }
 
 const dayKey = (d: Date): string =>

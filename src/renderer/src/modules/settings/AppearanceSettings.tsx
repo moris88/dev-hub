@@ -3,8 +3,18 @@ import { ACCENT_PRESETS, DEFAULT_ACCENT, isHexColor, type ThemeMode, type ThemeP
 import { Monitor, Moon, MoonStar, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { Switch } from '../../components/Switch'
-import { Badge, btnPrimary, btnSecondary, chip, SectionTitle } from '../../components/ui'
+import {
+  Badge,
+  btnPrimary,
+  btnSecondary,
+  chip,
+  fieldFixed,
+  listItem,
+  SectionTitle,
+  Tag,
+} from '../../components/ui'
 import { applyTheme, loadTheme, saveTheme } from '../../lib/theme'
+import { MascotSettings } from './MascotSettings'
 
 const MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
   { id: 'dark', label: 'Scuro', icon: Moon },
@@ -16,7 +26,10 @@ const MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
 /** Tema (scuro, chiaro, come il sistema) e colore primario dei bottoni e degli elementi attivi. */
 export function AppearanceSettings() {
   const [prefs, setPrefs] = useState<ThemePrefs>(loadTheme)
+  const [demoOn, setDemoOn] = useState(true)
   const currentSeason = seasonOn(new Date())
+  // Con un tema stagionale in corso il colore primario è quello della ricorrenza: il colore scelto è bloccato.
+  const seasonNow = prefs.seasonal && currentSeason !== null
 
   const update = (patch: Partial<ThemePrefs>) => {
     const next = { ...prefs, ...patch }
@@ -66,8 +79,16 @@ export function AppearanceSettings() {
         <SectionTitle>Colore primario</SectionTitle>
         <p className="text-slate-400 text-sm">
           Colora i bottoni principali, le schede attive, i bordi in evidenza e i link.
+          {seasonNow && currentSeason
+            ? ` In questo periodo il colore è quello di «${currentSeason.label}»: il tuo colore torna attivo alla fine del periodo.`
+            : ''}
         </p>
-        <div role="group" aria-label="Colori disponibili" className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="Colori disponibili"
+          aria-disabled={seasonNow || undefined}
+          className={`flex flex-wrap items-center gap-2 ${seasonNow ? 'opacity-50' : ''}`}
+        >
           {ACCENT_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -75,6 +96,7 @@ export function AppearanceSettings() {
               title={p.label}
               aria-label={p.label}
               aria-pressed={prefs.accent === p.hex}
+              disabled={seasonNow}
               onClick={() => update({ accent: p.hex })}
               style={{ backgroundColor: p.hex }}
               className={`size-8 rounded-full border-2 ${
@@ -89,13 +111,14 @@ export function AppearanceSettings() {
               aria-label="Colore personalizzato"
               className="h-8 w-10 cursor-pointer border border-slate-700 bg-transparent p-0.5"
               value={isHexColor(prefs.accent) ? prefs.accent : DEFAULT_ACCENT}
+              disabled={seasonNow}
               onChange={(e) => update({ accent: e.target.value.toLowerCase() })}
             />
           </label>
           <button
             type="button"
             className={btnSecondary}
-            disabled={prefs.accent === DEFAULT_ACCENT}
+            disabled={seasonNow || prefs.accent === DEFAULT_ACCENT}
             onClick={() => update({ accent: DEFAULT_ACCENT })}
           >
             Ripristina
@@ -110,8 +133,24 @@ export function AppearanceSettings() {
           </button>
           <Badge>Etichetta</Badge>
           <span className="text-emerald-300 text-sm">Testo in evidenza</span>
+          <input
+            className={fieldFixed}
+            aria-label="Campo di esempio"
+            defaultValue="Campo di testo"
+            size={14}
+          />
+          <button type="button" className={chip(true)}>
+            Filtro attivo
+          </button>
+          <button type="button" className={chip(false)}>
+            Filtro
+          </button>
+          <Tag>tag</Tag>
+          <Switch on={demoOn} label="Interruttore di esempio" onChange={setDemoOn} />
+          <span className={listItem(true)}>Voce selezionata</span>
         </div>
       </section>
+      <MascotSettings />
     </>
   )
 }

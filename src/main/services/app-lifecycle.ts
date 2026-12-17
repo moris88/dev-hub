@@ -1,4 +1,5 @@
-import { app, type BrowserWindow, dialog, Notification } from 'electron'
+import { app, type BrowserWindow, dialog } from 'electron'
+import { notifyApp } from './app-notify'
 
 // Stato dell'uscita: l'uscita reale avviene solo dopo conferma esplicita dell'utente
 // (o quando Windows sta spegnendo/chiudendo la sessione, dove non si può chiedere nulla).
@@ -21,12 +22,12 @@ let backgroundNoticeShown = false
 /** Nasconde la dashboard nel tray. La prima volta avvisa l'utente di come riaprirla. */
 export function hideToBackground(win: BrowserWindow): void {
   win.hide()
-  if (!backgroundNoticeShown && Notification.isSupported()) {
+  if (!backgroundNoticeShown) {
     backgroundNoticeShown = true
-    new Notification({
-      title: 'Dev Hub è in background',
-      body: "Per riaprire la dashboard clicca l'icona nel tray (accanto all'orologio) oppure avvia di nuovo l'app.",
-    }).show()
+    void notifyApp(
+      'Dev Hub è in background',
+      "Per riaprire la dashboard clicca l'icona nel tray (accanto all'orologio) oppure avvia di nuovo l'app.",
+    )
   }
 }
 

@@ -1,4 +1,5 @@
 import { DEFAULT_GIT_SETTINGS } from '@shared/git'
+import { DEFAULT_MASCOT } from '@shared/mascot'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
 import { DEFAULT_TRANSCRIBE_SETTINGS } from '@shared/transcribe'
 import { DEFAULT_TRAY } from '@shared/tray'
@@ -54,6 +55,7 @@ export const settingsAtom = atom<PublicSettings>({
   mailImages: true,
   retrospectiveAlertWeek: '',
   transcribe: DEFAULT_TRANSCRIBE_SETTINGS,
+  mascot: DEFAULT_MASCOT,
 })
 
 /** Calendario: impostazioni del planner + settimane. Persistito come settings.json + calendar/<lunedì>.json. */

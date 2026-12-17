@@ -12,6 +12,7 @@ import { QuickCapture } from '../src/renderer/src/modules/quick/QuickCapture'
 import { viewAtom } from '../src/renderer/src/store/atoms'
 import { newNote, newTask } from '../src/shared/factories'
 import { DEFAULT_GIT_SETTINGS } from '../src/shared/git'
+import { DEFAULT_MASCOT } from '../src/shared/mascot'
 import { DEFAULT_SETTINGS } from '../src/shared/planner/scheduler'
 import { DEFAULT_REMINDERS } from '../src/shared/types'
 
@@ -21,6 +22,7 @@ const snapshot = {
     planner: DEFAULT_SETTINGS,
     reminders: DEFAULT_REMINDERS,
     tray: { items: ['open-app', 'quick'] },
+    mascot: DEFAULT_MASCOT,
     retrospectiveAlertWeek: '',
     git: DEFAULT_GIT_SETTINGS,
   },
@@ -77,6 +79,7 @@ function desktop() {
         onOpened: noop,
       },
       onNotesChanged: noop,
+      onMascotBubble: noop,
       onDataDirChanged: noop,
       onMusicCommand: () => noop,
       onAiEngineChanged: noop,
@@ -2133,6 +2136,10 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(document.documentElement.classList.contains('light')).toBe(true)
     expect(document.documentElement.classList.contains('dark')).toBe(false)
+    // Con un tema stagionale in corso il colore è bloccato: per scegliere un colore lo disattiviamo.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: 'Temi stagionali' }))
+    })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Rosa' }))
     })

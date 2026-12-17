@@ -2,6 +2,7 @@ import { type Alarm, dueOccurrence } from '@shared/alarms'
 import { IPC } from '@shared/ipc'
 import { BrowserWindow, Notification } from 'electron'
 import { getStorage, hasStorage } from './app-config'
+import { notifyApp } from './app-notify'
 
 const CHECK_EVERY_MS = 10_000
 
@@ -14,7 +15,14 @@ let showMain: () => BrowserWindow = () => {
 const xml = (s: string): string =>
   s.replace(
     /[<>&"']/g,
-    (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c] ?? c,
+    (c) =>
+      ({
+        '<': '&lt;',
+        '>': '&gt;',
+        '&': '&amp;',
+        '"': '&quot;',
+        "'": '&apos;',
+      })[c] ?? c,
   )
 
 /** Toast di Windows in modalità «sveglia»: resta a schermo, suona in loop e ha Posticipa/Ignora di sistema. */
@@ -42,14 +50,26 @@ export function notifyNow(title: string, body: string, sound: boolean): void {
     plain()
     return
   }
-  const n = new Notification({ title, body, toastXml: alarmToast(title, body, sound) })
+  const n = new Notification({
+    title,
+    body,
+    toastXml: alarmToast(title, body, sound),
+  })
   n.on('click', openAlarms)
   n.on('failed', plain)
   n.show()
 }
 
-const show = (alarm: Alarm): void =>
-  notifyNow(alarm.label.trim() || 'Sveglia', `${alarm.time} · Dev Hub`, alarm.sound)
+/** La sveglia passa da `notifyApp`: di sistema (con il suo toast) oppure nel fumetto, secondo le impostazioni. */
+const show = (alarm: Alarm): void => {
+  const title = alarm.label.trim() || 'Sveglia'
+  const body = `${alarm.time} · Dev Hub`
+  void notifyApp(title, body, {
+    onClick: openAlarms,
+    silent: !alarm.sound,
+    toastXml: alarmToast(title, body, alarm.sound),
+  })
+}
 
 /** «Prova»: la stessa notifica, senza cambiare lo stato della sveglia. */
 export async function testAlarm(alarm: Alarm): Promise<void> {

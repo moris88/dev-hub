@@ -349,7 +349,7 @@ function notifyEnd(title: string, r: SnippetRunResult): void {
         ? `Terminato in ${formatDuration(r.durationMs)}.`
         : `Terminato con errore (codice ${r.exitCode ?? '—'}).`
   try {
-    new Notification(`Snippet: ${name}`, { body, silent: false })
+    window.desktop.app.notify(`Snippet: ${name}`, body).catch(() => undefined)
   } catch {
     // notifiche non disponibili: resta l'esito nel riquadro Risultato
   }

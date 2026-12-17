@@ -24,6 +24,7 @@ import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { diagnosisId, type JobDiagnosisRecord, normalizeDiagnosisRecord } from '@shared/git-actions-ai'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
+import { DEFAULT_MASCOT, normalizeMascot } from '@shared/mascot'
 import { normalizeProjectMeetings, type ProjectMeetings } from '@shared/meetings'
 import { DEFAULT_MODEL } from '@shared/models'
 import { normalizeRetroReport, type RetroReport } from '@shared/planner/retro-stats'
@@ -97,6 +98,7 @@ export const defaultSettings = (): AppSettings => ({
   mailImages: true,
   retrospectiveAlertWeek: '',
   transcribe: { ...DEFAULT_TRANSCRIBE_SETTINGS },
+  mascot: { ...DEFAULT_MASCOT },
 })
 
 export const toPublicSettings = (s: AppSettings): PublicSettings => ({
@@ -114,6 +116,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   mailImages: s.mailImages,
   retrospectiveAlertWeek: s.retrospectiveAlertWeek,
   transcribe: s.transcribe,
+  mascot: s.mascot,
 })
 
 /**
@@ -322,6 +325,7 @@ export class DataStorage {
       mailImages: stored?.mailImages ?? true,
       retrospectiveAlertWeek: stored?.retrospectiveAlertWeek ?? '',
       transcribe: normalizeTranscribeSettings(stored?.transcribe),
+      mascot: normalizeMascot(stored?.mascot),
     }
   }
 
@@ -349,6 +353,7 @@ export class DataStorage {
       mailImages: patch.mailImages ?? current.mailImages,
       retrospectiveAlertWeek: patch.retrospectiveAlertWeek ?? current.retrospectiveAlertWeek,
       transcribe: patch.transcribe ? normalizeTranscribeSettings(patch.transcribe) : current.transcribe,
+      mascot: patch.mascot ? normalizeMascot(patch.mascot) : current.mascot,
     }
     await this.writeJson(this.file('settings.json'), next)
     return next

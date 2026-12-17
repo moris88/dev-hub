@@ -1,5 +1,6 @@
 import type { BrowserTabState } from '@shared/browser'
 import { type DesktopApi, IPC, type QuickOpenTarget } from '@shared/ipc'
+import type { MascotBubble } from '@shared/mascot'
 import { isMusicCommand } from '@shared/music'
 import { contextBridge, ipcRenderer } from 'electron'
 
@@ -22,8 +23,8 @@ const QUICK_VIEWS = new Set([
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)
 
-const subscribe = (channel: string, listener: () => void) => {
-  const handler = () => listener()
+const subscribe = <T = void>(channel: string, listener: (payload: T) => void) => {
+  const handler = (_event: Electron.IpcRendererEvent, payload: T) => listener(payload)
   ipcRenderer.on(channel, handler)
   return () => {
     ipcRenderer.removeListener(channel, handler)
@@ -39,6 +40,7 @@ const api: DesktopApi = {
     openDataDir: () => invoke(IPC.app.openDataDir),
     deleteDataDir: () => invoke(IPC.app.deleteDataDir),
     setTitleBar: (color, symbols) => invoke(IPC.app.setTitleBar, color, symbols),
+    notify: (title, body) => invoke(IPC.app.notify, title, body),
   },
   data: {
     loadAll: () => invoke(IPC.data.loadAll),
@@ -758,6 +760,9 @@ const api: DesktopApi = {
     list: (root: string, rel: string) => invoke(IPC.ide.list, root, rel),
     create: (root: string, parentRel: string, name: string, kind: 'file' | 'dir') =>
       invoke(IPC.ide.create, root, parentRel, name, kind),
+    rename: (root: string, rel: string, name: string) => invoke(IPC.ide.rename, root, rel, name),
+    copy: (root: string, fromRel: string, toDirRel: string) => invoke(IPC.ide.copy, root, fromRel, toDirRel),
+    trash: (root: string, rel: string) => invoke(IPC.ide.trash, root, rel),
     read: (root: string, rel: string) => invoke(IPC.ide.read, root, rel),
     save: (root: string, rel: string, content: string, expected: string) =>
       invoke(IPC.ide.save, root, rel, content, expected),
@@ -785,7 +790,6 @@ const api: DesktopApi = {
     code: (input) => invoke(IPC.textToCode.code, input),
   },
   contextMenu: {
-    items: () => invoke(IPC.contextMenu.items),
     pick: (action) => invoke(IPC.contextMenu.pick, action),
     close: () => invoke(IPC.contextMenu.close),
     onShow: (listener) => subscribe(IPC.events.contextMenu, listener),
@@ -821,6 +825,7 @@ const api: DesktopApi = {
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
   onAiEngineChanged: (listener) => subscribe(IPC.events.aiEngineChanged, listener),
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
+  onMascotBubble: (listener) => subscribe<MascotBubble>(IPC.events.mascotBubble, listener),
   onGcalChanged: (listener) => subscribe(IPC.events.gcalChanged, listener),
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onMusicCommand: (listener) => {

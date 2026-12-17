@@ -1,4 +1,5 @@
 import type { GitSettings } from './git'
+import type { MascotSettings } from './mascot'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
 import type { TranscribeSettings } from './transcribe'
 import type { TraySettings } from './tray'
@@ -372,6 +373,8 @@ export interface AppSettings {
   retrospectiveAlertWeek: string
   /** Modello e lingua della trascrizione delle riunioni (motore locale). */
   transcribe: TranscribeSettings
+  /** Robottino della barra laterale: movimento e notifiche. */
+  mascot: MascotSettings
 }
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
@@ -390,6 +393,8 @@ export interface PublicSettings {
   mailImages: boolean
   retrospectiveAlertWeek: string
   transcribe: TranscribeSettings
+  /** Robottino della barra laterale: movimento e notifiche. */
+  mascot: MascotSettings
 }
 
 export interface SettingsPatch {
@@ -406,6 +411,7 @@ export interface SettingsPatch {
   autoUpdate?: boolean
   mailImages?: boolean
   transcribe?: TranscribeSettings
+  mascot?: MascotSettings
   retrospectiveAlertWeek?: string
 }
 

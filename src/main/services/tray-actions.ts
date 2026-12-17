@@ -4,8 +4,9 @@ import type { MusicCommand } from '@shared/music'
 import { CAPTURES_OWNER } from '@shared/stored-files'
 import { startTimer } from '@shared/timers'
 import { TRAY_MUSIC, TRAY_SECTIONS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
-import { BrowserWindow, ClipboardItem, clipboard, Notification } from 'electron'
+import { BrowserWindow, ClipboardItem, clipboard } from 'electron'
 import { getStorage, hasStorage } from './app-config'
+import { notifyApp } from './app-notify'
 import { addAttachment } from './attachments'
 import { openQuickWindow } from './quick-capture'
 import { type CapturedFile, capture } from './screen-capture'
@@ -64,12 +65,10 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
           }),
         ])
         .catch(() => undefined)
-    if (Notification.isSupported())
-      new Notification({
-        title: 'Cattura salvata',
-        body:
-          files.length === 1 ? 'Copiata negli appunti e salvata negli Allegati' : 'Salvate negli Allegati',
-      }).show()
+    void notifyApp(
+      'Cattura salvata',
+      files.length === 1 ? 'Copiata negli appunti e salvata negli Allegati' : 'Salvate negli Allegati',
+    )
     showMainWindow().webContents.send(IPC.events.quickOpen, {
       view: 'attachments',
       id: saved[0]?.id,
@@ -81,19 +80,12 @@ export function createTrayRunner(showMainWindow: () => BrowserWindow): (id: stri
     await getStorage().saveTimer(startTimer(minutes * 60, '', new Date()))
     await refreshTimers()
     broadcast(IPC.events.alarmsChanged)
-    if (Notification.isSupported())
-      new Notification({
-        title: 'Timer avviato',
-        body: `Ti avviso tra ${minutes} minuti.`,
-        silent: true,
-      }).show()
+    void notifyApp('Timer avviato', `Ti avviso tra ${minutes} minuti.`, {
+      silent: true,
+    })
   }
   const fail = (e: unknown) => {
-    if (Notification.isSupported())
-      new Notification({
-        title: 'Cattura non riuscita',
-        body: e instanceof Error ? e.message : String(e),
-      }).show()
+    void notifyApp('Cattura non riuscita', e instanceof Error ? e.message : String(e))
   }
 
   /** Crea un elemento vuoto, aggiorna le finestre e apre la sezione su di lui. */

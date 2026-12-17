@@ -5,13 +5,14 @@ import path from 'node:path'
 import { downloadButtons, downloadName } from '@shared/browser-download'
 import { DOWNLOADS_OWNER } from '@shared/stored-files'
 import { MAX_ATTACHMENT_BYTES } from '@shared/types'
-import { app, type BrowserWindow, type DownloadItem, dialog, Notification } from 'electron'
+import { app, type BrowserWindow, type DownloadItem, dialog } from 'electron'
+import { notifyApp } from './app-notify'
 import { addAttachment } from './attachments'
 
 const TMP_DIR = path.join(os.tmpdir(), 'devhub-downloads')
 
 const notify = (title: string, body: string) => {
-  if (Notification.isSupported()) new Notification({ title, body }).show()
+  void notifyApp(title, body)
 }
 
 /** Sposta il file (rename, oppure copia se è su un altro disco). */
