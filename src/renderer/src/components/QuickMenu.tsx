@@ -33,10 +33,24 @@ const SECTION_ITEMS: {
 const item =
   'flex w-full items-center gap-2 px-3 py-1.5 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50'
 
+const MENU_GAP = 8
+/** Sopra o sotto il pulsante, in base allo spazio: il menu non esce mai dalla finestra e, se serve, scorre. */
+function menuPlace(rect: DOMRect | undefined): {
+  up: boolean
+  maxHeight: number
+} {
+  const below = window.innerHeight - (rect?.bottom ?? 0) - MENU_GAP
+  const above = (rect?.top ?? 0) - MENU_GAP
+  const up = below < 240 && above > below
+  return { up, maxHeight: Math.max(120, up ? above : below) }
+}
+
 /** Il «+» della sidebar: crea al volo un elemento vuoto, apre una sezione su un nuovo elemento, cattura lo schermo, avvia un timer o apre la finestra di aggiunta rapida. */
 export function QuickMenu() {
   const toast = useToast()
   const [open, setOpen] = useState(false)
+  // dove sta il menu: sotto il pulsante (con l'altezza che resta nella finestra) o sopra, se sotto c'è poco spazio
+  const [place, setPlace] = useState({ up: false, maxHeight: 0 })
   const ref = useRef<HTMLDivElement>(null)
   const setView = useSetAtom(viewAtom)
   const setPendingCreate = useSetAtom(pendingCreateAtom)
@@ -77,7 +91,10 @@ export function QuickMenu() {
         aria-label="Aggiunta rapida"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) setPlace(menuPlace(ref.current?.getBoundingClientRect()))
+          setOpen((o) => !o)
+        }}
         className="grid h-full w-9 shrink-0 place-items-center border border-slate-800 text-slate-400 hover:border-emerald-400 hover:text-emerald-300"
       >
         <Plus size={16} />
@@ -86,7 +103,8 @@ export function QuickMenu() {
         <div
           role="menu"
           aria-label="Aggiunta rapida"
-          className="absolute top-full left-0 z-30 mt-1 w-60 border border-slate-700 bg-slate-950 py-1 shadow-xl"
+          style={{ maxHeight: place.maxHeight }}
+          className={`absolute left-0 z-30 w-60 overflow-y-auto border border-slate-700 bg-slate-950 py-1 shadow-xl ${place.up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
         >
           <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">Crea</div>
           {CREATE.map((i) => (
