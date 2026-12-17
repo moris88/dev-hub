@@ -23,6 +23,7 @@ import { btnPrimary, btnSecondary, diffTone, Empty, field, Modal, useToast } fro
 import { useDocs } from '../../store/documents'
 import { cleanError } from './HistoryTab'
 import { PatchView } from './PatchView'
+import { ReviewPrComment } from './ReviewPrComment'
 import { SecretFindings } from './SecretFindings'
 
 type Kind = ReviewScope['kind']
@@ -53,7 +54,10 @@ export function ReviewTab({ repo, branches }: { repo: GitRepo; branches: string[
   const [preview, setPreview] = useState<ReviewPreview | null>(null)
   const [busy, setBusy] = useState<'preview' | 'run' | null>(null)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ data: ReviewResult; scope: ReviewScope } | null>(null)
+  const [result, setResult] = useState<{
+    data: ReviewResult
+    scope: ReviewScope
+  } | null>(null)
   const [category, setCategory] = useState<ReviewCategory | ''>('')
   const [severity, setSeverity] = useState<ReviewSeverity | ''>('')
   const [opened, setOpened] = useState<ReviewFinding | null>(null)
@@ -271,6 +275,7 @@ export function ReviewTab({ repo, branches }: { repo: GitRepo; branches: string[
             ))}
           </ul>
         )}
+        <ReviewPrComment repoId={repo.id} markdown={markdown()} />
         {opened && (
           <Modal
             title={`${opened.file}${opened.line ? ` — riga ${opened.line}` : ''}`}

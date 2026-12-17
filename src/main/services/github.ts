@@ -173,6 +173,18 @@ export async function listPulls(
   return { items, hasMore: items.length === PAGE_SIZE }
 }
 
+/** La PR aperta che ha questo ramo come sorgente nella repo, o null. Non scrive nulla. */
+export async function findOpenPull(c: GhContext, branch: string): Promise<GithubPull | null> {
+  const query = new URLSearchParams({
+    state: 'open',
+    head: `${c.owner}:${branch}`,
+    per_page: '1',
+  })
+  const { data } = await call(c.token, 'GET', `${repoPath(c)}/pulls?${query.toString()}`)
+  const first = list(data)[0]
+  return first ? mapPull(first) : null
+}
+
 /** Crea la PR; etichette e revisori sono secondari: se falliscono la PR resta e si avvisa. */
 export async function createPull(
   c: GhContext,
@@ -202,7 +214,9 @@ export async function createPull(
 export async function getMeta(c: GhContext): Promise<GithubMeta> {
   const [labels, assignees, milestones] = await Promise.all([
     call(c.token, 'GET', `${repoPath(c)}/labels?per_page=100`),
-    call(c.token, 'GET', `${repoPath(c)}/assignees?per_page=100`).catch(() => ({ data: [] })),
+    call(c.token, 'GET', `${repoPath(c)}/assignees?per_page=100`).catch(() => ({
+      data: [],
+    })),
     call(c.token, 'GET', `${repoPath(c)}/milestones?state=open&per_page=50`).catch(() => ({ data: [] })),
   ])
   return {
@@ -214,7 +228,10 @@ export async function getMeta(c: GhContext): Promise<GithubMeta> {
       .filter(Boolean),
     milestones: list(milestones.data).map((m) => {
       const o = (m && typeof m === 'object' ? m : {}) as Record<string, unknown>
-      return { number: typeof o.number === 'number' ? o.number : 0, title: text(o.title) }
+      return {
+        number: typeof o.number === 'number' ? o.number : 0,
+        title: text(o.title),
+      }
     }),
   }
 }
@@ -263,7 +280,10 @@ export async function getIssue(
     call(c.token, 'GET', `${repoPath(c)}/issues/${number}`),
     call(c.token, 'GET', `${repoPath(c)}/issues/${number}/comments?per_page=100`),
   ])
-  return { issue: mapIssue(issue.data), comments: list(comments.data).map(mapComment) }
+  return {
+    issue: mapIssue(issue.data),
+    comments: list(comments.data).map(mapComment),
+  }
 }
 
 export async function createIssue(c: GhContext, input: IssueCreateInput): Promise<GithubIssue> {
@@ -288,7 +308,13 @@ export async function setIssueState(
 }
 
 export async function addComment(c: GhContext, number: number, body: string): Promise<GithubComment> {
-  return mapComment((await call(c.token, 'POST', `${repoPath(c)}/issues/${number}/comments`, { body })).data)
+  return mapComment(
+    (
+      await call(c.token, 'POST', `${repoPath(c)}/issues/${number}/comments`, {
+        body,
+      })
+    ).data,
+  )
 }
 
 // ───────── Review di una pull request ─────────
@@ -418,7 +444,10 @@ export async function listRuns(
   if (q.branch) params.set('branch', q.branch)
   const { data } = await call(c.token, 'GET', `${repoPath(c)}/${base}?${params}`)
   const items = list(field(data, 'workflow_runs')).map(mapRun)
-  return { items, hasMore: q.page * 30 < Number(field(data, 'total_count') ?? 0) }
+  return {
+    items,
+    hasMore: q.page * 30 < Number(field(data, 'total_count') ?? 0),
+  }
 }
 
 export async function listJobs(c: GhContext, runId: number): Promise<ActionsJob[]> {
@@ -440,7 +469,10 @@ async function tail(res: Response): Promise<{ text: string; cut: boolean }> {
     }
   }
   const all = Buffer.concat(chunks)
-  return { text: all.subarray(-MAX_LOG_BYTES).toString('utf-8'), cut: cut || all.length > MAX_LOG_BYTES }
+  return {
+    text: all.subarray(-MAX_LOG_BYTES).toString('utf-8'),
+    cut: cut || all.length > MAX_LOG_BYTES,
+  }
 }
 
 /**

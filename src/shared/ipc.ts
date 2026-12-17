@@ -482,6 +482,7 @@ export const IPC = {
     ghPullReply: 'github:pull-reply',
     ghPrPreview: 'github:pr-preview',
     ghPrDraft: 'github:pr-draft',
+    ghPrForBranch: 'github:pr-for-branch',
     ghPrCreate: 'github:pr-create',
     ghIssues: 'github:issues',
     ghIssue: 'github:issue',
@@ -1365,6 +1366,8 @@ export interface DesktopApi {
         preview(id: string, base: string, excludePaths: string[]): Promise<PrPreview>
         draft(id: string, base: string, excludePaths: string[]): Promise<PrDraft>
         create(id: string, input: PullCreateInput): Promise<PullCreateResult>
+        /** La PR aperta del ramo corrente, o null. Non scrive nulla. */
+        forBranch(id: string): Promise<GithubPull | null>
         /** Dettaglio per la review: file con diff e commenti sulle righe. */
         review(id: string, number: number): Promise<PrReviewDetail>
         /** Invia la review (commenti in sospeso + commenta / approva / richiedi modifiche). */

@@ -57,6 +57,7 @@ import { getStorage } from './app-config'
 import { openInAppBrowser } from './browser'
 import { findRepo, repoPath, status } from './git'
 import { runGit, runGitOk } from './git-run'
+import { currentBranch } from './git-sync'
 import * as api from './github'
 import { clearToken, readToken, tokenStatus as storedTokenStatus, writeToken } from './github-token'
 
@@ -432,6 +433,15 @@ export async function githubIssueComment(id: string, number: unknown, body: unkn
   const text = typeof body === 'string' ? body.trim() : ''
   if (!text) throw new Error('Scrivi il commento.')
   return api.addComment((await githubContext(id)).gh, parseNumber(number), text.slice(0, 60_000))
+}
+
+/** La PR aperta del ramo corrente, o null se il ramo non ne ha una. Non scrive nulla su GitHub. */
+export async function githubPrForBranch(id: string): Promise<GithubPull | null> {
+  const { cwd, gh } = await githubContext(id)
+  const branch = await currentBranch(cwd)
+  if (!branch)
+    throw new Error('La repo è su un commit staccato (HEAD): passa a un ramo per trovare la sua PR.')
+  return api.findOpenPull(gh, branch)
 }
 
 /** Bozza di issue da un testo libero: all'AI va solo il testo scritto dall'utente e i nomi delle etichette. */

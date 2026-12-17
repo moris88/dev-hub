@@ -821,6 +821,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     ghub.githubPrDraft(gid(id), base, ex),
   )
   ipcMain.handle(IPC.git.ghPrCreate, (_e, id: string, input: unknown) => ghub.githubPrCreate(gid(id), input))
+  ipcMain.handle(IPC.git.ghPrForBranch, (_e, id: string) => ghub.githubPrForBranch(gid(id)))
   ipcMain.handle(IPC.git.ghIssues, (_e, id: string, filter: unknown) => ghub.githubIssues(gid(id), filter))
   ipcMain.handle(IPC.git.ghIssue, (_e, id: string, n: unknown) => ghub.githubIssue(gid(id), n))
   ipcMain.handle(IPC.git.ghIssueCreate, (_e, id: string, input: unknown) =>
