@@ -11,7 +11,7 @@ import {
   inferCommitStyle,
   parseSplit,
 } from '@shared/git-commit-prompt'
-import { type PreparedDiff, prepareDiff, toSummary } from '@shared/git-diff'
+import { commitAiExclude, type PreparedDiff, prepareDiff, toSummary } from '@shared/git-diff'
 import { callToolWith } from './ai-engine-call'
 import { getStorage } from './app-config'
 import { runGit, runGitOk } from './git-run'
@@ -24,13 +24,23 @@ const COMMIT_TOOL = {
   input_schema: {
     type: 'object' as const,
     properties: {
-      type: { type: 'string', enum: [...COMMIT_TYPES], description: 'Tipo Conventional Commits' },
-      scope: { type: ['string', 'null'], description: 'Ambito breve (es. git, ui), null se non serve' },
+      type: {
+        type: 'string',
+        enum: [...COMMIT_TYPES],
+        description: 'Tipo Conventional Commits',
+      },
+      scope: {
+        type: ['string', 'null'],
+        description: 'Ambito breve (es. git, ui), null se non serve',
+      },
       subject: str(
         'Descrizione della prima riga, senza tipo né ambito, senza punto finale, al massimo 60 caratteri',
       ),
       body: str('Corpo opzionale (perché della modifica), vuoto se non serve'),
-      breaking: { type: 'boolean', description: 'Vero solo se è una modifica incompatibile' },
+      breaking: {
+        type: 'boolean',
+        description: 'Vero solo se è una modifica incompatibile',
+      },
       notes: str(
         'Osservazioni brevi per chi committa (cose poco chiare, test mancanti); vuoto se non servono',
       ),
@@ -133,10 +143,11 @@ async function prepare(repo: GitRepo, excludePaths: string[]): Promise<PreparedD
     aiExclude: repo.aiExclude,
     secretAllow: repo.secretAllow,
     excludePaths,
+    extraExclude: commitAiExclude,
   })
   if (prepared.included.length === 0)
     throw new Error(
-      'Tutti i file in stage sono esclusi dall’invio all’AI (lockfile, file generati, segreti o esclusioni).',
+      'Nessun file JavaScript/TypeScript (js, jsx, ts, tsx) in stage da inviare all’AI: gli altri file non vengono mai inviati.',
     )
   return prepared
 }
