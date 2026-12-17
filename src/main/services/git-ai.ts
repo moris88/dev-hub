@@ -147,7 +147,7 @@ async function prepare(repo: GitRepo, excludePaths: string[]): Promise<PreparedD
   })
   if (prepared.included.length === 0)
     throw new Error(
-      'Nessun file JavaScript/TypeScript (js, jsx, ts, tsx) in stage da inviare all’AI: gli altri file non vengono mai inviati.',
+      'Nessun file di codice in stage da inviare all’AI: il messaggio si genera dai file di codice (es. js, ts, html, py, java); gli altri file non vengono mai inviati.',
     )
   return prepared
 }

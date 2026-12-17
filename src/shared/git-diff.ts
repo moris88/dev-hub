@@ -149,12 +149,14 @@ export function matchesGlob(path: string, glob: string): boolean {
   return /\/$/.test(glob) ? p.startsWith(glob.replace(/\\/g, '/')) : false
 }
 
-const CODE_FILE = /\.(js|jsx|ts|tsx)$/
+/** Linguaggi di programmazione e di markup, che il commit può inviare all'AI. */
+const CODE_FILE =
+  /\.(js|mjs|cjs|jsx|ts|mts|cts|tsx|html|htm|css|scss|sass|less|vue|svelte|py|java|kt|kts|go|rs|rb|php|cs|cpp|cc|c|h|hpp|swift|dart|scala|lua|r|sh|bash|ps1|bat|cmd)$/
 const CONFIG_FILE = /\.config\.[cm]?[jt]sx?$|^tsconfig|rc\.[cm]?js$/
 
 /**
- * Per il messaggio di commit l'AI riceve solo codice JavaScript/TypeScript (js, jsx, ts, tsx):
- * documenti, dati, configurazioni, database e lockfile non vanno mai inviati.
+ * Per il messaggio di commit l'AI riceve solo file di codice (JavaScript, TypeScript, HTML, CSS,
+ * Python, Java e altri linguaggi): documenti, dati, configurazioni, database e lockfile non vanno mai inviati.
  */
 export function commitAiExclude(path: string): string | null {
   const name = (path.replace(/\\/g, '/').split('/').pop() ?? '').toLowerCase()
@@ -165,7 +167,7 @@ export function commitAiExclude(path: string): string | null {
   if (/\.(pptx|docx|xlsx|odt|ods|odp|pdf|csv|rtf)$/.test(name)) return 'documento o foglio'
   if (/\.(json|jsonc|json5|ya?ml|toml|ini|cfg|conf|xml|properties)$/.test(name))
     return 'file di configurazione'
-  if (!CODE_FILE.test(name)) return 'accettato solo js, jsx, ts, tsx'
+  if (!CODE_FILE.test(name)) return 'non è un file di codice'
   if (CONFIG_FILE.test(name)) return 'file di configurazione'
   return null
 }

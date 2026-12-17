@@ -37,7 +37,7 @@ export function AiSendDialog({
     >
       <div className="space-y-4 text-sm">
         <p className="text-slate-300">
-          Solo le righe modificate dei file JavaScript e TypeScript (js, jsx, ts, tsx) in stage (circa{' '}
+          Solo le righe modificate dei file di codice in stage (circa{' '}
           <b>{preview.tokens.toLocaleString('it-IT')}</b> token), più gli ultimi messaggi della repo per
           copiarne lo stile. Nessun altro file viene letto.
         </p>

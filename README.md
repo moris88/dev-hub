@@ -112,19 +112,22 @@ Mettiamo di voler contare le note. È un esempio, non c'è nel codice: servono q
 
 ```ts
 // 1. src/shared/ipc.ts: il canale e il contratto
-export const IPC = { notes: { count: 'notes:count' /* … */ } }
+export const IPC = { notes: { count: "notes:count" /* … */ } };
 export interface DesktopApi {
-  notes: { count(): Promise<number> /* … */ }
+  notes: { count(): Promise<number> /* … */ };
 }
 
 // 2. src/preload/index.ts: il ponte
 //    notes: { count: () => ipcRenderer.invoke(IPC.notes.count), … }
 
 // 3. src/main/ipc/register.ts: il lavoro (la logica non banale va in services/)
-ipcMain.handle(IPC.notes.count, async () => (await getStorage().listNotes()).length)
+ipcMain.handle(
+  IPC.notes.count,
+  async () => (await getStorage().listNotes()).length,
+);
 
 // 4. nel renderer
-const total = await window.desktop.notes.count()
+const total = await window.desktop.notes.count();
 ```
 
 Poi riavvia `pnpm dev`, aggiungi un test e passa le [verifiche](#-test-e-verifiche).
@@ -284,7 +287,7 @@ Editor per piccole correzioni, con suggerimenti in JavaScript/TypeScript (parole
 - **Modifica con AI** (`IdeAiEdit.tsx`): API con il tool `submit_ide_edit` oppure Claude Code headless senza strumenti in una cartella temporanea (`src/main/services/ide-ai.ts`, `src/shared/ide-ai.ts`); diff prima di applicare, nulla su disco.
 - **Apri in VS Code** (`ide:vscode`) e **Apri in Claude** (`OpenInClaude.tsx`); la sezione Claude torna all'IDE con `pendingIdeDirAtom`. **Apri in Git** (`OpenInGit.tsx`, IDE e Claude) passa la cartella con `pendingGitDirAtom`: la vista Git seleziona la repo che la contiene (`repoForFolder`).
 - **Dettaglio a tutta area** (Modifiche, Cronologia, Stash): la lista è la sola colonna accanto alle sezioni; dopo il clic su una riga il dettaglio la sostituisce, con `BackToList` (`components/ui.tsx`) per tornare alla lista. Lo stato è `wide` in `ChangesTab`, `HistoryTab` e `StashTab`.
-- **Messaggio di commit con AI**: il riepilogo prima dell'invio elenca cosa parte e cosa resta fuori. Vanno all'AI solo i file `js`, `jsx`, `ts`, `tsx` in stage (`commitAiExclude` in `src/shared/git-diff.ts`): lockfile, Markdown, JSON/YAML, documenti Office, database, `.env` e file di configurazione non vengono mai inviati. Durante l'analisi la pagina resta bloccata da un indicatore di attesa (`src/renderer/src/modules/git/AiBusyOverlay.tsx`). Test: `test/git-commit-ai-exclude.test.ts`.
+- **Messaggio di commit con AI**: il riepilogo prima dell'invio elenca cosa parte e cosa resta fuori. Vanno all'AI solo i file di codice in stage (JavaScript, TypeScript, HTML, CSS, Python, Java e altri linguaggi) (`commitAiExclude` in `src/shared/git-diff.ts`): lockfile, Markdown, JSON/YAML, documenti Office, database, `.env` e file di configurazione non vengono mai inviati. Durante l'analisi la pagina resta bloccata da un indicatore di attesa (`src/renderer/src/modules/git/AiBusyOverlay.tsx`). Test: `test/git-commit-ai-exclude.test.ts`.
 - **Commit AI divisi**: «Crea tutti i N commit» (`ChangesTab.commitAll`) per ogni gruppo fa unstage, stage dei suoi file e commit con il suo messaggio; si ferma al primo errore. Se gli hook non sono ancora approvati, chiede prima un commit normale.
 - **Stash, file scelti**: `StashTab` manda a `git:stash-push` i percorsi non esclusi (`paths`; senza esclusioni resta `[]` = tutto); per i rinominati si passano anche i nomi precedenti.
 - **Link nel browser interno**: `components/InAppLinks.tsx` intercetta i click su `a[href]` http(s) e apre una scheda con `useOpenInBrowser`; il main (`setWindowOpenHandler` in `window.ts`, `githubOpen`) usa `openInAppBrowser` (`services/browser.ts`) e il renderer segue l'evento `browserOpened` (`store/browser.ts`, che porta anche alla sezione Browser). `shell.openExternal` resta solo per le notifiche dei promemoria.

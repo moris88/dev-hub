@@ -1,8 +1,20 @@
 import { commitAiExclude, prepareDiff } from '@shared/git-diff'
 import { describe, expect, it } from 'vitest'
 
-describe('commitAiExclude: all’AI solo js, jsx, ts, tsx', () => {
-  it.each(['src/a.ts', 'src/b.tsx', 'lib/c.js', 'ui/d.jsx', 'src/types.d.ts'])('accetta %s', (path) => {
+describe('commitAiExclude: all’AI solo file di codice', () => {
+  it.each([
+    'src/a.ts',
+    'src/b.tsx',
+    'lib/c.js',
+    'ui/d.jsx',
+    'src/types.d.ts',
+    'public/index.html',
+    'styles/app.css',
+    'app/main.py',
+    'src/Main.java',
+    'cmd/server.go',
+    'scripts/build.ps1',
+  ])('accetta %s', (path) => {
     expect(commitAiExclude(path)).toBeNull()
   })
 
@@ -22,8 +34,8 @@ describe('commitAiExclude: all’AI solo js, jsx, ts, tsx', () => {
     ['.env.local', 'file di ambiente (segreti)'],
     ['vite.config.ts', 'file di configurazione'],
     ['tsconfig.json', 'file di configurazione'],
-    ['styles.css', 'accettato solo js, jsx, ts, tsx'],
-    ['logo.svg', 'accettato solo js, jsx, ts, tsx'],
+    ['logo.svg', 'non è un file di codice'],
+    ['notes.txt', 'documentazione'],
   ])('esclude %s (%s)', (path, reason) => {
     expect(commitAiExclude(path)).toBe(reason)
   })

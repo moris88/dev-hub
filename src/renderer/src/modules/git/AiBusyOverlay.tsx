@@ -12,8 +12,8 @@ export function AiBusyOverlay() {
         <Loader2 size={44} className="animate-spin text-emerald-300" aria-hidden="true" />
         <p className="font-semibold text-lg text-slate-100">Analisi AI in corso…</p>
         <p className="text-slate-400 text-sm">
-          L’AI sta leggendo i file JavaScript e TypeScript in stage per proporre il messaggio di commit.
-          Attendi: la pagina resta bloccata finché l’analisi non termina.
+          L’AI sta leggendo i file di codice in stage per proporre il messaggio di commit. Attendi: la pagina
+          resta bloccata finché l’analisi non termina.
         </p>
       </div>
     </div>
