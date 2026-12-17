@@ -268,6 +268,7 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 - **Schermata di avvio** (`StartupScreen.tsx`): presentazione animata dell'app e del suo pubblico, firma dell'autore; durata minima in `lib/startup.ts`.
 - **Cartella di lavoro** (`WorkFolderButton.tsx`, `store/workFolder.ts`): unica scelta di cartella, letta da IDE, Claude, Terminale, Git, Planning e Documenti (riga «Cartella attiva»). Il popup cerca per nome, descrizione e tag, e modifica descrizione, tag e progetto collegato della repo. Clone, creazione o aggiunta di una repo chiedono conferma per sostituirla.
 - **Apri terminale** (`OpenInTerminal.tsx`): apre la sezione Terminale con la cartella di lavoro; il terminale non parte da solo.
+- **Menu del tasto destro dell'albero**: vedi sotto, sezione «Menu».
 - **Nuovo file / Nuova cartella** (`FileTree.tsx`, `NewEntryForm.tsx`): i pulsanti sopra l'albero creano nella cartella indicata (ultima cliccata, o radice). Il nome passa da `ideEntryName` (`shared/ide.ts`) e il main `ideCreate` (`services/ide.ts`, IPC `ide:create`) rifiuta nomi già presenti e percorsi fuori dalla radice; i file vuoti si aprono subito.
 - **Ricerca nel codice** (Ctrl+K, gruppo «Codice», `useCodeHits.ts`): cerca nei file della repo aperta nella sezione corrente (IDE, Claude o Git) e apre il file nell'IDE alla riga (`pendingIdeOpenAtom`).
 - **Nomi della sidebar** (Impostazioni → Sidebar): ogni sezione si può rinominare, solo su questo computer; il nome del sito del browser non cambia.
@@ -303,7 +304,7 @@ Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su n
 
 ## Menu del tasto destro
 
-`src/main/services/context-menu.ts` aggancia a ogni `webContents` (finestre e schede del browser) un menu con Taglia, Copia, Incolla, Seleziona tutto e Ispeziona; le voci attive le decide `contextItems` in `src/shared/context-menu.ts`. «Traduci…» e «Chiedi all'AI…» aprono una finestra a parte (`mode=assist`, `src/renderer/src/modules/assist/AssistWindow.tsx`; servizio `src/main/services/assist.ts`), perché un popup React resterebbe sotto le schede del browser; l'AI passa da `callToolWith` (`src/main/services/ai-engine-call.ts`: API o Claude Code). Niente viene salvato. Test: `test/context-menu.test.ts`, `test/assist.test.ts`.
+Stile unico in tutta l'app: il menu «Altro» (`components/MenuButton.tsx`) e il tasto destro (`components/ContextMenu.tsx`, hook `useContextMenu`, usato dall'albero dell'IDE) condividono `MenuGroupsList`, `menuPanelClass` e l'animazione `menu-in`. La finestra del menu di sistema (`mode=menu`) è scaldata all'avvio, riceve le voci insieme all'apertura e usa le stesse classi. `src/main/services/context-menu.ts` aggancia a ogni `webContents` (finestre e schede del browser) un menu con Taglia, Copia, Incolla, Seleziona tutto e Ispeziona; le voci attive le decide `contextItems` in `src/shared/context-menu.ts`. «Traduci…» e «Chiedi all'AI…» aprono una finestra a parte (`mode=assist`, `src/renderer/src/modules/assist/AssistWindow.tsx`; servizio `src/main/services/assist.ts`), perché un popup React resterebbe sotto le schede del browser; l'AI passa da `callToolWith` (`src/main/services/ai-engine-call.ts`: API o Claude Code). Niente viene salvato. Test: `test/context-menu.test.ts`, `test/assist.test.ts`.
 
 ## Git: motore AI
 
