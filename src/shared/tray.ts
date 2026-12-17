@@ -15,7 +15,7 @@ export const TRAY_SECTIONS = [
   { id: 'open-notes', view: 'notes', label: 'Apri note adesive' },
   { id: 'open-code', view: 'code', label: 'Apri codice' },
   { id: 'open-email', view: 'email', label: 'Apri email' },
-  { id: 'open-chat', view: 'chat', label: 'Apri Assistente AI' },
+  { id: 'open-chat', view: 'chat', label: 'Apri Chat AI' },
   { id: 'open-planner', view: 'planner', label: 'Apri calendario' },
   { id: 'open-work', view: 'work', label: 'Apri progetti e task' },
   { id: 'open-settings', view: 'settings', label: 'Apri impostazioni' },

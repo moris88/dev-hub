@@ -1,7 +1,17 @@
 @import "tailwindcss";
 
+/* Cascadia Code (SIL Open Font License) incluso nell'app: stesso aspetto su Windows e Linux. */
+@font-face {
+  font-family: "Cascadia Code";
+  src: url("../assets/fonts/CascadiaCode.ttf") format("truetype");
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-sans: "Cascadia Code", ui-monospace, Consolas, monospace;
+  --font-mono: "Cascadia Code", ui-monospace, Consolas, monospace;
   /* Colori delle note adesive */
   --color-note-sand: #fff09b;
   --color-note-mint: #d6f2dc;
@@ -144,7 +154,7 @@ body {
   margin: 0;
   background-color: var(--c-bg);
   color: var(--c-strong);
-  font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-family: "Cascadia Code", ui-monospace, Consolas, monospace;
   overflow: hidden;
 }
 
@@ -1253,6 +1263,18 @@ html.light {
 }
 
 /* Avvisi: scivolano da destra con un rimbalzo. */
+/* Menu a tendina: solo opacità e trasformazione (niente layout), così l'apertura resta fluida. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -1328,6 +1350,10 @@ html.light {
 .toast-in {
   animation: toast-in 480ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
+.menu-in {
+  animation: menu-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: transform, opacity;
+}
 .press {
   transition: transform 120ms ease-out;
 }
@@ -1344,6 +1370,7 @@ html.light {
   .nav-active,
   .badge-pop,
   .toast-in,
+  .menu-in,
   .press:active {
     animation: none;
   }
@@ -1416,4 +1443,305 @@ html.light {
 .schedule-google-actions button:hover,
 .schedule-google-actions a:hover {
   border-color: var(--accent);
+}
+
+/* Robottino della barra laterale: movimento (spento dalle impostazioni, e fermo con «riduci movimento») e fumetto. */
+@keyframes mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes mascot-antenna {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes mascot-wave {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  78% {
+    transform: rotate(-35deg);
+  }
+  86% {
+    transform: rotate(10deg);
+  }
+  94% {
+    transform: rotate(-25deg);
+  }
+}
+@keyframes mascot-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.mascot-bob {
+  animation: mascot-bob 1.8s ease-in-out infinite;
+}
+.mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.2s ease-in-out infinite;
+}
+.mascot-antenna {
+  animation: mascot-antenna 1.2s steps(2, end) infinite;
+}
+.mascot-wave {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: mascot-wave 5s ease-in-out infinite;
+}
+.mascot-pop {
+  animation: mascot-pop 180ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bob,
+  .mascot-eye,
+  .mascot-antenna,
+  .mascot-wave,
+  .mascot-pop {
+    animation: none;
+  }
+}
+
+/* Attività del robottino: ogni animazione muove solo il suo pezzo; con il movimento spento è tutto fermo. */
+.mascot-leg,
+.mascot-stretch-l,
+.mascot-stretch-r,
+.mascot-dance-arm,
+.mascot-coffee-arm,
+.mascot-game-hand,
+.mascot-munch,
+.mascot-steam,
+.mascot-ball,
+.mascot-zz {
+  transform-box: fill-box;
+}
+.mascot-act-walk {
+  animation: mascot-walk 0.6s ease-in-out infinite alternate;
+}
+@keyframes mascot-walk {
+  0% {
+    transform: translateX(-1.5px);
+  }
+  100% {
+    transform: translateX(1.5px);
+  }
+}
+.mascot-leg {
+  transform-origin: 50% 0;
+  animation: mascot-leg 0.6s ease-in-out infinite;
+}
+.mascot-leg-b {
+  animation-delay: -0.3s;
+}
+@keyframes mascot-leg {
+  0%,
+  100% {
+    transform: scaleY(0.6);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.mascot-act-dance {
+  animation: mascot-dance 0.5s ease-in-out infinite alternate;
+}
+@keyframes mascot-dance {
+  0% {
+    transform: rotate(-7deg);
+  }
+  100% {
+    transform: rotate(7deg);
+  }
+}
+.mascot-dance-arm {
+  transform-origin: 50% 0;
+  animation: mascot-dance-arm 0.5s ease-in-out infinite alternate;
+}
+@keyframes mascot-dance-arm {
+  0% {
+    transform: rotate(-35deg);
+  }
+  100% {
+    transform: rotate(35deg);
+  }
+}
+.mascot-stretch-r {
+  transform-origin: 50% 0;
+  animation: mascot-stretch-r 3s ease-in-out infinite;
+}
+.mascot-stretch-l {
+  transform-origin: 50% 0;
+  animation: mascot-stretch-l 3s ease-in-out infinite;
+}
+@keyframes mascot-stretch-r {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  40%,
+  70% {
+    transform: rotate(-150deg);
+  }
+}
+@keyframes mascot-stretch-l {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  40%,
+  70% {
+    transform: rotate(150deg);
+  }
+}
+.mascot-coffee-arm {
+  transform-origin: 50% 0;
+  animation: mascot-coffee 4s ease-in-out infinite;
+}
+@keyframes mascot-coffee {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35%,
+  65% {
+    transform: rotate(-115deg);
+  }
+}
+.mascot-steam {
+  animation: mascot-steam 1.6s ease-out infinite;
+}
+.mascot-steam-late {
+  animation-delay: 0.8s;
+}
+@keyframes mascot-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.mascot-munch {
+  animation: mascot-munch 0.5s ease-in-out infinite;
+}
+@keyframes mascot-munch {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.4);
+  }
+}
+.mascot-game-hand {
+  transform-origin: 50% 0;
+  animation: mascot-game 0.18s linear infinite alternate;
+}
+@keyframes mascot-game {
+  0% {
+    transform: rotate(-8deg);
+  }
+  100% {
+    transform: rotate(8deg);
+  }
+}
+.mascot-nap-eye {
+  transform: scaleY(0.15);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mascot-zz {
+  transform-origin: center;
+  animation: mascot-zz 2.4s ease-in-out infinite;
+}
+@keyframes mascot-zz {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.mascot-ball {
+  animation: mascot-ball 0.7s ease-in-out infinite;
+}
+@keyframes mascot-ball {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-act-walk,
+  .mascot-act-dance,
+  .mascot-leg,
+  .mascot-dance-arm,
+  .mascot-stretch-l,
+  .mascot-stretch-r,
+  .mascot-coffee-arm,
+  .mascot-steam,
+  .mascot-munch,
+  .mascot-game-hand,
+  .mascot-ball,
+  .mascot-zz {
+    animation: none;
+  }
+}
+
+/* Il robottino balla mentre un brano suona (cuffie sulla testa). */
+.mascot-act-music {
+  animation: mascot-groove 0.6s ease-in-out infinite alternate;
+}
+@keyframes mascot-groove {
+  0% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  100% {
+    transform: translateY(-1px) rotate(4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-act-music {
+    animation: none;
+  }
 }
