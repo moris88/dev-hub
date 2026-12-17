@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -90,7 +99,8 @@ describe('main/services/ide-files', () => {
   it('sposta nel cestino e non tocca la radice', async () => {
     writeFileSync(path.join(root, 'da-buttare.txt'), 'x')
     await ideTrash(root, 'da-buttare.txt')
-    expect(trashed.at(-1)).toBe(path.join(root, 'da-buttare.txt'))
+    // Il servizio risolve la radice con realpath (su Windows CI il nome corto «RUNNER~1» diventa quello lungo).
+    expect(trashed.at(-1)).toBe(path.join(realpathSync(root), 'da-buttare.txt'))
     await expect(ideTrash(root, '')).rejects.toThrow('radice')
     await expect(ideRename(root, '', 'nome')).rejects.toThrow('radice')
   })
