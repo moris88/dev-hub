@@ -93,6 +93,8 @@ export interface GithubPull {
   state: 'open' | 'closed' | 'merged'
   draft: boolean
   author: string
+  /** Login degli assegnatari della PR. */
+  assignees: string[]
   head: string
   base: string
   url: string
@@ -129,6 +131,7 @@ export interface PullCreateInput {
   draft: boolean
   labels: string[]
   reviewers: string[]
+  assignees: string[]
 }
 
 export interface PullCreateResult {
@@ -173,7 +176,10 @@ const names = (v: unknown): string[] => (Array.isArray(v) ? v.map(login) : [])
 
 export function mapLabel(raw: unknown): GithubLabel {
   const o = obj(raw)
-  return { name: s(o.name), color: /^[0-9a-f]{6}$/i.test(s(o.color)) ? s(o.color) : '888888' }
+  return {
+    name: s(o.name),
+    color: /^[0-9a-f]{6}$/i.test(s(o.color)) ? s(o.color) : '888888',
+  }
 }
 
 export function mapRepo(raw: unknown): GithubRepoInfo {
@@ -196,6 +202,7 @@ export function mapPull(raw: unknown): GithubPull {
     state,
     draft: o.draft === true,
     author: login(o.user),
+    assignees: names(o.assignees),
     head: s(obj(o.head).ref),
     base: s(obj(o.base).ref),
     url: s(o.html_url),
@@ -225,7 +232,12 @@ export function mapIssue(raw: unknown): GithubIssue {
 
 export function mapComment(raw: unknown): GithubComment {
   const o = obj(raw)
-  return { id: n(o.id), author: login(o.user), body: s(o.body), createdAt: s(o.created_at) }
+  return {
+    id: n(o.id),
+    author: login(o.user),
+    body: s(o.body),
+    createdAt: s(o.created_at),
+  }
 }
 
 // ───────── Validazione degli input dell'utente ─────────
@@ -264,7 +276,16 @@ export function parsePullInput(raw: unknown): PullCreateInput {
     draft: o.draft === true,
     labels: cleanList(o.labels),
     reviewers: cleanList(o.reviewers),
+    assignees: parseAssignees(o.assignees),
   }
+}
+
+/** Assegnatari: nomi utente GitHub validi, senza doppioni, al massimo 10. */
+export function parseAssignees(raw: unknown): string[] {
+  const logins = cleanList(raw, 10)
+  if (logins.some((l) => !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(l)))
+    throw new Error('Nome utente GitHub non valido tra gli assegnatari.')
+  return logins
 }
 
 export function parseIssueInput(raw: unknown): IssueCreateInput {
@@ -315,7 +336,12 @@ export interface PrPromptInput {
   base: string
   head: string
   commits: PrCommit[]
-  files: { path: string; additions: number; deletions: number; truncated: boolean }[]
+  files: {
+    path: string
+    additions: number
+    deletions: number
+    truncated: boolean
+  }[]
   omitted: string[]
   diff: string
   /** Contenuto di `.github/pull_request_template.md`, se la repo lo ha. */
@@ -549,7 +575,11 @@ export function parseNotesRequest(raw: unknown): ReleaseNotesRequest {
   const tag = cleanTag(o.tag, 'il nome del tag', true)
   const previousTag = cleanTag(o.previousTag, 'il tag precedente', false)
   if (previousTag && previousTag === tag) throw new Error('Il tag precedente deve essere diverso.')
-  return { tag, previousTag, target: cleanTag(o.target, 'il ramo di partenza', false) }
+  return {
+    tag,
+    previousTag,
+    target: cleanTag(o.target, 'il ramo di partenza', false),
+  }
 }
 
 export const RELEASE_REWRITE_SYSTEM =

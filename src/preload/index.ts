@@ -298,6 +298,7 @@ const api: DesktopApi = {
         draft: (id, base, excludePaths) => invoke(IPC.git.ghPrDraft, id, base, excludePaths),
         create: (id, input) => invoke(IPC.git.ghPrCreate, id, input),
         forBranch: (id) => invoke(IPC.git.ghPrForBranch, id),
+        setAssignees: (id, number, assignees) => invoke(IPC.git.ghPrAssignees, id, number, assignees),
         review: (id, number) => invoke(IPC.git.ghPullReview, id, number),
         submitReview: (id, input, headSha) => invoke(IPC.git.ghPullReviewSubmit, id, input, headSha),
         reply: (id, number, commentId, body) => invoke(IPC.git.ghPullReply, id, number, commentId, body),

@@ -34,6 +34,7 @@ import {
   type PrDraft,
   type PrPreview,
   type PullCreateResult,
+  parseAssignees,
   parseBaseBranch,
   parseGithubRemote,
   parseIssueDraft,
@@ -361,10 +362,27 @@ function closeIssueIn(branch: string, body: string): string {
   return number === null ? body : withClosingKeyword(body, number)
 }
 
+/** Gli assegnatari devono essere collaboratori della repo: GitHub ignora in silenzio gli altri. */
+async function assertAssignable(gh: api.GhContext, assignees: string[]): Promise<void> {
+  if (assignees.length === 0) return
+  const allowed = (await api.getMeta(gh)).assignees
+  const unknown = assignees.filter((a) => !allowed.includes(a))
+  if (unknown.length) throw new Error(`Non sono collaboratori di questa repo: ${unknown.join(', ')}.`)
+}
+
+/** Cambia gli assegnatari di una PR, scelti dall'elenco dei collaboratori (lista sostituita intera). */
+export async function githubPrAssignees(id: string, number: unknown, raw: unknown): Promise<void> {
+  const assignees = parseAssignees(raw)
+  const { gh } = await githubContext(id)
+  await assertAssignable(gh, assignees)
+  await api.setPullAssignees(gh, parseNumber(number), assignees)
+}
+
 /** Crea la PR dal ramo corrente, che deve essere già pubblicato. */
 export async function githubPrCreate(id: string, raw: unknown): Promise<PullCreateResult> {
   const input = parsePullInput(raw)
   const { gh } = await githubContext(id)
+  await assertAssignable(gh, input.assignees)
   const st = await status(id)
   if (!st.branch) throw new Error('Sei su un HEAD staccato: passa a un ramo per aprire una pull request.')
   if (st.branch === input.base) throw new Error(`Sei già sul ramo di base «${input.base}».`)

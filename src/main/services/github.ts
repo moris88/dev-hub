@@ -208,7 +208,18 @@ export async function createPull(
     await call(c.token, 'POST', `${repoPath(c)}/pulls/${pull.number}/requested_reviewers`, {
       reviewers: input.reviewers,
     }).catch((e) => warnings.push(`Revisori non aggiunti: ${e instanceof Error ? e.message : e}`))
+  if (input.assignees.length)
+    await call(c.token, 'POST', `${repoPath(c)}/issues/${pull.number}/assignees`, {
+      assignees: input.assignees,
+    }).catch((e) => warnings.push(`Assegnatari non impostati: ${e instanceof Error ? e.message : e}`))
   return { pull, warnings }
+}
+
+/** Imposta gli assegnatari di una PR: sostituisce la lista intera (PATCH sull'issue della PR). */
+export async function setPullAssignees(c: GhContext, number: number, assignees: string[]): Promise<void> {
+  await call(c.token, 'PATCH', `${repoPath(c)}/issues/${number}`, {
+    assignees,
+  })
 }
 
 export async function getMeta(c: GhContext): Promise<GithubMeta> {

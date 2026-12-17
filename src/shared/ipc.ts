@@ -483,6 +483,7 @@ export const IPC = {
     ghPrPreview: 'github:pr-preview',
     ghPrDraft: 'github:pr-draft',
     ghPrForBranch: 'github:pr-for-branch',
+    ghPrAssignees: 'github:pr-assignees',
     ghPrCreate: 'github:pr-create',
     ghIssues: 'github:issues',
     ghIssue: 'github:issue',
@@ -1368,6 +1369,8 @@ export interface DesktopApi {
         create(id: string, input: PullCreateInput): Promise<PullCreateResult>
         /** La PR aperta del ramo corrente, o null. Non scrive nulla. */
         forBranch(id: string): Promise<GithubPull | null>
+        /** Sostituisce gli assegnatari di una PR con quelli scelti tra i collaboratori. */
+        setAssignees(id: string, number: number, assignees: string[]): Promise<void>
         /** Dettaglio per la review: file con diff e commenti sulle righe. */
         review(id: string, number: number): Promise<PrReviewDetail>
         /** Invia la review (commenti in sospeso + commenta / approva / richiedi modifiche). */
