@@ -7,6 +7,7 @@ import {
   FolderOpen,
   GitBranch,
   Globe,
+  Keyboard,
   Loader2,
   Mail,
   Mic,
@@ -43,6 +44,7 @@ import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
 import { GoogleCalendarSettings } from './GoogleCalendarSettings'
 import { ReleaseNotes } from './ReleaseNotes'
+import { ShortcutsSettings } from './ShortcutsSettings'
 import { SidebarSettings } from './SidebarSettings'
 import { TranscribeSettingsPanel } from './TranscribeSettingsPanel'
 import { TraySettings } from './TraySettings'
@@ -59,6 +61,7 @@ const CATEGORIES: {
   { id: 'sidebar', label: 'Sidebar', icon: PanelLeft },
   { id: 'browser', label: 'Browser', icon: Globe },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
+  { id: 'shortcuts', label: 'Scorciatoie', icon: Keyboard },
   { id: 'calendar', label: 'Calendario', icon: CalendarDays },
   { id: 'ai', label: 'Intelligenza artificiale', icon: Sparkles },
   { id: 'email', label: 'Email', icon: Mail },
@@ -561,12 +564,11 @@ export function SettingsView({
               </>
             )}
             {category === 'notifications' && (
-              <section className="space-y-3" aria-label="Promemoria e cattura rapida">
-                <SectionTitle>Promemoria e cattura rapida</SectionTitle>
+              <section className="space-y-3" aria-label="Promemoria">
+                <SectionTitle>Promemoria</SectionTitle>
                 <p className="text-slate-400 text-sm">
                   Notifiche di sistema per i task con «Avvisami» e per le call, attive finché Dev Hub è in
-                  esecuzione (anche ridotto nell'area di notifica). La scorciatoia globale apre una mini
-                  finestra per annotare al volo.
+                  esecuzione (anche ridotto nell'area di notifica).
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
@@ -604,25 +606,10 @@ export function SettingsView({
                       }
                     />
                   </Label>
-                  <label className="flex items-center gap-2 text-slate-300 text-sm sm:col-span-2">
-                    <Checkbox
-                      checked={settings.reminders.quickCapture}
-                      onChange={(v) => saveReminders({ quickCapture: v })}
-                    />
-                    Cattura rapida con scorciatoia globale
-                  </label>
-                  <Label text="Scorciatoia (es. CommandOrControl+Alt+N)">
-                    <input
-                      className={field}
-                      defaultValue={settings.reminders.quickShortcut}
-                      onBlur={(e) =>
-                        e.target.value.trim() && saveReminders({ quickShortcut: e.target.value.trim() })
-                      }
-                    />
-                  </Label>
                 </div>
               </section>
             )}
+            {category === 'shortcuts' && <ShortcutsSettings />}
             {category === 'notifications' && <TraySettings />}
             {category === 'calendar' && (
               <section aria-label="Calendario">

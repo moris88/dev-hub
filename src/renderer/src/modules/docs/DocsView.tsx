@@ -3,6 +3,7 @@ import { type DocFolderFilter, docMatchesFolder } from '@shared/doc-folders'
 import { docTitle, parseTags, titleFromMarkdown } from '@shared/documents'
 import { REDACTION_LABELS } from '@shared/email/redact'
 import { newDoc, newId } from '@shared/factories'
+import { matchesShortcut } from '@shared/shortcuts'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { Doc } from '@shared/types'
 import { useAtom } from 'jotai'
@@ -37,6 +38,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { useAiEngine } from '../../lib/useAiEngine'
+import { useShortcuts } from '../../lib/useShortcuts'
 import { focusDocAtom } from '../../store/atoms'
 import { useDocFolders } from '../../store/documentFolders'
 import { useDocs } from '../../store/documents'
@@ -119,6 +121,7 @@ function AiBar({
 
 /** Sezione Documenti: i tuoi documenti Markdown, con modifica, cestino e ricerca. */
 export function DocsView() {
+  const shortcuts = useShortcuts()
   const toast = useToast()
   const { docs, save, trash } = useDocs()
   const { folders } = useDocFolders()
@@ -532,7 +535,7 @@ export function DocsView() {
                   onPaste={images.onPaste}
                   onDrop={images.onDrop}
                   onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                    if (matchesShortcut(e, shortcuts.save)) {
                       e.preventDefault()
                       void commit()
                     }

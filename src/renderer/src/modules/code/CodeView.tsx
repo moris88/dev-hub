@@ -2,6 +2,7 @@ import { stripAnsi } from '@shared/ansi'
 import { formatDuration } from '@shared/api'
 import { newSnippet } from '@shared/factories'
 import type { SnippetRunResult } from '@shared/ipc'
+import { matchesShortcut, shortcutLabel } from '@shared/shortcuts'
 import { SNIPPET_TIMEOUTS, snippetTimeoutMs, snippetTitle, timeoutLabel } from '@shared/snippets'
 import { hasTag, matchesSearch } from '@shared/tags'
 import type { Snippet } from '@shared/types'
@@ -26,6 +27,7 @@ import {
 } from '../../components/ui'
 import { formatCode } from '../../lib/format-code'
 import { useAutosave } from '../../lib/useAutosave'
+import { useShortcuts } from '../../lib/useShortcuts'
 import { focusSnippetAtom } from '../../store/atoms'
 import { useSnippets } from '../../store/codeApi'
 
@@ -81,6 +83,7 @@ function SnippetEditor({
   onSave: (s: Snippet) => Promise<Snippet>
   onDelete: () => void
 }) {
+  const shortcuts = useShortcuts()
   const toast = useToast()
   const { local, update, flush } = useAutosave(snippet, onSave, () =>
     toast('error', 'Salvataggio non riuscito.'),
@@ -178,10 +181,10 @@ function SnippetEditor({
       void format()
       return
     }
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (matchesShortcut(e, shortcuts.run)) {
       e.preventDefault()
       void execute()
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    } else if (matchesShortcut(e, shortcuts.save)) {
       e.preventDefault()
       void flush()
     } else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
@@ -228,7 +231,12 @@ function SnippetEditor({
             <Square size={14} /> Interrompi
           </button>
         ) : (
-          <button type="button" className={btnPrimary} title="Ctrl+Invio" onClick={() => void execute()}>
+          <button
+            type="button"
+            className={btnPrimary}
+            title={shortcutLabel(shortcuts.run)}
+            onClick={() => void execute()}
+          >
             <Play size={14} /> Esegui
           </button>
         )}
@@ -297,7 +305,7 @@ function SnippetEditor({
               {outOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             </button>
             <p className={`text-sm ${failed ? 'text-red-300' : 'text-slate-400'}`} role="status">
-              {status || 'Output: premi Esegui (Ctrl+Invio).'}
+              {status || `Output: premi Esegui (${shortcutLabel(shortcuts.run)}).`}
             </p>
           </div>
           <div className="flex gap-2">

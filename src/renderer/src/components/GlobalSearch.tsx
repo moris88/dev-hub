@@ -2,6 +2,7 @@ import { requestTitle } from '@shared/api'
 import { docTitle } from '@shared/documents'
 import { emailTitle } from '@shared/email/titles'
 import { promptTitle } from '@shared/prompts'
+import { DEFAULT_SHORTCUTS, matchesShortcut } from '@shared/shortcuts'
 import { snippetTitle } from '@shared/snippets'
 import { isImageAttachment } from '@shared/types'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
@@ -36,6 +37,7 @@ import {
   promptsAtom,
   requestsAtom,
   searchOpenAtom,
+  settingsAtom,
   snippetsAtom,
   tasksAtom,
   viewAtom,
@@ -49,6 +51,7 @@ import { useExtraHits } from './useExtraHits'
 /** Palette Ctrl+K: cerca in tutti i dati dell'app; con «/» esegue i comandi. */
 export function GlobalSearch() {
   const [open, setOpen] = useAtom(searchOpenAtom)
+  const searchShortcut = useAtomValue(settingsAtom).shortcuts?.search ?? DEFAULT_SHORTCUTS.search
   const tasks = useAtomValue(tasksAtom)
   const projects = useAtomValue(projectsAtom)
   const notes = useAtomValue(notesAtom)
@@ -74,14 +77,14 @@ export function GlobalSearch() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (matchesShortcut(e, searchShortcut)) {
         e.preventDefault()
         setOpen((o) => !o)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [setOpen])
+  }, [setOpen, searchShortcut])
 
   useEffect(() => {
     if (open) {

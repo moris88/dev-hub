@@ -2039,7 +2039,7 @@ describe('impostazioni per categorie e tema', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Categorie delle impostazioni',
     })
-    expect(nav.querySelectorAll('button')).toHaveLength(13)
+    expect(nav.querySelectorAll('button')).toHaveLength(14)
     expect(screen.getByRole('group', { name: 'Modalità del tema' })).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /intelligenza artificiale/i }))

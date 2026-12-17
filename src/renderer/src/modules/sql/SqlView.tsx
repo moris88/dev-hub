@@ -1,5 +1,6 @@
 import { toCsv } from '@shared/csv'
 import { newSqlQuery } from '@shared/factories'
+import { matchesShortcut, shortcutLabel } from '@shared/shortcuts'
 import {
   CSV_SOURCE_ID,
   connectionLabel,
@@ -30,6 +31,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { useAutosave } from '../../lib/useAutosave'
+import { useShortcuts } from '../../lib/useShortcuts'
 import { DISPLAY_ROWS, ResultTable } from './ResultTable'
 import { SourcesModal } from './SourcesModal'
 
@@ -126,13 +128,14 @@ function SchemaPanel({
 }
 
 function ResultsPanel({ outcome, running }: { outcome: Outcome | null; running: boolean }) {
+  const shortcuts = useShortcuts()
   const toast = useToast()
   const [open, setOpen] = useState(true)
   const res = outcome?.result
   const status = running
     ? 'In esecuzione…'
     : !outcome
-      ? 'Risultati: premi Esegui (Ctrl+Invio).'
+      ? `Risultati: premi Esegui (${shortcutLabel(shortcuts.run)}).`
       : outcome.error
         ? 'Errore'
         : res && res.columns.length === 0
@@ -222,6 +225,7 @@ function QueryEditor({
   onDelete: () => void
   onSourcesChanged: () => void
 }) {
+  const shortcuts = useShortcuts()
   const toast = useToast()
   const { local, update, flush } = useAutosave(query, onSave, () =>
     toast('error', 'Salvataggio non riuscito.'),
@@ -296,10 +300,10 @@ function QueryEditor({
   }
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (matchesShortcut(e, shortcuts.run)) {
       e.preventDefault()
       run()
-    } else if (e.key === 's' && (e.ctrlKey || e.metaKey)) {
+    } else if (matchesShortcut(e, shortcuts.save)) {
       e.preventDefault()
       void flush()
     } else if (e.key === 'Tab' && !e.shiftKey) {
@@ -346,7 +350,13 @@ function QueryEditor({
             </option>
           ))}
         </select>
-        <button type="button" className={btnPrimary} title="Ctrl+Invio" disabled={running} onClick={run}>
+        <button
+          type="button"
+          className={btnPrimary}
+          title={shortcutLabel(shortcuts.run)}
+          disabled={running}
+          onClick={run}
+        >
           <Play size={14} /> Esegui
         </button>
         <button type="button" className={btnSecondary} onClick={onDelete}>

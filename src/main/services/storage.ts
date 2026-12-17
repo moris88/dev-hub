@@ -30,6 +30,13 @@ import { DEFAULT_MODEL } from '@shared/models'
 import { normalizeRetroReport, type RetroReport } from '@shared/planner/retro-stats'
 import { DEFAULT_SETTINGS, normalizeTaskIds, normalizeWeekItems } from '@shared/planner/scheduler'
 import { normalizePrompt } from '@shared/prompts'
+import {
+  DEFAULT_QUICK_SHORTCUT,
+  DEFAULT_SHORTCUTS,
+  normalizeShortcut,
+  SHORTCUT_ACTIONS,
+  type ShortcutSettings,
+} from '@shared/shortcuts'
 import { normalizeSnippet } from '@shared/snippets'
 import {
   normalizeConnection,
@@ -93,6 +100,7 @@ export const defaultSettings = (): AppSettings => ({
   git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
   reminders: { ...DEFAULT_REMINDERS },
+  shortcuts: { ...DEFAULT_SHORTCUTS },
   tray: normalizeTray(null),
   autoUpdate: true,
   mailImages: true,
@@ -100,6 +108,16 @@ export const defaultSettings = (): AppSettings => ({
   transcribe: { ...DEFAULT_TRANSCRIBE_SETTINGS },
   mascot: { ...DEFAULT_MASCOT },
 })
+
+/** Scorciatoie dell'app: un valore non valido torna a quello precedente (o al predefinito). */
+function normalizeShortcuts(
+  raw: Partial<ShortcutSettings> | undefined,
+  fallback: ShortcutSettings,
+): ShortcutSettings {
+  const out: ShortcutSettings = { ...fallback }
+  for (const { id } of SHORTCUT_ACTIONS) out[id] = normalizeShortcut(raw?.[id]) ?? fallback[id]
+  return out
+}
 
 export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   ai: {
@@ -111,6 +129,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   git: s.git,
   planner: s.planner,
   reminders: s.reminders,
+  shortcuts: s.shortcuts,
   tray: s.tray,
   autoUpdate: s.autoUpdate,
   mailImages: s.mailImages,
@@ -319,7 +338,12 @@ export class DataStorage {
       },
       git: normalizeGitSettings(stored?.git),
       planner: { ...base.planner, ...stored?.planner },
-      reminders: { ...base.reminders, ...stored?.reminders },
+      reminders: {
+        ...base.reminders,
+        ...stored?.reminders,
+        quickShortcut: normalizeShortcut(stored?.reminders?.quickShortcut) ?? DEFAULT_QUICK_SHORTCUT,
+      },
+      shortcuts: normalizeShortcuts(stored?.shortcuts, base.shortcuts),
       tray: normalizeTray(stored?.tray),
       autoUpdate: stored?.autoUpdate ?? true,
       mailImages: stored?.mailImages ?? true,
@@ -348,6 +372,7 @@ export class DataStorage {
       git: patch.git ? normalizeGitSettings(patch.git) : current.git,
       planner: patch.planner ?? current.planner,
       reminders: patch.reminders ?? current.reminders,
+      shortcuts: patch.shortcuts ? normalizeShortcuts(patch.shortcuts, current.shortcuts) : current.shortcuts,
       tray: patch.tray ? normalizeTray(patch.tray) : current.tray,
       autoUpdate: patch.autoUpdate ?? current.autoUpdate,
       mailImages: patch.mailImages ?? current.mailImages,

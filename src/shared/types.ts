@@ -1,6 +1,7 @@
 import type { GitSettings } from './git'
 import type { MascotSettings } from './mascot'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
+import type { ShortcutSettings } from './shortcuts'
 import type { TranscribeSettings } from './transcribe'
 import type { TraySettings } from './tray'
 
@@ -364,6 +365,8 @@ export interface AppSettings {
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
+  /** Scorciatoie da tastiera dell'app (Impostazioni → Scorciatoie). */
+  shortcuts: ShortcutSettings
   /** Voci del menu dell'icona nell'area di notifica. */
   tray: TraySettings
   /** Controlla e scarica gli aggiornamenti dalle release GitHub. */
@@ -388,6 +391,7 @@ export interface PublicSettings {
   git: GitSettings
   planner: PlannerSettings
   reminders: ReminderSettings
+  shortcuts: ShortcutSettings
   tray: TraySettings
   autoUpdate: boolean
   mailImages: boolean
@@ -407,6 +411,7 @@ export interface SettingsPatch {
   git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings
+  shortcuts?: ShortcutSettings
   tray?: TraySettings
   autoUpdate?: boolean
   mailImages?: boolean

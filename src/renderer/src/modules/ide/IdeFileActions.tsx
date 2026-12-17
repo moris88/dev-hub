@@ -1,6 +1,8 @@
+import { shortcutLabel } from '@shared/shortcuts'
 import { Braces, Bug, Ellipsis, Save, Search, Sparkles, Terminal, Undo2 } from 'lucide-react'
 import { MenuButton, type MenuEntry } from '../../components/MenuButton'
 import { btnPrimary } from '../../components/ui'
+import { useShortcuts } from '../../lib/useShortcuts'
 
 /**
  * Azioni sul file aperto, nella riga delle schede dopo «Chiudi tutte le schede».
@@ -35,10 +37,11 @@ export function IdeFileActions({
   onReload: () => void
   onSave: () => void
 }) {
+  const shortcuts = useShortcuts()
   // Una sola lista: la usano sia i pulsanti larghi sia il menu stretto.
   const entries: MenuEntry[] = [
     {
-      label: 'Cerca nel file (Ctrl+F)',
+      label: `Cerca nel file (${shortcutLabel(shortcuts.find)})`,
       icon: Search,
       hint: 'Cerca un testo nel file aperto e sostituiscilo',
       onSelect: onFind,

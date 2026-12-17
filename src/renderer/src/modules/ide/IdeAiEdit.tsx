@@ -1,9 +1,11 @@
 import type { IdeEdit } from '@shared/ide-ai'
 import { IDE_AI_MAX_REQUEST } from '@shared/ide-ai'
 import { unifiedDiff } from '@shared/planning/diff'
+import { matchesShortcut } from '@shared/shortcuts'
 import { Check, Loader2, Sparkles, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { btnPrimary, btnSecondary, diffTone, field } from '../../components/ui'
+import { useShortcuts } from '../../lib/useShortcuts'
 
 const cleanError = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(
@@ -25,6 +27,7 @@ export function IdeAiEdit({
   available: boolean
   onApply: (content: string) => void
 }) {
+  const shortcuts = useShortcuts()
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -101,8 +104,7 @@ export function IdeAiEdit({
           disabled={busy}
           onChange={(e) => setRequest(e.target.value)}
           onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && request.trim() && available && !busy)
-              void run()
+            if (matchesShortcut(e, shortcuts.run) && request.trim() && available && !busy) void run()
           }}
         />
       </label>

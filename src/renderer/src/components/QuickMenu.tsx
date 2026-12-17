@@ -1,9 +1,10 @@
+import { shortcutLabel } from '@shared/shortcuts'
 import { TRAY_ITEMS, TRAY_TIMER_MINUTES, trayTimerId } from '@shared/tray'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cleanError } from '../modules/git/HistoryTab'
-import { type PendingCreate, pendingCreateAtom, type View, viewAtom } from '../store/atoms'
+import { type PendingCreate, pendingCreateAtom, settingsAtom, type View, viewAtom } from '../store/atoms'
 import { browserSiteAtom } from '../store/browser'
 import { useToast } from './ui'
 
@@ -47,6 +48,7 @@ function menuPlace(rect: DOMRect | undefined): {
 
 /** Il «+» della sidebar: crea al volo un elemento vuoto, apre una sezione su un nuovo elemento, cattura lo schermo, avvia un timer o apre la finestra di aggiunta rapida. */
 export function QuickMenu() {
+  const quickKey = useAtomValue(settingsAtom).reminders.quickShortcut
   const toast = useToast()
   const [open, setOpen] = useState(false)
   // dove sta il menu: sotto il pulsante (con l'altezza che resta nella finestra) o sopra, se sotto c'è poco spazio
@@ -87,7 +89,7 @@ export function QuickMenu() {
     <div ref={ref} className="flex shrink-0">
       <button
         type="button"
-        title="Crea al volo: nota, documento, codice, API, email, task, progetto, sprint, evento, allarme, cattura schermo, timer (Ctrl+Alt+N per l'aggiunta rapida)"
+        title={`Crea al volo: nota, documento, codice, API, email, task, progetto, sprint, evento, allarme, cattura schermo, timer (${shortcutLabel(quickKey)} per l'aggiunta rapida)`}
         aria-label="Aggiunta rapida"
         aria-haspopup="menu"
         aria-expanded={open}

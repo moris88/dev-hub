@@ -1,5 +1,7 @@
 import { applyCompletion, type CompletionItem, completionsAt } from '@shared/ide-completion'
+import { matchesShortcut } from '@shared/shortcuts'
 import { type KeyboardEvent, useState } from 'react'
+import { useShortcuts } from './useShortcuts'
 
 /** Altezza di una riga dell'editor (`leading-5`). */
 const LINE_PX = 20
@@ -34,6 +36,7 @@ const countLines = (text: string, caret: number): number => {
  * con frecce, Invio/Tab per accettare, Esc per chiudere, Ctrl+Spazio per aprirlo a mano.
  */
 export function useCodeCompletion({ textarea, lineTop, onChange }: Options) {
+  const shortcuts = useShortcuts()
   const [popup, setPopup] = useState<Popup | null>(null)
 
   const show = (text: string, caret: number, force: boolean) => {
@@ -67,7 +70,7 @@ export function useCodeCompletion({ textarea, lineTop, onChange }: Options) {
 
   /** Ritorna true se il tasto l'ha gestito (il chiamante non lo inoltra oltre). */
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>, text: string): boolean => {
-    if (e.ctrlKey && e.key === ' ') {
+    if (matchesShortcut(e, shortcuts.suggest)) {
       e.preventDefault()
       show(text, e.currentTarget.selectionStart, true)
       return true

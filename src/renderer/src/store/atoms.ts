@@ -1,6 +1,7 @@
 import { DEFAULT_GIT_SETTINGS } from '@shared/git'
 import { DEFAULT_MASCOT } from '@shared/mascot'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import { DEFAULT_SHORTCUTS } from '@shared/shortcuts'
 import { DEFAULT_TRANSCRIBE_SETTINGS } from '@shared/transcribe'
 import { DEFAULT_TRAY } from '@shared/tray'
 import type {
@@ -50,6 +51,7 @@ export const settingsAtom = atom<PublicSettings>({
   git: DEFAULT_GIT_SETTINGS,
   planner: DEFAULT_SETTINGS,
   reminders: DEFAULT_REMINDERS,
+  shortcuts: DEFAULT_SHORTCUTS,
   tray: DEFAULT_TRAY,
   autoUpdate: true,
   mailImages: true,
@@ -117,6 +119,7 @@ export type SettingsCategory =
   | 'sidebar'
   | 'browser'
   | 'notifications'
+  | 'shortcuts'
   | 'calendar'
   | 'ai'
   | 'email'

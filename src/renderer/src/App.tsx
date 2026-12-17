@@ -1,4 +1,5 @@
 import type { AppState } from '@shared/ipc'
+import { DEFAULT_SHORTCUTS, shortcutLabel } from '@shared/shortcuts'
 import { SIDEBAR_FIXED_BOTTOM, SIDEBAR_FIXED_TOP, sidebarOrder } from '@shared/sidebar'
 import { formatClock, isRunning } from '@shared/time'
 import { isToolSection } from '@shared/tools-sections'
@@ -198,7 +199,9 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   }, [collapsed])
   const toggleCollapsed = useCallback(() => setCollapsed((c) => !c), [])
   const season = useSeason()
-  const mascot = useAtomValue(settingsAtom).mascot
+  const appSettings = useAtomValue(settingsAtom)
+  const mascot = appSettings.mascot
+  const searchKey = shortcutLabel(appSettings.shortcuts?.search ?? DEFAULT_SHORTCUTS.search)
   const mascotPose = useAtomValue(mascotActivityAtom)
   useMascotTalk(mascot.talk)
   useMascotMusic(mascot.talk)
@@ -362,7 +365,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            title="Cerca (Ctrl K)"
+            title={`Cerca (${searchKey})`}
             aria-label="Cerca"
             className={`flex min-w-0 items-center gap-2 whitespace-nowrap border border-slate-800 text-left text-slate-500 text-sm hover:border-slate-600 hover:text-slate-300 ${collapsed ? 'w-full justify-center px-0 py-1.5' : 'flex-1 px-2.5 py-1.5'}`}
           >
@@ -370,7 +373,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             {!collapsed && (
               <>
                 <span className="truncate">Cerca…</span>
-                <kbd className="ml-auto text-[10px] text-slate-600">Ctrl K</kbd>
+                <kbd className="ml-auto text-[10px] text-slate-600">{searchKey}</kbd>
               </>
             )}
           </button>

@@ -2,6 +2,7 @@ import { addDaysToKey, localDateKey, mondayKeyOf } from '@shared/dates'
 import { estimateToMarkdown, planFromEstimate } from '@shared/estimate'
 import { MANUAL_MODEL } from '@shared/estimate-manual'
 import { newId, newProject, nowIso } from '@shared/factories'
+import { matchesShortcut, shortcutLabel } from '@shared/shortcuts'
 import type {
   Attachment,
   Estimate,
@@ -50,6 +51,7 @@ import {
 } from '../../components/ui'
 import { formatHours } from '../../lib/labels'
 import { useAiEngine } from '../../lib/useAiEngine'
+import { useShortcuts } from '../../lib/useShortcuts'
 import { focusEstimateAtom, settingsAtom, viewAtom } from '../../store/atoms'
 import { useWork } from '../../store/work'
 import { AnalysesPanel } from './AnalysesPanel'
@@ -747,6 +749,7 @@ function EstimateDetail({
 
 /** Modifica della stima con un prompt: l'AI restituisce la stima aggiornata, annullabile. */
 function RefinePanel({ estimate }: { estimate: Estimate }) {
+  const shortcuts = useShortcuts()
   const work = useWork()
   const toast = useToast()
   const engine = useAiEngine()
@@ -813,8 +816,7 @@ function RefinePanel({ estimate }: { estimate: Estimate }) {
         placeholder="Descrivi cosa cambiare: es. «aggiungi un task per le notifiche e porta il backend a 3 giorni»"
         onChange={(e) => setInstruction(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && instruction.trim() && hasKey && !busy)
-            void apply()
+          if (matchesShortcut(e, shortcuts.run) && instruction.trim() && hasKey && !busy) void apply()
         }}
       />
       <div className="flex flex-wrap gap-1.5">
@@ -840,7 +842,9 @@ function RefinePanel({ estimate }: { estimate: Estimate }) {
           type="button"
           className={btnPrimary}
           disabled={busy || !instruction.trim() || !hasKey}
-          title={hasKey ? 'Ctrl+Invio' : 'Inserisci la chiave API Anthropic nelle Impostazioni'}
+          title={
+            hasKey ? shortcutLabel(shortcuts.run) : 'Inserisci la chiave API Anthropic nelle Impostazioni'
+          }
           onClick={() => void apply()}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}

@@ -46,6 +46,7 @@ import { normalizeRetroReport } from '@shared/planner/retro-stats'
 import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
 import type { RemoteStartInput } from '@shared/remote'
+import { checkShortcut, shortcutLabel } from '@shared/shortcuts'
 import { SNIPPET_MAX_CODE, snippetTimeoutMs } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -1270,13 +1271,27 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.data.saveSettings, async (_event, patch) => {
     // la chiave Anthropic va solo nell'archivio cifrato, mai in settings.json
     if (typeof patch?.aiApiKey === 'string') await writeAiKey(patch.aiApiKey)
+    // la scorciatoia globale si registra prima di salvare: se non va, si ripristina quella di prima
+    let reminders = patch?.reminders
+    if (reminders) {
+      const before = (await getStorage().readSettings()).reminders
+      const accel = checkShortcut(reminders.quickShortcut)
+      if (!accel.ok) throw new Error(`Scorciatoia non valida: ${accel.reason}`)
+      reminders = { ...reminders, quickShortcut: accel.value }
+      if (!applyQuickShortcut(reminders.quickCapture, accel.value)) {
+        applyQuickShortcut(before.quickCapture, before.quickShortcut)
+        throw new Error(
+          `La scorciatoia ${shortcutLabel(accel.value)} è già usata da un'altra app o dal sistema.`,
+        )
+      }
+    }
     const saved = await getStorage().patchSettings({
       ...patch,
+      reminders,
       aiApiKey: undefined,
     })
     if (patch?.autoUpdate !== undefined) scheduleUpdateChecks(saved.autoUpdate)
     if (patch?.tray) refreshTrayMenu(saved.tray.items)
-    if (patch?.reminders) applyQuickShortcut(saved.reminders.quickCapture, saved.reminders.quickShortcut)
     const pub = toPublicSettings(saved)
     return { ...pub, ai: { ...pub.ai, hasKey: await hasAiKey() } }
   })
