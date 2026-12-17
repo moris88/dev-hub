@@ -13,15 +13,7 @@ export type { CalendarEvent, PlannerProject, PlannerSettings }
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 export type Status =
-  | 'backlog'
-  | 'todo'
-  | 'progress'
-  | 'review'
-  | 'testing'
-  | 'blocked'
-  | 'paused'
-  | 'done'
-  | 'archived'
+  'backlog' | 'todo' | 'progress' | 'review' | 'testing' | 'blocked' | 'paused' | 'done' | 'archived'
 export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived'
 export type SprintStatus = 'planning' | 'active' | 'completed' | 'cancelled'
 

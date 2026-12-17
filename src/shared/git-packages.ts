@@ -81,9 +81,7 @@ export interface PackagesInfo {
 }
 
 export type PackageAction =
-  | { kind: 'install' }
-  | { kind: 'add'; specs: string[]; type: DepType }
-  | { kind: 'remove'; name: string }
+  { kind: 'install' } | { kind: 'add'; specs: string[]; type: DepType } | { kind: 'remove'; name: string }
 
 export interface PackagesRunResult {
   ok: boolean
