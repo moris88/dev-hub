@@ -1,98 +1,24 @@
 import {
   type KeyboardEvent,
-  memo,
   type PointerEvent,
   type Ref,
   useCallback,
+  useDeferredValue,
   useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
   useState,
 } from 'react'
-import { highlightJs, highlightYaml, type Tok } from '../lib/highlight'
+import { highlightJs, highlightYaml } from '../lib/highlight'
+import { useCodeCompletion } from '../lib/useCodeCompletion'
+import { EditorLine, lineOf, MapLine, signature, tokenLines, WRAP } from './CodeEditorLines'
+import { CompletionPopup } from './CompletionPopup'
 
 const FONT = 'font-mono text-sm leading-5'
-/** A capo solo a video: le righe lunghe si spezzano senza aggiungere `\n` al testo. */
-const WRAP = 'whitespace-pre-wrap wrap-break-word'
 /** Rapporto tra la minimappa e il testo; oltre MINIMAP_MAX_CHARS la minimappa non si disegna. */
 const MAP_SCALE = 0.14
 const MINIMAP_MAX_CHARS = 300_000
-
-/** Divide i token per riga logica: un token su più righe (commento, stringa) viene spezzato. */
-function tokenLines(tokens: Tok[]): Tok[][] {
-  const lines: Tok[][] = [[]]
-  for (const t of tokens) {
-    const parts = t.text.split('\n')
-    parts.forEach((text, i) => {
-      if (i > 0) lines.push([])
-      if (text) lines[lines.length - 1]?.push({ text, type: t.type })
-    })
-  }
-  return lines
-}
-
-const renderTokens = (line: Tok[]) =>
-  line.map((t, i) =>
-    t.type ? (
-      <span key={i} className={`tok-${t.type}`}>
-        {t.text}
-      </span>
-    ) : (
-      t.text
-    ),
-  )
-
-/** Firma di una riga: se non cambia, React non la ridisegna (scrivere tocca una riga sola). */
-const signature = (line: Tok[]) => line.map((t) => `${t.type ?? ''}\u0001${t.text}`).join('\u0000')
-
-/** Numero di riga (da 1) in cui cade la posizione del cursore. */
-const lineOf = (text: string, pos: number): number => {
-  let n = 1
-  for (let i = 0; i < pos && i < text.length; i++) if (text.charCodeAt(i) === 10) n++
-  return n
-}
-
-const EditorLine = memo(
-  function EditorLine({
-    line,
-    n,
-    gutter,
-    active,
-    found,
-  }: {
-    line: Tok[]
-    n: number
-    gutter: string
-    sig: string
-    /** Riga dove si trova il cursore: sfondo leggero. */
-    active?: boolean
-    /** Riga trovata dalla ricerca nel file: evidenziata in ambra. */
-    found?: boolean
-  }) {
-    const tone = found ? 'bg-amber-400/25' : active ? 'bg-slate-800/60' : ''
-    return (
-      <div className={`relative min-h-5 ${WRAP} ${tone}`}>
-        <span
-          className="absolute top-0 select-none pr-3 text-right text-slate-500"
-          style={{ left: `calc(-1rem - ${gutter})`, width: gutter }}
-        >
-          {n}
-        </span>
-        {renderTokens(line)}
-      </div>
-    )
-  },
-  (a, b) =>
-    a.sig === b.sig && a.n === b.n && a.gutter === b.gutter && a.active === b.active && a.found === b.found,
-)
-
-const MapLine = memo(
-  function MapLine({ line }: { line: Tok[]; sig: string }) {
-    return <div className="min-h-5">{renderTokens(line)}</div>
-  },
-  (a, b) => a.sig === b.sig,
-)
 
 /**
  * Editor di codice: una textarea trasparente sopra un livello colorato (stile VS Code). Le righe
@@ -107,6 +33,7 @@ export function CodeEditor({
   ariaLabel = 'Codice',
   language = 'javascript',
   minimap = false,
+  completions = false,
   caretAt,
   onCaret,
   reveal,
@@ -120,6 +47,8 @@ export function CodeEditor({
   language?: 'javascript' | 'yaml' | 'plain'
   /** Anteprima rimpicciolita del file sul lato destro, come in VS Code. */
   minimap?: boolean
+  /** Suggerimenti di parole chiave, identificatori e membri dopo il punto (solo JavaScript). */
+  completions?: boolean
   /** Posizione del cursore da ripristinare al primo disegno (es. tornando dalla sezione). */
   caretAt?: number
   /** Chiamato a ogni spostamento del cursore. */
@@ -170,15 +99,17 @@ export function CodeEditor({
     measure()
   }, [reveal])
 
+  // L'evidenziazione è differita: durante la digitazione la textarea resta immediata e i colori arrivano subito dopo.
+  const shown = useDeferredValue(value)
   const lines = useMemo(() => {
-    const tokens: Tok[] =
+    const tokens =
       language === 'plain'
-        ? [{ text: value, type: null }]
+        ? [{ text: shown, type: null }]
         : language === 'yaml'
-          ? highlightYaml(value)
-          : highlightJs(value)
+          ? highlightYaml(shown)
+          : highlightJs(shown)
     return tokenLines(tokens)
-  }, [value, language])
+  }, [shown, language])
   const gutter = `${String(lines.length).length + 3}ch`
   const sigs = useMemo(() => lines.map(signature), [lines])
   // Liste memorizzate: scorrendo cambia solo la posizione, non si ridisegnano le righe.
@@ -203,6 +134,15 @@ export function CodeEditor({
   )
   const padLeft = `calc(${gutter} + 1rem)`
   const showMap = minimap && value.length <= MINIMAP_MAX_CHARS
+
+  const suggest = useCodeCompletion({
+    textarea: () => area.current,
+    lineTop: (n) => {
+      const block = layer.current?.children[n - 1]
+      return block instanceof HTMLElement ? block.offsetTop : 0
+    },
+    onChange,
+  })
 
   /** Rilegge scorrimento, altezze e barra: aggiorna lo stato solo se qualcosa è cambiato (niente cicli). */
   const measure = useCallback(() => {
@@ -229,10 +169,11 @@ export function CodeEditor({
     observer.observe(el)
     return () => observer.disconnect()
   }, [measure])
-  // Dopo ogni disegno (testo cambiato, a capo diversi) si rimisura; lo stato cambia solo se serve.
+  // Si rimisura solo quando cambiano le righe colorate (non a ogni tasto): evita il layout forzato.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `lines` non è letto qui, ma il cambio di righe deve rimisurare
   useEffect(() => {
     measure()
-  })
+  }, [lines, measure])
 
   const mapHeight = mapRef.current?.clientHeight ?? 0
   const ratio = view.total ? mapContent / view.total : 0
@@ -287,11 +228,28 @@ export function CodeEditor({
           onChange={(e) => {
             syncCaret(e.currentTarget)
             onChange(e.target.value)
+            if (completions) suggest.onInput(e.target.value, e.currentTarget.selectionStart)
           }}
           onSelect={(e) => syncCaret(e.currentTarget)}
-          onKeyDown={onKeyDown}
-          onScroll={measure}
+          onKeyDown={(e) => {
+            if (completions && suggest.onKey(e, value)) return
+            onKeyDown?.(e)
+          }}
+          onBlur={() => suggest.close()}
+          onMouseDown={() => suggest.close()}
+          onScroll={() => {
+            measure()
+            suggest.close()
+          }}
         />
+        {completions && suggest.popup && (
+          <CompletionPopup
+            popup={suggest.popup}
+            padLeft={padLeft}
+            onSelect={(i) => suggest.select(i)}
+            onPick={(i) => suggest.pick(value, i)}
+          />
+        )}
       </div>
       {showMap && (
         <div

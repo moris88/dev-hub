@@ -47,7 +47,7 @@ const confirmDiscard = (text: string) =>
     danger: true,
   })
 
-/** IDE minimale: albero dei file di una cartella e un editor per piccole correzioni, senza autocompletamento. */
+/** IDE minimale: albero dei file di una cartella e un editor per piccole correzioni, con suggerimenti in JavaScript. */
 export function IdeView() {
   const toast = useToast()
   // La cartella dell'IDE è la cartella di lavoro della barra laterale: qui non si sceglie.
@@ -346,6 +346,7 @@ export function IdeView() {
                   onKeyDown={onKeyDown}
                   ariaLabel={`Contenuto di ${current.path}`}
                   language={ideLanguage(current.path)}
+                  completions={ideLanguage(current.path) === 'javascript'}
                   minimap
                   caretAt={memory.caretOf(current.path)}
                   onCaret={(pos) => memory.setCaret(current.path, pos)}
