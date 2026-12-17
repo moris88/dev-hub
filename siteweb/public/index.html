@@ -4867,7 +4867,7 @@
                       <p class="m-h1">IDE</p>
                       <p class="m-sub">
                         Piccole correzioni al codice: esplori i file, li
-                        modifichi e li salvi. Nessun autocompletamento: le
+                        modifichi e li salvi. Suggerimenti mentre scrivi in JavaScript e TypeScript: le
                         modifiche le fai tu o con l’AI, con anteprima.
                       </p>
                     </div>
@@ -6385,7 +6385,7 @@
               <h3>Piccole correzioni senza uscire dall’app</h3>
               <p class="mist">
                 Esplori i file della cartella di lavoro, li modifichi e li
-                salvi. Nessun autocompletamento: scrivi tu, oppure chiedi all’AI
+                salvi. Suggerimenti mentre scrivi in JavaScript e TypeScript: scrivi tu, oppure chiedi all’AI
                 una modifica e la rivedi prima di applicarla.
               </p>
               <p class="mist more">
@@ -7198,6 +7198,18 @@
               </li>
               <li>
                 Vulnerabilità: il controllo delle dipendenze ora funziona anche su Windows con pnpm, dove prima si fermava con «Impossibile trovare il percorso specificato».
+              </li>
+              <li>
+                Commit con AI: il messaggio si basa solo sui file JavaScript e TypeScript (js, jsx, ts, tsx) in stage. Lockfile, Markdown, JSON e YAML, documenti Office, database, file .env e di configurazione non vengono mai inviati, e il riepilogo mostra cosa parte e cosa resta fuori.
+              </li>
+              <li>
+                Commit con AI: mentre l’AI analizza le modifiche la pagina resta bloccata, con un avviso ben visibile, così non fai clic su altro per sbaglio.
+              </li>
+              <li>
+                IDE: suggerimenti mentre scrivi JavaScript e TypeScript. Compaiono le parole chiave come const, let e new, i nomi del file e, dopo il punto, i metodi e le proprietà di classi e oggetti. Ctrl+Spazio li apre a mano.
+              </li>
+              <li>
+                IDE più veloce sui file grandi: l’evidenziazione del codice non rallenta più la scrittura, e schede aperte e posizione del cursore si salvano senza appesantire.
               </li>
             </ul>
           </li>
@@ -8424,7 +8436,7 @@
               <li>
                 IDE: nuova sezione per piccole correzioni al codice. Scegli la
                 cartella di un progetto, esplori i file e li modifichi con
-                numeri di riga e colori, senza autocompletamento.
+                numeri di riga, colori e suggerimenti di codice per JavaScript e TypeScript.
               </li>
               <li>
                 IDE: ogni file si apre nella sua scheda, come in VS Code; i file
