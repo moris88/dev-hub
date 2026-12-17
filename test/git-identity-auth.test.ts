@@ -24,12 +24,22 @@ try {
 
 describe('identità di git (puro)', () => {
   it('legge l’input senza fidarsi della forma', () => {
-    expect(parseIdentityInput({ name: ' Ada ', email: ' ada@x.it ', scope: 'local' })).toEqual({
+    expect(
+      parseIdentityInput({
+        name: ' Ada ',
+        email: ' ada@x.it ',
+        scope: 'local',
+      }),
+    ).toEqual({
       name: 'Ada',
       email: 'ada@x.it',
       scope: 'local',
     })
-    expect(parseIdentityInput(null)).toEqual({ name: '', email: '', scope: 'global' })
+    expect(parseIdentityInput(null)).toEqual({
+      name: '',
+      email: '',
+      scope: 'global',
+    })
     expect(parseIdentityInput({ scope: 'system' }).scope).toBe('global')
   })
   it('valida nome ed email', () => {
@@ -69,24 +79,39 @@ describe('credenziale GitHub (puro)', () => {
     const push = await githubAuth(['push', 'origin'])
     expect(push.args).toEqual(githubCredentialArgs())
     expect(push.env).toEqual({ [GITHUB_TOKEN_ENV]: 'tok-123' })
-    expect(await githubAuth(['commit', '-F', 'x'])).toEqual({ args: [], env: {} })
+    expect(await githubAuth(['commit', '-F', 'x'])).toEqual({
+      args: [],
+      env: {},
+    })
     setGithubTokenSource(async () => null)
     expect(await githubAuth(['push'])).toEqual({ args: [], env: {} })
   })
 })
 
 describe.skipIf(!hasGit)('credenziale GitHub con git vero', () => {
+  // configurazione vuota: gli helper globali o di sistema del computer (sul runner possono bloccarsi) non entrano
+  let emptyConfig = ''
+  beforeAll(async () => {
+    emptyConfig = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'devhub-cred-')), 'gitconfig')
+    await fs.writeFile(emptyConfig, '')
+  })
+  afterAll(async () => {
+    await fs.rm(path.dirname(emptyConfig), { recursive: true, force: true })
+  })
   const fill = (host: string, before: string[] = []) =>
     spawnSync('git', [...before, ...githubCredentialArgs(), 'credential', 'fill'], {
       input: `protocol=https\nhost=${host}\n\n`,
       env: {
         ...process.env,
         [GITHUB_TOKEN_ENV]: 'tok-123',
+        GIT_CONFIG_GLOBAL: emptyConfig,
+        GIT_CONFIG_NOSYSTEM: '1',
         GIT_TERMINAL_PROMPT: '0',
         GIT_ASKPASS: '',
         SSH_ASKPASS: '',
       },
       encoding: 'utf-8',
+      timeout: 20_000,
     })
 
   it('github.com riceve username e token dall’helper, al posto degli helper già configurati', () => {
@@ -127,10 +152,18 @@ describe.skipIf(!hasGit)('identità di git su una repo vera', () => {
       global: { name: '', email: '' },
       local: { name: '', email: '' },
     })
-    const local = await setRepoIdentity('r1', { name: 'Ada', email: 'ada@lavoro.it', scope: 'local' })
+    const local = await setRepoIdentity('r1', {
+      name: 'Ada',
+      email: 'ada@lavoro.it',
+      scope: 'local',
+    })
     expect(local.local).toEqual({ name: 'Ada', email: 'ada@lavoro.it' })
     expect(local.global).toEqual({ name: '', email: '' })
-    const global = await setRepoIdentity('r1', { name: 'Ada L.', email: 'ada@casa.it', scope: 'global' })
+    const global = await setRepoIdentity('r1', {
+      name: 'Ada L.',
+      email: 'ada@casa.it',
+      scope: 'global',
+    })
     expect(global.global).toEqual({ name: 'Ada L.', email: 'ada@casa.it' })
     expect(await fs.readFile(process.env.GIT_CONFIG_GLOBAL as string, 'utf-8')).toContain('ada@casa.it')
   })
