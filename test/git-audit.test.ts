@@ -21,8 +21,14 @@ describe('gestore dal lockfile', () => {
   it('riconosce i tre gestori e Yarn 2+', () => {
     expect(detectPackageManager(['package.json', 'pnpm-lock.yaml'])?.pm).toBe('pnpm')
     expect(detectPackageManager(['package-lock.json'])?.pm).toBe('npm')
-    expect(detectPackageManager(['yarn.lock'])).toMatchObject({ pm: 'yarn', berry: false })
-    expect(detectPackageManager(['yarn.lock'], 'yarn@4.9.2')).toMatchObject({ pm: 'yarn', berry: true })
+    expect(detectPackageManager(['yarn.lock'])).toMatchObject({
+      pm: 'yarn',
+      berry: false,
+    })
+    expect(detectPackageManager(['yarn.lock'], 'yarn@4.9.2')).toMatchObject({
+      pm: 'yarn',
+      berry: true,
+    })
     expect(detectPackageManager(['yarn.lock'], '', true)?.berry).toBe(true)
     expect(detectPackageManager(['package.json'])).toBeNull()
   })
@@ -63,7 +69,12 @@ describe('parser su output reali', () => {
     const r = parseAudit('npm', false, fx('npm.json'), NOW)
     expect(r.total).toBe(2)
     expect(r.vulns.map((v) => v.name)).toEqual(['minimist', 'lodash'])
-    expect(r.vulns[0]).toMatchObject({ severity: 'critical', direct: true, fix: 'safe', fixVersion: '1.2.8' })
+    expect(r.vulns[0]).toMatchObject({
+      severity: 'critical',
+      direct: true,
+      fix: 'safe',
+      fixVersion: '1.2.8',
+    })
     expect(r.counts).toMatchObject({ critical: 1, high: 1 })
     expect(r.vulns[1]?.advisories).toBeGreaterThan(1)
   })
@@ -72,12 +83,62 @@ describe('parser su output reali', () => {
     const r = parseAudit('pnpm', false, fx('pnpm.json'), NOW)
     expect(r.vulns.map((v) => v.name).sort()).toEqual(['lodash', 'minimist'])
     const mini = r.vulns.find((v) => v.name === 'minimist')
-    expect(mini).toMatchObject({ direct: true, fix: 'safe', installed: '1.2.0' })
+    expect(mini).toMatchObject({
+      direct: true,
+      fix: 'safe',
+      installed: '1.2.0',
+    })
     expect(mini?.advisories).toBeGreaterThanOrEqual(2)
     expect(mini?.fixVersion).toMatch(/^1\.2\.\d+$/)
     const lodash = r.vulns.find((v) => v.name === 'lodash')
     expect(lodash?.fix).toBe('safe')
     expect(Number(lodash?.fixVersion.split('.')[1])).toBeGreaterThanOrEqual(17)
+  })
+
+  it('pnpm audit: badge produzione o sviluppo dal percorso e dalle dipendenze del package.json', () => {
+    const advisory = (name: string, paths: string[]) => ({
+      module_name: name,
+      severity: 'high',
+      title: `vuln ${name}`,
+      url: 'https://example.test',
+      vulnerable_versions: '<1.0.0',
+      patched_versions: '>=1.0.0',
+      findings: [{ version: '0.9.0', paths }],
+    })
+    const json = {
+      advisories: {
+        1: advisory('semver', ['.>electron-updater>semver']),
+        2: advisory('tar', ['.>electron-builder>app-builder-lib>tar']),
+        3: advisory('minimatch', ['.>electron-builder>minimatch', '.>electron-updater>minimatch']),
+      },
+    }
+    const raw = JSON.stringify(json)
+    const scopes = (prod?: string[]) =>
+      Object.fromEntries(parseAudit('pnpm', false, raw, NOW, prod).vulns.map((v) => [v.name, v.scope]))
+    // senza l'elenco di produzione il badge non si sa: null
+    expect(scopes()).toEqual({ semver: null, tar: null, minimatch: null })
+    // con l'elenco: passa da una dipendenza di produzione = produzione; altrimenti sviluppo
+    expect(scopes(['electron-updater'])).toEqual({
+      semver: 'prod',
+      tar: 'dev',
+      minimatch: 'prod',
+    })
+    expect(scopes(['electron-updater', 'electron-builder'])).toEqual({
+      semver: 'prod',
+      tar: 'prod',
+      minimatch: 'prod',
+    })
+    expect(scopes(['react'])).toEqual({
+      semver: 'dev',
+      tar: 'dev',
+      minimatch: 'dev',
+    })
+  })
+
+  it('npm e yarn non hanno il dato: badge assente', () => {
+    expect(
+      parseAudit('yarn', false, fx('yarn1.ndjson'), NOW, ['lodash']).vulns.every((v) => v.scope === null),
+    ).toBe(true)
   })
 
   it('yarn 1: righe JSON, avvisi raggruppati', () => {
@@ -122,7 +183,11 @@ describe('parser su output reali', () => {
       metadata: { vulnerabilities: { high: 1 } },
     })
     const r = parseAudit('pnpm', false, json, NOW)
-    expect(r.vulns[0]).toMatchObject({ fix: 'major', fixVersion: '2.0.1', direct: false })
+    expect(r.vulns[0]).toMatchObject({
+      fix: 'major',
+      fixVersion: '2.0.1',
+      direct: false,
+    })
   })
 
   it('senza versione corretta: nessuna correzione', () => {
@@ -180,6 +245,7 @@ describe('report e prompt', () => {
       fix: 'major',
       fixVersion: '3.0.0',
       advisories: 1,
+      scope: null,
     })
     r.vulns.push({
       name: 'morto',
@@ -192,6 +258,7 @@ describe('report e prompt', () => {
       fix: 'none',
       fixVersion: '',
       advisories: 1,
+      scope: null,
     })
     r.total = r.vulns.length
     const md = auditToMarkdown(r, { repo: 'demo', date: '4/12/2026' })
