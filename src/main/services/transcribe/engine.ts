@@ -1,7 +1,6 @@
 import { rm, stat } from 'node:fs/promises'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
-import AdmZip from 'adm-zip'
 import { app } from 'electron'
 import {
   type EngineProgress,
@@ -12,6 +11,7 @@ import {
   type WhisperModel,
 } from '../../../shared/transcribe'
 import { getStorage } from '../app-config'
+import { extractZip } from '../zip-file'
 import { downloadModel, downloadVerified, modelPathFor, modelReady } from './models'
 import { runWhisper, WHISPER_BINARY } from './whisper'
 
@@ -123,7 +123,7 @@ async function installBinary(onProgress: ((progress: EngineProgress) => void) | 
       ((receivedBytes, totalBytes) => onProgress({ stage: 'binary', receivedBytes, totalBytes })),
   })
   try {
-    new AdmZip(zipPath).extractAllTo(binDir(), true)
+    await extractZip(zipPath, binDir())
   } finally {
     await rm(zipPath, { force: true })
   }
