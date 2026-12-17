@@ -99,8 +99,9 @@ describe('main/services/ide-files', () => {
   it('sposta nel cestino e non tocca la radice', async () => {
     writeFileSync(path.join(root, 'da-buttare.txt'), 'x')
     await ideTrash(root, 'da-buttare.txt')
-    // Il servizio risolve la radice con realpath (su Windows CI il nome corto «RUNNER~1» diventa quello lungo).
-    expect(trashed.at(-1)).toBe(path.join(realpathSync(root), 'da-buttare.txt'))
+    // Il servizio risolve la radice con fs.promises.realpath (nativo: su Windows CI «RUNNER~1» diventa il nome lungo);
+    // realpathSync JS non lo espande, quindi il confronto usa la versione nativa.
+    expect(trashed.at(-1)).toBe(path.join(realpathSync.native(root), 'da-buttare.txt'))
     await expect(ideTrash(root, '')).rejects.toThrow('radice')
     await expect(ideRename(root, '', 'nome')).rejects.toThrow('radice')
   })
