@@ -50,6 +50,7 @@ import {
   KeyRound,
   Link2,
   Music,
+  Network,
   Palette,
   Pilcrow,
   Pipette,
@@ -86,6 +87,7 @@ import { JsonInput } from './JsonInput'
 import { JsonSearch, JsonSql } from './JsonQueryTool'
 import { MusicTool } from './MusicTool'
 import { NodeTool } from './NodeTool'
+import { PortsTool } from './PortsTool'
 import { QrTool } from './QrTool'
 import { RemoteTool } from './RemoteTool'
 import { AiAssist, GuideBox } from './ToolHelp'
@@ -1245,6 +1247,13 @@ const TOOLS: ToolItem[] = [
     icon: Hexagon,
     text: 'Versioni di Node con nvm o fnm (installa, rimuovi, cambia) e installazione di pacchetti npm globali.',
     render: () => <NodeTool />,
+  },
+  {
+    id: 'ports',
+    label: 'Porte locali',
+    icon: Network,
+    text: 'Processi in ascolto su localhost: termina un dev server rimasto appeso.',
+    render: () => <PortsTool />,
   },
   {
     id: 'docker',
