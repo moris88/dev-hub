@@ -126,7 +126,7 @@ export function WorkFolderButton({ collapsed }: { collapsed: boolean }) {
         className={`${btnPrimary} w-full min-w-0 justify-start`}
       >
         <FolderOpen size={14} className="shrink-0" />
-        <span className="min-w-0 truncate">Cartella di lavoro</span>
+        <span className="min-w-0 truncate text-xs">Cartella di lavoro</span>
       </button>
       {/* Mostra quale cartella è aperta: il nome nel badge colorato, il percorso completo nel suggerimento. */}
       <div className="mt-1.5 min-w-0">
