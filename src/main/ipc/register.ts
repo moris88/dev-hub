@@ -14,7 +14,7 @@ import { normalizeAnalysis } from '@shared/client-analysis'
 import type { ContactSaveInput } from '@shared/contacts'
 import { sanitizeName, tableNameFromFile } from '@shared/csv'
 import type { Diagram } from '@shared/diagram'
-import { newApiRequest, newDoc, newEmail, newNote, newSnippet, newTask } from '@shared/factories'
+import { newApiRequest, newDoc, newEmail, newNote, newSnippet } from '@shared/factories'
 import type {
   CloneRequest,
   CommitInput,
@@ -46,6 +46,7 @@ import type { NodeVersionAction } from '@shared/node-versions'
 import { normalizeRetroReport } from '@shared/planner/retro-stats'
 import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
+import { cleanQuickInput } from '@shared/quick-tasks'
 import type { RemoteStartInput } from '@shared/remote'
 import { checkShortcut, shortcutLabel } from '@shared/shortcuts'
 import { SNIPPET_MAX_CODE, snippetTimeoutMs } from '@shared/snippets'
@@ -83,6 +84,7 @@ import { summarizeAnalysis } from '../services/analysis-ai'
 import { describeApi } from '../services/api-docs-ai'
 import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, deleteDataDir, getStorage, setDataDir } from '../services/app-config'
+import { answerCloseChoice } from '../services/app-lifecycle'
 import { notifyApp } from '../services/app-notify'
 import {
   compress as compressArchive,
@@ -145,7 +147,7 @@ import {
 } from '../services/clipboard-history'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { contactBulk, contactImport, contactRemove, contactSave } from '../services/contacts'
-import { contextMenuClose, contextMenuPick } from '../services/context-menu'
+import { contextMenuClose, contextMenuFit, contextMenuPick } from '../services/context-menu'
 import { generateDiagram } from '../services/diagram-ai'
 import { runDocAi } from '../services/doc-ai'
 import { exportDocPdf } from '../services/doc-pdf'
@@ -251,6 +253,7 @@ import * as planningExec from '../services/planning/execute'
 import { checkRequirements } from '../services/planning/requirements-check'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
+import { killPort, listPorts } from '../services/ports'
 import {
   promptAnswer,
   promptCheck,
@@ -1233,6 +1236,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.colorPicker.shot, (event) => overlayShot(event.sender.id))
   ipcMain.handle(IPC.colorPicker.done, (event, hex: string | null) => overlayDone(event.sender.id, hex))
   ipcMain.handle(IPC.app.getState, () => appState())
+  ipcMain.handle(IPC.app.closeChoice, (event, answer: unknown) => answerCloseChoice(event.sender, answer))
   ipcMain.handle(IPC.app.pickDirectory, (event) =>
     pickDirectory(event, 'Scegli la cartella dei dati di Dev Hub'),
   )
@@ -1256,6 +1260,14 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (typeof title !== 'string' || typeof body !== 'string') return
     return notifyApp(title, body)
   })
+  ipcMain.handle(IPC.app.windowControl, (event, action: unknown) => {
+    const win = parentOf(event)
+    if (!win || win.isDestroyed()) return
+    // La X passa dalla stessa richiesta di chiusura della cornice di sistema (chiede tray o uscita).
+    if (action === 'minimize') win.minimize()
+    else if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize()
+    else if (action === 'close') win.close()
+  })
   ipcMain.handle(IPC.app.setTitleBar, (event, color: unknown, symbols: unknown) => {
     const hex = /^#[0-9a-fA-F]{6}$/
     if (typeof color !== 'string' || typeof symbols !== 'string' || !hex.test(color) || !hex.test(symbols))
@@ -1263,12 +1275,6 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     const win = parentOf(event)
     if (!win || win.isDestroyed()) return
     win.setBackgroundColor(color)
-    // setTitleBarOverlay esiste solo su Windows/Linux e solo per finestre create con l'overlay.
-    try {
-      win.setTitleBarOverlay({ color, symbolColor: symbols })
-    } catch {
-      /* finestra senza overlay: niente da aggiornare */
-    }
   })
 
   // ───── Dati ─────
@@ -1323,15 +1329,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     broadcast(IPC.events.notesChanged)
     closeQuickWindow()
   })
-  ipcMain.handle(IPC.quick.saveTask, async (_event, title: string) => {
-    const text = String(title ?? '').trim()
-    if (!text) return
-    const storage = getStorage()
-    const tasks = await storage.readCollection('tasks')
-    await storage.writeCollection('tasks', [...tasks, newTask({ title: text.slice(0, 300) })])
-    // Il renderer ricarica tutti i dati: così non sovrascrive il nuovo task con una copia vecchia.
-    broadcast(IPC.events.dataDirChanged)
-    closeQuickWindow()
+  // Task al volo: solo in memoria nella finestra principale (non scrive su disco).
+  ipcMain.handle(IPC.quick.saveTask, (_event, title: unknown, description: unknown) => {
+    const clean = cleanQuickInput(String(title ?? ''), String(description ?? ''))
+    if (clean) openMain({ view: 'work', quickTask: clean })
   })
   const openMain = (target: QuickOpenTarget) => {
     closeQuickWindow()
@@ -1590,9 +1591,12 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.textToCode.code, (_e, input: unknown) => codeFromText(input))
   ipcMain.handle(IPC.contextMenu.pick, (event, action: unknown) => contextMenuPick(event.sender, action))
   ipcMain.handle(IPC.contextMenu.close, (event) => contextMenuClose(event.sender))
+  ipcMain.handle(IPC.contextMenu.fit, (event, height: unknown) => contextMenuFit(event.sender, height))
   ipcMain.handle(IPC.nodePackages.modulesList, () => nodeModulesList())
   ipcMain.handle(IPC.nodePackages.modulesSize, (_e, id: unknown) => nodeModulesSize(id))
   ipcMain.handle(IPC.nodePackages.modulesRemove, (_e, id: unknown) => nodeModulesRemove(id))
+  ipcMain.handle(IPC.ports.list, () => listPorts())
+  ipcMain.handle(IPC.ports.kill, (_e, pid: unknown) => killPort(pid))
   ipcMain.handle(IPC.nodePackages.stop, (_e, runId: string) => stopGlobalInstall(String(runId ?? '')))
   ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
   ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))

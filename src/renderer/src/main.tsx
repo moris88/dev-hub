@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { WindowControls } from './components/WindowControls'
 import { startTheme } from './lib/theme'
 import { AssistWindow } from './modules/assist/AssistWindow'
 import { BarClipsPopover } from './modules/bar/BarClipsPopover'
@@ -71,7 +72,10 @@ createRoot(document.getElementById('root') as HTMLElement).render(
       ) : stickyId ? (
         <StickyWindow noteId={stickyId} />
       ) : (
-        <App />
+        <>
+          <App />
+          <WindowControls />
+        </>
       )}
     </ErrorBoundary>
   </StrictMode>,

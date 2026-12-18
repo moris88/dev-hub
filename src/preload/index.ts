@@ -4,6 +4,13 @@ import type { MascotBubble } from '@shared/mascot'
 import { isMusicCommand } from '@shared/music'
 import { contextBridge, ipcRenderer } from 'electron'
 
+/** Task al volo inoltrati dalla cattura rapida: solo titolo e descrizione di tipo stringa. */
+function isQuickTaskPayload(value: unknown): value is { title: string; description: string } {
+  if (!value || typeof value !== 'object') return false
+  const v = value as { title?: unknown; description?: unknown }
+  return typeof v.title === 'string' && typeof v.description === 'string'
+}
+
 /** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
 const QUICK_VIEWS = new Set([
   'attachments',
@@ -35,11 +42,13 @@ const subscribe = <T = void>(channel: string, listener: (payload: T) => void) =>
 const api: DesktopApi = {
   app: {
     getState: () => invoke(IPC.app.getState),
+    closeChoice: (answer) => invoke(IPC.app.closeChoice, answer),
     pickDirectory: () => invoke(IPC.app.pickDirectory),
     setDataDir: (dir) => invoke(IPC.app.setDataDir, dir),
     openDataDir: () => invoke(IPC.app.openDataDir),
     deleteDataDir: () => invoke(IPC.app.deleteDataDir),
     setTitleBar: (color, symbols) => invoke(IPC.app.setTitleBar, color, symbols),
+    windowControl: (action) => invoke(IPC.app.windowControl, action),
     notify: (title, body) => invoke(IPC.app.notify, title, body),
   },
   data: {
@@ -643,7 +652,7 @@ const api: DesktopApi = {
   },
   quick: {
     saveNote: (text) => invoke(IPC.quick.saveNote, text),
-    saveTask: (title) => invoke(IPC.quick.saveTask, title),
+    saveTask: (title, description) => invoke(IPC.quick.saveTask, title, description),
     create: (input) => invoke(IPC.quick.create, input),
     ask: (text) => invoke(IPC.quick.ask, text),
     run: (id) => invoke(IPC.quick.run, id),
@@ -797,9 +806,14 @@ const api: DesktopApi = {
     sql: (input) => invoke(IPC.textToCode.sql, input),
     code: (input) => invoke(IPC.textToCode.code, input),
   },
+  ports: {
+    list: () => invoke(IPC.ports.list),
+    kill: (pid) => invoke(IPC.ports.kill, pid),
+  },
   contextMenu: {
     pick: (action) => invoke(IPC.contextMenu.pick, action),
     close: () => invoke(IPC.contextMenu.close),
+    fit: (height) => invoke(IPC.contextMenu.fit, height),
     onShow: (listener) => subscribe(IPC.events.contextMenu, listener),
   },
   assist: {
@@ -830,6 +844,7 @@ const api: DesktopApi = {
     run: (manager, action, version) => invoke(IPC.nodeVersions.run, manager, action, version),
   },
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
+  onCloseRequest: (listener) => subscribe(IPC.events.closeRequest, listener),
   onDataDirChanged: (listener) => subscribe(IPC.events.dataDirChanged, listener),
   onAiEngineChanged: (listener) => subscribe(IPC.events.aiEngineChanged, listener),
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
@@ -888,12 +903,14 @@ const api: DesktopApi = {
         view?: unknown
         id?: unknown
         text?: unknown
+        quickTask?: unknown
       } | null
       if (t && typeof t.view === 'string' && QUICK_VIEWS.has(t.view))
         listener({
           view: t.view as QuickOpenTarget['view'],
           ...(typeof t.id === 'string' ? { id: t.id } : {}),
           ...(typeof t.text === 'string' ? { text: t.text } : {}),
+          ...(isQuickTaskPayload(t.quickTask) ? { quickTask: t.quickTask } : {}),
         })
     }
     ipcRenderer.on(IPC.events.quickOpen, handler)
