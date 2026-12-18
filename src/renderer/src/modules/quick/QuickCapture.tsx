@@ -1,8 +1,8 @@
 import { METHODS } from '@shared/api'
-import { Code2, FileText, Globe, ListTodo, Mail, Sparkles, StickyNote } from 'lucide-react'
+import { Code2, FileText, Globe, ListTodo, Sparkles, StickyNote } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-type Kind = 'note' | 'task' | 'doc' | 'code' | 'api' | 'email' | 'ask'
+type Kind = 'note' | 'task' | 'doc' | 'code' | 'api' | 'ask'
 
 const KINDS: { id: Kind; label: string; icon: typeof StickyNote; placeholder: string }[] = [
   {
@@ -11,7 +11,12 @@ const KINDS: { id: Kind; label: string; icon: typeof StickyNote; placeholder: st
     icon: StickyNote,
     placeholder: 'Scrivi una nota… (Invio salva, Maiusc+Invio va a capo)',
   },
-  { id: 'task', label: 'Task', icon: ListTodo, placeholder: 'Titolo del task… (Invio salva)' },
+  {
+    id: 'task',
+    label: 'Task',
+    icon: ListTodo,
+    placeholder: 'Task al volo: prima riga il titolo, il resto la descrizione… (Invio salva)',
+  },
   {
     id: 'doc',
     label: 'Documento',
@@ -29,12 +34,6 @@ const KINDS: { id: Kind; label: string; icon: typeof StickyNote; placeholder: st
     label: 'API',
     icon: Globe,
     placeholder: 'URL della richiesta, es. https://api.test/posts/1 (Invio salva)',
-  },
-  {
-    id: 'email',
-    label: 'Email',
-    icon: Mail,
-    placeholder: 'Incolla la bozza o l’email a cui rispondere… (Invio salva e apre l’editor)',
   },
   {
     id: 'ask',
@@ -64,8 +63,11 @@ export function QuickCapture() {
     setError('')
     try {
       if (kind === 'note') await window.desktop.quick.saveNote(text)
-      else if (kind === 'task') await window.desktop.quick.saveTask(text.split('\n')[0] ?? text)
-      else if (kind === 'ask') await window.desktop.quick.ask(text)
+      else if (kind === 'task') {
+        // Prima riga = titolo, il resto = descrizione.
+        const [title = '', ...rest] = text.split('\n')
+        await window.desktop.quick.saveTask(title, rest.join('\n'))
+      } else if (kind === 'ask') await window.desktop.quick.ask(text)
       else await window.desktop.quick.create({ kind, text, ...(kind === 'api' ? { method } : {}) })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Salvataggio non riuscito (cartella dati configurata?).')

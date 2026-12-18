@@ -1,3 +1,4 @@
+import { newId, nowIso } from '@shared/factories'
 import type { AppState } from '@shared/ipc'
 import { DEFAULT_SHORTCUTS, shortcutLabel } from '@shared/shortcuts'
 import { SIDEBAR_FIXED_BOTTOM, SIDEBAR_FIXED_TOP, sidebarOrder } from '@shared/sidebar'
@@ -26,6 +27,7 @@ import { useTerminalTabCount } from './components/useTerminalTabCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
 import { type NavItem, useNavItems } from './lib/nav'
 import { useIntroDone } from './lib/startup'
+import { useCloseChoice } from './lib/useCloseChoice'
 import { useMascotActivity } from './lib/useMascotActivity'
 import { useMascotMusic } from './lib/useMascotMusic'
 import { useMascotTalk } from './lib/useMascotTalk'
@@ -57,6 +59,7 @@ import { useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
   claudeFullscreenAtom,
+  emailTabAtom,
   focusAttachmentAtom,
   focusDocAtom,
   focusEmailAtom,
@@ -68,6 +71,7 @@ import {
   loadedAtom,
   pendingAskAtom,
   pendingToolAtom,
+  quickTasksAtom,
   searchOpenAtom,
   settingsAtom,
   settingsCategoryAtom,
@@ -158,6 +162,7 @@ export function App() {
 
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   useMusicCommands()
+  useCloseChoice()
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
   // IDE a schermo intero: la barra delle sezioni si nasconde solo su quella sezione.
@@ -218,6 +223,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const setFocusPrompt = useSetAtom(focusPromptAtom)
   const setFocusRequest = useSetAtom(focusRequestAtom)
   const setFocusEmail = useSetAtom(focusEmailAtom)
+  const setQuickTasks = useSetAtom(quickTasksAtom)
+  const setEmailTab = useSetAtom(emailTabAtom)
   const setFocusDoc = useSetAtom(focusDocAtom)
   const setFocusAttachment = useSetAtom(focusAttachmentAtom)
   const setPendingAsk = useSetAtom(pendingAskAtom)
@@ -231,11 +238,28 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           if (t.view === 'code') setFocusSnippet(t.id)
           else if (t.view === 'prompts') setFocusPrompt(t.id)
           else if (t.view === 'api') setFocusRequest(t.id)
-          else if (t.view === 'email') setFocusEmail(t.id)
-          else if (t.view === 'docs') setFocusDoc(t.id)
+          else if (t.view === 'email') {
+            // Una bozza nuova (cattura rapida, menu) va nella scheda Bozze AI, non in Posta.
+            setEmailTab('bozze')
+            setFocusEmail(t.id)
+          } else if (t.view === 'docs') setFocusDoc(t.id)
           else if (t.view === 'attachments') setFocusAttachment(t.id)
         }
         if (t.view === 'chat' && t.text) setPendingAsk(t.text)
+        if (t.quickTask) {
+          const quick = t.quickTask
+          const now = nowIso()
+          setQuickTasks((all) => [
+            {
+              id: newId(),
+              title: quick.title,
+              description: quick.description,
+              createdAt: now,
+              updatedAt: now,
+            },
+            ...all,
+          ])
+        }
         setView(t.view)
       }),
     [
@@ -244,9 +268,11 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
       setFocusPrompt,
       setFocusRequest,
       setFocusEmail,
+      setEmailTab,
       setFocusDoc,
       setFocusAttachment,
       setPendingAsk,
+      setQuickTasks,
     ],
   )
 
