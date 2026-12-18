@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, ListTodo, Pencil, Trash2, Type, X } from 'lucid
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { askConfirm, markdownComponents, markdownUrl, Tag } from '../../components/ui'
+import { askConfirm, DialogHost, markdownComponents, markdownUrl, Tag } from '../../components/ui'
 import { attachFiles } from '../../lib/attach-files'
 import { displayTitle, NOTE_BG } from '../../store/notes'
 import { StickyAttachments } from './StickyAttachments'
@@ -330,6 +330,8 @@ export function StickyWindow({ noteId }: { noteId: string }) {
           )}
         </div>
       )}
+      {/* Senza DialogHost la conferma di askConfirm resterebbe in coda e il pulsante elimina non farebbe nulla. */}
+      <DialogHost />
     </div>
   )
 }
