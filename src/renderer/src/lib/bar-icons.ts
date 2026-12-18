@@ -2,18 +2,21 @@ import type { BarModuleId } from '@shared/bar'
 import {
   Bot,
   CalendarClock,
+  Camera,
   ClipboardList,
   Clock,
   Crop,
   GitBranch,
   type LucideIcon,
   Monitor,
+  Music,
   Pipette,
   Play,
   Settings,
   SkipBack,
   SkipForward,
   StickyNote,
+  Timer,
   Zap,
 } from 'lucide-react'
 
@@ -34,4 +37,7 @@ export const BAR_ICONS: Record<BarModuleId, LucideIcon> = {
   // Nel modulo «clock» la barra mostra l'orario al posto dell'icona: questa serve solo come riserva.
   clock: Clock,
   notifications: Bot,
+  capture: Camera,
+  music: Music,
+  timer: Timer,
 }

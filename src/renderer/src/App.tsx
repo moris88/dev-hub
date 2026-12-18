@@ -32,6 +32,7 @@ import { useMascotActivity } from './lib/useMascotActivity'
 import { useMascotMusic } from './lib/useMascotMusic'
 import { useMascotTalk } from './lib/useMascotTalk'
 import { useMusicCommands } from './lib/useMusicCommands'
+import { useMusicPublish } from './lib/useMusicPublish'
 import { useNow } from './lib/useNow'
 import { useSeason } from './lib/useSeason'
 import { AlarmsView } from './modules/alarms/AlarmsView'
@@ -162,6 +163,7 @@ export function App() {
 
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   useMusicCommands()
+  useMusicPublish()
   useCloseChoice()
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)

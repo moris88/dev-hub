@@ -6,10 +6,14 @@ import { notifyApp } from './app-notify'
 import { placeWindowNative, releaseBarEdge, reserveBarEdge } from './appbar'
 import {
   closeEventsPopover,
+  toggleCapturePopover,
   toggleClipsPopover,
+  toggleClockPopover,
   toggleEventsPopover,
   toggleGitPopover,
+  toggleMusicPopover,
   toggleNotifyPopover,
+  toggleTimerPopover,
 } from './bar-events'
 import { pickScreenColor } from './color-picker'
 
@@ -129,15 +133,28 @@ async function pickColorToClipboard(): Promise<void> {
 export async function runBarAction(id: string): Promise<void> {
   if (!BAR_MODULES.some((m) => m.id === id)) throw new Error('Voce della barra non valida.')
   if (id === 'color-picker') return pickColorToClipboard()
-  // L'orario della barra apre lo stesso menu degli eventi di oggi.
-  if (id === 'events' || id === 'clock') {
+  if (id === 'events') {
     const anchor = barAnchor()
     if (anchor) await toggleEventsPopover(anchor)
+    return
+  }
+  if (id === 'clock') {
+    const anchor = barAnchor()
+    if (anchor) await toggleClockPopover(anchor)
     return
   }
   if (id === 'notifications') {
     const anchor = barAnchor()
     if (anchor) await toggleNotifyPopover(anchor)
+    return
+  }
+  if (id === 'capture' || id === 'music' || id === 'timer') {
+    // Menu con i comandi del modulo: cattura, musica o timer rapido.
+    const anchor = barAnchor()
+    if (!anchor) return
+    if (id === 'capture') await toggleCapturePopover(anchor)
+    else if (id === 'music') await toggleMusicPopover(anchor)
+    else await toggleTimerPopover(anchor)
     return
   }
   if (id === 'clipboard') {
@@ -153,6 +170,15 @@ export async function runBarAction(id: string): Promise<void> {
     return
   }
   runTrayAction?.(id)
+}
+
+/**
+ * Cattura dal menu «Cattura»: il menu si chiude prima, così la schermata non include la finestra
+ * della barra. Usa le stesse voci del menu dell'icona.
+ */
+export async function runCaptureFromBar(mode: 'region' | 'all'): Promise<void> {
+  closeEventsPopover()
+  await runTrayAction?.(mode === 'region' ? 'capture-region' : 'capture-all')
 }
 
 /** Posizione della barra attuale, per ancorarci il menu degli eventi. */

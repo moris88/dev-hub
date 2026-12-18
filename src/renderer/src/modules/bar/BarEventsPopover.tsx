@@ -1,6 +1,7 @@
 import type { TodayEvent } from '@shared/bar-events'
 import { CalendarDays, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PopoverFrame } from '../../components/PopoverFrame'
 import { ListRow, listBox } from '../../components/ui'
 
 /** Menu a tendina dell'icona «Eventi di oggi» della barra: apre il calendario o il link della call. */
@@ -25,9 +26,10 @@ export function BarEventsPopover() {
   const act = (id: string) => void window.desktop.barEvents.act(id)
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden border border-slate-700 bg-panel">
-      <ul className={`${listBox} min-h-0 flex-1 overflow-y-auto border-0`}>
+    <PopoverFrame title="Eventi di oggi">
+      <ul className={`${listBox}`}>
         <ListRow
+          wrap
           leading={<CalendarDays size={15} className="text-emerald-400" />}
           title="Apri il calendario"
           onSelect={() => act('calendar')}
@@ -36,6 +38,7 @@ export function BarEventsPopover() {
         {events?.length === 0 && <li className="px-3 py-2 text-xs text-slate-500">Nessun evento oggi</li>}
         {events?.map((e) => (
           <ListRow
+            wrap
             key={e.id}
             leading={e.meetLink ? <Video size={14} className="text-emerald-400" /> : undefined}
             title={e.title}
@@ -44,7 +47,7 @@ export function BarEventsPopover() {
           />
         ))}
       </ul>
-    </div>
+    </PopoverFrame>
   )
 }
 

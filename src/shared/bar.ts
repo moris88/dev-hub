@@ -29,6 +29,9 @@ export const BAR_MODULES = [
   { id: 'new-note', label: 'Nuova nota adesiva' },
   { id: 'open-git', label: 'Git: commit, fetch, pull e push' },
   { id: 'open-settings', label: 'Apri impostazioni' },
+  { id: 'capture', label: 'Cattura: porzione, tutti gli schermi o le catture' },
+  { id: 'music', label: 'Musica: brano in riproduzione e comandi' },
+  { id: 'timer', label: 'Timer rapido: countdown con i tempi pronti' },
 ] as const
 
 export type BarModuleId = (typeof BAR_MODULES)[number]['id']

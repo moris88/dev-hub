@@ -13,7 +13,7 @@ import type {
 } from './archive'
 import type { BarSettings } from './bar'
 import type { TodayEvent } from './bar-events'
-import type { BarSection, NotifyRoute } from './bar-popovers'
+import type { BarCaptureKind, BarMusicSnapshot, BarNotice, BarSection, NotifyRoute } from './bar-popovers'
 import type { BrowserBounds, BrowserSite, BrowserTabState, TabAction } from './browser'
 import type { BrowserAiRequest, BrowserAiResult, BrowserPagePreview } from './browser-ai'
 import type { HistoryEntry } from './browser-history'
@@ -647,6 +647,11 @@ export const IPC = {
     openSection: 'bar-events:open-section',
     notifyRoute: 'bar-events:notify-route',
     setNotifyRoute: 'bar-events:set-notify-route',
+    fit: 'bar-events:fit',
+    musicState: 'bar-events:music-state',
+    publishMusic: 'bar-events:publish-music',
+    notices: 'bar-events:notices',
+    capture: 'bar-events:capture',
   },
   clipboardHistory: {
     list: 'clipboard-history:list',
@@ -887,6 +892,7 @@ export interface QuickOpenTarget {
     | 'docs'
     | 'chat'
     | 'alarms'
+    | 'music'
     | 'git'
     | 'notes'
     | 'planner'
@@ -2125,6 +2131,15 @@ export interface DesktopApi {
     /** Dove vanno le notifiche del robottino, come le mostra il menu «Notifiche». */
     notifyRoute(): Promise<NotifyRoute>
     setNotifyRoute(route: NotifyRoute): Promise<void>
+    /** Altezza del menu, misurata dal suo contenuto: la finestra si adatta. */
+    fit(height: number): Promise<void>
+    /** Brano in riproduzione, pubblicato dalla finestra principale per il menu «Musica». */
+    musicState(): Promise<BarMusicSnapshot>
+    publishMusic(snapshot: BarMusicSnapshot): Promise<void>
+    /** Notifiche recenti dell'app, per il menu del robottino. */
+    notices(): Promise<BarNotice[]>
+    /** Cattura dal menu «Cattura»: una porzione dello schermo o tutti gli schermi. */
+    capture(mode: BarCaptureKind): Promise<void>
   }
   onRemoteChanged(listener: () => void): () => void
   /** Comando del menu dell'icona per il lettore musicale. */

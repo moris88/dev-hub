@@ -14,6 +14,8 @@ function isQuickTaskPayload(value: unknown): value is { title: string; descripti
 /** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
 const QUICK_VIEWS = new Set([
   'attachments',
+  'clipboard',
+  'music',
   'code',
   'api',
   'email',
@@ -863,6 +865,11 @@ const api: DesktopApi = {
     openSection: (section) => invoke(IPC.barEvents.openSection, section),
     notifyRoute: () => invoke(IPC.barEvents.notifyRoute),
     setNotifyRoute: (route) => invoke(IPC.barEvents.setNotifyRoute, route),
+    fit: (height) => invoke(IPC.barEvents.fit, height),
+    musicState: () => invoke(IPC.barEvents.musicState),
+    publishMusic: (snapshot) => invoke(IPC.barEvents.publishMusic, snapshot),
+    notices: () => invoke(IPC.barEvents.notices),
+    capture: (mode) => invoke(IPC.barEvents.capture, mode),
   },
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onMusicCommand: (listener) => {

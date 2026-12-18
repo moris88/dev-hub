@@ -1,13 +1,22 @@
 import { dayKey } from '@shared/alarms'
 import type { BarEdge, Rect } from '@shared/bar'
-import { popoverRect, type TodayEvent, todayEvents } from '@shared/bar-events'
-import { type BarSection, mascotPatchFor, type NotifyRoute, notifyRouteOf } from '@shared/bar-popovers'
+import { fitPopoverHeight, popoverRect, type TodayEvent, todayEvents } from '@shared/bar-events'
+import {
+  type BarMusicSnapshot,
+  type BarSection,
+  mascotPatchFor,
+  type NotifyRoute,
+  normalizeMusicSnapshot,
+  notifyRouteOf,
+} from '@shared/bar-popovers'
 import { IPC } from '@shared/ipc'
 import { normalizeMascot } from '@shared/mascot'
 import { weekKeyOf } from '@shared/remote'
-import { BrowserWindow } from 'electron'
+import { TIMER_PRESETS } from '@shared/timers'
+import { BrowserWindow, screen, type WebContents } from 'electron'
 import { loadRenderer, SECURE_WEB_PREFERENCES } from '../window'
 import { getStorage, hasStorage } from './app-config'
+import { recentNotices } from './app-notify'
 import { openInAppBrowser } from './browser'
 import { listClips } from './clipboard-history'
 import { gcalEvents } from './google-calendar'
@@ -41,7 +50,8 @@ export interface BarAnchor {
   pointer?: { x: number; y: number }
 }
 
-type PopoverMode = 'barevents' | 'barclips' | 'bargit' | 'barnotify'
+type PopoverMode =
+  'barevents' | 'barclips' | 'bargit' | 'barnotify' | 'barcapture' | 'barmusic' | 'bartimer' | 'barclock'
 
 /** Altezza del menu Git in righe: messaggio di commit, pulsante Commit, la riga dei tre pulsanti e «Apri Git». */
 const GIT_POPOVER_ROWS = 6
@@ -49,9 +59,33 @@ const GIT_POPOVER_ROWS = 6
 /** Righe del menu Notifiche: una per percorso (spente, di sistema, nel robottino). Il tasto «Apri» si aggiunge da solo. */
 const NOTIFY_POPOVER_ROWS = 3
 
-/** Menu Notifiche della barra: il robottino, con il percorso delle notifiche scelto con un clic. */
+/** Righe del menu Cattura: porzione dello schermo e tutti gli schermi (il tasto «Apri» si aggiunge da solo). */
+/** Righe del menu Orologio: data e prossimo evento (il calendario si aggiunge da solo). */
+const CLOCK_POPOVER_ROWS = 2
+
+const CAPTURE_POPOVER_ROWS = 2
+
+/** Righe del menu Musica: titolo e comandi (il tasto «Apri» si aggiunge da solo). */
+const MUSIC_POPOVER_ROWS = 2
+
+/** Brano in riproduzione, pubblicato dalla finestra principale (il lettore vive lì). */
+let music: BarMusicSnapshot = { title: null, playing: false }
+
+export function getMusicSnapshot(): BarMusicSnapshot {
+  return music
+}
+
+export function setMusicSnapshot(raw: unknown): void {
+  music = normalizeMusicSnapshot(raw)
+}
+
+/** Menu Notifiche della barra: il robottino, con il percorso delle notifiche e le ultime notifiche. */
 export function toggleNotifyPopover(anchor: BarAnchor): Promise<void> {
-  return togglePopover('barnotify', anchor, async () => NOTIFY_POPOVER_ROWS)
+  return togglePopover(
+    'barnotify',
+    anchor,
+    async () => NOTIFY_POPOVER_ROWS + Math.max(1, recentNotices().length),
+  )
 }
 
 /** Percorso attuale delle notifiche del robottino, per il menu. */
@@ -82,14 +116,53 @@ export function toggleEventsPopover(anchor: BarAnchor): Promise<void> {
   return togglePopover('barevents', anchor, async () => (await listTodayEvents()).length)
 }
 
+/** Orologio della barra: data, ora e prossimo evento di oggi, con il calendario. */
+export function toggleClockPopover(anchor: BarAnchor): Promise<void> {
+  return togglePopover('barclock', anchor, async () => CLOCK_POPOVER_ROWS)
+}
+
 /** Menu Git della barra: messaggio di commit, commit, fetch, pull e push sul repo più usato. */
 export function toggleGitPopover(anchor: BarAnchor): Promise<void> {
   return togglePopover('bargit', anchor, async () => GIT_POPOVER_ROWS)
 }
 
-/** Menu della cronologia appunti: copia ed elimina direttamente dalla barra. */
+/** Menu della cronologia appunti: copia, elimina e cerca direttamente dalla barra (la ricerca è una riga). */
 export function toggleClipsPopover(anchor: BarAnchor): Promise<void> {
-  return togglePopover('barclips', anchor, async () => (await listClips()).entries.length)
+  return togglePopover('barclips', anchor, async () => (await listClips()).entries.length + 1)
+}
+
+/** Menu Cattura della barra: porzione dello schermo, tutti gli schermi, apri le catture. */
+export function toggleCapturePopover(anchor: BarAnchor): Promise<void> {
+  return togglePopover('barcapture', anchor, async () => CAPTURE_POPOVER_ROWS)
+}
+
+/** Menu Musica della barra: brano in riproduzione, comandi e «Apri Musica». */
+export function toggleMusicPopover(anchor: BarAnchor): Promise<void> {
+  return togglePopover('barmusic', anchor, async () => MUSIC_POPOVER_ROWS)
+}
+
+/** Timer rapido: i tempi pronti più i countdown in corso (il tasto «Apri» si aggiunge da solo). */
+export function toggleTimerPopover(anchor: BarAnchor): Promise<void> {
+  return togglePopover('bartimer', anchor, async () => {
+    const running = hasStorage()
+      ? (await getStorage().listTimers()).filter((t) => t.state !== 'finished')
+      : []
+    return TIMER_PRESETS.length + running.length
+  })
+}
+
+/**
+ * Il renderer del menu misura il proprio contenuto e chiede l'altezza giusta: la finestra si adatta
+ * (dentro lo schermo), senza scorrimento finché ci sta. Ignora i mittenti che non sono un menu.
+ */
+export function fitPopover(sender: WebContents, height: number): void {
+  const win = BrowserWindow.fromWebContents(sender)
+  if (!win || win.isDestroyed() || win !== popover) return
+  const bounds = win.getBounds()
+  const area = screen.getDisplayMatching(bounds).workArea
+  const next = fitPopoverHeight(height, area)
+  const y = Math.min(Math.max(bounds.y, area.y), area.y + area.height - next)
+  win.setBounds({ x: bounds.x, y, width: bounds.width, height: next })
 }
 
 async function togglePopover(

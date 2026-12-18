@@ -1,3 +1,4 @@
+import { type BarNotice, NOTICE_HISTORY_MAX } from '@shared/bar-popovers'
 import { IPC } from '@shared/ipc'
 import {
   DEFAULT_MASCOT,
@@ -18,6 +19,19 @@ export interface NoticeOptions {
   silent?: boolean
   /** Toast Windows personalizzato (la sveglia). Altrove, o se Windows lo rifiuta, ripiega su quello semplice. */
   toastXml?: string
+}
+
+/** Ultime notifiche, anche quando il robottino le tiene spente: il menu della barra le mostra. */
+const notices: BarNotice[] = []
+
+function recordNotice(title: string, body: string): void {
+  notices.unshift({ title, body, at: new Date().toISOString() })
+  notices.splice(NOTICE_HISTORY_MAX)
+}
+
+/** Notifiche recenti, dalla più nuova. */
+export function recentNotices(): BarNotice[] {
+  return [...notices]
 }
 
 /** Se le impostazioni non si leggono (dati non pronti) la notifica va comunque, con il predefinito. */
@@ -53,6 +67,7 @@ function showSystem(title: string, body: string, o: NoticeOptions): void {
 export async function notifyApp(title: string, body: string, options: NoticeOptions = {}): Promise<void> {
   const shortTitle = title.slice(0, MAX_TITLE)
   const shortBody = body.slice(0, MAX_BODY)
+  recordNotice(shortTitle, shortBody)
   const focused = BrowserWindow.getFocusedWindow() !== null
   const route = noticeRoute(await currentMascot(), focused)
   if (route === 'none') return

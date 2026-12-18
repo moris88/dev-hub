@@ -6,7 +6,7 @@ import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
-import { isBarSection, isNotifyRoute } from '@shared/bar-popovers'
+import { isBarCaptureKind, isBarSection, isNotifyRoute } from '@shared/bar-popovers'
 import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
 import { summaryDocContent, summaryDocTitle } from '@shared/browser-ai'
 import { parseCaptureMode } from '@shared/capture'
@@ -85,7 +85,7 @@ import { describeApi } from '../services/api-docs-ai'
 import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, deleteDataDir, getStorage, setDataDir } from '../services/app-config'
 import { answerCloseChoice } from '../services/app-lifecycle'
-import { notifyApp } from '../services/app-notify'
+import { notifyApp, recentNotices } from '../services/app-notify'
 import {
   compress as compressArchive,
   extract as extractArchive,
@@ -104,13 +104,22 @@ import {
   safeFileName,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
-import { applyBar, currentBarSettings, listBarDisplays, runBarAction } from '../services/bar'
+import {
+  applyBar,
+  currentBarSettings,
+  listBarDisplays,
+  runBarAction,
+  runCaptureFromBar,
+} from '../services/bar'
 import {
   actOnEvent,
   closeEventsPopover,
+  fitPopover,
+  getMusicSnapshot,
   listTodayEvents,
   openBarSection,
   readNotifyRoute,
+  setMusicSnapshot,
   writeNotifyRoute,
 } from '../services/bar-events'
 import {
@@ -1639,6 +1648,14 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.barEvents.setNotifyRoute, async (_event, route: unknown) => {
     if (!isNotifyRoute(route)) throw new Error('Percorso delle notifiche non valido.')
     await writeNotifyRoute(route)
+  })
+  ipcMain.handle(IPC.barEvents.musicState, () => getMusicSnapshot())
+  ipcMain.handle(IPC.barEvents.publishMusic, (_event, snapshot: unknown) => setMusicSnapshot(snapshot))
+  ipcMain.handle(IPC.barEvents.notices, () => recentNotices())
+  ipcMain.handle(IPC.barEvents.fit, (event, height: unknown) => fitPopover(event.sender, Number(height)))
+  ipcMain.handle(IPC.barEvents.capture, (_event, mode: unknown) => {
+    if (!isBarCaptureKind(mode)) throw new Error('Tipo di cattura non valido.')
+    return runCaptureFromBar(mode)
   })
   ipcMain.handle(IPC.clipboardHistory.list, (_event, query: unknown) =>
     listClips(typeof query === 'string' ? query.slice(0, 200) : ''),
