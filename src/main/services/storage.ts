@@ -5,6 +5,7 @@ import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { normalizeApiRequest, normalizeSavedResponse } from '@shared/api'
 import { normalizeCollection, normalizeEnvironment } from '@shared/api-collections'
 import { normalizeMock } from '@shared/api-mock'
+import { normalizeBar } from '@shared/bar'
 import { type BrowserSite, normalizeBrowserSite } from '@shared/browser'
 import { type HistoryEntry, normalizeHistory } from '@shared/browser-history'
 import {
@@ -102,6 +103,7 @@ export const defaultSettings = (): AppSettings => ({
   reminders: { ...DEFAULT_REMINDERS },
   shortcuts: { ...DEFAULT_SHORTCUTS },
   tray: normalizeTray(null),
+  bar: normalizeBar(null),
   autoUpdate: true,
   mailImages: true,
   retrospectiveAlertWeek: '',
@@ -131,6 +133,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
   reminders: s.reminders,
   shortcuts: s.shortcuts,
   tray: s.tray,
+  bar: s.bar,
   autoUpdate: s.autoUpdate,
   mailImages: s.mailImages,
   retrospectiveAlertWeek: s.retrospectiveAlertWeek,
@@ -345,6 +348,7 @@ export class DataStorage {
       },
       shortcuts: normalizeShortcuts(stored?.shortcuts, base.shortcuts),
       tray: normalizeTray(stored?.tray),
+      bar: normalizeBar(stored?.bar),
       autoUpdate: stored?.autoUpdate ?? true,
       mailImages: stored?.mailImages ?? true,
       retrospectiveAlertWeek: stored?.retrospectiveAlertWeek ?? '',
@@ -374,6 +378,7 @@ export class DataStorage {
       reminders: patch.reminders ?? current.reminders,
       shortcuts: patch.shortcuts ? normalizeShortcuts(patch.shortcuts, current.shortcuts) : current.shortcuts,
       tray: patch.tray ? normalizeTray(patch.tray) : current.tray,
+      bar: patch.bar ? normalizeBar(patch.bar) : current.bar,
       autoUpdate: patch.autoUpdate ?? current.autoUpdate,
       mailImages: patch.mailImages ?? current.mailImages,
       retrospectiveAlertWeek: patch.retrospectiveAlertWeek ?? current.retrospectiveAlertWeek,

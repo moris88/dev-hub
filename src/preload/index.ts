@@ -138,6 +138,14 @@ const api: DesktopApi = {
     save: (timer) => invoke(IPC.timers.save, timer),
     remove: (id) => invoke(IPC.timers.remove, id),
   },
+  clipboardHistory: {
+    list: (query) => invoke(IPC.clipboardHistory.list, query),
+    copy: (id) => invoke(IPC.clipboardHistory.copy, id),
+    remove: (id) => invoke(IPC.clipboardHistory.remove, id),
+    pin: (id) => invoke(IPC.clipboardHistory.pin, id),
+    clear: () => invoke(IPC.clipboardHistory.clear),
+    setPrefs: (prefs) => invoke(IPC.clipboardHistory.prefs, prefs),
+  },
   repoDocs: {
     list: (root) => invoke(IPC.repoDocs.list, root),
   },
@@ -827,6 +835,20 @@ const api: DesktopApi = {
   onAlarmsChanged: (listener) => subscribe(IPC.events.alarmsChanged, listener),
   onMascotBubble: (listener) => subscribe<MascotBubble>(IPC.events.mascotBubble, listener),
   onGcalChanged: (listener) => subscribe(IPC.events.gcalChanged, listener),
+  onClipboardChanged: (listener) => subscribe(IPC.events.clipboardChanged, listener),
+  bar: {
+    state: () => invoke(IPC.bar.state),
+    run: (id) => invoke(IPC.bar.run, id),
+    displays: () => invoke(IPC.bar.displays),
+  },
+  barEvents: {
+    today: () => invoke(IPC.barEvents.today),
+    act: (id) => invoke(IPC.barEvents.act, id),
+    close: () => invoke(IPC.barEvents.close),
+    openSection: (section) => invoke(IPC.barEvents.openSection, section),
+    notifyRoute: () => invoke(IPC.barEvents.notifyRoute),
+    setNotifyRoute: (route) => invoke(IPC.barEvents.setNotifyRoute, route),
+  },
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onMusicCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: unknown) => {

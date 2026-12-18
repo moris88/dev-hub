@@ -6,6 +6,7 @@ import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
+import { isBarSection, isNotifyRoute } from '@shared/bar-popovers'
 import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
 import { summaryDocContent, summaryDocTitle } from '@shared/browser-ai'
 import { parseCaptureMode } from '@shared/capture'
@@ -101,6 +102,15 @@ import {
   safeFileName,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
+import { applyBar, currentBarSettings, listBarDisplays, runBarAction } from '../services/bar'
+import {
+  actOnEvent,
+  closeEventsPopover,
+  listTodayEvents,
+  openBarSection,
+  readNotifyRoute,
+  writeNotifyRoute,
+} from '../services/bar-events'
 import {
   clearBrowserData,
   closeTab,
@@ -125,6 +135,14 @@ import {
 } from '../services/chat'
 import * as history from '../services/claude-history'
 import { claudeCodeState } from '../services/claude-terminal'
+import {
+  clearClipHistory,
+  copyClip,
+  listClips,
+  pinClip,
+  removeClipEntry,
+  setClipPrefs,
+} from '../services/clipboard-history'
 import { overlayDone, overlayShot, pickScreenColor } from '../services/color-picker'
 import { contactBulk, contactImport, contactRemove, contactSave } from '../services/contacts'
 import { contextMenuClose, contextMenuPick } from '../services/context-menu'
@@ -1292,6 +1310,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     })
     if (patch?.autoUpdate !== undefined) scheduleUpdateChecks(saved.autoUpdate)
     if (patch?.tray) refreshTrayMenu(saved.tray.items)
+    if (patch?.bar) applyBar(saved.bar)
     const pub = toPublicSettings(saved)
     return { ...pub, ai: { ...pub.ai, hasKey: await hasAiKey() } }
   })
@@ -1600,6 +1619,31 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     await getStorage().removeTimer(String(id ?? ''))
     await refreshTimers()
   })
+  // ───── Cronologia appunti (Strumenti) ─────
+  // ───── Barra di sistema ─────
+  ipcMain.handle(IPC.bar.state, () => currentBarSettings())
+  ipcMain.handle(IPC.bar.run, (_event, id: unknown) => runBarAction(String(id ?? '')))
+  ipcMain.handle(IPC.bar.displays, () => listBarDisplays())
+  ipcMain.handle(IPC.barEvents.today, () => listTodayEvents())
+  ipcMain.handle(IPC.barEvents.act, (_event, id: unknown) => actOnEvent(String(id ?? ''), showMainWindow))
+  ipcMain.handle(IPC.barEvents.close, () => closeEventsPopover())
+  ipcMain.handle(IPC.barEvents.openSection, (_event, section: unknown) => {
+    if (!isBarSection(section)) throw new Error('Sezione non valida.')
+    openBarSection(section, showMainWindow)
+  })
+  ipcMain.handle(IPC.barEvents.notifyRoute, () => readNotifyRoute())
+  ipcMain.handle(IPC.barEvents.setNotifyRoute, async (_event, route: unknown) => {
+    if (!isNotifyRoute(route)) throw new Error('Percorso delle notifiche non valido.')
+    await writeNotifyRoute(route)
+  })
+  ipcMain.handle(IPC.clipboardHistory.list, (_event, query: unknown) =>
+    listClips(typeof query === 'string' ? query.slice(0, 200) : ''),
+  )
+  ipcMain.handle(IPC.clipboardHistory.copy, (_event, id: unknown) => copyClip(String(id ?? '')))
+  ipcMain.handle(IPC.clipboardHistory.remove, (_event, id: unknown) => removeClipEntry(String(id ?? '')))
+  ipcMain.handle(IPC.clipboardHistory.pin, (_event, id: unknown) => pinClip(String(id ?? '')))
+  ipcMain.handle(IPC.clipboardHistory.clear, () => clearClipHistory())
+  ipcMain.handle(IPC.clipboardHistory.prefs, (_event, prefs: unknown) => setClipPrefs(prefs))
   ipcMain.handle(IPC.diagrams.list, () => getStorage().listDiagrams())
   ipcMain.handle(IPC.diagrams.save, (_event, diagram: Diagram) => getStorage().saveDiagram(diagram))
   ipcMain.handle(IPC.diagrams.remove, (_event, id: string) => getStorage().removeDiagram(String(id ?? '')))

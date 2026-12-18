@@ -11,6 +11,9 @@ import type {
   ExtractResult,
   FolderEntry,
 } from './archive'
+import type { BarSettings } from './bar'
+import type { TodayEvent } from './bar-events'
+import type { BarSection, NotifyRoute } from './bar-popovers'
 import type { BrowserBounds, BrowserSite, BrowserTabState, TabAction } from './browser'
 import type { BrowserAiRequest, BrowserAiResult, BrowserPagePreview } from './browser-ai'
 import type { HistoryEntry } from './browser-history'
@@ -27,6 +30,7 @@ import type {
 import type { McpAiResult } from './claude-mcp'
 import type { PermissionsAiResult } from './claude-permissions-ai'
 import type { ClientAnalysisRecord } from './client-analysis'
+import type { ClipHistory } from './clipboard-history'
 import type { ContactBulkInput, ContactImportResult, ContactSaveInput } from './contacts'
 import type { Diagram } from './diagram'
 import type { DiagramAiInput, DiagramDraft } from './diagram-ai'
@@ -633,6 +637,23 @@ export const IPC = {
   },
   music: { pickFolder: 'music:pick-folder', list: 'music:list' },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
+  bar: { state: 'bar:state', run: 'bar:run', displays: 'bar:displays' },
+  barEvents: {
+    today: 'bar-events:today',
+    act: 'bar-events:act',
+    close: 'bar-events:close',
+    openSection: 'bar-events:open-section',
+    notifyRoute: 'bar-events:notify-route',
+    setNotifyRoute: 'bar-events:set-notify-route',
+  },
+  clipboardHistory: {
+    list: 'clipboard-history:list',
+    copy: 'clipboard-history:copy',
+    remove: 'clipboard-history:remove',
+    pin: 'clipboard-history:pin',
+    clear: 'clipboard-history:clear',
+    prefs: 'clipboard-history:prefs',
+  },
   analyses: {
     list: 'analyses:list',
     save: 'analyses:save',
@@ -828,6 +849,7 @@ export const IPC = {
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
     aiEngineChanged: 'events:ai-engine-changed',
+    clipboardChanged: 'events:clipboard-changed',
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
@@ -851,6 +873,7 @@ export interface QuickCreateInput {
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
   view:
+    | 'clipboard'
     | 'attachments'
     | 'prompts'
     | 'code'
@@ -1613,6 +1636,15 @@ export interface DesktopApi {
     save(timer: CountdownTimer): Promise<CountdownTimer>
     remove(id: string): Promise<void>
   }
+  /** Cronologia degli appunti (Strumenti → Cronologia appunti), solo su questo computer. */
+  clipboardHistory: {
+    list(query: string): Promise<ClipHistory>
+    copy(id: string): Promise<void>
+    remove(id: string): Promise<void>
+    pin(id: string): Promise<void>
+    clear(): Promise<void>
+    setPrefs(prefs: Partial<Pick<ClipHistory, 'paused' | 'ignorePasswords' | 'max'>>): Promise<ClipHistory>
+  }
   /** Analisi con il cliente (sezione Stime). */
   /** Report salvati della retrospettiva (istantanee, eliminazione definitiva). */
   retroReports: {
@@ -2056,6 +2088,24 @@ export interface DesktopApi {
   onAlarmsChanged(listener: () => void): () => void
   onMascotBubble(listener: (bubble: MascotBubble) => void): () => void
   onGcalChanged(listener: () => void): () => void
+  onClipboardChanged(listener: () => void): () => void
+  /** Barra di sistema: stato, esecuzione di un modulo, schermi disponibili. */
+  bar: {
+    state(): Promise<BarSettings>
+    run(id: string): Promise<void>
+    displays(): Promise<{ id: number; label: string; primary: boolean }[]>
+  }
+  /** Menu degli eventi di oggi, aperto dalla barra di sistema. */
+  barEvents: {
+    today(): Promise<TodayEvent[]>
+    act(id: string): Promise<void>
+    close(): Promise<void>
+    /** Apre una sezione dell'app dal tasto di un menu della barra. */
+    openSection(section: BarSection): Promise<void>
+    /** Dove vanno le notifiche del robottino, come le mostra il menu «Notifiche». */
+    notifyRoute(): Promise<NotifyRoute>
+    setNotifyRoute(route: NotifyRoute): Promise<void>
+  }
   onRemoteChanged(listener: () => void): () => void
   /** Comando del menu dell'icona per il lettore musicale. */
   onMusicCommand(listener: (command: MusicCommand) => void): () => void

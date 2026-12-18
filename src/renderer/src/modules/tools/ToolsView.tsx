@@ -36,6 +36,7 @@ import {
   Binary,
   Braces,
   CalendarClock,
+  ClipboardList,
   Clock,
   Container,
   Copy,
@@ -79,6 +80,7 @@ import { CodeView } from '../code/CodeView'
 import { PromptsView } from '../prompts/PromptsView'
 import { SqlView } from '../sql/SqlView'
 import { Base64FileTool } from './Base64FileTool'
+import { ClipboardHistoryTool } from './ClipboardHistoryTool'
 import { DockerTool } from './DockerTool'
 import { JsonInput } from './JsonInput'
 import { JsonSearch, JsonSql } from './JsonQueryTool'
@@ -1206,6 +1208,14 @@ const TOOLS: ToolItem[] = [
     icon: Pilcrow,
     text: 'Testo segnaposto: scegli quante parole, frasi o paragrafi.',
     render: () => <LoremTool />,
+  },
+  {
+    id: 'clipboard',
+    label: 'Cronologia appunti',
+    icon: ClipboardList,
+    text: 'Gli appunti copiati su questo computer, cercabili, fissabili e rimettibili con un clic. Resta in locale, senza backup né sincronizzazione.',
+    fill: true,
+    render: () => <ClipboardHistoryTool />,
   },
   {
     id: 'qr',

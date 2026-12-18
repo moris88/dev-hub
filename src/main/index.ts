@@ -6,6 +6,8 @@ import { startAlarms, stopAlarms } from './services/alarms'
 import { stopMockServer } from './services/api-mock'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
+import { setBarActionRunner, startBar, stopBar } from './services/bar'
+import { startClipboardHistory, stopClipboardHistory } from './services/clipboard-history'
 import { setupContextMenu } from './services/context-menu'
 import { stopAllPackageRuns } from './services/git-packages'
 import { startGcal, stopGcal } from './services/google-calendar'
@@ -77,7 +79,10 @@ if (!gotLock) {
     registerIpcHandlers(showMainWindow)
     registerMusicProtocol()
     mainWindow = createMainWindow()
-    createTray(showMainWindow, () => void askToQuit(), createTrayRunner(showMainWindow))
+    // Stesse azioni per il menu dell'icona e per la barra di sistema.
+    const runTrayAction = createTrayRunner(showMainWindow)
+    setBarActionRunner(runTrayAction)
+    createTray(showMainWindow, () => void askToQuit(), runTrayAction)
 
     // I post-it aperti all'uscita precedente tornano sul desktop (solo se la cartella dati è disponibile).
     if (hasStorage()) {
@@ -89,6 +94,8 @@ if (!gotLock) {
     startReminders(showMainWindow)
     startAlarms(showMainWindow)
     startTimers()
+    void startClipboardHistory().catch(() => undefined)
+    void startBar().catch(() => undefined)
     void startGcal()
     if (hasStorage()) {
       const { reminders } = await getStorage().readSettings()
@@ -111,6 +118,8 @@ if (!gotLock) {
     void stopMockServer()
     void stopRemote()
     stopTimers()
+    stopClipboardHistory()
+    stopBar()
     disposeQuickCapture()
     stopAllSnippets()
     stopAllGlobalInstalls()

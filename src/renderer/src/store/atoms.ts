@@ -1,3 +1,4 @@
+import { DEFAULT_BAR } from '@shared/bar'
 import { DEFAULT_GIT_SETTINGS } from '@shared/git'
 import { DEFAULT_MASCOT } from '@shared/mascot'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
@@ -49,6 +50,7 @@ export const requestsAtom = atom<ApiRequest[]>([])
 export const settingsAtom = atom<PublicSettings>({
   ai: { hasKey: false, model: '', systemPrompt: '', monthlyTokenBudget: 0 },
   git: DEFAULT_GIT_SETTINGS,
+  bar: DEFAULT_BAR,
   planner: DEFAULT_SETTINGS,
   reminders: DEFAULT_REMINDERS,
   shortcuts: DEFAULT_SHORTCUTS,
@@ -69,6 +71,7 @@ export const plannerDataAtom = atom<PlannerData>({
 
 export type View =
   | 'attachments'
+  | 'clipboard'
   | 'diagrams'
   | 'prompts'
   | 'dashboard'
@@ -117,6 +120,7 @@ export type SettingsCategory =
   | 'appearance'
   | 'general'
   | 'sidebar'
+  | 'bar'
   | 'browser'
   | 'notifications'
   | 'shortcuts'
