@@ -79,6 +79,7 @@ function desktop() {
         onOpened: noop,
       },
       onNotesChanged: noop,
+      onCloseRequest: noop,
       onMascotBubble: noop,
       onDataDirChanged: noop,
       onMusicCommand: () => noop,
@@ -1699,7 +1700,7 @@ describe('impostazioni per categorie e tema', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Aggiunta rapida' }))
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('menuitem', { name: /Con testo, task o domanda/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Avvia menu veloce/ }))
     })
     expect(ran).toEqual(['new-doc', 'timer-25', 'quick'])
   })
@@ -3191,9 +3192,9 @@ describe('cattura rapida', () => {
     })
   const enter = () => fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Enter' })
 
-  it('offre sette tipi e Tab li scorre', () => {
+  it('offre sei tipi e Tab li scorre', () => {
     setup()
-    const kinds = ['Nota', 'Task', 'Documento', 'Snippets', 'API', 'Email', 'AI']
+    const kinds = ['Nota', 'Task', 'Documento', 'Snippets', 'API', 'AI']
     for (const k of kinds) expect(screen.getByRole('button', { name: new RegExp(k) })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Nota/ }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.keyDown(screen.getByLabelText('Testo'), { key: 'Tab' })
@@ -3209,7 +3210,7 @@ describe('cattura rapida', () => {
     expect(screen.getByRole('button', { name: /AI/ }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('salva codice, richiesta API, email e domanda', async () => {
+  it('salva codice, richiesta API e domanda', async () => {
     const run = async (kind: RegExp, text: string, method?: string) => {
       cleanup() // la finestra vera si chiude dopo il salvataggio: ne apro una nuova per ogni caso
       const calls = setup()
@@ -3231,8 +3232,15 @@ describe('cattura rapida', () => {
       'create',
       { kind: 'api', text: 'https://api.test/x', method: 'POST' },
     ])
-    expect(await run(/Email/, 'Ciao Mario,')).toEqual(['create', { kind: 'email', text: 'Ciao Mario,' }])
     expect(await run(/AI/, 'Che giorno è?')).toEqual(['ask', 'Che giorno è?'])
+  })
+
+  it('salva il task con titolo (prima riga) e descrizione (il resto)', async () => {
+    const calls = setup()
+    fireEvent.click(screen.getByRole('button', { name: /Task/ }))
+    type('Chiamare il fornitore\nVerificare il contratto\nentro venerdì')
+    await act(async () => enter())
+    expect(calls[0]).toEqual(['task', ['Chiamare il fornitore', 'Verificare il contratto\nentro venerdì']])
   })
 
   it('non salva testo vuoto e Esc chiude', async () => {

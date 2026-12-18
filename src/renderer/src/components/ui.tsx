@@ -482,9 +482,22 @@ interface DialogRequest {
   danger?: boolean
   /** Solo un pulsante «OK»: è un avviso, non una domanda. */
   notice?: boolean
-  resolve: (ok: boolean) => void
+  /** Terzo pulsante, oltre a conferma e «Annulla» (es. «Chiudi app»). */
+  altLabel?: string
+  altDanger?: boolean
+  resolve: (answer: DialogAnswer) => void
 }
+
+/** «confirm» = pulsante di conferma, «alt» = terzo pulsante, «cancel» = Annulla o chiusura. */
+export type DialogAnswer = 'confirm' | 'alt' | 'cancel'
 let openDialog: ((request: DialogRequest) => void) | null = null
+/** Richieste arrivate prima del DialogHost: restano in coda, senza ricorrere a window.confirm/alert. */
+const waitingDialogs: DialogRequest[] = []
+
+function showDialog(request: DialogRequest): void {
+  if (openDialog) openDialog(request)
+  else waitingDialogs.push(request)
+}
 
 /** Chiede conferma con lo stesso popup dell'app (al posto di window.confirm). */
 export function askConfirm(options: {
@@ -493,28 +506,33 @@ export function askConfirm(options: {
   confirmLabel?: string
   danger?: boolean
 }): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (openDialog) openDialog({ ...options, resolve })
-    else resolve(window.confirm(typeof options.text === 'string' ? options.text : options.title))
-  })
+  return new Promise((resolve) =>
+    showDialog({ ...options, resolve: (answer) => resolve(answer === 'confirm') }),
+  )
+}
+
+/** Popup con tre scelte: conferma, terzo pulsante e Annulla. */
+export function askChoice(options: {
+  title: string
+  text: ReactNode
+  confirmLabel: string
+  altLabel: string
+  altDanger?: boolean
+}): Promise<DialogAnswer> {
+  return new Promise((resolve) => showDialog({ ...options, resolve }))
 }
 
 /** Mostra un avviso con lo stesso popup dell'app (al posto di window.alert). */
 export function showAlert(title: string, text: ReactNode): Promise<void> {
-  return new Promise((resolve) => {
-    if (openDialog)
-      openDialog({
-        title,
-        text,
-        notice: true,
-        confirmLabel: 'OK',
-        resolve: () => resolve(),
-      })
-    else {
-      window.alert(typeof text === 'string' ? text : title)
-      resolve()
-    }
-  })
+  return new Promise((resolve) =>
+    showDialog({
+      title,
+      text,
+      notice: true,
+      confirmLabel: 'OK',
+      resolve: () => resolve(),
+    }),
+  )
 }
 
 /** Va montato una volta per finestra: mostra i popup richiesti con askConfirm e showAlert. */
@@ -522,32 +540,42 @@ export function DialogHost() {
   const [queue, setQueue] = useState<DialogRequest[]>([])
   useEffect(() => {
     openDialog = (request) => setQueue((all) => [...all, request])
+    for (const request of waitingDialogs.splice(0)) openDialog(request)
     return () => {
       openDialog = null
     }
   }, [])
   const current = queue[0]
   if (!current) return null
-  const finish = (ok: boolean) => {
-    current.resolve(ok)
+  const finish = (answer: DialogAnswer) => {
+    current.resolve(answer)
     setQueue((all) => all.slice(1))
   }
   return (
     <Modal
       key={queue.length}
       title={current.title}
-      onClose={() => finish(false)}
+      onClose={() => finish('cancel')}
       footer={
         <>
           {!current.notice && (
-            <button type="button" className={btnSecondary} onClick={() => finish(false)}>
+            <button type="button" className={btnSecondary} onClick={() => finish('cancel')}>
               Annulla
+            </button>
+          )}
+          {current.altLabel && (
+            <button
+              type="button"
+              className={current.altDanger ? btnDanger : btnSecondary}
+              onClick={() => finish('alt')}
+            >
+              {current.altLabel}
             </button>
           )}
           <button
             type="button"
             className={current.danger ? btnDanger : btnPrimary}
-            onClick={() => finish(true)}
+            onClick={() => finish('confirm')}
           >
             {current.confirmLabel ?? 'Conferma'}
           </button>

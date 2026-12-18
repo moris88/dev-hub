@@ -3,10 +3,7 @@ import { app, BrowserWindow, type WebPreferences } from 'electron'
 import { askCloseAction, isQuitting } from './services/app-lifecycle'
 import { openInAppBrowser } from './services/browser'
 
-// L'app ha un solo tema scuro: i colori dei controlli di Windows seguono lo sfondo.
 const BACKGROUND = '#080d12'
-const SYMBOLS = '#e2e8f0'
-const TITLE_BAR_HEIGHT = 40
 
 /** Icona dell'app: la stessa per finestra principale, post-it e installer. */
 /** Deve coincidere con `appId` in package.json (electron-builder). */
@@ -50,8 +47,8 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false, // mostra la finestra solo a rendering pronto
     icon: APP_ICON_PATH,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: BACKGROUND, symbolColor: SYMBOLS, height: TITLE_BAR_HEIGHT },
+    // Senza cornice di sistema: i pulsanti min/max/chiudi sono nell'app (components/WindowControls.tsx).
+    frame: false,
     backgroundColor: BACKGROUND,
     autoHideMenuBar: true,
     webPreferences: SECURE_WEB_PREFERENCES,
