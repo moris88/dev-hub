@@ -1,7 +1,7 @@
 import { type ChatMessage, type ChatState, type ChatSummary, SLASH_COMMANDS } from '@shared/chat'
 import { useAtom, useSetAtom } from 'jotai'
 import { Bot, FileText, MessageSquarePlus, Minimize2, Paperclip, Send, X } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { MascotTipPanel } from '../../components/MascotTipPanel'
 import {
   askConfirm,
@@ -135,6 +135,14 @@ export function ChatView() {
   const engine = useAiEngine()
   const canAsk = hasKey || engine === 'claude-code'
   const [error, setError] = useState('')
+  // Va in fondo solo quando cambia la conversazione o arriva una risposta: non a ogni render
+  // (il lettore musicale ri-renderizza di continuo e riportava sempre la chat in fondo).
+  const log = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: le dipendenze sono il trigger, non un valore letto
+  useEffect(() => {
+    const el = log.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [state, pending])
 
   useEffect(() => {
     void (async () => {
@@ -338,6 +346,7 @@ export function ChatView() {
         </ul>
         <div className="flex min-h-0 flex-col gap-3">
           <div
+            ref={log}
             className="min-h-0 flex-1 space-y-3 overflow-y-auto border border-slate-800 p-4"
             role="log"
             aria-label="Conversazione"
@@ -399,7 +408,6 @@ export function ChatView() {
                 </p>
               </>
             )}
-            <div ref={(el) => el?.scrollIntoView?.({ block: 'end' })} />
           </div>
 
           {error && (
