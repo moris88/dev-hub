@@ -20,11 +20,21 @@ const base = {
 describe('context-menu', () => {
   it('fuori dai campi: copia, seleziona tutto e ispeziona', () => {
     const items = contextItems(base)
-    expect(items.map((i) => i.action)).toEqual(['copy', 'selectAll', 'translate', 'ask', 'inspect'])
+    expect(items.map((i) => i.action)).toEqual([
+      'copy',
+      'selectAll',
+      'sticky',
+      'captureRegion',
+      'captureScreen',
+      'translate',
+      'ask',
+      'inspect',
+    ])
     expect(items[0]?.enabled).toBe(false)
-    expect(items[2]).toMatchObject({ enabled: false, separator: true })
-    expect(items[3]?.enabled).toBe(true)
-    expect(items[4]?.separator).toBe(true)
+    expect(items[2]).toMatchObject({ enabled: true, separator: true })
+    expect(items[5]).toMatchObject({ enabled: false, separator: true })
+    expect(items[6]?.enabled).toBe(true)
+    expect(items[7]?.separator).toBe(true)
   })
   it('in un campo con selezione: anche taglia e incolla', () => {
     const items = contextItems({ ...base, isEditable: true, hasSelection: true })
@@ -33,6 +43,9 @@ describe('context-menu', () => {
       ['copy', true],
       ['paste', true],
       ['selectAll', true],
+      ['sticky', true],
+      ['captureRegion', true],
+      ['captureScreen', true],
       ['translate', true],
       ['ask', true],
       ['inspect', true],

@@ -1,6 +1,16 @@
 /** Voci del menu del tasto destro e quando sono attive. Codice puro. */
 
-export type ContextAction = 'cut' | 'copy' | 'paste' | 'selectAll' | 'translate' | 'ask' | 'inspect'
+export type ContextAction =
+  | 'cut'
+  | 'copy'
+  | 'paste'
+  | 'selectAll'
+  | 'sticky'
+  | 'captureRegion'
+  | 'captureScreen'
+  | 'translate'
+  | 'ask'
+  | 'inspect'
 
 export interface ContextState {
   isEditable: boolean
@@ -51,6 +61,25 @@ export function contextItems(s: ContextState): ContextItem[] {
     hint: 'Seleziona tutto il testo di questa area',
   })
   items.push({
+    action: 'sticky',
+    label: 'Crea nota adesiva',
+    enabled: true,
+    separator: true,
+    hint: 'Apre una nota adesiva con la selezione, se c’è',
+  })
+  items.push({
+    action: 'captureRegion',
+    label: 'Cattura porzione…',
+    enabled: true,
+    hint: 'Seleziona una parte dello schermo e la salva negli Allegati',
+  })
+  items.push({
+    action: 'captureScreen',
+    label: 'Cattura schermo',
+    enabled: true,
+    hint: 'Salva tutti gli schermi negli Allegati',
+  })
+  items.push({
     action: 'translate',
     label: 'Traduci…',
     enabled: s.hasSelection,
@@ -81,7 +110,10 @@ export const MENU_WIDTH = 288
 export const MENU_HINT_HEIGHT = 16
 
 /** Dimensioni della finestra del menu: voci + separatori + bordo e padding (10 px). */
-export function menuSize(items: ContextItem[]): { width: number; height: number } {
+export function menuSize(items: ContextItem[]): {
+  width: number
+  height: number
+} {
   const seps = items.filter((i) => i.separator).length
   const hints = items.filter((i) => i.hint).length
   return {
