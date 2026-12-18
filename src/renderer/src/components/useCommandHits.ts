@@ -119,7 +119,7 @@ export function useCommandHits(query: string): Hit[] {
         return [
           args
             ? hit(cmd, 'go', `Crea il task «${args}»`, async () => {
-                await window.desktop.quick.saveTask(args)
+                await window.desktop.quick.saveTask(args, '')
                 setView('work')
                 toast('success', `Task «${args}» creato.`)
               })

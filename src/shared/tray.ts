@@ -48,7 +48,7 @@ export const TRAY_ITEMS: TrayItemDef[] = [
   { id: 'capture-all', label: 'Cattura tutti gli schermi', group: 'Strumenti' },
   {
     id: 'quick',
-    label: 'Aggiunta rapida (nota, task, documento, codice, API, email, domanda AI)',
+    label: 'Avvia menu veloce',
     group: 'Crea',
   },
 ]

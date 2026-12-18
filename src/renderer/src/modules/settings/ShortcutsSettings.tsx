@@ -54,7 +54,7 @@ export function ShortcutsSettings() {
   const clashWith = (accel: string, except: keyof ShortcutSettings | null): string | null => {
     const action = SHORTCUT_ACTIONS.find((a) => a.id !== except && shortcuts[a.id] === accel)
     if (action) return action.label
-    return except !== null && quick === accel ? 'Cattura rapida' : null
+    return except !== null && quick === accel ? 'Avvia menu veloce' : null
   }
 
   const changeAction = (id: keyof ShortcutSettings, accel: string) => {
@@ -101,14 +101,18 @@ export function ShortcutsSettings() {
       <div className="grid gap-3">
         {SHORTCUT_ACTIONS.filter((a) => a.group === 'app').map((a) => actionRow(a.id, a.label, a.text))}
         <ShortcutRow
-          title="Cattura rapida"
+          title="Avvia menu veloce"
           text="Apre la mini finestra per annotare al volo. È globale: funziona anche con Dev Hub in background. Se un'altra app usa già la combinazione, non viene accettata."
         >
           <label className="flex items-center gap-2 text-slate-300 text-sm">
             <Checkbox checked={settings.reminders.quickCapture} onChange={toggleQuick} />
             Attiva
           </label>
-          <ShortcutField label="Scorciatoia per la cattura rapida" value={quick} onChange={changeQuick} />
+          <ShortcutField
+            label="Scorciatoia per avviare il menu veloce"
+            value={quick}
+            onChange={changeQuick}
+          />
         </ShortcutRow>
       </div>
       <SectionTitle>Testo e codice</SectionTitle>
