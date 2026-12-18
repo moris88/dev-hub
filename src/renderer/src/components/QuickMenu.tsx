@@ -120,7 +120,7 @@ export function QuickMenu() {
             </button>
           ))}
           <button type="button" role="menuitem" className={item} onClick={() => run('quick')}>
-            Con testo, task o domanda all'AI…
+            Avvia menu veloce
           </button>
           <div className="mt-1 border-slate-800 border-t px-3 pt-2 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
             Cattura schermo

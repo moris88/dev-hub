@@ -13,6 +13,7 @@ import {
   Mic,
   Palette,
   PanelLeft,
+  PanelTop,
   Paperclip,
   Settings2,
   Sparkles,
@@ -40,6 +41,7 @@ import { CalendarSettings } from '../planner/ManagementViews'
 import { TrashView, useTrashCount } from '../trash/TrashView'
 import { AiEngineDefault } from './AiEngineDefault'
 import { AppearanceSettings } from './AppearanceSettings'
+import { BarSettingsPanel } from './BarSettingsPanel'
 import { EmailSettings } from './EmailSettings'
 import { GitSettingsPanel } from './GitSettings'
 import { GoogleCalendarSettings } from './GoogleCalendarSettings'
@@ -59,6 +61,7 @@ const CATEGORIES: {
   { id: 'appearance', label: 'Aspetto', icon: Palette },
   { id: 'general', label: 'Generale', icon: Settings2 },
   { id: 'sidebar', label: 'Sidebar', icon: PanelLeft },
+  { id: 'bar', label: 'Barra', icon: PanelTop },
   { id: 'browser', label: 'Browser', icon: Globe },
   { id: 'notifications', label: 'Notifiche', icon: Bell },
   { id: 'shortcuts', label: 'Scorciatoie', icon: Keyboard },
@@ -611,6 +614,7 @@ export function SettingsView({
             )}
             {category === 'shortcuts' && <ShortcutsSettings />}
             {category === 'notifications' && <TraySettings />}
+            {category === 'bar' && <BarSettingsPanel />}
             {category === 'calendar' && (
               <section aria-label="Calendario">
                 <CalendarSettings

@@ -1,3 +1,4 @@
+import type { BarSettings } from './bar'
 import type { GitSettings } from './git'
 import type { MascotSettings } from './mascot'
 import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
@@ -378,6 +379,8 @@ export interface AppSettings {
   transcribe: TranscribeSettings
   /** Robottino della barra laterale: movimento e notifiche. */
   mascot: MascotSettings
+  /** Barra di sistema sempre in primo piano (Impostazioni → Barra). */
+  bar: BarSettings
 }
 
 /** Impostazioni viste dal renderer: la chiave API non esce mai dal main. */
@@ -399,6 +402,7 @@ export interface PublicSettings {
   transcribe: TranscribeSettings
   /** Robottino della barra laterale: movimento e notifiche. */
   mascot: MascotSettings
+  bar: BarSettings
 }
 
 export interface SettingsPatch {
@@ -417,6 +421,7 @@ export interface SettingsPatch {
   mailImages?: boolean
   transcribe?: TranscribeSettings
   mascot?: MascotSettings
+  bar?: BarSettings
   retrospectiveAlertWeek?: string
 }
 

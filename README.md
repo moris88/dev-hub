@@ -18,15 +18,15 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
 ## 📦 Cosa c'è dentro
 
-| Area              | Sezioni                                                                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                                                                                                      |
-| 🗓️ Organizzazione | Stime e Analisi (con questionario per il cliente), Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive                                         |
-| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                                                                |
-| ✍️ Scrittura      | Email, Documenti                                                                                                                                                                                                        |
-| 💻 Sviluppo       | Git e GitHub, Claude Code, IDE, Terminale, Browser, Planning                                                                                                                                                            |
-| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                                                             |
-| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, cattura rapida `Ctrl+Alt+N` (entrambe modificabili in Impostazioni → Scorciatoie), cattura dello schermo |
+| Area              | Sezioni                                                                                                                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                                                                                                   |
+| 🗓️ Organizzazione | Stime e Analisi (con questionario per il cliente), Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive                                      |
+| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                                                             |
+| ✍️ Scrittura      | Email, Documenti                                                                                                                                                                                                     |
+| 💻 Sviluppo       | Git e GitHub, Claude Code, IDE, Terminale, Browser, Planning                                                                                                                                                         |
+| 🔧 Utilità        | Strumenti (JSON, validatori, colori, cronologia appunti, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                                      |
+| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, menu veloce `Ctrl+Alt+N` (entrambe modificabili in Impostazioni → Scorciatoie), cattura dello schermo |
 
 Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[.claude/rules/style.md](.claude/rules/style.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
 
@@ -293,6 +293,14 @@ Editor per piccole correzioni, con suggerimenti in JavaScript/TypeScript (parole
 - **Link nel browser interno**: `components/InAppLinks.tsx` intercetta i click su `a[href]` http(s) e apre una scheda con `useOpenInBrowser`; il main (`setWindowOpenHandler` in `window.ts`, `githubOpen`) usa `openInAppBrowser` (`services/browser.ts`) e il renderer segue l'evento `browserOpened` (`store/browser.ts`, che porta anche alla sezione Browser). `shell.openExternal` resta solo per le notifiche dei promemoria.
 
 Test: `test/ide-search.test.ts`, `test/ide-ai.test.ts`.
+
+## Strumenti → Cronologia appunti
+
+Registra in automatico il testo che copi su questo computer (controllo ogni 0,8 secondi) e lo conserva in una lista cercabile: ogni voce mostra il tipo (testo, link o colore), con l'anteprima del colore. Un clic su una voce la rimette negli appunti; la icona della puntina la fissa in cima, la icona del cestino la rimuove. «Registrazione» mette in pausa; «Ignora le password» (attivo di default) non salva i testi con maiuscole, minuscole, cifre e simboli su una sola riga: è un'euristica, non una garanzia. «Voci da conservare» sceglie il limite (25, 50, 100 o 200) per le voci non fissate. La cronologia sta in `userData/clipboard-history.json`, fuori dalla cartella dati: niente backup né sincronizzazione. Per ora sono gestiti solo i testi (non le immagini). Logica pura in `src/shared/clipboard-history.ts`, servizio in `src/main/services/clipboard-history.ts`. Test: `test/clipboard-history.test.ts`.
+
+## Barra di sistema
+
+Impostazioni → Barra: una striscia sottile ancorata a uno dei quattro bordi dello schermo scelto, o di tutti gli schermi, con i comandi che scegli nell'ordine che preferisci. Non sta sopra le altre finestre: così non copre la barra del titolo né i pulsanti delle app a tutto schermo. I comandi sono le azioni immediate (menu veloce, catture, nota adesiva, contagocce, musica) e i menu rapidi che si aprono accanto alla barra: cronologia appunti (copia, elimina, «Apri la cronologia appunti»), eventi di oggi, con l'orario in barra come modulo «Orologio», Git (commit, fetch, pull, push e «Apri la sezione Git»), notifiche del robottino (spente, di sistema o nel fumetto, con «Apri le impostazioni del robottino»). Le icone senza un vantaggio di velocità sono state tolte. Spessore sottile, normale o ampio. La barra è spenta di default. Logica pura in `src/shared/bar.ts` e `src/shared/bar-popovers.ts`, finestre e azioni in `src/main/services/bar.ts` e `src/main/services/bar-events.ts`, pannello in `src/renderer/src/modules/settings/BarSettingsPanel.tsx`. Test: `test/bar.test.ts`, `test/bar-popovers.test.ts`. Limite: Electron non riserva lo spazio della barra come le barre di Windows, quindi le finestre possono coprirla.
 
 ## Strumenti → Musica
 

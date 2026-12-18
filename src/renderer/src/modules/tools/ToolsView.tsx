@@ -36,6 +36,7 @@ import {
   Binary,
   Braces,
   CalendarClock,
+  ClipboardList,
   Clock,
   Container,
   Copy,
@@ -49,6 +50,7 @@ import {
   KeyRound,
   Link2,
   Music,
+  Network,
   Palette,
   Pilcrow,
   Pipette,
@@ -79,11 +81,13 @@ import { CodeView } from '../code/CodeView'
 import { PromptsView } from '../prompts/PromptsView'
 import { SqlView } from '../sql/SqlView'
 import { Base64FileTool } from './Base64FileTool'
+import { ClipboardHistoryTool } from './ClipboardHistoryTool'
 import { DockerTool } from './DockerTool'
 import { JsonInput } from './JsonInput'
 import { JsonSearch, JsonSql } from './JsonQueryTool'
 import { MusicTool } from './MusicTool'
 import { NodeTool } from './NodeTool'
+import { PortsTool } from './PortsTool'
 import { QrTool } from './QrTool'
 import { RemoteTool } from './RemoteTool'
 import { AiAssist, GuideBox } from './ToolHelp'
@@ -1208,6 +1212,14 @@ const TOOLS: ToolItem[] = [
     render: () => <LoremTool />,
   },
   {
+    id: 'clipboard',
+    label: 'Cronologia appunti',
+    icon: ClipboardList,
+    text: 'Gli appunti copiati su questo computer, cercabili, fissabili e rimettibili con un clic. Resta in locale, senza backup né sincronizzazione.',
+    fill: true,
+    render: () => <ClipboardHistoryTool />,
+  },
+  {
     id: 'qr',
     label: 'QR code',
     icon: QrCode,
@@ -1235,6 +1247,13 @@ const TOOLS: ToolItem[] = [
     icon: Hexagon,
     text: 'Versioni di Node con nvm o fnm (installa, rimuovi, cambia) e installazione di pacchetti npm globali.',
     render: () => <NodeTool />,
+  },
+  {
+    id: 'ports',
+    label: 'Porte locali',
+    icon: Network,
+    text: 'Processi in ascolto su localhost: termina un dev server rimasto appeso.',
+    render: () => <PortsTool />,
   },
   {
     id: 'docker',

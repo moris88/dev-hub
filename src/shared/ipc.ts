@@ -11,6 +11,9 @@ import type {
   ExtractResult,
   FolderEntry,
 } from './archive'
+import type { BarSettings } from './bar'
+import type { TodayEvent } from './bar-events'
+import type { BarSection, NotifyRoute } from './bar-popovers'
 import type { BrowserBounds, BrowserSite, BrowserTabState, TabAction } from './browser'
 import type { BrowserAiRequest, BrowserAiResult, BrowserPagePreview } from './browser-ai'
 import type { HistoryEntry } from './browser-history'
@@ -27,6 +30,7 @@ import type {
 import type { McpAiResult } from './claude-mcp'
 import type { PermissionsAiResult } from './claude-permissions-ai'
 import type { ClientAnalysisRecord } from './client-analysis'
+import type { ClipHistory } from './clipboard-history'
 import type { ContactBulkInput, ContactImportResult, ContactSaveInput } from './contacts'
 import type { Diagram } from './diagram'
 import type { DiagramAiInput, DiagramDraft } from './diagram-ai'
@@ -250,6 +254,8 @@ export const IPC = {
     openDataDir: 'app:open-data-dir',
     deleteDataDir: 'app:delete-data-dir',
     setTitleBar: 'app:set-title-bar',
+    windowControl: 'app:window-control',
+    closeChoice: 'app:close-choice',
     notify: 'app:notify',
   },
   data: {
@@ -633,6 +639,23 @@ export const IPC = {
   },
   music: { pickFolder: 'music:pick-folder', list: 'music:list' },
   timers: { list: 'timers:list', save: 'timers:save', remove: 'timers:remove' },
+  bar: { state: 'bar:state', run: 'bar:run', displays: 'bar:displays' },
+  barEvents: {
+    today: 'bar-events:today',
+    act: 'bar-events:act',
+    close: 'bar-events:close',
+    openSection: 'bar-events:open-section',
+    notifyRoute: 'bar-events:notify-route',
+    setNotifyRoute: 'bar-events:set-notify-route',
+  },
+  clipboardHistory: {
+    list: 'clipboard-history:list',
+    copy: 'clipboard-history:copy',
+    remove: 'clipboard-history:remove',
+    pin: 'clipboard-history:pin',
+    clear: 'clipboard-history:clear',
+    prefs: 'clipboard-history:prefs',
+  },
   analyses: {
     list: 'analyses:list',
     save: 'analyses:save',
@@ -804,9 +827,11 @@ export const IPC = {
   },
   assist: { init: 'assist:init', run: 'assist:run' },
   textToCode: { sql: 'text-to-code:sql', code: 'text-to-code:code' },
+  ports: { list: 'ports:list', kill: 'ports:kill' },
   contextMenu: {
     pick: 'context-menu:pick',
     close: 'context-menu:close',
+    fit: 'context-menu:fit',
   },
   nodePackages: {
     install: 'node-packages:install',
@@ -818,6 +843,7 @@ export const IPC = {
   events: {
     planningProgress: 'events:planning-progress',
     notesChanged: 'events:notes-changed',
+    closeRequest: 'events:close-request',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
     transcribeProgress: 'events:transcribe-progress',
@@ -828,6 +854,7 @@ export const IPC = {
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
     aiEngineChanged: 'events:ai-engine-changed',
+    clipboardChanged: 'events:clipboard-changed',
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
     alarmsChanged: 'events:alarms-changed',
@@ -851,6 +878,7 @@ export interface QuickCreateInput {
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
   view:
+    | 'clipboard'
     | 'attachments'
     | 'prompts'
     | 'code'
@@ -869,6 +897,8 @@ export interface QuickOpenTarget {
   id?: string
   /** Domanda da inviare all'assistente (view = chat). */
   text?: string
+  /** Task al volo da aggiungere all'elenco in memoria (view = work). */
+  quickTask?: { title: string; description: string }
 }
 
 /** File Markdown scelto dall'utente per l'importazione. */
@@ -1015,8 +1045,12 @@ export interface DesktopApi {
     openDataDir(): Promise<void>
     /** Elimina per sempre la cartella dati e torna alla scelta della cartella. */
     deleteDataDir(): Promise<AppState>
-    /** Colori della barra del titolo (tema chiaro/scuro). */
+    /** Colore di sfondo della finestra (tema chiaro/scuro). */
     setTitleBar(color: string, symbols: string): Promise<void>
+    /** Pulsanti della barra in alto: minimizza, massimizza/ripristina, chiudi (passa dalla richiesta di chiusura). */
+    windowControl(action: 'minimize' | 'maximize' | 'close'): Promise<void>
+    /** Risposta alla X: il dialogo dell'app ha scelto cosa fare. */
+    closeChoice(answer: import('./close-choice').CloseAnswer): Promise<void>
     /** Notifica informativa dell'app: di sistema o nel fumetto del robottino, secondo le impostazioni. */
     notify(title: string, body: string): Promise<void>
   }
@@ -1613,6 +1647,15 @@ export interface DesktopApi {
     save(timer: CountdownTimer): Promise<CountdownTimer>
     remove(id: string): Promise<void>
   }
+  /** Cronologia degli appunti (Strumenti → Cronologia appunti), solo su questo computer. */
+  clipboardHistory: {
+    list(query: string): Promise<ClipHistory>
+    copy(id: string): Promise<void>
+    remove(id: string): Promise<void>
+    pin(id: string): Promise<void>
+    clear(): Promise<void>
+    setPrefs(prefs: Partial<Pick<ClipHistory, 'paused' | 'ignorePasswords' | 'max'>>): Promise<ClipHistory>
+  }
   /** Analisi con il cliente (sezione Stime). */
   /** Report salvati della retrospettiva (istantanee, eliminazione definitiva). */
   retroReports: {
@@ -1832,7 +1875,7 @@ export interface DesktopApi {
   }
   quick: {
     saveNote(text: string): Promise<void>
-    saveTask(title: string): Promise<void>
+    saveTask(title: string, description: string): Promise<void>
     /** Crea al volo uno snippet, una richiesta API, una bozza email o un documento e apre la sezione sul nuovo elemento. */
     create(input: QuickCreateInput): Promise<void>
     /** Apre l'assistente in una nuova conversazione e vi invia la domanda. */
@@ -2024,10 +2067,17 @@ export interface DesktopApi {
     }): Promise<import('./text-to-code').GeneratedCode>
     code(input: { prompt: string; current: string }): Promise<import('./text-to-code').GeneratedCode>
   }
+  /** Strumento Porte: processi in ascolto su localhost e terminazione. */
+  ports: {
+    list(): Promise<import('./ports').PortsSnapshot>
+    kill(pid: number): Promise<void>
+  }
   /** Finestra del menu del tasto destro. */
   contextMenu: {
     pick(action: import('./context-menu').ContextAction): Promise<void>
     close(): Promise<void>
+    /** Il renderer comunica l'altezza del menu appena disegnato. */
+    fit(height: number): Promise<void>
     onShow(listener: (items: import('./context-menu').ContextItem[]) => void): () => void
   }
   assist: {
@@ -2050,12 +2100,32 @@ export interface DesktopApi {
     onOutput(listener: (event: NodeInstallOutput) => void): () => void
   }
   onNotesChanged(listener: () => void): () => void
+  /** Alla X della finestra: il renderer mostra il dialogo con le tre scelte. */
+  onCloseRequest(listener: () => void): () => void
   onDataDirChanged(listener: () => void): () => void
   onAiEngineChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
   onMascotBubble(listener: (bubble: MascotBubble) => void): () => void
   onGcalChanged(listener: () => void): () => void
+  onClipboardChanged(listener: () => void): () => void
+  /** Barra di sistema: stato, esecuzione di un modulo, schermi disponibili. */
+  bar: {
+    state(): Promise<BarSettings>
+    run(id: string): Promise<void>
+    displays(): Promise<{ id: number; label: string; primary: boolean }[]>
+  }
+  /** Menu degli eventi di oggi, aperto dalla barra di sistema. */
+  barEvents: {
+    today(): Promise<TodayEvent[]>
+    act(id: string): Promise<void>
+    close(): Promise<void>
+    /** Apre una sezione dell'app dal tasto di un menu della barra. */
+    openSection(section: BarSection): Promise<void>
+    /** Dove vanno le notifiche del robottino, come le mostra il menu «Notifiche». */
+    notifyRoute(): Promise<NotifyRoute>
+    setNotifyRoute(route: NotifyRoute): Promise<void>
+  }
   onRemoteChanged(listener: () => void): () => void
   /** Comando del menu dell'icona per il lettore musicale. */
   onMusicCommand(listener: (command: MusicCommand) => void): () => void

@@ -2,14 +2,17 @@ import type { ContextAction, ContextItem } from '@shared/context-menu'
 import {
   ClipboardPaste,
   Copy,
+  Crop,
   Languages,
   type LucideIcon,
+  Monitor,
   Scissors,
   SearchCode,
   Sparkles,
+  StickyNote,
   TextSelect,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type MenuGroup, MenuGroupsList, menuPanelClass } from '../../components/MenuButton'
 
 const ICONS: Record<ContextAction, LucideIcon> = {
@@ -17,6 +20,9 @@ const ICONS: Record<ContextAction, LucideIcon> = {
   copy: Copy,
   paste: ClipboardPaste,
   selectAll: TextSelect,
+  sticky: StickyNote,
+  captureRegion: Crop,
+  captureScreen: Monitor,
   translate: Languages,
   ask: Sparkles,
   inspect: SearchCode,
@@ -41,7 +47,11 @@ function toGroups(items: ContextItem[]): MenuGroup[] {
 /** Menu del tasto destro in una finestra a parte: stesso stile e stessa apertura animata del menu «Altro». */
 export function ContextMenuWindow() {
   // `key` cambia a ogni apertura: il pannello rifà l'animazione d'ingresso.
-  const [shown, setShown] = useState<{ id: number; groups: MenuGroup[] }>({ id: 0, groups: [] })
+  const [shown, setShown] = useState<{ id: number; groups: MenuGroup[] }>({
+    id: 0,
+    groups: [],
+  })
+  const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let id = 0
@@ -59,12 +69,20 @@ export function ContextMenuWindow() {
     }
   }, [])
 
+  // Dopo aver disegnato le voci misura l'altezza vera (le spiegazioni vanno a capo) e la comunica al main,
+  // che mostra la finestra solo a quel punto.
+  useLayoutEffect(() => {
+    if (shown.id === 0 || !panel.current) return
+    void window.desktop.contextMenu.fit(panel.current.offsetHeight)
+  }, [shown.id])
+
   return (
     <div
       key={shown.id}
+      ref={panel}
       role="menu"
       aria-label="Menu"
-      className={`h-screen overflow-hidden ${menuPanelClass}`}
+      className={`overflow-hidden ${menuPanelClass}`}
     >
       <MenuGroupsList groups={shown.groups} />
     </div>

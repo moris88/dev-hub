@@ -4,6 +4,7 @@ allowBuilds:
   electron: true
   electron-winstaller: false
   esbuild: true
+  koffi: true
   # Terminale in Strumenti: usa i binari già pronti inclusi nel pacchetto.
   node-pty: true
 minimumReleaseAgeExclude:

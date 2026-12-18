@@ -1,5 +1,5 @@
 /** Sezioni che vivono dentro Strumenti come sottosezioni (non più nella barra laterale). */
-export const TOOL_SECTION_VIEWS = ['code', 'prompts', 'api', 'sql'] as const
+export const TOOL_SECTION_VIEWS = ['code', 'prompts', 'api', 'sql', 'clipboard'] as const
 
 export type ToolSectionView = (typeof TOOL_SECTION_VIEWS)[number]
 

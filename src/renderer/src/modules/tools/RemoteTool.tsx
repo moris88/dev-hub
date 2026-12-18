@@ -98,7 +98,7 @@ export function RemoteTool() {
 
   if (!state) return null
   return (
-    <div className="max-w-4xl space-y-5 overflow-y-auto">
+    <div className="min-h-0 w-full flex-1 space-y-5 overflow-y-auto">
       <p className="flex items-start gap-2 border border-amber-800 bg-amber-950/30 p-3 text-amber-200 text-sm">
         <TriangleAlert size={16} className="mt-0.5 shrink-0" />
         Il traffico sulla rete locale non è cifrato (HTTP): usalo solo su reti di cui ti fidi. Chi ha il QR
