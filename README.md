@@ -18,15 +18,15 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 
 ## 📦 Cosa c'è dentro
 
-| Area              | Sezioni                                                                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                                                                                                      |
-| 🗓️ Organizzazione | Stime e Analisi (con questionario per il cliente), Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive                                         |
-| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                                                                |
-| ✍️ Scrittura      | Email, Documenti                                                                                                                                                                                                        |
-| 💻 Sviluppo       | Git e GitHub, Claude Code, IDE, Terminale, Browser, Planning                                                                                                                                                            |
-| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                                                             |
-| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, cattura rapida `Ctrl+Alt+N` (entrambe modificabili in Impostazioni → Scorciatoie), cattura dello schermo |
+| Area              | Sezioni                                                                                                                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📊 Panoramica     | Dashboard, Bacheca                                                                                                                                                                                                   |
+| 🗓️ Organizzazione | Stime e Analisi (con questionario per il cliente), Progetti e task (elenco e Kanban), Calendario (con import facoltativo da Google Calendar), Allarmi e countdown, Note adesive                                      |
+| 📎 File           | Allegati e catture dello schermo, con lo spazio occupato                                                                                                                                                             |
+| ✍️ Scrittura      | Email, Documenti                                                                                                                                                                                                     |
+| 💻 Sviluppo       | Git e GitHub, Claude Code, IDE, Terminale, Browser, Planning                                                                                                                                                         |
+| 🔧 Utilità        | Strumenti (JSON, validatori, colori, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                                                          |
+| 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, menu veloce `Ctrl+Alt+N` (entrambe modificabili in Impostazioni → Scorciatoie), cattura dello schermo |
 
 Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[.claude/rules/style.md](.claude/rules/style.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
 
