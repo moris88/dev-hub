@@ -1,7 +1,12 @@
 import { type ReactNode, useState } from 'react'
 
 /** Palette categorica per tema scuro, nell'ordine fisso (non ciclare: oltre le serie previste si raggruppa). */
-export const SERIES = { blue: '#338ced', orange: '#e76624', aqua: '#00a888', yellow: '#d28e05' } as const
+export const SERIES = {
+  blue: '#338ced',
+  orange: '#e76624',
+  aqua: '#00a888',
+  yellow: '#d28e05',
+} as const
 /** Colore di stato riservato (sempre accompagnato da etichetta testuale). */
 export const CRITICAL = '#dc3c3d'
 const GRID = '#303030'
@@ -118,8 +123,11 @@ export function HBars({
           <span className="h-2.5 flex-1 bg-slate-800/60">
             {row.value > 0 && (
               <span
-                className="block h-full rounded-r-[4px] transition-[filter] group-hover:brightness-125"
-                style={{ width: `${(row.value / max) * 100}%`, background: row.color ?? color }}
+                className="block h-full transition-[filter] group-hover:brightness-125"
+                style={{
+                  width: `${(row.value / max) * 100}%`,
+                  background: row.color ?? color,
+                }}
               />
             )}
           </span>
@@ -150,8 +158,11 @@ export function Meter({
       className="h-1.5 bg-slate-800"
     >
       <div
-        className="h-full rounded-r-[4px]"
-        style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: color }}
+        className="h-full"
+        style={{
+          width: `${Math.min(100, Math.max(0, value))}%`,
+          background: color,
+        }}
       />
     </div>
   )
