@@ -74,7 +74,7 @@ export function BarWindow() {
   }
 
   const slotClass =
-    'press flex min-h-0 min-w-0 flex-1 items-center justify-center text-slate-300 hover:bg-slate-800 hover:text-white'
+    'press flex min-h-0 min-w-0 flex-1 items-center justify-center text-slate-300 hover:bg-emerald-400 hover:text-on-accent'
 
   return (
     <div
