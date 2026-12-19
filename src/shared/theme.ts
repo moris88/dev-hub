@@ -1,11 +1,13 @@
 import { seasonOn } from './seasons'
 
-/** Tema dell'interfaccia: modalità scura/chiara e colore primario (accent). Funzioni pure, testabili. */
-/** `dark` = scuro tendente al blu, `night` = Notte, quasi nero. */
-export type ThemeMode = 'dark' | 'night' | 'light' | 'system'
+/** Tema dell'interfaccia: modalità, sfondo personalizzato e colore primario (accent). Funzioni pure, testabili. */
+/** `dark` = scuro tendente al blu, `night` = Notte, quasi nero, `custom` = sfondo scelto dall'utente. */
+export type ThemeMode = 'dark' | 'night' | 'light' | 'system' | 'custom'
 
 export interface ThemePrefs {
   mode: ThemeMode
+  /** Colore di base del tema personalizzato (#rrggbb): da lui si ricavano superfici, bordi e testi. */
+  customBg: string
   /** Colore primario in formato #rrggbb. */
   accent: string
   /** Durante i periodi di festa il primario cambia col tema stagionale (vedi `shared/seasons.ts`). */
@@ -13,8 +15,10 @@ export interface ThemePrefs {
 }
 
 export const DEFAULT_ACCENT = '#34d399'
+export const DEFAULT_CUSTOM_BG = '#0b1222'
 export const DEFAULT_THEME: ThemePrefs = {
   mode: 'system',
+  customBg: DEFAULT_CUSTOM_BG,
   accent: DEFAULT_ACCENT,
   seasonal: true,
 }
@@ -30,6 +34,17 @@ export const ACCENT_PRESETS: { id: string; label: string; hex: string }[] = [
   { id: 'amber', label: 'Ambra', hex: '#fbbf24' },
 ]
 
+/** Sfondi predefiniti del tema personalizzato: alcuni scuri e alcuni chiari. */
+export const CUSTOM_BG_PRESETS: { id: string; label: string; hex: string }[] = [
+  { id: 'blu', label: 'Blu profondo', hex: '#0b1222' },
+  { id: 'ardesia', label: 'Ardesia', hex: '#1e2230' },
+  { id: 'bosco', label: 'Bosco', hex: '#0e1f18' },
+  { id: 'bordeaux', label: 'Bordeaux', hex: '#22101a' },
+  { id: 'ametista', label: 'Ametista', hex: '#1a1429' },
+  { id: 'carta', label: 'Carta', hex: '#f7f3e8' },
+  { id: 'ghiaccio', label: 'Ghiaccio', hex: '#e9f2f8' },
+]
+
 /** Colori della barra del titolo di Windows (sfondo e simboli) per ciascun tema. */
 export const TITLE_BAR = {
   dark: { color: '#070b18', symbols: '#e2e8f0' },
@@ -43,9 +58,14 @@ export function normalizeTheme(raw: unknown): ThemePrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ThemePrefs>
   return {
     mode:
-      r.mode === 'dark' || r.mode === 'night' || r.mode === 'light' || r.mode === 'system'
+      r.mode === 'dark' ||
+      r.mode === 'night' ||
+      r.mode === 'light' ||
+      r.mode === 'system' ||
+      r.mode === 'custom'
         ? r.mode
         : DEFAULT_THEME.mode,
+    customBg: isHexColor(r.customBg) ? r.customBg.toLowerCase() : DEFAULT_CUSTOM_BG,
     accent: isHexColor(r.accent) ? r.accent.toLowerCase() : DEFAULT_ACCENT,
     seasonal: typeof r.seasonal === 'boolean' ? r.seasonal : DEFAULT_THEME.seasonal,
   }
@@ -60,7 +80,7 @@ export function effectiveAccent(prefs: ThemePrefs, date: Date): string {
 export const resolveDark = (mode: ThemeMode, systemDark: boolean): boolean =>
   mode === 'system' ? systemDark : mode === 'dark' || mode === 'night'
 
-function hexToHsl(hex: string): [number, number, number] {
+export function hexToHsl(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16)
   const r = ((n >> 16) & 255) / 255
   const g = ((n >> 8) & 255) / 255
@@ -75,7 +95,7 @@ function hexToHsl(hex: string): [number, number, number] {
   return [h * 60, s, l]
 }
 
-function hslToHex(h: number, s: number, l: number): string {
+export function hslToHex(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l)
   const f = (n: number) => {
     const k = (n + h / 30) % 12
@@ -162,3 +182,62 @@ export function accentScale(accent: string, dark: boolean): AccentScale {
   // 0.179 è il punto in cui testo scuro e bianco hanno lo stesso contrasto sul fondo.
   return { shades, onAccent: luminance(base) > 0.179 ? '#020618' : '#ffffff' }
 }
+
+/** Tema scuro se il colore di base è sotto la metà di luminosità. */
+export const isDarkBase = (hex: string): boolean =>
+  hexToHsl(isHexColor(hex) ? hex : DEFAULT_CUSTOM_BG)[2] < 0.5
+
+const SLATE_STEPS = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'] as const
+
+/**
+ * Variabili CSS del tema personalizzato, ricavate dal solo colore di base: stessa tonalità, superfici
+ * più chiare del fondo nel tema scuro e più scure (il pannello resta il più chiaro) nel chiaro.
+ * La scala slate segue lo stesso schema di index.css, così i componenti restano coerenti.
+ */
+export function customPalette(base: string): Record<string, string> {
+  const [h, s0, l] = hexToHsl(isHexColor(base) ? base : DEFAULT_CUSTOM_BG)
+  const dark = l < 0.5
+  const s = clamp(s0, 0, 0.5)
+  const at = (light: number, sat = s) => hslToHex(h, clamp(sat, 0, 1), clamp(light, 0, 1))
+  const panel = dark ? l + 0.035 : Math.min(0.995, l + 0.06)
+  const surfaces = dark
+    ? {
+        '--c-panel': at(panel),
+        '--c-surface2': at(l + 0.07),
+        '--c-surface3': at(panel),
+        '--c-line': at(l + 0.16),
+        '--c-line2': at(l + 0.1),
+        '--c-grid': at(l + 0.07),
+        '--c-thumb': at(l + 0.13),
+        '--c-thumb-hover': at(l + 0.25),
+        '--c-muted': at(0.58),
+        '--c-text': at(0.88),
+        '--c-soft': at(0.8),
+        '--c-strong': at(0.97),
+      }
+    : {
+        '--c-panel': at(panel),
+        '--c-surface2': at(l - 0.06),
+        '--c-surface3': at(Math.min(0.995, l + 0.03)),
+        '--c-line': at(l - 0.14),
+        '--c-line2': at(l - 0.08),
+        '--c-grid': at(l - 0.06),
+        '--c-thumb': at(l - 0.14),
+        '--c-thumb-hover': at(l - 0.3),
+        '--c-muted': at(0.42),
+        '--c-text': at(0.2),
+        '--c-soft': at(0.3),
+        '--c-strong': at(0.1),
+      }
+  // Dal chiaro (50) allo sfondo (950) nel tema scuro; invertita nel chiaro, come in index.css.
+  const ramp = dark
+    ? [0.98, 0.95, 0.88, 0.8, 0.62, 0.5, 0.4, 0.3, l + 0.1, panel, l]
+    : [0.1, 0.13, 0.2, 0.3, 0.4, 0.5, 0.6, 0.78, l - 0.14, panel, l]
+  const slate = Object.fromEntries(
+    SLATE_STEPS.map((step, i) => [`--color-slate-${step}`, at(ramp[i] ?? l, s * 0.7)]),
+  )
+  return { '--c-bg': at(l), ...surfaces, ...slate }
+}
+
+/** Nomi delle variabili di `customPalette`: servono per toglierle quando si esce dal tema personalizzato. */
+export const CUSTOM_PALETTE_VARS = Object.keys(customPalette(DEFAULT_CUSTOM_BG))

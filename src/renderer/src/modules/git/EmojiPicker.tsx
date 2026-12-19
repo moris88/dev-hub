@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { iconBtn } from '../../components/ui'
 
 /** Emoji comuni nei commit (stile gitmoji), con il significato. */
-const EMOJIS: [string, string][] = [
+export const EMOJIS: [string, string][] = [
   ['✨', 'Nuova funzione'],
   ['🐛', 'Correzione di un bug'],
   ['🚑️', 'Correzione urgente'],

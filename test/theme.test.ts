@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { accentScale, DEFAULT_THEME, isHexColor, normalizeTheme, resolveDark } from '../src/shared/theme'
+import {
+  accentScale,
+  DEFAULT_CUSTOM_BG,
+  DEFAULT_THEME,
+  isHexColor,
+  normalizeTheme,
+  resolveDark,
+} from '../src/shared/theme'
+
+/** Luminosità percepita (0–255) di un #rrggbb: serve solo per confrontare fondo e testo. */
+const luma = (hex: string) => {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)
+}
 
 describe('tema', () => {
   it('normalizza preferenze mancanti o sbagliate', () => {
@@ -7,9 +20,34 @@ describe('tema', () => {
     expect(normalizeTheme({ mode: 'blu', accent: 'rosso' })).toEqual(DEFAULT_THEME)
     expect(normalizeTheme({ mode: 'light', accent: '#AABBCC' })).toEqual({
       mode: 'light',
+      customBg: '#0b1222',
       accent: '#aabbcc',
       seasonal: true,
     })
+  })
+  it('normalizza il tema personalizzato', () => {
+    expect(normalizeTheme({ mode: 'custom', customBg: '#AABBCC' })).toMatchObject({
+      mode: 'custom',
+      customBg: '#aabbcc',
+    })
+    expect(normalizeTheme({ mode: 'custom', customBg: 'rosso' }).customBg).toBe(DEFAULT_CUSTOM_BG)
+  })
+  it('ricava una palette valida e scura o chiara dal colore di base', async () => {
+    const { CUSTOM_BG_PRESETS, customPalette, isDarkBase, CUSTOM_PALETTE_VARS } = await import(
+      '../src/shared/theme'
+    )
+    expect(CUSTOM_BG_PRESETS.length).toBeGreaterThanOrEqual(5)
+    expect(CUSTOM_BG_PRESETS.some((p) => isDarkBase(p.hex))).toBe(true)
+    expect(CUSTOM_BG_PRESETS.some((p) => !isDarkBase(p.hex))).toBe(true)
+    for (const preset of CUSTOM_BG_PRESETS) {
+      const palette = customPalette(preset.hex)
+      expect(Object.keys(palette).sort()).toEqual([...CUSTOM_PALETTE_VARS].sort())
+      for (const value of Object.values(palette)) expect(isHexColor(value)).toBe(true)
+      // il testo è più chiaro del fondo nel tema scuro e più scuro nel chiaro
+      const bg = palette['--c-bg'] ?? ''
+      const text = palette['--c-text'] ?? ''
+      expect(luma(text) > luma(bg)).toBe(isDarkBase(preset.hex))
+    }
   })
   it('risolve la modalità di sistema', () => {
     expect(resolveDark('system', false)).toBe(false)

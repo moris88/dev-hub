@@ -1,7 +1,10 @@
+import { isBarSectionView } from '@shared/bar-sections'
 import type { BrowserTabState } from '@shared/browser'
-import { type DesktopApi, IPC, type QuickOpenTarget } from '@shared/ipc'
+import { type DesktopApi, IPC } from '@shared/ipc'
 import type { MascotBubble } from '@shared/mascot'
+import { isRecordingCommand, normalizeRecordingSnapshot } from '@shared/meeting-recording'
 import { isMusicCommand } from '@shared/music'
+import { isSettingsCategory } from '@shared/settings-categories'
 import { contextBridge, ipcRenderer } from 'electron'
 
 /** Task al volo inoltrati dalla cattura rapida: solo titolo e descrizione di tipo stringa. */
@@ -10,23 +13,6 @@ function isQuickTaskPayload(value: unknown): value is { title: string; descripti
   const v = value as { title?: unknown; description?: unknown }
   return typeof v.title === 'string' && typeof v.description === 'string'
 }
-
-/** Sezioni che il main può far aprire al renderer (menu dell'icona, cattura rapida, allarmi). */
-const QUICK_VIEWS = new Set([
-  'attachments',
-  'code',
-  'api',
-  'email',
-  'docs',
-  'alarms',
-  'chat',
-  'git',
-  'notes',
-  'planner',
-  'work',
-  'settings',
-  'board',
-])
 
 const invoke = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)
 
@@ -863,6 +849,36 @@ const api: DesktopApi = {
     openSection: (section) => invoke(IPC.barEvents.openSection, section),
     notifyRoute: () => invoke(IPC.barEvents.notifyRoute),
     setNotifyRoute: (route) => invoke(IPC.barEvents.setNotifyRoute, route),
+    fit: (height) => invoke(IPC.barEvents.fit, height),
+    musicState: () => invoke(IPC.barEvents.musicState),
+    publishMusic: (snapshot) => invoke(IPC.barEvents.publishMusic, snapshot),
+    recordingState: () => invoke(IPC.barEvents.recordingState),
+    publishRecording: (snapshot) => invoke(IPC.barEvents.publishRecording, snapshot),
+    recordingCommand: (command) => invoke(IPC.barEvents.recordingCommand, command),
+    onRecordingChanged: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, snapshot: unknown) =>
+        listener(normalizeRecordingSnapshot(snapshot))
+      ipcRenderer.on(IPC.events.recordingChanged, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.recordingChanged, handler)
+      }
+    },
+    notices: () => invoke(IPC.barEvents.notices),
+    capture: (mode) => invoke(IPC.barEvents.capture, mode),
+    more: () => invoke(IPC.barEvents.more),
+    moreItems: () => invoke(IPC.barEvents.moreItems),
+    openSettings: (category) => invoke(IPC.barEvents.openSettings, category),
+    publishTerminals: (terminals) => invoke(IPC.barEvents.publishTerminals, terminals),
+    terminalsState: () => invoke(IPC.barEvents.terminalsState),
+    openTerminal: (terminal) => invoke(IPC.barEvents.openTerminal, terminal),
+    onTerminals: (listener) => subscribe(IPC.events.barTerminals, listener),
+    onOpen: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on(IPC.events.barPopoverOpen, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.barPopoverOpen, handler)
+      }
+    },
   },
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onMusicCommand: (listener) => {
@@ -872,6 +888,15 @@ const api: DesktopApi = {
     ipcRenderer.on(IPC.events.musicCommand, handler)
     return () => {
       ipcRenderer.removeListener(IPC.events.musicCommand, handler)
+    }
+  },
+  onRecordingCommand: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, command: unknown) => {
+      if (isRecordingCommand(command)) listener(command)
+    }
+    ipcRenderer.on(IPC.events.recordingCommand, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.events.recordingCommand, handler)
     }
   },
   onGitOutput: (listener) => {
@@ -904,10 +929,17 @@ const api: DesktopApi = {
         id?: unknown
         text?: unknown
         quickTask?: unknown
+        settingsCategory?: unknown
+        tool?: unknown
+        repoId?: unknown
       } | null
-      if (t && typeof t.view === 'string' && QUICK_VIEWS.has(t.view))
+      // Solo le sezioni del catalogo: lo stesso elenco che il menu «Tutte le sezioni» mostra.
+      if (t && isBarSectionView(t.view))
         listener({
-          view: t.view as QuickOpenTarget['view'],
+          view: t.view,
+          ...(isSettingsCategory(t.settingsCategory) ? { settingsCategory: t.settingsCategory } : {}),
+          ...(typeof t.tool === 'string' ? { tool: t.tool } : {}),
+          ...(typeof t.repoId === 'string' ? { repoId: t.repoId } : {}),
           ...(typeof t.id === 'string' ? { id: t.id } : {}),
           ...(typeof t.text === 'string' ? { text: t.text } : {}),
           ...(isQuickTaskPayload(t.quickTask) ? { quickTask: t.quickTask } : {}),

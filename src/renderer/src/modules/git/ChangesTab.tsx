@@ -11,8 +11,9 @@ import { HOOK_STAGES, hooksNeedTrust } from '@shared/git'
 import { MAX_SUBJECT_LENGTH, splitMessage, validateConventional } from '@shared/git-commit'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import type { SecretFinding } from '@shared/git-diff'
+import { fixedCommitGroups } from '@shared/git-fixed-commits'
 import { isIdentityError } from '@shared/git-identity'
-import { ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
+import { ListChecks, ListPlus, Minus, Plus, Sparkles, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
 import {
@@ -33,6 +34,7 @@ import { AiBusyOverlay } from './AiBusyOverlay'
 import { AiSendDialog, AiSuggestionInfo } from './AiSuggest'
 import { CommitTemplates } from './CommitTemplates'
 import { EmojiPicker } from './EmojiPicker'
+import { FixedCommitsInfo } from './FixedCommits'
 import { HookErrorBox } from './HookErrorBox'
 import { HookResults } from './HookOutput'
 import { IdentityForm } from './IdentityForm'
@@ -279,12 +281,18 @@ interface CommitBoxProps {
   repo: GitRepo
   settings: GitSettings
   stagedCount: number
+  /** Percorsi in stage: servono per proporre i commit dei file non di codice. */
+  stagedPaths: string[]
   message: string
   onMessage: (value: string) => void
   onDone: () => void
 }
 
-function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: CommitBoxProps) {
+/** Stesso stile per i due pulsanti «Suggerisci»: stesso bordo, stesso hover, stesso stato disabilitato. */
+const suggestButton =
+  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-slate-600 px-2.5 py-1.5 font-medium text-slate-200 text-xs hover:bg-slate-800 disabled:cursor-not-allowed disabled:text-slate-500'
+
+function CommitBox({ repo, settings, stagedCount, stagedPaths, message, onMessage, onDone }: CommitBoxProps) {
   const toast = useToast()
   const commitScope = `${repo.id}:commit`
   const running = useHookRun(commitScope)
@@ -305,6 +313,8 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
   const [aiRunning, setAiRunning] = useState(false)
   const [pending, setPending] = useState<CommitAiPreview | null>(null)
   const [suggestion, setSuggestion] = useState<CommitSuggestion | null>(null)
+  // Commit proposti per tipo di file, senza AI.
+  const [fixed, setFixed] = useState<{ groups: CommitSplit[]; left: string[] } | null>(null)
   // Gruppo proposto dall'AI messo in stage con «Prepara il commit»: dopo il commit si toglie solo lui.
   const [prepared, setPrepared] = useState<CommitSplit | null>(null)
   const seenKey = `devhub.git.ai-ok.${repo.id}`
@@ -315,7 +325,14 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     try {
       const result = await window.desktop.git.commitAi.suggest(repo.id, excludePaths)
       onMessage(result.message)
-      setSuggestion(result)
+      // I file non di codice che l'AI non vede vanno in commit proposti per tipo, così non restano fuori.
+      const aiFiles = new Set(result.split.flatMap((g) => g.files))
+      const rest = fixedCommitGroups(
+        stagedPaths.filter((p) => !aiFiles.has(p)),
+        settings.commitLanguage,
+      ).groups
+      setSuggestion(result.split.length > 0 ? { ...result, split: [...result.split, ...rest] } : result)
+      setFixed(null)
       setPrepared(null)
       setFailure(null)
       try {
@@ -351,6 +368,16 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     } finally {
       setAiBusy(false)
     }
+  }
+
+  const suggestFixed = () => {
+    const result = fixedCommitGroups(stagedPaths, settings.commitLanguage)
+    if (result.groups.length === 0) {
+      toast('info', 'Nessun file non di codice in stage da raggruppare per tipo.')
+      return
+    }
+    setSuggestion(null)
+    setFixed(result)
   }
 
   const prepareGroup = async (group: CommitSplit) => {
@@ -433,6 +460,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       toast('success', `${done} ${done === 1 ? 'commit creato' : 'commit creati'}.`)
       onMessage('')
       setPrepared(null)
+      setFixed(null)
       setSkip(false)
       setSuggestion((s) => (s && s.split.length === 0 ? null : s))
     }
@@ -537,23 +565,35 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
     <section aria-label="Commit" className="space-y-3 border border-slate-800 p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="whitespace-nowrap font-medium text-slate-300 text-sm">Messaggio del commit</span>
-        <button
-          type="button"
-          aria-busy={aiBusy}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1.5 font-medium text-emerald-200 text-xs hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-transparent disabled:text-slate-500"
-          disabled={busyNow || aiBusy || stagedCount === 0 || repo.aiBlocked}
-          title={
-            repo.aiBlocked
-              ? 'Questa repo è segnata «Non inviare all’AI»'
-              : stagedCount === 0
-                ? 'Metti in stage almeno un file'
-                : 'Propone un messaggio leggendo il diff in stage'
-          }
-          onClick={() => void startSuggestion()}
-        >
-          <Sparkles size={13} className={aiBusy ? 'animate-pulse' : ''} />
-          {aiBusy ? 'Analizzo il diff…' : 'Suggerisci con AI'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-busy={aiBusy}
+            className={suggestButton}
+            disabled={busyNow || aiBusy || stagedCount === 0 || repo.aiBlocked}
+            title={
+              repo.aiBlocked
+                ? 'Questa repo è segnata «Non inviare all’AI»'
+                : stagedCount === 0
+                  ? 'Metti in stage almeno un file'
+                  : 'Propone un messaggio leggendo il diff in stage'
+            }
+            onClick={() => void startSuggestion()}
+          >
+            <Sparkles size={13} className={aiBusy ? 'animate-pulse' : ''} />
+            {aiBusy ? 'Analizzo il diff…' : 'Suggerisci con AI'}
+          </button>
+          <button
+            type="button"
+            className={suggestButton}
+            disabled={busyNow || aiBusy || stagedCount === 0}
+            title="Propone un commit per tipo di file (documenti, configurazione, dipendenze, dati), con messaggi fissi e senza AI"
+            onClick={suggestFixed}
+          >
+            <ListChecks size={13} aria-hidden="true" />
+            Suggerisci senza AI
+          </button>
+        </div>
       </div>
       <label className="block font-medium text-slate-300 text-sm">
         <span className="sr-only">Messaggio del commit</span>
@@ -569,6 +609,7 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
       <CommitTemplates
         current={message}
         disabled={busyNow}
+        stagedPaths={stagedPaths}
         onPick={(text) => {
           onMessage(text)
           textRef.current?.focus()
@@ -597,6 +638,15 @@ function CommitBox({ repo, settings, stagedCount, message, onMessage, onDone }: 
           onUseGroup={(g) => void prepareGroup(g)}
           onCommitAll={(groups) => void commitAll(groups)}
           onDismiss={() => setSuggestion(null)}
+        />
+      )}
+      {fixed && (
+        <FixedCommitsInfo
+          groups={fixed.groups}
+          left={fixed.left}
+          busy={busyNow || aiBusy}
+          onCommitAll={(groups) => void commitAll(groups)}
+          onDismiss={() => setFixed(null)}
         />
       )}
       {pending && (
@@ -815,6 +865,7 @@ export function ChangesTab({
           repo={repo}
           settings={settings}
           stagedCount={staged.length}
+          stagedPaths={staged.map((f) => f.path)}
           message={message}
           onMessage={onMessage}
           onDone={() => void onChanged()}

@@ -44,6 +44,7 @@ export function openStickyWindow(noteId: string): void {
     minHeight: state.collapsed ? COLLAPSED_HEIGHT : MIN_EXPANDED_HEIGHT,
     resizable: !state.collapsed,
     frame: false, // niente barra di Windows: la barra del titolo è disegnata dall'app
+    roundedCorners: false, // squadrata come il resto dell'app (Windows 11 arrotonda le finestre senza cornice)
     skipTaskbar: true,
     alwaysOnTop: true, // il post-it resta sopra tutte le altre finestre
     backgroundColor: NOTE_BACKGROUND,

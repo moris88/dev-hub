@@ -59,6 +59,7 @@ export function ListRow({
   onDelete,
   deleteDisabled = false,
   deleteLabel = 'Sposta nel cestino',
+  wrap = false,
 }: {
   active?: boolean
   /** Elemento a sinistra della riga (es. una casella di selezione). */
@@ -72,11 +73,17 @@ export function ListRow({
   onDelete?: () => void
   deleteDisabled?: boolean
   deleteLabel?: string
+  /** Titolo e sottotitolo su più righe invece di troncarli (menu stretti). */
+  wrap?: boolean
 }) {
   const body = (
     <>
-      <span className="block truncate">{title}</span>
-      {subtitle !== undefined && <span className="block truncate text-slate-500 text-xs">{subtitle}</span>}
+      <span className={`block ${wrap ? 'break-words' : 'truncate'}`}>{title}</span>
+      {subtitle !== undefined && (
+        <span className={`block text-slate-500 text-xs ${wrap ? 'break-words' : 'truncate'}`}>
+          {subtitle}
+        </span>
+      )}
     </>
   )
   return (
@@ -85,7 +92,7 @@ export function ListRow({
         active ? 'bg-slate-800' : 'hover:bg-slate-900'
       }`}
     >
-      {leading}
+      {leading && <span className="flex shrink-0 items-center pl-3">{leading}</span>}
       {onSelect ? (
         <button
           type="button"
@@ -507,7 +514,10 @@ export function askConfirm(options: {
   danger?: boolean
 }): Promise<boolean> {
   return new Promise((resolve) =>
-    showDialog({ ...options, resolve: (answer) => resolve(answer === 'confirm') }),
+    showDialog({
+      ...options,
+      resolve: (answer) => resolve(answer === 'confirm'),
+    }),
   )
 }
 

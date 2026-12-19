@@ -6,7 +6,7 @@ import { startAlarms, stopAlarms } from './services/alarms'
 import { stopMockServer } from './services/api-mock'
 import { getStorage, hasStorage, loadAppConfig } from './services/app-config'
 import { askToQuit, isQuitting, markSessionEnding } from './services/app-lifecycle'
-import { setBarActionRunner, startBar, stopBar } from './services/bar'
+import { realignBars, setBarActionRunner, startBar, stopBar } from './services/bar'
 import { startClipboardHistory, stopClipboardHistory } from './services/clipboard-history'
 import { setupContextMenu } from './services/context-menu'
 import { stopAllPackageRuns } from './services/git-packages'
@@ -25,6 +25,7 @@ import { discardAllRecordings } from './services/transcribe/recording'
 import { installSystemAudioHandler } from './services/transcribe/system-audio'
 import { createTrayRunner } from './services/tray-actions'
 import { scheduleUpdateChecks } from './services/updater'
+import { onNativeMaximize } from './services/window-fit'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray, refreshTrayMenu } from './tray'
 import { APP_USER_MODEL_ID, createMainWindow } from './window'
@@ -44,9 +45,21 @@ if (!gotLock) {
 } else {
   let mainWindow: BrowserWindow | null = null
 
+  /** Ogni cambio di stato della finestra (massimizza, tutto schermo) riporta la barra di sistema al suo bordo. */
+  function watchMainWindow(win: BrowserWindow): BrowserWindow {
+    win.on('maximize', () => {
+      onNativeMaximize(win)
+      realignBars()
+    })
+    win.on('unmaximize', realignBars)
+    win.on('enter-full-screen', realignBars)
+    win.on('leave-full-screen', realignBars)
+    return win
+  }
+
   /** Mostra la finestra principale: la ricrea se non esiste più, altrimenti la riporta in primo piano. */
   function showMainWindow(): BrowserWindow {
-    if (!mainWindow || mainWindow.isDestroyed()) mainWindow = createMainWindow()
+    if (!mainWindow || mainWindow.isDestroyed()) mainWindow = watchMainWindow(createMainWindow())
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.show()
     mainWindow.focus()
@@ -78,7 +91,7 @@ if (!gotLock) {
     await loadWindowStates()
     registerIpcHandlers(showMainWindow)
     registerMusicProtocol()
-    mainWindow = createMainWindow()
+    mainWindow = watchMainWindow(createMainWindow())
     // Stesse azioni per il menu dell'icona e per la barra di sistema.
     const runTrayAction = createTrayRunner(showMainWindow)
     setBarActionRunner(runTrayAction)

@@ -219,12 +219,44 @@
         >
           <li class="current">
             <div class="release-head">
-              <h3>Versione 0.9.0</h3>
+              <h3>Versione 0.9.1</h3>
               <span class="badge">Corrente</span>
             </div>
             <ul class="changes">
               <li>
-                Nuova barra di sistema (Impostazioni → Barra): una striscia sottile con i comandi che scegli, su uno dei quattro bordi dello schermo, con spessore e schermo a scelta (anche tutti gli schermi). Non sta sopra le altre finestre, così non copre la barra del titolo né i pulsanti. Ci sono il menu veloce, le catture, il contagocce, la musica e le note. Alcune icone aprono un piccolo menu accanto alla barra con azioni rapide e un tasto per la sezione: la cronologia appunti (copia ed elimina), gli eventi di oggi (apre il calendario o la call Meet), con l’orario in barra come modulo dedicato, il menu Git con commit, fetch, pull e push, e le notifiche del robottino (spente, di sistema o nel fumetto). È spenta di default.
+                Tema personalizzato: in Impostazioni → Aspetto puoi scegliere il colore di sfondo dell'app. Ci sono sette sfondi pronti (blu profondo, ardesia, bosco, bordeaux, ametista, carta e ghiaccio) oppure un colore a tua scelta. Superfici, bordi e testi si adattano da soli, e il tema è scuro o chiaro secondo il colore scelto.
+              </li>
+              <li>
+                Indicatore di registrazione delle riunioni: mentre registri una riunione, la barra di sistema (se è attiva) mostra un pallino rosso con il tempo trascorso, il tasto Ferma e il tasto «Vai alla riunione», che apre subito la riunione registrata. Compare solo durante una registrazione e non serve su Linux, dove la registrazione non è disponibile.
+              </li>
+              <li>
+                La registrazione non si interrompe più quando cambi sezione: puoi lavorare in altre parti dell'app e fermarla quando vuoi.
+              </li>
+              <li>
+                Dalla barra di sistema puoi aprire tutte le sezioni e le sottosezioni di Impostazioni da un menu con ricerca. Le icone che non entrano nella barra finiscono nel menu «Altre».
+              </li>
+              <li>
+                I menu della barra si aprono subito, perché restano pronti dopo la prima apertura, e usano lo stesso pannello del menu del tasto destro. Il menu del robottino elenca anche i terminali aperti.
+              </li>
+              <li>
+                Correzioni: le finestre senza cornice hanno gli angoli squadrati come il resto dell’app; le impostazioni non si allargano più oltre la loro colonna; il fumetto del robottino resta dentro la barra laterale e non si sovrappone più alla pagina del browser.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head">
+              <h3>Versione 0.9.0</h3>
+              <span class="mist">18 dicembre 2026</span>
+            </div>
+            <ul class="changes">
+              <li>
+                Nuova barra di sistema (Impostazioni → Barra): una striscia sottile con i comandi che scegli, su uno dei quattro bordi dello schermo, con spessore e schermo a scelta (anche tutti gli schermi). Non sta sopra le altre finestre, così non copre la barra del titolo né i pulsanti. Ci sono il menu veloce, le catture, il contagocce, la musica e le note. Alcune icone aprono un piccolo menu accanto alla barra con azioni rapide e un tasto per la sezione: la cronologia appunti (copia ed elimina), gli eventi di oggi (apre il calendario o la call Meet), con l’orario in barra come modulo dedicato, il menu Git con commit, fetch, pull e push, e le notifiche del robottino (spente, di sistema o nel fumetto), che ora elencano anche le ultime notifiche. Ci sono nuovi menu per la cattura (porzione, tutti gli schermi o le catture), la musica con il brano in riproduzione e i comandi, e il timer rapido con i tempi pronti. L'orologio mostra il prossimo evento di oggi e la cronologia appunti si può cercare. È spenta di default.
+              </li>
+              <li>
+                Commit di Git per tipo di file, anche senza AI: il pulsante «Suggerisci senza AI» raggruppa i file in stage che non sono codice (documentazione, configurazione, dipendenze, dati e immagini) e propone un commit per tipo con un messaggio già pronto. Dopo un suggerimento AI, i file che l’AI non legge finiscono in commit proposti come questi, così non restano fuori.
+              </li>
+              <li>
+                Modelli di commit: i modelli (Nuova funzione, Correzione…) inseriscono il testo come prima, e il pulsante «Guida alla scrittura» apre una finestra dove scegli tipo, ambito, titolo e descrizione, con suggerimenti in base ai file in stage e l’emoji da inserire. Tutto resta modificabile prima di inserire il messaggio.
               </li>
               <li>
                 Nuova sezione Strumenti → Cronologia appunti: ritrovi tutto ciò che hai copiato su questo computer. Cerca tra le voci, fissa quelle importanti e rimettile negli appunti con un clic.

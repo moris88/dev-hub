@@ -2,6 +2,7 @@ import { DEFAULT_BAR } from '@shared/bar'
 import { DEFAULT_GIT_SETTINGS } from '@shared/git'
 import { DEFAULT_MASCOT } from '@shared/mascot'
 import { DEFAULT_SETTINGS } from '@shared/planner/scheduler'
+import type { SettingsCategory } from '@shared/settings-categories'
 import { DEFAULT_SHORTCUTS } from '@shared/shortcuts'
 import { DEFAULT_TRANSCRIBE_SETTINGS } from '@shared/transcribe'
 import { DEFAULT_TRAY } from '@shared/tray'
@@ -72,6 +73,7 @@ export const plannerDataAtom = atom<PlannerData>({
 export type View =
   | 'attachments'
   | 'clipboard'
+  | 'music'
   | 'diagrams'
   | 'prompts'
   | 'dashboard'
@@ -116,22 +118,7 @@ export const focusDocAtom = atom<string | null>(null)
 /** La cattura appena salvata, da evidenziare negli Allegati. */
 export const focusAttachmentAtom = atom<string | null>(null)
 /** Categoria da aprire entrando in Impostazioni (Allegati e Cestino ci stanno dentro); poi torna null. */
-export type SettingsCategory =
-  | 'appearance'
-  | 'general'
-  | 'sidebar'
-  | 'bar'
-  | 'browser'
-  | 'notifications'
-  | 'shortcuts'
-  | 'calendar'
-  | 'ai'
-  | 'email'
-  | 'transcribe'
-  | 'git'
-  | 'data'
-  | 'attachments'
-  | 'trash'
+export type { SettingsCategory } from '@shared/settings-categories'
 export const settingsCategoryAtom = atom<SettingsCategory | null>(null)
 /** Bozza email da aprire quando si entra nella sezione Email (da ricerca globale). */
 export const focusEmailAtom = atom<string | null>(null)

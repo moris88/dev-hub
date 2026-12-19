@@ -279,27 +279,22 @@ kbd {
   display: grid;
   gap: 1.25rem;
   max-width: 40rem;
+  /* Pannello chiaro dietro le scritte: restano leggibili sopra l'immagine. */
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: color-mix(in srgb, var(--canvas) 94%, transparent);
   transform: translate(var(--px, 0), var(--py, 0));
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hero-photo {
   position: absolute;
-  top: 0;
+  /* Tra l'intestazione e la striscia in fondo, così l'immagine non viene coperta né tagliata da loro. */
+  top: var(--header-h);
   right: 0;
-  bottom: 0;
-  width: min(44vw, 640px);
+  left: 0;
+  bottom: 5.25rem;
   z-index: 0;
-  background:
-    radial-gradient(
-      circle at var(--mx, 30%) var(--my, 70%),
-      color-mix(in srgb, #fff 30%, transparent),
-      transparent 35%
-    ),
-    linear-gradient(160deg, color-mix(in srgb, var(--sand) 80%, transparent), transparent 70%),
-    radial-gradient(circle at 30% 70%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 60%),
-    linear-gradient(200deg, var(--coral), var(--accent));
-  opacity: 0.85;
+  background: none;
 }
 
 /* Goccia liquida che segue il mouse: script.js ne imposta la posizione (--bx, --by) con un ritardo morbido. */

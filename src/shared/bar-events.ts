@@ -14,6 +14,28 @@ export interface TodayEvent {
 
 const TIME = /^\d{2}:\d{2}$/
 
+/** Minuti dalla mezzanotte di un orario «HH:mm»; null se non è un orario. */
+export function minutesOf(hhmm: string): number | null {
+  if (!TIME.test(hhmm)) return null
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+export interface NextEvent {
+  title: string
+  /** Minuti che mancano all'inizio (0 = adesso). */
+  minutes: number
+}
+
+/** Il prossimo evento di oggi che non è ancora iniziato, rispetto all'orario `nowMinutes`. */
+export function nextEventAfter(events: TodayEvent[], nowMinutes: number): NextEvent | null {
+  for (const e of events) {
+    const start = minutesOf(e.start)
+    if (start !== null && start >= nowMinutes) return { title: e.title, minutes: start - nowMinutes }
+  }
+  return null
+}
+
 /** Gli eventi del giorno, in ordine d'orario, senza quelli rifiutati o in sfondo. */
 export function todayEvents(events: CalendarEvent[], day: string): TodayEvent[] {
   return events
@@ -32,13 +54,18 @@ export function todayEvents(events: CalendarEvent[], day: string): TodayEvent[] 
     })
 }
 
-export const POPOVER_WIDTH = 300
+export const POPOVER_WIDTH = 340
 const ROW_HEIGHT = 44
 const POPOVER_PADDING = 12
 const MIN_HEIGHT = 96
 const MAX_HEIGHT = 440
 
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max)
+
+/** Altezza di un menu adattata al suo contenuto: non sotto il minimo, non oltre il massimo o lo schermo. */
+export function fitPopoverHeight(height: number, area: Rect): number {
+  return clamp(Math.ceil(height), MIN_HEIGHT, Math.min(MAX_HEIGHT, area.height))
+}
 
 /**
  * Posizione del menu accanto alla barra, dal lato in cui sta la barra, dentro l'area utile dello schermo.

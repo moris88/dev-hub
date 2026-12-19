@@ -27,10 +27,16 @@ export function MascotBubble() {
       if (el && anchor) {
         const r = anchor.getBoundingClientRect()
         el.style.bottom = `${window.innerHeight - r.top + GAP}px`
-        // Il fumetto si centra sul robottino e la coda cade sul suo centro (anche ai bordi dello schermo).
+        // Il fumetto resta dentro la barra laterale: oltre il suo bordo c'è la scheda del browser,
+        // che è una vista nativa e coprirebbe il testo.
+        const side = anchor.closest('nav[aria-label="Sezioni"]')?.getBoundingClientRect()
+        const minLeft = side ? side.left + 8 : 8
+        const maxRight = side ? side.right - 8 : window.innerWidth - 8
+        el.style.maxWidth = `${maxRight - minLeft}px`
+        // Il fumetto si centra sul robottino e la coda cade sul suo centro (anche ai bordi della barra).
         const cx = r.left + r.width / 2
         const width = el.offsetWidth
-        const left = Math.min(Math.max(8, cx - TAIL_X - TAIL_HALF), window.innerWidth - width - 8)
+        const left = Math.min(Math.max(minLeft, cx - TAIL_X - TAIL_HALF), maxRight - width)
         el.style.left = `${left}px`
         if (tailRef.current) tailRef.current.style.left = `${cx - left - TAIL_HALF}px`
       }

@@ -7,7 +7,9 @@ describe('isBarSection', () => {
     expect(isBarSection('clipboard')).toBe(true)
     expect(isBarSection('planner')).toBe(true)
     expect(isBarSection('settings')).toBe(true)
-    expect(isBarSection('board')).toBe(false)
+    // «board» ora è una sezione del catalogo «Tutte le sezioni».
+    expect(isBarSection('board')).toBe(true)
+    expect(isBarSection('nonEsiste')).toBe(false)
     expect(isBarSection(42)).toBe(false)
   })
 })

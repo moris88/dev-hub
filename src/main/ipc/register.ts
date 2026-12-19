@@ -6,7 +6,7 @@ import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
 import { normalizeMock, validateMock } from '@shared/api-mock'
 import type { CompressRequest, ExtractRequest } from '@shared/archive'
-import { isBarSection, isNotifyRoute } from '@shared/bar-popovers'
+import { isBarCaptureKind, isBarSection, isNotifyRoute } from '@shared/bar-popovers'
 import { type BrowserSite, isTabAction, normalizeBrowserSite, parseBounds, siteError } from '@shared/browser'
 import { summaryDocContent, summaryDocTitle } from '@shared/browser-ai'
 import { parseCaptureMode } from '@shared/capture'
@@ -48,6 +48,7 @@ import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
 import { cleanQuickInput } from '@shared/quick-tasks'
 import type { RemoteStartInput } from '@shared/remote'
+import { isSettingsCategory } from '@shared/settings-categories'
 import { checkShortcut, shortcutLabel } from '@shared/shortcuts'
 import { SNIPPET_MAX_CODE, snippetTimeoutMs } from '@shared/snippets'
 import {
@@ -85,7 +86,7 @@ import { describeApi } from '../services/api-docs-ai'
 import { clearMockLog, mockServerState, startMockServer, stopMockServer } from '../services/api-mock'
 import { appState, deleteDataDir, getStorage, setDataDir } from '../services/app-config'
 import { answerCloseChoice } from '../services/app-lifecycle'
-import { notifyApp } from '../services/app-notify'
+import { notifyApp, recentNotices } from '../services/app-notify'
 import {
   compress as compressArchive,
   extract as extractArchive,
@@ -104,13 +105,28 @@ import {
   safeFileName,
 } from '../services/attachments'
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
-import { applyBar, currentBarSettings, listBarDisplays, runBarAction } from '../services/bar'
+import {
+  applyBar,
+  barMoreItems,
+  currentBarSettings,
+  listBarDisplays,
+  openBarMore,
+  runBarAction,
+  runCaptureFromBar,
+} from '../services/bar'
 import {
   actOnEvent,
   closeEventsPopover,
+  fitPopover,
+  getBarTerminals,
+  getMusicSnapshot,
   listTodayEvents,
   openBarSection,
+  openBarSettings,
+  openBarTerminal,
   readNotifyRoute,
+  setBarTerminals,
+  setMusicSnapshot,
   writeNotifyRoute,
 } from '../services/bar-events'
 import {
@@ -222,6 +238,11 @@ import {
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
 import {
+  getRecordingSnapshot,
+  sendRecordingCommand,
+  setRecordingSnapshot,
+} from '../services/meeting-recording-bar'
+import {
   meetingsAddAction,
   meetingsAddManual,
   meetingsAddTranscript,
@@ -307,6 +328,7 @@ import {
 import { appendRecording, cancelRecording, startRecording } from '../services/transcribe/recording'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
+import { toggleMaximize } from '../services/window-fit'
 import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -1265,7 +1287,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (!win || win.isDestroyed()) return
     // La X passa dalla stessa richiesta di chiusura della cornice di sistema (chiede tray o uscita).
     if (action === 'minimize') win.minimize()
-    else if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize()
+    else if (action === 'maximize') toggleMaximize(win)
     else if (action === 'close') win.close()
   })
   ipcMain.handle(IPC.app.setTitleBar, (event, color: unknown, symbols: unknown) => {
@@ -1640,6 +1662,32 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (!isNotifyRoute(route)) throw new Error('Percorso delle notifiche non valido.')
     await writeNotifyRoute(route)
   })
+  ipcMain.handle(IPC.barEvents.musicState, () => getMusicSnapshot())
+  ipcMain.handle(IPC.barEvents.publishMusic, (_event, snapshot: unknown) => setMusicSnapshot(snapshot))
+  ipcMain.handle(IPC.barEvents.recordingState, () => getRecordingSnapshot())
+  ipcMain.handle(IPC.barEvents.publishRecording, (_event, snapshot: unknown) =>
+    setRecordingSnapshot(snapshot),
+  )
+  ipcMain.handle(IPC.barEvents.recordingCommand, (_event, command: unknown) =>
+    sendRecordingCommand(command, showMainWindow),
+  )
+  ipcMain.handle(IPC.barEvents.notices, () => recentNotices())
+  ipcMain.handle(IPC.barEvents.fit, (event, height: unknown) => fitPopover(event.sender, Number(height)))
+  ipcMain.handle(IPC.barEvents.capture, (_event, mode: unknown) => {
+    if (!isBarCaptureKind(mode)) throw new Error('Tipo di cattura non valido.')
+    return runCaptureFromBar(mode)
+  })
+  ipcMain.handle(IPC.barEvents.more, () => openBarMore())
+  ipcMain.handle(IPC.barEvents.publishTerminals, (_event, terminals: unknown) => setBarTerminals(terminals))
+  ipcMain.handle(IPC.barEvents.terminalsState, () => getBarTerminals())
+  ipcMain.handle(IPC.barEvents.openTerminal, (_event, terminal: unknown) =>
+    openBarTerminal(terminal, showMainWindow),
+  )
+  ipcMain.handle(IPC.barEvents.openSettings, (_event, category: unknown) => {
+    if (!isSettingsCategory(category)) throw new Error('Sottosezione di Impostazioni non valida.')
+    openBarSettings(category, showMainWindow)
+  })
+  ipcMain.handle(IPC.barEvents.moreItems, () => barMoreItems())
   ipcMain.handle(IPC.clipboardHistory.list, (_event, query: unknown) =>
     listClips(typeof query === 'string' ? query.slice(0, 200) : ''),
   )

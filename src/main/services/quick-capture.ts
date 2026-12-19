@@ -26,6 +26,8 @@ export function openQuickWindow(): void {
     x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
     y: Math.round(workArea.y + workArea.height * 0.22),
     frame: false,
+    // Squadrata come il resto dell'app: Windows 11 non deve arrotondarne gli angoli.
+    roundedCorners: false,
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: true,

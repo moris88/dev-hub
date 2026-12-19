@@ -50,6 +50,10 @@ export function createMainWindow(): BrowserWindow {
     icon: APP_ICON_PATH,
     // Senza cornice di sistema: i pulsanti min/max/chiudi sono nell'app (components/WindowControls.tsx).
     frame: false,
+    // Windows 11 arrotonderebbe gli angoli e disegnerebbe un bordo attorno a una finestra senza cornice:
+    // li spegniamo, come nei menu, così la finestra è squadrata come il resto dell'app.
+    thickFrame: false,
+    roundedCorners: false,
     backgroundColor: BACKGROUND,
     autoHideMenuBar: true,
     webPreferences: SECURE_WEB_PREFERENCES,

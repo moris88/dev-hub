@@ -12,6 +12,7 @@ import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Switch } from '../../components/Switch'
 import {
+  btnPrimary,
   btnSecondary,
   chip,
   field,
@@ -44,6 +45,9 @@ export function BarSettingsPanel() {
   const [displays, setDisplays] = useState<{ id: number; label: string; primary: boolean }[]>([])
   const [busy, setBusy] = useState(false)
   const bar: BarSettings = settings.bar
+  /** Comandi in bozza: ordine e aggiunte/rimozioni restano qui finché non si preme «Salva». */
+  const [draft, setDraft] = useState<BarModuleId[]>(bar.modules)
+  const dirty = draft.join() !== bar.modules.join()
   // Con displayId vuoto la barra va sullo schermo principale: lo si mostra come quella voce.
   const primaryId = displays.find((d) => d.primary)?.id ?? null
 
@@ -65,7 +69,23 @@ export function BarSettingsPanel() {
     }
   }
 
-  const available = BAR_MODULES.filter((m) => !bar.modules.includes(m.id))
+  // Salva i comandi in bozza; la risposta del main (con le regole di normalizzazione) diventa la bozza.
+  const saveModules = async () => {
+    setBusy(true)
+    try {
+      const next = await window.desktop.data.saveSettings({
+        bar: { ...bar, modules: draft },
+      })
+      setSettings(next)
+      setDraft(next.bar.modules)
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const available = BAR_MODULES.filter((m) => !draft.includes(m.id))
 
   return (
     <section className="space-y-5" aria-label="Barra di sistema">
@@ -143,11 +163,26 @@ export function BarSettingsPanel() {
 
       <div className="space-y-2">
         <div className="text-slate-400 text-xs">Comandi nella barra, nell'ordine in cui compaiono</div>
-        <BarModuleList
-          modules={bar.modules}
-          busy={busy}
-          onChange={(modules: BarModuleId[]) => void save({ modules })}
-        />
+        <BarModuleList modules={draft} busy={busy} onChange={setDraft} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={!dirty || busy}
+            onClick={() => void saveModules()}
+          >
+            Salva
+          </button>
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={!dirty || busy}
+            onClick={() => setDraft(bar.modules)}
+          >
+            Annulla
+          </button>
+          {dirty && <span className="text-slate-400 text-xs">Modifiche non salvate</span>}
+        </div>
       </div>
 
       {available.length > 0 && (
@@ -164,7 +199,7 @@ export function BarSettingsPanel() {
                     className={btnSecondary}
                     aria-label={`Aggiungi ${m.label}`}
                     disabled={busy}
-                    onClick={() => void save({ modules: [...bar.modules, m.id] })}
+                    onClick={() => setDraft([...draft, m.id])}
                   >
                     <Plus size={14} /> Aggiungi
                   </button>

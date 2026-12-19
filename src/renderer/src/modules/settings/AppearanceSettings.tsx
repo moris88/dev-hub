@@ -1,6 +1,14 @@
 import { seasonOn } from '@shared/seasons'
-import { ACCENT_PRESETS, DEFAULT_ACCENT, isHexColor, type ThemeMode, type ThemePrefs } from '@shared/theme'
-import { Monitor, Moon, MoonStar, Sun } from 'lucide-react'
+import {
+  ACCENT_PRESETS,
+  CUSTOM_BG_PRESETS,
+  DEFAULT_ACCENT,
+  DEFAULT_CUSTOM_BG,
+  isHexColor,
+  type ThemeMode,
+  type ThemePrefs,
+} from '@shared/theme'
+import { Monitor, Moon, MoonStar, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { Switch } from '../../components/Switch'
 import {
@@ -21,6 +29,7 @@ const MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
   { id: 'night', label: 'Notte', icon: MoonStar },
   { id: 'light', label: 'Chiaro', icon: Sun },
   { id: 'system', label: 'Sistema', icon: Monitor },
+  { id: 'custom', label: 'Personalizzato', icon: Palette },
 ]
 
 /** Tema (scuro, chiaro, come il sistema) e colore primario dei bottoni e degli elementi attivi. */
@@ -44,7 +53,8 @@ export function AppearanceSettings() {
         <SectionTitle>Tema</SectionTitle>
         <p className="text-slate-400 text-sm">
           «Scuro» tende al blu, «Notte» va verso il nero. Con «Sistema» l'app segue la modalità chiara o scura
-          del sistema operativo (scura = «Scuro»). La scelta vale per questo computer.
+          del sistema operativo (scura = «Scuro»). «Personalizzato» usa il colore di sfondo che scegli. La
+          scelta vale per questo computer.
         </p>
         <div role="group" aria-label="Modalità del tema" className="flex flex-wrap gap-2">
           {MODES.map(({ id, label, icon: Icon }) => (
@@ -59,6 +69,42 @@ export function AppearanceSettings() {
             </button>
           ))}
         </div>
+        {prefs.mode === 'custom' && (
+          <div className="space-y-2">
+            <p className="text-slate-400 text-sm">
+              Il colore di base dà il tono a tutto lo sfondo: superfici, bordi e testi si ricavano da lui. Se
+              è scuro il tema è scuro, se è chiaro è chiaro.
+            </p>
+            <div role="group" aria-label="Sfondi predefiniti" className="flex flex-wrap items-center gap-2">
+              {CUSTOM_BG_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={prefs.customBg === p.hex}
+                  onClick={() => update({ customBg: p.hex })}
+                  className={`inline-flex items-center gap-2 ${chip(prefs.customBg === p.hex)}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: p.hex }}
+                    className="inline-block size-4 border border-slate-600"
+                  />
+                  {p.label}
+                </button>
+              ))}
+              <label className="ml-2 flex items-center gap-2 text-slate-300 text-sm">
+                Altro colore
+                <input
+                  type="color"
+                  aria-label="Colore di sfondo personalizzato"
+                  className="h-8 w-10 cursor-pointer border border-slate-700 bg-transparent p-0.5"
+                  value={isHexColor(prefs.customBg) ? prefs.customBg : DEFAULT_CUSTOM_BG}
+                  onChange={(e) => update({ customBg: e.target.value.toLowerCase() })}
+                />
+              </label>
+            </div>
+          </div>
+        )}
       </section>
       <section className="space-y-3" aria-label="Temi stagionali">
         <SectionTitle>Temi stagionali</SectionTitle>

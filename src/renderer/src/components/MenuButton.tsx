@@ -27,8 +27,17 @@ export interface MenuGroup {
 export const menuItemClass =
   'flex w-full items-start gap-2.5 px-3 py-2 text-left text-slate-300 text-sm hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50'
 
-/** Pannello di un menu (senza posizione): bordo, sfondo, ombra e apertura animata. */
-export const menuPanelClass = 'menu-in z-30 w-72 border border-slate-700 bg-slate-950 py-1 shadow-xl'
+/** Riga solo informativa dentro un menu (non cliccabile): stesso spazio e icona delle voci. */
+export const menuInfoClass = 'flex items-start gap-2.5 px-3 py-2 text-left text-slate-300 text-sm'
+
+/** Titolo di un gruppo di voci nel menu. */
+export const menuGroupTitleClass = 'px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide'
+
+/** Pannello di un menu: bordo, sfondo, ombra e apertura animata (senza larghezza né posizione). */
+export const menuPanelBase = 'menu-in border border-slate-700 bg-slate-950 py-1 shadow-xl'
+
+/** Pannello di un menu a tendina, con la sua larghezza. */
+export const menuPanelClass = `z-30 w-72 ${menuPanelBase}`
 
 /** Gruppi di voci con titoli e separatori: il contenuto di un pannello di menu. `onDone` (se c'è) chiude il menu prima dell'azione. */
 export function MenuGroupsList({ groups, onDone }: { groups: MenuGroup[]; onDone?: () => void }) {
@@ -36,11 +45,7 @@ export function MenuGroupsList({ groups, onDone }: { groups: MenuGroup[]; onDone
     <>
       {groups.map((g, gi) => (
         <div key={g.title ?? gi} className={gi > 0 ? 'mt-1 border-slate-800 border-t pt-1' : ''}>
-          {g.title && (
-            <div className="px-3 pt-1 pb-0.5 text-[10px] text-slate-500 uppercase tracking-wide">
-              {g.title}
-            </div>
-          )}
+          {g.title && <div className={menuGroupTitleClass}>{g.title}</div>}
           {g.items.map((i) => {
             const body = (
               <>
