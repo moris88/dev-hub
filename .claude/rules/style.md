@@ -157,6 +157,13 @@ Il cestino è sempre l'icona `Trash2` di `onDelete`: mai il testo «Elimina» su
 - **Terminale**: `createTerminalController` con `info` (compare in «Terminali aperti»).
 - **Tag di documenti, email, snippet**: `components/tags.tsx`.
 
+## Menu a tendina
+
+- Ogni menu a tendina usa lo stesso stile del menu «Altro» e del tasto destro: `menuPanelClass` per il pannello, `MenuGroupsList` (o `menuItemClass` per le righe personalizzate) per le voci, `MenuGroup` con `title` per i gruppi. Non creare menu con stili propri.
+- Voci: icona `lucide-react` a 15 px in `text-slate-400`, etichetta, `hint` facoltativo; la spunta o lo switch solo con `selected` / `checked`.
+- Menu aperti dalla barra in alto (finestre a parte, `mode=bar*`): stessa struttura, stesso pannello e stessa apertura animata. Le finestre dei menu si riusano (si nascondono, non si distruggono) per aprirsi subito; il contenuto si riaggiorna all'apertura.
+- Pulsanti d'azione dentro una voce (copia, elimina) stanno in una riga personalizzata con `menuItemClass`, mai `button` dentro `button`.
+
 ## Icone
 
 - Solo `lucide-react`.
