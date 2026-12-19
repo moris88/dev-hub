@@ -71,6 +71,7 @@ function createBar(display: Display, settings: BarSettings): void {
     frame: false,
     // Su Windows il bordo di ridimensionamento invisibile spostava il contenuto di qualche pixel: senza, la barra è a filo.
     thickFrame: false,
+    roundedCorners: false,
     resizable: false,
     movable: false,
     minimizable: false,
