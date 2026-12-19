@@ -66,11 +66,13 @@ function destroyBars(): void {
 }
 
 /** Rettangolo prenotato di ogni barra (DIP) e il suo fattore di scala: serve a rimetterla al suo posto. */
+/** Rettangolo prenotato di ogni barra (DIP) e il suo fattore di scala: serve a rimetterla al suo posto. */
 const booked = new Map<BrowserWindow, { rect: Rect; scale: number }>()
 
 function placeBookedBars(): void {
   for (const [win, { rect, scale }] of booked) {
-    if (!win.isDestroyed()) placeWindowNative(win, rect, scale)
+    if (win.isDestroyed()) continue
+    placeWindowNative(win, rect, scale)
   }
 }
 
@@ -107,7 +109,9 @@ function createBar(display: Display, settings: BarSettings): void {
     // Su Windows il bordo di ridimensionamento invisibile spostava il contenuto di qualche pixel: senza, la barra è a filo.
     thickFrame: false,
     roundedCorners: false,
-    resizable: false,
+    // Con `resizable: false` Electron blocca min e max sull'altezza di creazione: la barra non si poteva più riportare a 36 px.
+    // Senza bordo di ridimensionamento (`thickFrame: false`) non si può comunque trascinarla.
+    resizable: true,
     movable: false,
     minimizable: false,
     maximizable: false,
@@ -128,9 +132,7 @@ function createBar(display: Display, settings: BarSettings): void {
   // Mostrata senza rubare il fuoco: si usa con un clic senza interrompere il lavoro.
   created.once('ready-to-show', () => created.showInactive())
   // Windows sposta la barra prenotata sull'area utile alla visualizzazione: la si rimette sul bordo prenotato.
-  created.once('show', () => {
-    if (reserved) placeWindowNative(created, reserved, display.scaleFactor)
-  })
+  created.once('show', placeBookedBars)
   created.on('closed', () => {
     wins = wins.filter((w) => w !== created)
     booked.delete(created)
