@@ -22,10 +22,9 @@ Thumbs.db
 .env.production
 
 # Claude files
-PLAN.md
-BUGS.md
-TODO.md
-REVIEW.md
+.claude/settings.local.json
+!CLAUDE.md
+*.md
 
 # Vercel
 .vercel
