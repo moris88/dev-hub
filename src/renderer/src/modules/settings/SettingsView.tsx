@@ -218,11 +218,11 @@ export function SettingsView({
           ))}
         </nav>
         {category === 'attachments' || category === 'trash' ? (
-          <div className="min-h-0 [&>div]:px-0 [&>div]:pt-0">
+          <div className="min-h-0 min-w-0 [&>div]:px-0 [&>div]:pt-0">
             {category === 'trash' ? <TrashView /> : <AttachmentsView />}
           </div>
         ) : (
-          <div className="min-h-0 divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
+          <div className="min-h-0 min-w-0 divide-y divide-slate-800 overflow-y-auto pr-2 [&>section]:py-6 [&>section:first-child]:pt-0">
             {category === 'appearance' && <AppearanceSettings />}
             {category === 'email' && <EmailSettings />}
             {category === 'transcribe' && <TranscribeSettingsPanel />}
