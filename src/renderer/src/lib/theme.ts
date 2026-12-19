@@ -1,7 +1,10 @@
 import {
   accentScale,
+  CUSTOM_PALETTE_VARS,
+  customPalette,
   DEFAULT_THEME,
   effectiveAccent,
+  isDarkBase,
   normalizeTheme,
   resolveDark,
   THEME_STORAGE_KEY,
@@ -37,12 +40,18 @@ export function saveTheme(prefs: ThemePrefs): void {
 
 /** Applica tema e accent a <html>: classe dark/light + variabili CSS della scala dell'accent. */
 export function applyTheme(prefs: ThemePrefs, syncTitleBar = false): void {
-  const dark = resolveDark(prefs.mode, darkQuery()?.matches ?? true)
+  const custom = prefs.mode === 'custom'
+  const dark = custom ? isDarkBase(prefs.customBg) : resolveDark(prefs.mode, darkQuery()?.matches ?? true)
   const root = document.documentElement
   root.classList.toggle('dark', dark)
   root.classList.toggle('light', !dark)
   root.classList.toggle('night', prefs.mode === 'night')
   root.style.colorScheme = dark ? 'dark' : 'light'
+  // Le variabili del tema personalizzato stanno inline: vanno tolte appena si esce da quel tema.
+  for (const name of CUSTOM_PALETTE_VARS) root.style.removeProperty(name)
+  if (custom)
+    for (const [name, value] of Object.entries(customPalette(prefs.customBg)))
+      root.style.setProperty(name, value)
   const accent = effectiveAccent(prefs, new Date())
   const { shades, onAccent } = accentScale(accent, dark)
   for (const [step, value] of Object.entries(shades)) root.style.setProperty(`--color-emerald-${step}`, value)
@@ -53,7 +62,13 @@ export function applyTheme(prefs: ThemePrefs, syncTitleBar = false): void {
   root.style.setProperty('--tag', tag.fg)
   root.style.setProperty('--tag-ink', tag.ink)
   if (syncTitleBar) {
-    const bar = prefs.mode === 'night' ? TITLE_BAR.night : dark ? TITLE_BAR.dark : TITLE_BAR.light
+    const bar = custom
+      ? { color: prefs.customBg, symbols: dark ? TITLE_BAR.dark.symbols : TITLE_BAR.light.symbols }
+      : prefs.mode === 'night'
+        ? TITLE_BAR.night
+        : dark
+          ? TITLE_BAR.dark
+          : TITLE_BAR.light
     void window.desktop?.app?.setTitleBar?.(bar.color, bar.symbols)?.catch?.(() => undefined)
   }
 }

@@ -54,7 +54,7 @@ describe('seasonOn', () => {
 })
 
 describe('primario stagionale', () => {
-  const mine: ThemePrefs = { mode: 'dark', accent: '#0ea5e9', seasonal: true }
+  const mine: ThemePrefs = { mode: 'dark', customBg: '#0b1222', accent: '#0ea5e9', seasonal: true }
 
   it('usa il colore di stagione quando il tema stagionale è attivo', () => {
     expect(effectiveAccent(mine, day(2026, 12, 14))).toBe('#e11d48')
