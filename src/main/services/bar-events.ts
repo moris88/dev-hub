@@ -23,8 +23,10 @@ import { gcalEvents } from './google-calendar'
 
 const BACKGROUND = '#080d12'
 
-/** Il menu degli eventi aperto accanto alla barra (uno alla volta). */
+/** Il menu aperto accanto alla barra (uno alla volta). */
 let popover: BrowserWindow | null = null
+/** Una finestra per tipo di menu, creata alla prima apertura e poi riusata: riaprirla è immediato. */
+const popovers = new Map<PopoverMode, BrowserWindow>()
 let opening = false
 
 /** Eventi di oggi: quelli del calendario di Dev Hub e quelli importati da Google Calendar. */
@@ -37,8 +39,9 @@ export async function listTodayEvents(now = new Date()): Promise<TodayEvent[]> {
   return todayEvents([...local, ...(await gcalEvents())], day)
 }
 
+/** Nasconde il menu aperto: la finestra resta in memoria per la prossima apertura. */
 export function closeEventsPopover(): void {
-  if (popover && !popover.isDestroyed()) popover.close()
+  if (popover && !popover.isDestroyed()) popover.hide()
   popover = null
 }
 
@@ -179,34 +182,54 @@ async function togglePopover(
   try {
     const rows = await count()
     const rect = popoverRect(anchor.bar, anchor.edge, anchor.area, rows, anchor.pointer)
-    const created = new BrowserWindow({
-      ...rect,
-      frame: false,
-      resizable: false,
-      minimizable: false,
-      maximizable: false,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      show: false,
-      backgroundColor: BACKGROUND,
-      webPreferences: SECURE_WEB_PREFERENCES,
-    })
-    popover = created
-    created.once('ready-to-show', () => {
-      created.show()
-      created.focus()
-    })
-    // Come un menu: perso il fuoco, si chiude.
-    created.on('blur', () => {
-      if (!created.isDestroyed()) created.close()
-    })
-    created.on('closed', () => {
-      if (popover === created) popover = null
-    })
-    loadRenderer(created, { mode })
+    const existing = popovers.get(mode)
+    if (!existing || existing.isDestroyed()) {
+      // Prima apertura di questo menu: la finestra si mostra quando il renderer è pronto.
+      createPopover(mode, rect)
+      return
+    }
+    popover = existing
+    existing.setBounds(rect)
+    existing.webContents.send(IPC.events.barPopoverOpen)
+    existing.show()
+    existing.focus()
   } finally {
     opening = false
   }
+}
+
+/** Crea la finestra di un menu della barra (senza cornice, sopra le altre) e la carica. */
+function createPopover(mode: PopoverMode, rect: Rect): void {
+  const win = new BrowserWindow({
+    ...rect,
+    frame: false,
+    // Squadrato come il menu del tasto destro: niente angoli arrotondati di Windows 11.
+    roundedCorners: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    backgroundColor: BACKGROUND,
+    webPreferences: SECURE_WEB_PREFERENCES,
+  })
+  popovers.set(mode, win)
+  popover = win
+  win.once('ready-to-show', () => {
+    if (popover !== win || win.isDestroyed()) return
+    win.show()
+    win.focus()
+  })
+  // Come un menu: perso il fuoco, si nasconde.
+  win.on('blur', () => {
+    if (popover === win) closeEventsPopover()
+  })
+  win.on('closed', () => {
+    if (popovers.get(mode) === win) popovers.delete(mode)
+    if (popover === win) popover = null
+  })
+  loadRenderer(win, { mode })
 }
 
 /**

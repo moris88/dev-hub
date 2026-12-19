@@ -870,6 +870,13 @@ const api: DesktopApi = {
     publishMusic: (snapshot) => invoke(IPC.barEvents.publishMusic, snapshot),
     notices: () => invoke(IPC.barEvents.notices),
     capture: (mode) => invoke(IPC.barEvents.capture, mode),
+    onOpen: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on(IPC.events.barPopoverOpen, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.barPopoverOpen, handler)
+      }
+    },
   },
   onRemoteChanged: (listener) => subscribe(IPC.events.remoteChanged, listener),
   onMusicCommand: (listener) => {

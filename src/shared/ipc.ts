@@ -862,6 +862,8 @@ export const IPC = {
     clipboardChanged: 'events:clipboard-changed',
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
+    /** Un menu della barra si riapre: il contenuto rilegge i dati freschi. */
+    barPopoverOpen: 'events:bar-popover-open',
     alarmsChanged: 'events:alarms-changed',
     contextMenu: 'events:context-menu',
     gcalChanged: 'events:gcal-changed',
@@ -2140,6 +2142,8 @@ export interface DesktopApi {
     notices(): Promise<BarNotice[]>
     /** Cattura dal menu «Cattura»: una porzione dello schermo o tutti gli schermi. */
     capture(mode: BarCaptureKind): Promise<void>
+    /** Il menu della barra si è appena riaperto (il renderer rilegge i dati). */
+    onOpen(listener: () => void): () => void
   }
   onRemoteChanged(listener: () => void): () => void
   /** Comando del menu dell'icona per il lettore musicale. */

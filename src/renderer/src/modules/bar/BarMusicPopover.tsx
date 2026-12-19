@@ -1,8 +1,9 @@
 import type { BarMusicSnapshot } from '@shared/bar-popovers'
 import { Music, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { MenuGroupsList, menuInfoClass } from '../../components/MenuButton'
 import { PopoverFrame } from '../../components/PopoverFrame'
-import { iconBtn, ListRow, listBox } from '../../components/ui'
+import { iconBtn } from '../../components/ui'
 
 /** Ogni quanto si rilegge il brano: il lettore è nella finestra principale e cambia da solo. */
 const POLL_MS = 1500
@@ -48,47 +49,54 @@ export function BarMusicPopover() {
 
   return (
     <PopoverFrame title="Musica">
-      {error && <p className="border-b border-red-800 bg-red-950/40 p-2 text-red-300 text-xs">{error}</p>}
-      <ul className={`${listBox}`}>
-        <li className="flex min-w-0 items-center gap-2 px-3 py-2 text-sm">
-          <Music size={15} className="shrink-0 text-emerald-400" aria-hidden="true" />
-          <span className="min-w-0 truncate" title={snapshot.title ?? undefined}>
-            {snapshot.title ?? 'Nessun brano in riproduzione'}
-          </span>
-        </li>
-        <li className="flex items-center justify-center gap-2 py-1">
-          <button
-            type="button"
-            className={iconBtn}
-            aria-label="Brano precedente"
-            onClick={() => command('music-previous')}
-          >
-            <SkipBack size={16} />
-          </button>
-          <button
-            type="button"
-            className={iconBtn}
-            aria-label={snapshot.playing ? 'Pausa' : 'Riproduci'}
-            onClick={() => command('music-toggle')}
-          >
-            {snapshot.playing ? <Pause size={16} /> : <Play size={16} />}
-          </button>
-          <button
-            type="button"
-            className={iconBtn}
-            aria-label="Brano successivo"
-            onClick={() => command('music-next')}
-          >
-            <SkipForward size={16} />
-          </button>
-        </li>
-        <ListRow
-          wrap
-          leading={<Music size={15} className="text-slate-400" />}
-          title="Apri Musica"
-          onSelect={() => void window.desktop.barEvents.openSection('music')}
+      {error && <p className={`${menuInfoClass} text-red-300 text-xs`}>{error}</p>}
+      <div className={menuInfoClass}>
+        <Music size={15} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+        <span className="min-w-0 flex-1 break-words" title={snapshot.title ?? undefined}>
+          {snapshot.title ?? 'Nessun brano in riproduzione'}
+        </span>
+      </div>
+      <div className="flex items-center justify-center gap-2 px-3 py-1">
+        <button
+          type="button"
+          className={iconBtn}
+          aria-label="Brano precedente"
+          onClick={() => command('music-previous')}
+        >
+          <SkipBack size={16} />
+        </button>
+        <button
+          type="button"
+          className={iconBtn}
+          aria-label={snapshot.playing ? 'Pausa' : 'Riproduci'}
+          onClick={() => command('music-toggle')}
+        >
+          {snapshot.playing ? <Pause size={16} /> : <Play size={16} />}
+        </button>
+        <button
+          type="button"
+          className={iconBtn}
+          aria-label="Brano successivo"
+          onClick={() => command('music-next')}
+        >
+          <SkipForward size={16} />
+        </button>
+      </div>
+      <div className="mt-1 border-slate-800 border-t pt-1">
+        <MenuGroupsList
+          groups={[
+            {
+              items: [
+                {
+                  label: 'Apri Musica',
+                  icon: Music,
+                  onSelect: () => void window.desktop.barEvents.openSection('music'),
+                },
+              ],
+            },
+          ]}
         />
-      </ul>
+      </div>
     </PopoverFrame>
   )
 }

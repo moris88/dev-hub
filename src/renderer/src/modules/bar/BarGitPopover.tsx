@@ -3,8 +3,10 @@ import type { FileChange, GitRepo, GitStatus } from '@shared/git'
 import { WORK_FOLDER_KEY } from '@shared/work-folder'
 import { ArrowDown, ArrowUp, Check, GitBranch, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { menuItemClass } from '../../components/MenuButton'
 import { PopoverFrame } from '../../components/PopoverFrame'
-import { btnPrimary, btnSecondary, field, ListRow, listBox } from '../../components/ui'
+import { btnPrimary, btnSecondary, field } from '../../components/ui'
+import { useBarPopoverOpen } from '../../lib/useBarPopoverOpen'
 
 /** Ogni quanto si rilegge lo stato del repo finché il menu è aperto. */
 const STATUS_POLL_MS = 4000
@@ -61,6 +63,7 @@ export function BarGitPopover() {
       window.removeEventListener('keydown', onKey)
     }
   }, [load])
+  useBarPopoverOpen(load)
 
   const run = async (kind: Busy, action: () => Promise<{ ok: boolean; message: string }>) => {
     setBusy(kind)
@@ -139,7 +142,7 @@ export function BarGitPopover() {
 
   return (
     <PopoverFrame title="Git">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 px-2 pt-1">
         <div className="flex items-center gap-2 text-slate-400 text-xs">
           <span className="min-w-0 flex-1 truncate text-slate-200" title={repo.path}>
             {repo.name}
@@ -167,24 +170,21 @@ export function BarGitPopover() {
         {files.length === 0 ? (
           <p className="text-slate-500 text-xs">Nessuna modifica da committare.</p>
         ) : (
-          <ul className={`${listBox} max-h-48 overflow-y-auto`}>
+          <ul className="-mx-2 max-h-48 overflow-y-auto border-slate-800 border-y">
             {files.map((f) => (
-              <ListRow
-                key={f.path}
-                wrap
-                leading={
+              <li key={f.path}>
+                <label className={`${menuItemClass} items-center`}>
                   <input
                     type="checkbox"
-                    className="ml-3 accent-emerald-500"
+                    className="accent-emerald-500"
                     checked={!excluded.has(f.path)}
                     onChange={() => toggle(f.path)}
                     disabled={busy !== null}
                     aria-label={`Includi ${f.path} nel commit`}
                   />
-                }
-                title={f.path}
-                onSelect={() => toggle(f.path)}
-              />
+                  <span className="min-w-0 flex-1 break-words">{f.path}</span>
+                </label>
+              </li>
             ))}
           </ul>
         )}

@@ -1,8 +1,15 @@
 import { type CountdownTimer, formatClock, remainingSec, startTimer, TIMER_PRESETS } from '@shared/timers'
-import { CalendarClock, Timer } from 'lucide-react'
+import { CalendarClock, Timer, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import {
+  MenuGroupsList,
+  menuGroupTitleClass,
+  menuInfoClass,
+  menuItemClass,
+} from '../../components/MenuButton'
 import { PopoverFrame } from '../../components/PopoverFrame'
-import { ListRow, listBox } from '../../components/ui'
+import { iconBtnDanger } from '../../components/ui'
+import { useBarPopoverOpen } from '../../lib/useBarPopoverOpen'
 
 /** Menu Timer rapido: i tempi pronti per avviare un countdown, quelli in corso e la sezione. */
 export function BarTimerPopover() {
@@ -31,6 +38,7 @@ export function BarTimerPopover() {
       window.removeEventListener('keydown', onKey)
     }
   }, [load])
+  useBarPopoverOpen(load)
 
   const start = async (sec: number, label: string) => {
     setError(null)
@@ -54,35 +62,60 @@ export function BarTimerPopover() {
 
   return (
     <PopoverFrame title="Timer rapido">
-      {error && <p className="border-b border-red-800 bg-red-950/40 p-2 text-red-300 text-xs">{error}</p>}
-      <ul className={`${listBox}`}>
-        <ListRow
-          wrap
-          leading={<CalendarClock size={15} className="text-emerald-400" />}
-          title="Apri i countdown"
-          onSelect={() => void window.desktop.barEvents.openSection('alarms')}
+      {error && <p className={`${menuInfoClass} text-red-300 text-xs`}>{error}</p>}
+      <MenuGroupsList
+        groups={[
+          {
+            items: [
+              {
+                label: 'Apri i countdown',
+                icon: CalendarClock,
+                onSelect: () => void window.desktop.barEvents.openSection('alarms'),
+              },
+            ],
+          },
+        ]}
+      />
+      {timers.length > 0 && (
+        <div className="mt-1 border-slate-800 border-t pt-1">
+          <div className={menuGroupTitleClass}>In corso</div>
+          {timers.map((timer) => {
+            const name = timer.label || 'Countdown'
+            return (
+              <div key={timer.id} className={`${menuItemClass} items-center`}>
+                <Timer size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="min-w-0 flex-1 break-words">{name}</span>
+                <span className="shrink-0 tabular-nums text-slate-400 text-xs">
+                  {formatClock(remainingSec(timer, now))}
+                </span>
+                <button
+                  type="button"
+                  className={iconBtnDanger}
+                  title="Annulla il countdown"
+                  aria-label={`Annulla il countdown: ${name}`}
+                  onClick={() => void remove(timer.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div className="mt-1 border-slate-800 border-t pt-1">
+        <MenuGroupsList
+          groups={[
+            {
+              title: 'Avvia',
+              items: TIMER_PRESETS.map((preset) => ({
+                label: preset.label,
+                icon: Timer,
+                onSelect: () => void start(preset.sec, preset.label),
+              })),
+            },
+          ]}
         />
-        {timers.map((timer) => (
-          <ListRow
-            wrap
-            key={timer.id}
-            leading={<Timer size={15} className="text-emerald-400" />}
-            title={timer.label || 'Countdown'}
-            actions={<span className="tabular-nums text-xs">{formatClock(remainingSec(timer, now))}</span>}
-            onDelete={() => void remove(timer.id)}
-            deleteLabel="Annulla il countdown"
-          />
-        ))}
-        {TIMER_PRESETS.map((preset) => (
-          <ListRow
-            wrap
-            key={preset.sec}
-            leading={<Timer size={15} className="text-slate-400" />}
-            title={`Avvia ${preset.label}`}
-            onSelect={() => void start(preset.sec, preset.label)}
-          />
-        ))}
-      </ul>
+      </div>
     </PopoverFrame>
   )
 }
