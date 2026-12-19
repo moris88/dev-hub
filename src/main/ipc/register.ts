@@ -328,6 +328,7 @@ import {
 import { appendRecording, cancelRecording, startRecording } from '../services/transcribe/recording'
 import { createTrayRunner } from '../services/tray-actions'
 import { checkForUpdates, scheduleUpdateChecks } from '../services/updater'
+import { toggleMaximize } from '../services/window-fit'
 import { refreshTrayMenu } from '../tray'
 
 /** Avvisa tutte le finestre aperte che le note sono cambiate, così ricaricano l'elenco. */
@@ -1286,7 +1287,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     if (!win || win.isDestroyed()) return
     // La X passa dalla stessa richiesta di chiusura della cornice di sistema (chiede tray o uscita).
     if (action === 'minimize') win.minimize()
-    else if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize()
+    else if (action === 'maximize') toggleMaximize(win)
     else if (action === 'close') win.close()
   })
   ipcMain.handle(IPC.app.setTitleBar, (event, color: unknown, symbols: unknown) => {

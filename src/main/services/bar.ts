@@ -66,7 +66,6 @@ function destroyBars(): void {
 }
 
 /** Rettangolo prenotato di ogni barra (DIP) e il suo fattore di scala: serve a rimetterla al suo posto. */
-/** Rettangolo prenotato di ogni barra (DIP) e il suo fattore di scala: serve a rimetterla al suo posto. */
 const booked = new Map<BrowserWindow, { rect: Rect; scale: number }>()
 
 function placeBookedBars(): void {
@@ -74,6 +73,19 @@ function placeBookedBars(): void {
     if (win.isDestroyed()) continue
     placeWindowNative(win, rect, scale)
   }
+}
+
+/**
+ * Windows può tenere la finestra più spessa dello spazio richiesto: si prenota lo spazio reale, sul bordo
+ * scelto, così la parte in più non finisce sotto l'area dell'app.
+ */
+function fitToActual(rect: Rect, actual: Rect, edge: BarSettings['edge']): Rect {
+  if (edge === 'left' || edge === 'right') {
+    const x = edge === 'right' ? rect.x + rect.width - actual.width : rect.x
+    return { ...rect, x, width: actual.width }
+  }
+  const y = edge === 'bottom' ? rect.y + rect.height - actual.height : rect.y
+  return { ...rect, y, height: actual.height }
 }
 
 /**
@@ -124,8 +136,11 @@ function createBar(display: Display, settings: BarSettings): void {
     webPreferences: SECURE_WEB_PREFERENCES,
   })
   wins.push(created)
+  // Si applica il rettangolo e si prenota lo spazio che Windows concede davvero (può essere più alto di quello chiesto).
+  created.setBounds(edgeRect)
+  const wanted = fitToActual(edgeRect, created.getBounds(), settings.edge)
   // Su Windows il bordo viene riservato: le finestre massimizzate non coprono più la barra.
-  const reserved = reserveBarEdge(created, edgeRect, settings.edge, display.scaleFactor)
+  const reserved = reserveBarEdge(created, wanted, settings.edge, display.scaleFactor)
   if (reserved) booked.set(created, { rect: reserved, scale: display.scaleFactor })
   // Senza prenotazione (non Windows, o binding assente) si resta sopra la barra delle applicazioni.
   created.setBounds(reserved ?? barRect(display.workArea, settings.edge, settings.size))

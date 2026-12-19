@@ -25,6 +25,7 @@ import { discardAllRecordings } from './services/transcribe/recording'
 import { installSystemAudioHandler } from './services/transcribe/system-audio'
 import { createTrayRunner } from './services/tray-actions'
 import { scheduleUpdateChecks } from './services/updater'
+import { onNativeMaximize } from './services/window-fit'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray, refreshTrayMenu } from './tray'
 import { APP_USER_MODEL_ID, createMainWindow } from './window'
@@ -46,7 +47,10 @@ if (!gotLock) {
 
   /** Ogni cambio di stato della finestra (massimizza, tutto schermo) riporta la barra di sistema al suo bordo. */
   function watchMainWindow(win: BrowserWindow): BrowserWindow {
-    win.on('maximize', realignBars)
+    win.on('maximize', () => {
+      onNativeMaximize(win)
+      realignBars()
+    })
     win.on('unmaximize', realignBars)
     win.on('enter-full-screen', realignBars)
     win.on('leave-full-screen', realignBars)
