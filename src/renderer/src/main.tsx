@@ -10,8 +10,11 @@ import { BarClipsPopover } from './modules/bar/BarClipsPopover'
 import { BarClockPopover } from './modules/bar/BarClockPopover'
 import { BarEventsPopover } from './modules/bar/BarEventsPopover'
 import { BarGitPopover } from './modules/bar/BarGitPopover'
+import { BarMorePopover } from './modules/bar/BarMorePopover'
 import { BarMusicPopover } from './modules/bar/BarMusicPopover'
 import { BarNotifyPopover } from './modules/bar/BarNotifyPopover'
+import { BarSectionsPopover } from './modules/bar/BarSectionsPopover'
+import { BarSettingsPopover } from './modules/bar/BarSettingsPopover'
 import { BarTimerPopover } from './modules/bar/BarTimerPopover'
 import { BarWindow } from './modules/bar/BarWindow'
 import { RegionOverlay } from './modules/capture/RegionOverlay'
@@ -38,6 +41,9 @@ const barCapture = params.get('mode') === 'barcapture'
 const barMusic = params.get('mode') === 'barmusic'
 const barTimer = params.get('mode') === 'bartimer'
 const barClock = params.get('mode') === 'barclock'
+const barMore = params.get('mode') === 'barmore'
+const barSections = params.get('mode') === 'barsections'
+const barSettings = params.get('mode') === 'barsettings'
 
 // Tema prima del primo rendering (niente lampo); la barra del titolo si aggiorna solo nella finestra principale.
 startTheme(
@@ -55,7 +61,10 @@ startTheme(
     !barCapture &&
     !barMusic &&
     !barTimer &&
-    !barClock,
+    !barClock &&
+    !barMore &&
+    !barSections &&
+    !barSettings,
 )
 
 createRoot(document.getElementById('root') as HTMLElement).render(
@@ -89,6 +98,12 @@ createRoot(document.getElementById('root') as HTMLElement).render(
         <BarTimerPopover />
       ) : barClock ? (
         <BarClockPopover />
+      ) : barMore ? (
+        <BarMorePopover />
+      ) : barSettings ? (
+        <BarSettingsPopover />
+      ) : barSections ? (
+        <BarSectionsPopover />
       ) : stickyId ? (
         <StickyWindow noteId={stickyId} />
       ) : (

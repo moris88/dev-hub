@@ -1,6 +1,7 @@
 import { ListChecks, TriangleAlert, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PageHeader, Tabs } from '../../components/ui'
+import { subscribeMeetingRequest, takeMeetingRequest } from '../../lib/meeting-selection'
 import { ActionsTab } from './ActionsTab'
 import { MeetingsTab } from './MeetingsTab'
 import { useMeetings } from './useMeetings'
@@ -17,7 +18,17 @@ export interface MeetingSelection {
 export function MeetingsView() {
   const { loaded, stored, groups, run } = useMeetings()
   const [section, setSection] = useState<MeetingsSection>('meetings')
-  const [selection, setSelection] = useState<MeetingSelection | null>(null)
+  // Se l'indicatore della barra chiede una riunione, si apre quella (anche se la sezione era già aperta).
+  const [selection, setSelection] = useState<MeetingSelection | null>(() => takeMeetingRequest())
+  useEffect(
+    () =>
+      subscribeMeetingRequest((request) => {
+        takeMeetingRequest()
+        setSection('meetings')
+        setSelection(request)
+      }),
+    [],
+  )
 
   // Gruppi senza riunioni non si elencano: le riunioni arrivano dal Planner o si aggiungono a mano.
   const withMeetings = groups.filter((g) => g.meetings.length > 0)

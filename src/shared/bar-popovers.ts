@@ -2,21 +2,14 @@
  * Menu della barra (puro): sezioni che si possono aprire dai suoi menu e instradamento
  * delle notifiche del robottino scelto dal menu «Notifiche».
  */
+import { BAR_SECTION_VIEWS, type BarSectionView, isBarSectionView } from './bar-sections'
 import type { MascotSettings } from './mascot'
 
-/** Sezioni dell'app raggiungibili dal tasto «Apri …» dei menu della barra. */
-export const BAR_SECTIONS = [
-  'git',
-  'clipboard',
-  'planner',
-  'settings',
-  'alarms',
-  'attachments',
-  'music',
-] as const
-export type BarSection = (typeof BAR_SECTIONS)[number]
+/** Sezioni dell'app raggiungibili dai menu della barra (tutte quelle del catalogo per categoria). */
+export const BAR_SECTIONS = BAR_SECTION_VIEWS
+export type BarSection = BarSectionView
 
-export const isBarSection = (value: unknown): value is BarSection => BAR_SECTIONS.some((s) => s === value)
+export const isBarSection = (value: unknown): value is BarSection => isBarSectionView(value)
 
 /** Catture dal menu «Cattura»: una porzione dello schermo o tutti gli schermi. */
 export const BAR_CAPTURE_KINDS = ['region', 'all'] as const

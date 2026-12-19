@@ -11,9 +11,11 @@ import type {
   ExtractResult,
   FolderEntry,
 } from './archive'
-import type { BarSettings } from './bar'
+import type { BarModuleId, BarSettings } from './bar'
 import type { TodayEvent } from './bar-events'
 import type { BarCaptureKind, BarMusicSnapshot, BarNotice, BarSection, NotifyRoute } from './bar-popovers'
+import type { BarSectionView } from './bar-sections'
+import type { BarTerminal } from './bar-terminals'
 import type { BrowserBounds, BrowserSite, BrowserTabState, TabAction } from './browser'
 import type { BrowserAiRequest, BrowserAiResult, BrowserPagePreview } from './browser-ai'
 import type { HistoryEntry } from './browser-history'
@@ -167,6 +169,7 @@ import type {
   ReportKind,
 } from './mail'
 import type { MascotBubble } from './mascot'
+import type { RecordingCommand, RecordingSnapshot } from './meeting-recording'
 import type { ClientAlias, MeetingActionStatus, MeetingRef, ProjectMeetings } from './meetings'
 import type { ClaudeModel } from './models'
 import type { MusicCommand, MusicLibrary } from './music'
@@ -209,6 +212,7 @@ import type {
 } from './prompt-ai'
 import type { RemoteFile, RemoteStartInput, RemoteState } from './remote'
 import type { RepoDoc } from './repo-docs'
+import type { SettingsCategory } from './settings-categories'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
 import type { TaskEstimateInput, TaskEstimateResult } from './task-estimate'
@@ -650,8 +654,17 @@ export const IPC = {
     fit: 'bar-events:fit',
     musicState: 'bar-events:music-state',
     publishMusic: 'bar-events:publish-music',
+    recordingState: 'bar-events:recording-state',
+    publishRecording: 'bar-events:publish-recording',
+    recordingCommand: 'bar-events:recording-command',
     notices: 'bar-events:notices',
     capture: 'bar-events:capture',
+    more: 'bar-events:more',
+    moreItems: 'bar-events:more-items',
+    openSettings: 'bar-events:open-settings',
+    publishTerminals: 'bar-events:publish-terminals',
+    terminalsState: 'bar-events:terminals-state',
+    openTerminal: 'bar-events:open-terminal',
   },
   clipboardHistory: {
     list: 'clipboard-history:list',
@@ -864,11 +877,15 @@ export const IPC = {
     quickOpen: 'events:quick-open',
     /** Un menu della barra si riapre: il contenuto rilegge i dati freschi. */
     barPopoverOpen: 'events:bar-popover-open',
+    /** Elenco dei terminali aperti, per la barra (icona beige e menu del robottino). */
+    barTerminals: 'events:bar-terminals',
     alarmsChanged: 'events:alarms-changed',
     contextMenu: 'events:context-menu',
     gcalChanged: 'events:gcal-changed',
     remoteChanged: 'events:remote-changed',
     musicCommand: 'events:music-command',
+    recordingChanged: 'events:recording-changed',
+    recordingCommand: 'events:recording-command',
     browserTab: 'events:browser-tab',
     browserOpened: 'events:browser-opened',
   },
@@ -884,23 +901,14 @@ export interface QuickCreateInput {
 
 /** Dove porta la cattura rapida nella finestra principale. */
 export interface QuickOpenTarget {
-  view:
-    | 'clipboard'
-    | 'attachments'
-    | 'prompts'
-    | 'code'
-    | 'api'
-    | 'email'
-    | 'docs'
-    | 'chat'
-    | 'alarms'
-    | 'music'
-    | 'git'
-    | 'notes'
-    | 'planner'
-    | 'work'
-    | 'settings'
-    | 'board'
+  /** Una sezione del catalogo (`bar-sections.ts`): stessa lista del menu «Tutte le sezioni». */
+  view: BarSectionView
+  /** Sottosezione da aprire dentro Impostazioni (view = settings). */
+  settingsCategory?: SettingsCategory
+  /** Sottosezione di Strumenti da aprire (view = tools). */
+  tool?: string
+  /** Repo Git da aprire (view = git), con il suo terminale di script. */
+  repoId?: string
   /** Id dell'elemento appena creato. */
   id?: string
   /** Domanda da inviare all'assistente (view = chat). */
@@ -2138,10 +2146,27 @@ export interface DesktopApi {
     /** Brano in riproduzione, pubblicato dalla finestra principale per il menu «Musica». */
     musicState(): Promise<BarMusicSnapshot>
     publishMusic(snapshot: BarMusicSnapshot): Promise<void>
+    /** Registrazione di una riunione in corso, per l'indicatore della barra. */
+    recordingState(): Promise<RecordingSnapshot>
+    publishRecording(snapshot: RecordingSnapshot): Promise<void>
+    recordingCommand(command: RecordingCommand): Promise<void>
+    onRecordingChanged(listener: (snapshot: RecordingSnapshot) => void): () => void
     /** Notifiche recenti dell'app, per il menu del robottino. */
     notices(): Promise<BarNotice[]>
     /** Cattura dal menu «Cattura»: una porzione dello schermo o tutti gli schermi. */
     capture(mode: BarCaptureKind): Promise<void>
+    /** Apre il menu «Altre» con le icone della barra che non entrano nello schermo. */
+    more(): Promise<void>
+    /** Le icone raggruppate nel menu «Altre», con il nome da mostrare. */
+    moreItems(): Promise<{ id: BarModuleId; label: string }[]>
+    /** Apre Impostazioni alla sottosezione scelta dal menu del tasto «Impostazioni». */
+    openSettings(category: SettingsCategory): Promise<void>
+    /** Terminali aperti, pubblicati dalla finestra principale. */
+    publishTerminals(terminals: BarTerminal[]): Promise<void>
+    terminalsState(): Promise<BarTerminal[]>
+    /** Porta alla sezione del terminale scelto dal menu del robottino. */
+    openTerminal(terminal: BarTerminal): Promise<void>
+    onTerminals(listener: (terminals: BarTerminal[]) => void): () => void
     /** Il menu della barra si è appena riaperto (il renderer rilegge i dati). */
     onOpen(listener: () => void): () => void
   }
@@ -2151,6 +2176,8 @@ export interface DesktopApi {
   /** Output in diretta dei comandi degli hook. */
   onGitOutput(listener: (event: GitOutputEvent) => void): () => void
   onQuickOpen(listener: (target: QuickOpenTarget) => void): () => void
+  /** Comando dall'indicatore di registrazione della barra: ferma, o vai alla riunione. */
+  onRecordingCommand(listener: (command: RecordingCommand) => void): () => void
 }
 
 export type { Estimate }

@@ -34,7 +34,9 @@ import { useMascotTalk } from './lib/useMascotTalk'
 import { useMusicCommands } from './lib/useMusicCommands'
 import { useMusicPublish } from './lib/useMusicPublish'
 import { useNow } from './lib/useNow'
+import { useRecordingCommands } from './lib/useRecordingCommands'
 import { useSeason } from './lib/useSeason'
+import { useTerminalsPublish } from './lib/useTerminalsPublish'
 import { AlarmsView } from './modules/alarms/AlarmsView'
 import { BackupView } from './modules/backup/BackupView'
 import { BoardView } from './modules/board/BoardView'
@@ -71,6 +73,7 @@ import {
   ideFullscreenAtom,
   loadedAtom,
   pendingAskAtom,
+  pendingScriptsAtom,
   pendingToolAtom,
   quickTasksAtom,
   searchOpenAtom,
@@ -164,9 +167,12 @@ export function App() {
 function Shell({ dataDir, version, buildDate }: { dataDir: string; version: string; buildDate: string }) {
   useMusicCommands()
   useMusicPublish()
+  useTerminalsPublish()
   useCloseChoice()
   const loaded = useAtomValue(loadedAtom)
   const [view, setView] = useAtom(viewAtom)
+  const openMeetings = useCallback(() => setView('meetings'), [setView])
+  useRecordingCommands(openMeetings)
   // IDE a schermo intero: la barra delle sezioni si nasconde solo su quella sezione.
   const ideFullOn = useAtomValue(ideFullscreenAtom)
   const claudeFullOn = useAtomValue(claudeFullscreenAtom)
@@ -178,6 +184,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     view === n.view && (n.view !== 'browser' || browserSite === n.siteId)
   const setSettingsCategory = useSetAtom(settingsCategoryAtom)
   const setPendingTool = useSetAtom(pendingToolAtom)
+  const setPendingScripts = useSetAtom(pendingScriptsAtom)
   // Allegati e Cestino stanno dentro Impostazioni: chi li apre (cattura, menu dell'icona) finisce lì.
   useEffect(() => {
     if (view !== 'attachments' && view !== 'trash') return
@@ -248,6 +255,11 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
           else if (t.view === 'attachments') setFocusAttachment(t.id)
         }
         if (t.view === 'chat' && t.text) setPendingAsk(t.text)
+        // Dal menu «Impostazioni» della barra: si apre la sottosezione scelta.
+        if (t.settingsCategory) setSettingsCategory(t.settingsCategory)
+        // Dal menu del robottino: il terminale torna nella sua sottosezione o nella sua repo.
+        if (t.tool) setPendingTool(t.tool)
+        if (t.repoId) setPendingScripts(t.repoId)
         if (t.quickTask) {
           const quick = t.quickTask
           const now = nowIso()
@@ -266,6 +278,9 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
       }),
     [
       setView,
+      setSettingsCategory,
+      setPendingTool,
+      setPendingScripts,
       setFocusSnippet,
       setFocusPrompt,
       setFocusRequest,

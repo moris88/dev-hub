@@ -83,6 +83,7 @@ function desktop() {
       onMascotBubble: noop,
       onDataDirChanged: noop,
       onMusicCommand: () => noop,
+      onRecordingCommand: () => noop,
       onAiEngineChanged: noop,
       onAlarmsChanged: noop,
       onGcalChanged: noop,

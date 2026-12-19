@@ -48,6 +48,7 @@ import type { PlanningProgress } from '@shared/planning/types'
 import { normalizePrompt } from '@shared/prompts'
 import { cleanQuickInput } from '@shared/quick-tasks'
 import type { RemoteStartInput } from '@shared/remote'
+import { isSettingsCategory } from '@shared/settings-categories'
 import { checkShortcut, shortcutLabel } from '@shared/shortcuts'
 import { SNIPPET_MAX_CODE, snippetTimeoutMs } from '@shared/snippets'
 import {
@@ -106,8 +107,10 @@ import {
 import { backupFileName, createBackupZip, restoreBackupZip } from '../services/backup'
 import {
   applyBar,
+  barMoreItems,
   currentBarSettings,
   listBarDisplays,
+  openBarMore,
   runBarAction,
   runCaptureFromBar,
 } from '../services/bar'
@@ -115,10 +118,14 @@ import {
   actOnEvent,
   closeEventsPopover,
   fitPopover,
+  getBarTerminals,
   getMusicSnapshot,
   listTodayEvents,
   openBarSection,
+  openBarSettings,
+  openBarTerminal,
   readNotifyRoute,
+  setBarTerminals,
   setMusicSnapshot,
   writeNotifyRoute,
 } from '../services/bar-events'
@@ -230,6 +237,11 @@ import {
   mailTest,
 } from '../services/mail'
 import { mailNotify } from '../services/mail-notify'
+import {
+  getRecordingSnapshot,
+  sendRecordingCommand,
+  setRecordingSnapshot,
+} from '../services/meeting-recording-bar'
 import {
   meetingsAddAction,
   meetingsAddManual,
@@ -1651,12 +1663,30 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   })
   ipcMain.handle(IPC.barEvents.musicState, () => getMusicSnapshot())
   ipcMain.handle(IPC.barEvents.publishMusic, (_event, snapshot: unknown) => setMusicSnapshot(snapshot))
+  ipcMain.handle(IPC.barEvents.recordingState, () => getRecordingSnapshot())
+  ipcMain.handle(IPC.barEvents.publishRecording, (_event, snapshot: unknown) =>
+    setRecordingSnapshot(snapshot),
+  )
+  ipcMain.handle(IPC.barEvents.recordingCommand, (_event, command: unknown) =>
+    sendRecordingCommand(command, showMainWindow),
+  )
   ipcMain.handle(IPC.barEvents.notices, () => recentNotices())
   ipcMain.handle(IPC.barEvents.fit, (event, height: unknown) => fitPopover(event.sender, Number(height)))
   ipcMain.handle(IPC.barEvents.capture, (_event, mode: unknown) => {
     if (!isBarCaptureKind(mode)) throw new Error('Tipo di cattura non valido.')
     return runCaptureFromBar(mode)
   })
+  ipcMain.handle(IPC.barEvents.more, () => openBarMore())
+  ipcMain.handle(IPC.barEvents.publishTerminals, (_event, terminals: unknown) => setBarTerminals(terminals))
+  ipcMain.handle(IPC.barEvents.terminalsState, () => getBarTerminals())
+  ipcMain.handle(IPC.barEvents.openTerminal, (_event, terminal: unknown) =>
+    openBarTerminal(terminal, showMainWindow),
+  )
+  ipcMain.handle(IPC.barEvents.openSettings, (_event, category: unknown) => {
+    if (!isSettingsCategory(category)) throw new Error('Sottosezione di Impostazioni non valida.')
+    openBarSettings(category, showMainWindow)
+  })
+  ipcMain.handle(IPC.barEvents.moreItems, () => barMoreItems())
   ipcMain.handle(IPC.clipboardHistory.list, (_event, query: unknown) =>
     listClips(typeof query === 'string' ? query.slice(0, 200) : ''),
   )

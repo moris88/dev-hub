@@ -9,9 +9,12 @@ import {
   normalizeMusicSnapshot,
   notifyRouteOf,
 } from '@shared/bar-popovers'
+import { barSectionRows } from '@shared/bar-sections'
+import { type BarTerminal, normalizeBarTerminals } from '@shared/bar-terminals'
 import { IPC } from '@shared/ipc'
 import { normalizeMascot } from '@shared/mascot'
 import { weekKeyOf } from '@shared/remote'
+import { SETTINGS_CATEGORIES, type SettingsCategory } from '@shared/settings-categories'
 import { TIMER_PRESETS } from '@shared/timers'
 import { BrowserWindow, screen, type WebContents } from 'electron'
 import { loadRenderer, SECURE_WEB_PREFERENCES } from '../window'
@@ -54,7 +57,41 @@ export interface BarAnchor {
 }
 
 type PopoverMode =
-  'barevents' | 'barclips' | 'bargit' | 'barnotify' | 'barcapture' | 'barmusic' | 'bartimer' | 'barclock'
+  | 'barevents'
+  | 'barclips'
+  | 'bargit'
+  | 'barnotify'
+  | 'barcapture'
+  | 'barmusic'
+  | 'bartimer'
+  | 'barclock'
+  | 'barmore'
+  | 'barsections'
+  | 'barsettings'
+
+/** Menu del tasto «Impostazioni»: una riga per sottosezione. */
+export function toggleSettingsPopover(anchor: BarAnchor): Promise<void> {
+  return togglePopover('barsettings', anchor, async () => SETTINGS_CATEGORIES.length)
+}
+
+/**
+ * Apre Impostazioni alla sottosezione scelta: il renderer della finestra principale la mostra
+ * subito, con la stessa richiesta di apertura usata dalle altre sezioni della barra.
+ */
+export function openBarSettings(category: SettingsCategory, showMain: () => BrowserWindow): void {
+  closeEventsPopover()
+  showMain().webContents.send(IPC.events.quickOpen, { view: 'settings', settingsCategory: category })
+}
+
+/** Menu «Altre»: una riga per icona nascosta (il contenuto arriva dal servizio della barra). */
+export function toggleMorePopover(anchor: BarAnchor, hiddenCount: number): Promise<void> {
+  return togglePopover('barmore', anchor, async () => hiddenCount)
+}
+
+/** Menu «Tutte le sezioni»: tutte le sezioni dell'app per categoria. */
+export function toggleSectionsPopover(anchor: BarAnchor): Promise<void> {
+  return togglePopover('barsections', anchor, async () => barSectionRows())
+}
 
 /** Altezza del menu Git in righe: messaggio di commit, pulsante Commit, la riga dei tre pulsanti e «Apri Git». */
 const GIT_POPOVER_ROWS = 6
@@ -82,12 +119,41 @@ export function setMusicSnapshot(raw: unknown): void {
   music = normalizeMusicSnapshot(raw)
 }
 
+/** Terminali aperti, pubblicati dalla finestra principale: il menu del robottino e l'icona beige li usano. */
+let terminals: BarTerminal[] = []
+
+export function getBarTerminals(): BarTerminal[] {
+  return terminals
+}
+
+export function setBarTerminals(raw: unknown): void {
+  terminals = normalizeBarTerminals(raw)
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send(IPC.events.barTerminals, terminals)
+  }
+}
+
+/** Porta alla sezione del terminale scelto, con la sua sottosezione o repo. */
+export function openBarTerminal(raw: unknown, showMain: () => BrowserWindow): void {
+  const [terminal] = normalizeBarTerminals([raw])
+  if (!terminal) throw new Error('Terminale non valido.')
+  closeEventsPopover()
+  showMain().webContents.send(IPC.events.quickOpen, {
+    view: terminal.view,
+    ...(terminal.tool ? { tool: terminal.tool } : {}),
+    ...(terminal.repoId ? { repoId: terminal.repoId } : {}),
+  })
+}
+
 /** Menu Notifiche della barra: il robottino, con il percorso delle notifiche e le ultime notifiche. */
 export function toggleNotifyPopover(anchor: BarAnchor): Promise<void> {
   return togglePopover(
     'barnotify',
     anchor,
-    async () => NOTIFY_POPOVER_ROWS + Math.max(1, recentNotices().length),
+    async () =>
+      NOTIFY_POPOVER_ROWS +
+      Math.max(1, recentNotices().length) +
+      (terminals.length > 0 ? terminals.length + 1 : 0),
   )
 }
 

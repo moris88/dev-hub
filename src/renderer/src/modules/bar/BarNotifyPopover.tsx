@@ -1,5 +1,6 @@
 import { type BarNotice, NOTIFY_ROUTE_LABELS, NOTIFY_ROUTES, type NotifyRoute } from '@shared/bar-popovers'
-import { Bot, Settings } from 'lucide-react'
+import type { BarTerminal } from '@shared/bar-terminals'
+import { Bot, Settings, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { MenuGroupsList, menuGroupTitleClass, menuInfoClass } from '../../components/MenuButton'
 import { PopoverFrame } from '../../components/PopoverFrame'
@@ -10,8 +11,13 @@ export function BarNotifyPopover() {
   const [route, setRoute] = useState<NotifyRoute | null>(null)
   const [notices, setNotices] = useState<BarNotice[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [terminals, setTerminals] = useState<BarTerminal[]>([])
 
   const load = useCallback(() => {
+    window.desktop.barEvents
+      .terminalsState()
+      .then(setTerminals)
+      .catch(() => undefined)
     window.desktop.barEvents
       .notifyRoute()
       .then(setRoute)
@@ -32,6 +38,14 @@ export function BarNotifyPopover() {
   }, [load])
   useBarPopoverOpen(load)
 
+  // Il menu si chiude nel main; il terminale si ritrova nella sua sezione.
+  const openTerminal = (terminal: BarTerminal) => {
+    setError(null)
+    window.desktop.barEvents
+      .openTerminal(terminal)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+  }
+
   const choose = async (next: NotifyRoute) => {
     setError(null)
     try {
@@ -47,6 +61,20 @@ export function BarNotifyPopover() {
       {error && <p className={`${menuInfoClass} text-red-300 text-xs`}>{error}</p>}
       <MenuGroupsList
         groups={[
+          // Terminali e cloud aperti: uno per riga, come nel gruppo «Terminali aperti».
+          ...(terminals.length > 0
+            ? [
+                {
+                  title: `Terminali aperti (${terminals.length})`,
+                  items: terminals.map((t) => ({
+                    label: t.title,
+                    hint: t.detail,
+                    icon: SquareTerminal,
+                    onSelect: () => openTerminal(t),
+                  })),
+                },
+              ]
+            : []),
           {
             items: [
               {

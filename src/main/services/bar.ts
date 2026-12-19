@@ -1,4 +1,17 @@
-import { BAR_MODULES, type BarEdge, type BarSettings, barRect, DEFAULT_BAR, type Rect } from '@shared/bar'
+import {
+  BAR_MODULES,
+  type BarEdge,
+  type BarModuleId,
+  type BarSettings,
+  barModuleLabel,
+  barRect,
+  barSlots,
+  DEFAULT_BAR,
+  isVerticalEdge,
+  type Rect,
+  splitBarModules,
+} from '@shared/bar'
+import { TRAY_MUSIC } from '@shared/tray'
 import { BrowserWindow, clipboard, type Display, screen } from 'electron'
 import { loadRenderer, SECURE_WEB_PREFERENCES } from '../window'
 import { getStorage, hasStorage } from './app-config'
@@ -11,8 +24,11 @@ import {
   toggleClockPopover,
   toggleEventsPopover,
   toggleGitPopover,
+  toggleMorePopover,
   toggleMusicPopover,
   toggleNotifyPopover,
+  toggleSectionsPopover,
+  toggleSettingsPopover,
   toggleTimerPopover,
 } from './bar-events'
 import { pickScreenColor } from './color-picker'
@@ -46,6 +62,25 @@ function destroyBars(): void {
     if (!w.isDestroyed()) w.destroy()
   }
   wins = []
+  booked.clear()
+}
+
+/** Rettangolo prenotato di ogni barra (DIP) e il suo fattore di scala: serve a rimetterla al suo posto. */
+const booked = new Map<BrowserWindow, { rect: Rect; scale: number }>()
+
+function placeBookedBars(): void {
+  for (const [win, { rect, scale }] of booked) {
+    if (!win.isDestroyed()) placeWindowNative(win, rect, scale)
+  }
+}
+
+/**
+ * Massimizzando o uscendo dal tutto schermo la finestra principale, Windows può spostare la barra
+ * prenotata: la si rimette sul bordo, subito e dopo l'animazione.
+ */
+export function realignBars(): void {
+  placeBookedBars()
+  setTimeout(placeBookedBars, 300)
 }
 
 /** Schermi su cui va la barra: tutti, oppure quello scelto (o il principale). */
@@ -86,17 +121,19 @@ function createBar(display: Display, settings: BarSettings): void {
   })
   wins.push(created)
   // Su Windows il bordo viene riservato: le finestre massimizzate non coprono più la barra.
-  const booked = reserveBarEdge(created, edgeRect, settings.edge, display.scaleFactor)
+  const reserved = reserveBarEdge(created, edgeRect, settings.edge, display.scaleFactor)
+  if (reserved) booked.set(created, { rect: reserved, scale: display.scaleFactor })
   // Senza prenotazione (non Windows, o binding assente) si resta sopra la barra delle applicazioni.
-  created.setBounds(booked ?? barRect(display.workArea, settings.edge, settings.size))
+  created.setBounds(reserved ?? barRect(display.workArea, settings.edge, settings.size))
   // Mostrata senza rubare il fuoco: si usa con un clic senza interrompere il lavoro.
   created.once('ready-to-show', () => created.showInactive())
   // Windows sposta la barra prenotata sull'area utile alla visualizzazione: la si rimette sul bordo prenotato.
   created.once('show', () => {
-    if (booked) placeWindowNative(created, booked, display.scaleFactor)
+    if (reserved) placeWindowNative(created, reserved, display.scaleFactor)
   })
   created.on('closed', () => {
     wins = wins.filter((w) => w !== created)
+    booked.delete(created)
   })
   loadRenderer(created, { mode: 'bar' })
 }
@@ -130,9 +167,13 @@ async function pickColorToClipboard(): Promise<void> {
   await notifyApp('Colore copiato', `${hex} è negli appunti.`)
 }
 
-/** Esegue un modulo della barra. Accetta solo gli id dell'elenco noto. */
+/**
+ * Esegue un modulo della barra. Accetta gli id dell'elenco noto e i comandi del lettore musicale
+ * (usati dal menu «Musica», non come moduli della barra).
+ */
 export async function runBarAction(id: string): Promise<void> {
-  if (!BAR_MODULES.some((m) => m.id === id)) throw new Error('Voce della barra non valida.')
+  const known = BAR_MODULES.some((m) => m.id === id) || TRAY_MUSIC.some((m) => m.id === id)
+  if (!known) throw new Error('Voce della barra non valida.')
   if (id === 'color-picker') return pickColorToClipboard()
   if (id === 'events') {
     const anchor = barAnchor()
@@ -158,6 +199,18 @@ export async function runBarAction(id: string): Promise<void> {
     else await toggleTimerPopover(anchor)
     return
   }
+  if (id === 'open-settings') {
+    // Le sottosezioni di Impostazioni in un menu accanto alla barra.
+    const anchor = barAnchor()
+    if (anchor) await toggleSettingsPopover(anchor)
+    return
+  }
+  if (id === 'sections') {
+    // Tutte le sezioni dell'app per categoria, in un menu accanto alla barra.
+    const anchor = barAnchor()
+    if (anchor) await toggleSectionsPopover(anchor)
+    return
+  }
   if (id === 'clipboard') {
     // Elenco degli appunti in un menu accanto alla barra, con copia ed elimina.
     const anchor = barAnchor()
@@ -180,6 +233,27 @@ export async function runBarAction(id: string): Promise<void> {
 export async function runCaptureFromBar(mode: 'region' | 'all'): Promise<void> {
   closeEventsPopover()
   await runTrayAction?.(mode === 'region' ? 'capture-region' : 'capture-all')
+}
+
+/** Icone che non entrano nell'ultima barra aperta: le mostra il menu «Altre». */
+let moreHidden: BarModuleId[] = []
+
+/**
+ * Apre il menu «Altre» della barra sotto il cursore, con le icone che non entrano nella sua lunghezza.
+ * Il calcolo è lo stesso del renderer (`splitBarModules`), così le icone coincidono.
+ */
+export async function openBarMore(): Promise<void> {
+  const anchor = barAnchor()
+  if (!anchor) return
+  const length = isVerticalEdge(current.edge) ? anchor.bar.height : anchor.bar.width
+  moreHidden = splitBarModules(current.modules, barSlots(length, current.size)).hidden
+  if (moreHidden.length === 0) return
+  await toggleMorePopover(anchor, moreHidden.length)
+}
+
+/** Le icone del menu «Altre», con il nome da mostrare. */
+export function barMoreItems(): { id: BarModuleId; label: string }[] {
+  return moreHidden.map((id) => ({ id, label: barModuleLabel(id) }))
 }
 
 /** Posizione della barra attuale, per ancorarci il menu degli eventi. */

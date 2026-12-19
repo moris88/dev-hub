@@ -16,22 +16,23 @@ export type BarSize = keyof typeof BAR_SIZES
  */
 export const BAR_MODULES = [
   { id: 'quick', label: 'Menu veloce' },
-  { id: 'capture-region', label: 'Cattura una porzione dello schermo' },
-  { id: 'capture-all', label: 'Cattura tutti gli schermi' },
   { id: 'clipboard', label: 'Cronologia appunti' },
   { id: 'events', label: 'Eventi di oggi' },
   { id: 'clock', label: 'Orologio: eventi di oggi' },
   { id: 'notifications', label: 'Notifiche del robottino' },
   { id: 'color-picker', label: 'Contagocce: copia il colore' },
-  { id: 'music-previous', label: 'Musica: brano precedente' },
-  { id: 'music-toggle', label: 'Musica: riproduci o pausa' },
-  { id: 'music-next', label: 'Musica: brano successivo' },
   { id: 'new-note', label: 'Nuova nota adesiva' },
   { id: 'open-git', label: 'Git: commit, fetch, pull e push' },
-  { id: 'open-settings', label: 'Apri impostazioni' },
+  { id: 'open-settings', label: 'Impostazioni: sottosezioni' },
   { id: 'capture', label: 'Cattura: porzione, tutti gli schermi o le catture' },
   { id: 'music', label: 'Musica: brano in riproduzione e comandi' },
   { id: 'timer', label: 'Timer rapido: countdown con i tempi pronti' },
+  { id: 'open-work', label: 'Progetti e task' },
+  { id: 'open-planner', label: 'Calendario' },
+  { id: 'open-chat', label: 'Chat AI' },
+  { id: 'open-email', label: 'Email' },
+  { id: 'open-docs', label: 'Documenti' },
+  { id: 'sections', label: 'Tutte le sezioni, per categoria' },
 ] as const
 
 export type BarModuleId = (typeof BAR_MODULES)[number]['id']
@@ -57,18 +58,7 @@ export const DEFAULT_BAR: BarSettings = {
   size: 'normal',
   displayId: null,
   allDisplays: false,
-  modules: [
-    'quick',
-    'capture-region',
-    'color-picker',
-    'music-previous',
-    'music-toggle',
-    'music-next',
-    'new-note',
-    'clipboard',
-    'events',
-    'open-settings',
-  ],
+  modules: ['quick', 'capture', 'color-picker', 'music', 'new-note', 'clipboard', 'events', 'open-settings'],
 }
 
 const isModuleId = (id: unknown): id is BarModuleId => BAR_MODULES.some((m) => m.id === id)
@@ -78,13 +68,23 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
   return allowed.find((a) => a === value) ?? fallback
 }
 
+/** Moduli tolti dalla barra: le vecchie voci singole ora sono «capture» e «music». */
+const LEGACY_MODULES: Record<string, BarModuleId> = {
+  'capture-region': 'capture',
+  'capture-all': 'capture',
+  'music-previous': 'music',
+  'music-toggle': 'music',
+  'music-next': 'music',
+}
+
 /** Rende valide le impostazioni lette da disco: moduli sconosciuti e doppioni vengono scartati. */
 export function normalizeBar(raw: unknown): BarSettings {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const seen = new Set<BarModuleId>()
   const modules: BarModuleId[] = []
   if (Array.isArray(obj.modules)) {
-    for (const id of obj.modules) {
+    for (const value of obj.modules) {
+      const id = typeof value === 'string' && value in LEGACY_MODULES ? LEGACY_MODULES[value] : value
       if (isModuleId(id) && !seen.has(id) && modules.length < MAX_MODULES) {
         seen.add(id)
         modules.push(id)
@@ -134,5 +134,30 @@ export function barRect(area: Rect, edge: BarEdge, size: BarSize): Rect {
 }
 
 export const isVerticalEdge = (edge: BarEdge): boolean => edge === 'left' || edge === 'right'
+
+/** Spazi della barra in pixel: margine interno (p-1), bordo (1 px per lato) e spazio tra le icone (gap-1). */
+const BAR_PADDING = 4
+const BAR_BORDER = 1
+const BAR_GAP = 4
+
+/** Quante icone entrano nella lunghezza della barra (in larghezza o in altezza, a seconda del bordo). */
+export function barSlots(length: number, size: BarSize): number {
+  const thickness = BAR_SIZES[size]
+  const inner = length - 2 * (BAR_PADDING + BAR_BORDER) + BAR_GAP
+  return Math.max(0, Math.floor(inner / (thickness + BAR_GAP)))
+}
+
+/**
+ * Icone visibili e raggruppate. Se non entrano tutte, l'ultimo posto va all'icona «Altre» e le
+ * altre finiscono nel suo menu: `hidden` è vuoto quando la barra basta.
+ */
+export function splitBarModules(
+  modules: readonly BarModuleId[],
+  slots: number,
+): { visible: BarModuleId[]; hidden: BarModuleId[] } {
+  if (modules.length <= slots) return { visible: [...modules], hidden: [] }
+  const keep = Math.max(0, slots - 1)
+  return { visible: modules.slice(0, keep), hidden: modules.slice(keep) }
+}
 
 export const barModuleLabel = (id: BarModuleId): string => BAR_MODULES.find((m) => m.id === id)?.label ?? id

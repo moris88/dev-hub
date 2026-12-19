@@ -1,9 +1,9 @@
 import type { MeetingRow } from '@shared/meeting-groups'
-import type { MeetingRef, ProjectMeetings } from '@shared/meetings'
+import type { ProjectMeetings } from '@shared/meetings'
 import { formatClock, WHISPER_MODEL_OPTIONS } from '@shared/transcribe'
 import { useAtomValue } from 'jotai'
 import { Download, FileAudio, Mic, Square, Trash2, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
 import { askConfirm, btnDanger, btnPrimary, iconBtn } from '../../components/ui'
 import { useMeetingRecording } from '../../lib/useMeetingRecording'
@@ -12,12 +12,6 @@ import { settingsAtom } from '../../store/atoms'
 import { DownloadProgress } from './DownloadProgress'
 
 type Run = (op: () => Promise<ProjectMeetings>) => Promise<ProjectMeetings | null>
-
-interface Target {
-  groupKey: string
-  ref: MeetingRef
-  summaryOn: boolean
-}
 
 /**
  * Registra la riunione selezionata. Lo stop conserva l'audio; la trascrizione parte solo
@@ -28,24 +22,21 @@ export function RecordPanel({ groupKey, row, run }: { groupKey: string; row: Mee
   const { model, microphoneId } = useAtomValue(settingsAtom).transcribe
   const recording = useMeetingRecording(microphoneId)
   const [summaryOn, setSummaryOn] = useState(true)
-  // La riunione è quella scelta all'avvio: cambiare riga non sposta la registrazione in corso.
-  const target = useRef<Target | null>(null)
 
-  // Il motivo (per esempio «disponibile solo su Windows») lo decide il main, che conosce la piattaforma.
+  // La riunione è quella scelta all'avvio, anche se si cambia riga o sezione: la tiene il motore.
   const unavailable = engine.status?.unavailableReason ?? null
   const ready = engine.status?.binaryReady === true && engine.status.modelReady === true
 
   const start = () => {
-    target.current = {
+    void recording.begin({
       groupKey,
       ref: { id: row.id, source: row.source, title: row.title, date: row.date },
       summaryOn,
-    }
-    void recording.begin()
+    })
   }
 
   const transcribe = () => {
-    const current = target.current
+    const current = recording.target
     void recording.transcribe(async (pendingId) => {
       if (!current) throw new Error('Riunione non più selezionata: la registrazione resta in attesa.')
       await run(() =>
