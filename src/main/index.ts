@@ -13,6 +13,7 @@ import { stopAllPackageRuns } from './services/git-packages'
 import { startGcal, stopGcal } from './services/google-calendar'
 import { registerMusicProtocol, registerMusicScheme } from './services/music'
 import { stopAllGlobalInstalls } from './services/node-packages'
+import { applyNodeBinToPath } from './services/node-path'
 import { applyQuickShortcut, disposeQuickCapture } from './services/quick-capture'
 import { startReminders, stopReminders } from './services/reminders'
 import { stopRemote } from './services/remote-server'
@@ -82,6 +83,8 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     // Stesso id dell'appId di electron-builder: collegamento del menu Start, icona nella barra delle applicazioni e notifiche.
     app.setAppUserModelId(APP_USER_MODEL_ID)
+    // pnpm, npm e yarn della versione di Node di riferimento, prima di qualunque comando dell'app
+    applyNodeBinToPath()
     installSystemAudioHandler()
     // Spegnimento o riavvio di Windows: lì non si può chiedere conferma, quindi si esce direttamente.
     powerMonitor.on('shutdown', markSessionEnding)

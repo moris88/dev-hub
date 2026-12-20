@@ -206,6 +206,41 @@ export function latestVersion(json: string): string | null {
   return best
 }
 
+/**
+ * Versione installata che corrisponde all'alias di nvm (`default`, `26`, `26.15.1`…).
+ * Alias come `lts/*` o `node` non si risolvono qui: restano null.
+ */
+export function pickInstalledVersion(alias: string, installed: string[]): string | null {
+  const a = alias.trim().replace(/^v/, '')
+  if (!a) return null
+  if (isSemver(a)) return installed.includes(a) ? a : null
+  let best: string | null = null
+  for (const v of installed) {
+    if (!isSemver(v) || !(v === a || v.startsWith(`${a}.`))) continue
+    if (!best || isNewerVersion(v, best)) best = v
+  }
+  return best
+}
+
+/**
+ * PATH con queste cartelle in testa, senza doppioni (su Windows senza distinguere le maiuscole).
+ * Serve perché pnpm, npm e yarn della versione di riferimento vengano trovati dai comandi che Dev Hub avvia.
+ */
+export function prependPath(current: string, dirs: string[], sep: string): string {
+  const windows = sep === ';'
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const entry of [...dirs, ...current.split(sep)]) {
+    const e = entry.trim()
+    if (!e) continue
+    const key = (windows ? e.toLowerCase() : e).replace(/[\\/]+$/, '')
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(e)
+  }
+  return out.join(sep)
+}
+
 export function managerArgs(id: NodeManagerId, action: NodeVersionAction, version: string): string[] {
   if (!isNodeVersion(version)) throw new Error('Versione non valida: usa il formato 20.11.0.')
   switch (action) {

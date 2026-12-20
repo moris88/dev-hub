@@ -25,6 +25,7 @@ import {
   parseInstalled,
   parseNodeVersion,
 } from '@shared/node-versions'
+import { applyNodeBinToPath } from './node-path'
 
 const WINDOWS = process.platform === 'win32'
 const SHORT = 15_000
@@ -224,6 +225,7 @@ export async function nodeVersionsRefreshPath(): Promise<NodeVersionsState> {
   const machine = await registryPath('Machine')
   const user = await registryPath('User')
   process.env.PATH = mergePath(process.env.PATH ?? '', machine, user, process.env)
+  applyNodeBinToPath() // il registro non contiene la cartella di nvm: la si riaggiunge
   return nodeVersionsState()
 }
 

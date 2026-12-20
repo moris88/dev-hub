@@ -56,7 +56,8 @@ export function NodeToolsInstall({ managers, onDone }: { managers: NodeManagerSt
       <h3 className="font-semibold text-sm">pnpm e yarn</h3>
       <p className="text-slate-500 text-xs">
         Installati con npm dentro una versione di Node già presente: pnpm 11 e yarn classico (1.x). La
-        versione in uso non cambia.
+        versione in uso non cambia. Dev Hub usa npm, pnpm e yarn della versione predefinita di nvm (su Windows
+        quella attiva): installali lì per trovarli nei suoi comandi.
       </p>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <Label text="Gestore" className="w-40">
