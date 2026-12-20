@@ -219,8 +219,28 @@
         >
           <li class="current">
             <div class="release-head">
-              <h3>Versione 0.9.1</h3>
+              <h3>Versione 0.9.2</h3>
               <span class="badge">Corrente</span>
+            </div>
+            <ul class="changes">
+              <li>
+                Strumenti → Node.js: pnpm e yarn si installano con una versione di Node già presente, con un solo pulsante. Su Windows c'è «Aggiorna PATH», che rilegge il PATH dal sistema senza riavviare Dev Hub: pnpm e Node installati con l'app aperta si trovano subito.
+              </li>
+              <li>
+                Strumenti → Node.js: per la versione di Node scelta si controllano npm, pnpm e yarn e, se c'è una versione più recente della stessa serie, si propone l'aggiornamento. Si può anche saltare.
+              </li>
+              <li>
+                Strumenti → Node.js: con nvm su Linux e macOS l'elenco delle versioni installate tornava vuoto quando il comando era lento. Ora compare sempre, con la versione in uso.
+              </li>
+              <li>
+                pnpm, npm e yarn installati dall'app ora si trovano anche dai comandi di Dev Hub (pacchetti di Git, audit, hook di commit): l'app usa quelli della versione predefinita di nvm, o della versione attiva su Windows.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head">
+              <h3>Versione 0.9.1</h3>
+              <span class="mist">19 dicembre 2026</span>
             </div>
             <ul class="changes">
               <li>

@@ -264,7 +264,15 @@ import {
 import { listMusicFolder } from '../services/music'
 import { nodeModulesList, nodeModulesRemove, nodeModulesSize } from '../services/node-modules'
 import { installGlobalPackage, stopGlobalInstall } from '../services/node-packages'
-import { nodeVersionsAvailable, nodeVersionsRun, nodeVersionsState } from '../services/node-versions'
+import {
+  nodeVersionsAvailable,
+  nodeVersionsInstallTools,
+  nodeVersionsRefreshPath,
+  nodeVersionsRun,
+  nodeVersionsState,
+  nodeVersionsToolStatus,
+  nodeVersionsUpdateTool,
+} from '../services/node-versions'
 import * as planningAgent from '../services/planning/agent'
 import * as planningAttachments from '../services/planning/attachments'
 import { claudeExecState } from '../services/planning/claude-exec'
@@ -1621,6 +1629,18 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.ports.kill, (_e, pid: unknown) => killPort(pid))
   ipcMain.handle(IPC.nodePackages.stop, (_e, runId: string) => stopGlobalInstall(String(runId ?? '')))
   ipcMain.handle(IPC.nodeVersions.state, () => nodeVersionsState())
+  ipcMain.handle(IPC.nodeVersions.refreshPath, () => nodeVersionsRefreshPath())
+  ipcMain.handle(IPC.nodeVersions.installTools, (_e, manager: unknown, version: unknown, tools: unknown) =>
+    nodeVersionsInstallTools(manager, version, tools),
+  )
+  ipcMain.handle(IPC.nodeVersions.toolStatus, (_e, manager: unknown, version: unknown) =>
+    nodeVersionsToolStatus(manager, version),
+  )
+  ipcMain.handle(
+    IPC.nodeVersions.updateTool,
+    (_e, manager: unknown, version: unknown, name: unknown, to: unknown) =>
+      nodeVersionsUpdateTool(manager, version, name, to),
+  )
   ipcMain.handle(IPC.nodeVersions.available, (_e, manager: unknown) => nodeVersionsAvailable(manager))
   ipcMain.handle(IPC.nodeVersions.run, (_e, manager: unknown, action: NodeVersionAction, version: unknown) =>
     nodeVersionsRun(manager, action, version),

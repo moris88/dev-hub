@@ -311,7 +311,7 @@ Scegli una cartella: l'app elenca i suoi file `.mp3` (solo il primo livello, in 
 
 ## Strumenti → Node.js
 
-Versioni di Node (nvm, nvm-windows, fnm), pacchetti npm globali con «Cerca su npm» nel browser dell'app (`GlobalPackages.tsx`, `useOpenInBrowser`) e **pulizia di node_modules** delle repo salvate in Git: `src/main/services/node-modules.ts` (solo `node_modules` della radice e mai se è un link, dimensione con `lstat` senza seguire i link di pnpm, `fs.rm` con retry), logica pura `src/shared/node-modules.ts`, IPC `node-packages:modules-*` (il renderer manda solo l'id della repo), UI `NodeModulesCleaner.tsx`. Eliminazione definitiva dopo conferma. Test: `test/node-modules.test.ts`.
+Versioni di Node (nvm, nvm-windows, fnm), installazione di pnpm e yarn dentro una versione scelta, controllo e aggiornamento facoltativo di npm/pnpm/yarn, all'avvio Dev Hub usa npm, pnpm e yarn della versione predefinita di nvm (su Windows quella attiva), su Windows «Aggiorna PATH» (rilegge il PATH dal registro senza riavviare), pacchetti npm globali con «Cerca su npm» nel browser dell'app (`GlobalPackages.tsx`, `useOpenInBrowser`) e **pulizia di node_modules** delle repo salvate in Git: `src/main/services/node-modules.ts` (solo `node_modules` della radice e mai se è un link, dimensione con `lstat` senza seguire i link di pnpm, `fs.rm` con retry), logica pura `src/shared/node-modules.ts`, IPC `node-packages:modules-*` (il renderer manda solo l'id della repo), UI `NodeModulesCleaner.tsx`. Eliminazione definitiva dopo conferma. Test: `test/node-modules.test.ts`.
 
 ## Menu del tasto destro
 
