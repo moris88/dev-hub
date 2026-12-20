@@ -174,7 +174,14 @@ import type { ClientAlias, MeetingActionStatus, MeetingRef, ProjectMeetings } fr
 import type { ClaudeModel } from './models'
 import type { MusicCommand, MusicLibrary } from './music'
 import type { NodeInstallOutput, NodeInstallResult } from './node-packages'
-import type { NodeManagerId, NodeVersionAction, NodeVersionsState } from './node-versions'
+import type {
+  NodeManagerId,
+  NodeTool,
+  NodeToolStatus,
+  NodeUpdatable,
+  NodeVersionAction,
+  NodeVersionsState,
+} from './node-versions'
 import type { ApiDocNote, ApiDocsAiOp } from './openapi'
 import type { RetroReport } from './planner/retro-stats'
 import type { CalendarEvent } from './planner/scheduler'
@@ -763,6 +770,10 @@ export const IPC = {
     state: 'node-versions:state',
     available: 'node-versions:available',
     run: 'node-versions:run',
+    refreshPath: 'node-versions:refresh-path',
+    installTools: 'node-versions:install-tools',
+    toolStatus: 'node-versions:tool-status',
+    updateTool: 'node-versions:update-tool',
   },
   terminal: {
     shells: 'terminal:shells',
@@ -1938,6 +1949,14 @@ export interface DesktopApi {
     state(): Promise<NodeVersionsState>
     available(manager: NodeManagerId): Promise<string[]>
     run(manager: NodeManagerId, action: NodeVersionAction, version: string): Promise<string>
+    /** Windows: ricarica il PATH dal registro e restituisce lo stato aggiornato. */
+    refreshPath(): Promise<NodeVersionsState>
+    /** Installa pnpm e/o yarn con npm dentro una versione di Node già presente nel gestore. */
+    installTools(manager: NodeManagerId, version: string, tools: NodeTool[]): Promise<string>
+    /** Versioni di npm, pnpm e yarn dentro una versione di Node, con l'aggiornamento proposto (serve la rete). */
+    toolStatus(manager: NodeManagerId, version: string): Promise<NodeToolStatus[]>
+    /** Aggiorna npm, pnpm o yarn alla versione proposta da `toolStatus`. */
+    updateTool(manager: NodeManagerId, version: string, name: NodeUpdatable, to: string): Promise<string>
   }
   terminal: {
     shells(): Promise<TerminalShell[]>

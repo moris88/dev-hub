@@ -25,6 +25,40 @@ export interface NodeVersionsState {
   managers: NodeManagerState[]
   /** Versione di Node che risponde a `node --version` nel PATH dell'app (null se non c'è). */
   active: string | null
+  /** Su Windows il PATH si può ricaricare dal registro («Aggiorna PATH»). */
+  windows: boolean
+}
+
+/**
+ * PATH nuovo per Dev Hub: prima quello di sistema e poi quello dell'utente (dal registro), poi le voci
+ * che l'app già aveva. Le variabili `%NOME%` si espandono con `env`; i doppioni (senza maiuscole e
+ * senza `\` finale) si tolgono tenendo la prima occorrenza.
+ */
+export function mergePath(
+  current: string,
+  machine: string,
+  user: string,
+  env: Record<string, string | undefined>,
+): string {
+  const byName = new Map<string, string>()
+  for (const [k, v] of Object.entries(env)) if (v !== undefined) byName.set(k.toLowerCase(), v)
+  const expand = (value: string) =>
+    value.replace(/%([^%]+)%/g, (whole, name: string) => byName.get(name.toLowerCase()) ?? whole)
+  const entries = [machine, user, current].flatMap((part) =>
+    expand(part)
+      .split(';')
+      .map((e) => e.trim())
+      .filter(Boolean),
+  )
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const e of entries) {
+    const key = e.replace(/[\\/]+$/, '').toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(e)
+  }
+  return out.join(';')
 }
 
 export type NodeVersionAction = 'install' | 'uninstall' | 'use'
@@ -97,6 +131,81 @@ export function parseNodeVersion(out: string): string | null {
 }
 
 /** Argomenti da passare al gestore per ogni azione. */
+/** Strumenti globali che si installano con npm dentro una versione di Node. Il nome è fisso: mai dall'utente. */
+export const NODE_TOOL_SPEC = {
+  pnpm: 'pnpm@11',
+  yarn: 'yarn@1',
+} as const
+export type NodeTool = keyof typeof NODE_TOOL_SPEC
+export const NODE_TOOLS = Object.keys(NODE_TOOL_SPEC) as NodeTool[]
+export const isNodeTool = (v: unknown): v is NodeTool =>
+  typeof v === 'string' && (NODE_TOOLS as string[]).includes(v)
+
+/** Argomenti di `npm install -g` per gli strumenti scelti (solo quelli noti, senza doppioni). */
+export function globalInstallSpecs(tools: unknown[]): string[] {
+  const picked = new Set(tools.filter(isNodeTool))
+  return NODE_TOOLS.filter((t) => picked.has(t)).map((t) => NODE_TOOL_SPEC[t])
+}
+
+/** Strumenti di cui si controlla e si aggiorna la versione dentro una versione di Node. */
+export const NODE_UPDATABLE = ['npm', 'pnpm', 'yarn'] as const
+export type NodeUpdatable = (typeof NODE_UPDATABLE)[number]
+export const isNodeUpdatable = (v: unknown): v is NodeUpdatable =>
+  typeof v === 'string' && (NODE_UPDATABLE as readonly string[]).includes(v)
+
+export interface NodeToolStatus {
+  name: NodeUpdatable
+  /** Versione installata nella versione di Node scelta (null se manca). */
+  installed: string | null
+  /** Ultima versione pubblicata con la stessa major di quella installata (null se non si legge il registro). */
+  latest: string | null
+  /** Aggiornamento proposto: `latest` se è più recente di `installed`. L'utente può saltarlo. */
+  update: string | null
+}
+
+const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
+export const isSemver = (v: unknown): v is string => typeof v === 'string' && SEMVER.test(v)
+
+/** Confronto semver: true se `a` è più recente di `b`. Versioni non valide → false. */
+export function isNewerVersion(a: string, b: string): boolean {
+  const ma = SEMVER.exec(a)
+  const mb = SEMVER.exec(b)
+  if (!ma || !mb) return false
+  for (let i = 1; i <= 3; i++) {
+    const d = Number(ma[i]) - Number(mb[i])
+    if (d !== 0) return d > 0
+  }
+  return false
+}
+
+/** Versioni globali da `npm ls -g --depth=0 --json`: { nome: versione }. Output non valido → {}. */
+export function parseGlobalVersions(json: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(json) as { dependencies?: Record<string, { version?: unknown }> }
+    const out: Record<string, string> = {}
+    for (const [name, info] of Object.entries(parsed.dependencies ?? {})) {
+      if (typeof info?.version === 'string') out[name] = info.version
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+/** La più recente tra quelle pubblicate (output di `npm view <pkg> version --json`, stringa o elenco). */
+export function latestVersion(json: string): string | null {
+  let list: unknown
+  try {
+    list = JSON.parse(json)
+  } catch {
+    return null
+  }
+  const all = (Array.isArray(list) ? list : [list]).filter(isSemver)
+  let best: string | null = null
+  for (const v of all) if (!best || isNewerVersion(v, best)) best = v
+  return best
+}
+
 export function managerArgs(id: NodeManagerId, action: NodeVersionAction, version: string): string[] {
   if (!isNodeVersion(version)) throw new Error('Versione non valida: usa il formato 20.11.0.')
   switch (action) {

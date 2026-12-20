@@ -828,6 +828,11 @@ const api: DesktopApi = {
     state: () => invoke(IPC.nodeVersions.state),
     available: (manager) => invoke(IPC.nodeVersions.available, manager),
     run: (manager, action, version) => invoke(IPC.nodeVersions.run, manager, action, version),
+    refreshPath: () => invoke(IPC.nodeVersions.refreshPath),
+    installTools: (manager, version, tools) => invoke(IPC.nodeVersions.installTools, manager, version, tools),
+    toolStatus: (manager, version) => invoke(IPC.nodeVersions.toolStatus, manager, version),
+    updateTool: (manager, version, name, to) =>
+      invoke(IPC.nodeVersions.updateTool, manager, version, name, to),
   },
   onNotesChanged: (listener) => subscribe(IPC.events.notesChanged, listener),
   onCloseRequest: (listener) => subscribe(IPC.events.closeRequest, listener),

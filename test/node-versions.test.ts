@@ -1,6 +1,7 @@
 import {
   defaultVersion,
   managerArgs,
+  mergePath,
   parseAvailable,
   parseInstalled,
   parseNodeVersion,
@@ -72,5 +73,25 @@ describe('versioni di Node', () => {
     expect(managerArgs('nvm-windows', 'use', '20.11.0')).toEqual(['use', '20.11.0'])
     expect(managerArgs('fnm', 'uninstall', '18.19.1')).toEqual(['uninstall', '18.19.1'])
     expect(() => managerArgs('fnm', 'install', '20; rm -rf /')).toThrow()
+  })
+  it('PATH da registro: sistema, poi utente, poi quello già in uso, senza doppioni', () => {
+    const env = { USERPROFILE: 'C:\\Users\\moris', Path: 'x' }
+    const merged = mergePath(
+      'C:\\Old\\bin;C:\\Windows\\system32',
+      'C:\\Windows\\system32;C:\\Program Files\\nodejs\\',
+      '%USERPROFILE%\\AppData\\Local\\pnpm;C:\\Program Files\\nodejs',
+      env,
+    )
+    expect(merged).toBe(
+      [
+        'C:\\Windows\\system32',
+        'C:\\Program Files\\nodejs\\',
+        'C:\\Users\\moris\\AppData\\Local\\pnpm',
+        'C:\\Old\\bin',
+      ].join(';'),
+    )
+  })
+  it('PATH da registro: le variabili sconosciute restano come sono e le voci vuote spariscono', () => {
+    expect(mergePath(';;C:\\a;', '%NOPE%\\b;;', '', {})).toBe('%NOPE%\\b;C:\\a')
   })
 })

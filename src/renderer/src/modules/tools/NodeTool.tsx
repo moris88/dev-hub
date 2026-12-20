@@ -4,22 +4,25 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
   Badge,
-  btnDanger,
   btnPrimary,
   btnSecondary,
   Empty,
   field,
+  ListRow,
+  listBox,
   useToast,
 } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 import { GlobalPackages } from './GlobalPackages'
 import { NodeModulesCleaner } from './NodeModulesCleaner'
+import { NodeToolsInstall } from './NodeToolsInstall'
 
 /** Strumenti → Node.js: versioni di Node installate con nvm / fnm, installazione, rimozione e cambio di versione. */
 export function NodeTool() {
   const toast = useToast()
   const [state, setState] = useState<NodeVersionsState | null>(null)
   const [busy, setBusy] = useState('')
+  const [revision, setRevision] = useState(0)
 
   const load = useCallback(async () => {
     setBusy('load')
@@ -34,6 +37,18 @@ export function NodeTool() {
   useEffect(() => {
     void load()
   }, [load])
+
+  const refreshPath = async () => {
+    setBusy('path')
+    try {
+      setState(await window.desktop.nodeVersions.refreshPath())
+      toast('success', 'PATH aggiornato dal registro: pnpm e Node installati dopo l’avvio ora si trovano.')
+    } catch (e) {
+      toast('error', cleanError(e))
+    } finally {
+      setBusy('')
+    }
+  }
 
   const act = async (m: NodeManagerState, action: NodeVersionAction, version: string, done: string) => {
     setBusy(`${m.id}:${action}:${version}`)
@@ -55,9 +70,29 @@ export function NodeTool() {
         <span className="text-slate-300">
           Node nel PATH di Dev Hub: <b>{state.active ? `v${state.active}` : 'non trovato'}</b>
         </span>
-        <button type="button" className={btnSecondary} disabled={!!busy} onClick={() => void load()}>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={!!busy}
+          onClick={() => {
+            // rimonta anche la sezione pnpm e yarn: si azzerano i controlli di versione mostrati
+            setRevision((r) => r + 1)
+            void load()
+          }}
+        >
           {busy === 'load' ? 'Aggiorno…' : 'Aggiorna'}
         </button>
+        {state.windows && (
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={!!busy}
+            title="Rilegge il PATH di Windows senza riavviare nulla: utile dopo aver installato pnpm o Node con l'app aperta"
+            onClick={() => void refreshPath()}
+          >
+            {busy === 'path' ? 'Aggiorno il PATH…' : 'Aggiorna PATH'}
+          </button>
+        )}
       </div>
       {state.managers.length === 0 && (
         <Empty>
@@ -94,6 +129,7 @@ export function NodeTool() {
       {state.managers.map((m) => (
         <ManagerCard key={m.id} m={m} busy={busy} onAct={(a, v, d) => act(m, a, v, d)} />
       ))}
+      <NodeToolsInstall key={revision} managers={state.managers} onDone={() => void load()} />
       <GlobalPackages />
       <NodeModulesCleaner />
     </div>
@@ -148,37 +184,37 @@ function ManagerCard({
       {m.installed.length === 0 && (
         <p className="text-slate-500 text-sm">Nessuna versione di Node installata.</p>
       )}
-      <ul aria-label={`Versioni installate con ${m.label}`} className="flex flex-col gap-1">
-        {m.installed.map((v) => (
-          <li key={v.version} className="flex items-center gap-2 border border-slate-800 p-2 text-sm">
-            <span className="font-medium font-mono">v{v.version}</span>
-            {v.current && <Badge>in uso</Badge>}
-            <span className="flex-1" />
-            {!v.current && (
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={working}
-                aria-label={`Usa ${v.version}`}
-                onClick={() => void onAct('use', v.version, `Node ${v.version} impostato.`)}
-              >
-                Usa questa
-              </button>
-            )}
-            {!v.current && (
-              <button
-                type="button"
-                className={btnDanger}
-                disabled={working}
-                aria-label={`Rimuovi ${v.version}`}
-                onClick={() => void remove(v.version)}
-              >
-                Rimuovi
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {m.installed.length > 0 && (
+        <ul aria-label={`Versioni installate con ${m.label}`} className={listBox}>
+          {m.installed.map((v) => (
+            <ListRow
+              key={v.version}
+              title={
+                <span className="flex items-center gap-2 font-mono">
+                  v{v.version}
+                  {v.current && <Badge>in uso</Badge>}
+                </span>
+              }
+              actions={
+                v.current ? undefined : (
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    disabled={working}
+                    aria-label={`Usa ${v.version}`}
+                    onClick={() => void onAct('use', v.version, `Node ${v.version} impostato.`)}
+                  >
+                    Usa questa
+                  </button>
+                )
+              }
+              onDelete={v.current ? undefined : () => void remove(v.version)}
+              deleteDisabled={working}
+              deleteLabel={`Rimuovi Node ${v.version}`}
+            />
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <button
           type="button"
