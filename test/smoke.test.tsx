@@ -1723,6 +1723,7 @@ describe('impostazioni per categorie e tema', () => {
       state: async () => ({ managers: [mgr], active: '20.11.0' }),
       available: async () => ['22.1.0', '20.11.0'],
       run: async (m: string, a: string, v: string) => void calls.push(`${m}:${a}:${v}`),
+      toolStatus: async () => [],
     }
     await act(async () => {
       fireEvent.click(
@@ -1757,7 +1758,7 @@ describe('impostazioni per categorie e tema', () => {
     })
     expect(calls).toContain('fnm:install:22.1.0')
     await act(async () => {
-      fireEvent.click(within(card).getByRole('button', { name: 'Rimuovi 18.19.1' }))
+      fireEvent.click(within(card).getByRole('button', { name: 'Rimuovi Node 18.19.1' }))
     })
     await act(async () => {
       fireEvent.click(

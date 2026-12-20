@@ -1,5 +1,5 @@
 import type { NodeManagerId, NodeToolStatus } from '@shared/node-versions'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { askConfirm, Badge, btnSecondary, ListRow, listBox, useToast } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 
@@ -35,6 +35,28 @@ export function NodeToolVersions({
     }
   }
 
+  // Verifica automatica all'apertura: il componente viene rimontato a ogni cambio di gestore o versione.
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    window.desktop.nodeVersions
+      .toolStatus(managerId, version)
+      .then((r) => {
+        if (alive) setRows(r)
+      })
+      .catch((e: unknown) => {
+        if (alive) toast('error', cleanError(e))
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [managerId, version, toast])
+
+  const updatable = rows?.filter((r) => r.update) ?? []
+
   const update = async (row: NodeToolStatus) => {
     if (!row.update) return
     const ok = await askConfirm({
@@ -65,8 +87,13 @@ export function NodeToolVersions({
           disabled={loading || !!updating}
           onClick={() => void check()}
         >
-          {loading ? 'Controllo…' : 'Controlla versioni'}
+          {loading ? 'Controllo…' : 'Ricontrolla versioni'}
         </button>
+        {updatable.length > 0 && (
+          <span className="text-xs text-slate-200">
+            Aggiornamento disponibile: {updatable.map((r) => `${r.name} ${r.update}`).join(', ')}.
+          </span>
+        )}
         {rows?.every((r) => !r.update && r.latest) && (
           <span className="text-slate-400 text-xs">Tutto aggiornato.</span>
         )}
@@ -85,6 +112,7 @@ export function NodeToolVersions({
                 <span className="flex items-center gap-2 font-mono">
                   {r.name}
                   {!r.installed && <Badge>non installato</Badge>}
+                  {r.update && <Badge>aggiornabile</Badge>}
                 </span>
               }
               subtitle={
