@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { open, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import {
+  compareMusicNames,
   isMusicFile,
   MUSIC_SCHEME,
   type MusicLibrary,
@@ -88,7 +89,7 @@ export async function listMusicFolder(input: unknown): Promise<MusicLibrary> {
   const names = entries
     .filter((e) => e.isFile() && isMusicFile(e.name))
     .map((e) => e.name)
-    .sort((a, b) => a.localeCompare(b, 'it', { numeric: true, sensitivity: 'base' }))
+    .sort(compareMusicNames)
 
   const next = new Map<string, string>()
   const list: MusicTrack[] = names.map((name) => {

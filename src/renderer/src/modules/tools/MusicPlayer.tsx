@@ -1,11 +1,15 @@
-import { formatMusicTime, MUSIC_REPEAT_MODES } from '@shared/music'
+import { formatMusicTime, MUSIC_REPEAT_MODES, randomTrackIndex } from '@shared/music'
 import {
   FastForward,
+  ListEnd,
   Minus,
   Pause,
   Play,
   Plus,
+  Repeat,
+  Repeat1,
   Rewind,
+  Shuffle,
   SkipBack,
   SkipForward,
   Volume2,
@@ -16,6 +20,7 @@ import {
   changeVolume,
   type MusicState,
   nextTrack,
+  playTrack,
   previousTrack,
   seekBy,
   seekTo,
@@ -31,6 +36,8 @@ const SEEK_TAP_SEC = 10
 const SEEK_HOLD_SEC = 2
 /** Passo dei pulsanti del volume: lo stesso del cursore. */
 const VOLUME_STEP = 0.05
+/** Icona di ogni modalità di ripetizione. */
+const REPEAT_ICONS = { off: ListEnd, one: Repeat1, all: Repeat } as const
 
 /** Comandi del lettore: brano corrente, play/pausa, precedente e successivo, avanti/indietro, barra del tempo, volume e ripetizione. */
 export function MusicPlayer({ music }: { music: MusicState }) {
@@ -156,19 +163,35 @@ export function MusicPlayer({ music }: { music: MusicState }) {
           {Math.round(music.volume * 100)}%
         </span>
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Ripetizione">
-        {MUSIC_REPEAT_MODES.map((mode) => (
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Ripetizione e brano casuale">
+        {MUSIC_REPEAT_MODES.map((mode) => {
+          const Icon = REPEAT_ICONS[mode.id]
+          return (
+            <button
+              key={mode.id}
+              type="button"
+              title={mode.hint}
+              aria-pressed={music.repeat === mode.id}
+              onClick={() => setRepeat(mode.id)}
+              className={`${chip(music.repeat === mode.id, true)} flex items-center gap-1.5`}
+            >
+              <Icon size={14} aria-hidden="true" /> {mode.label}
+            </button>
+          )
+        })}
+        {hasTracks && (
           <button
-            key={mode.id}
             type="button"
-            title={mode.hint}
-            aria-pressed={music.repeat === mode.id}
-            onClick={() => setRepeat(mode.id)}
-            className={chip(music.repeat === mode.id, true)}
+            className={`${chip(false, true)} flex items-center gap-1.5`}
+            onClick={() => {
+              const i = randomTrackIndex(music.tracks.length, music.index)
+              if (i !== null) playTrack(i)
+            }}
+            title="Riproduce un brano a caso (non quello in ascolto)"
           >
-            {mode.label}
+            <Shuffle size={14} aria-hidden="true" /> Brano casuale
           </button>
-        ))}
+        )}
       </div>
       {music.error && <p className="text-red-300 text-sm">{music.error}</p>}
     </div>
