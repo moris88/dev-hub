@@ -100,6 +100,7 @@ export type View =
   | 'planning'
   | 'backup'
   | 'settings'
+  | 'help'
   | 'trash'
 export const viewAtom = atom<View>('dashboard')
 

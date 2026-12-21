@@ -7,6 +7,7 @@ import {
   BookOpen,
   Calculator,
   CalendarDays,
+  CircleHelp,
   Compass,
   FileCode2,
   FolderKanban,
@@ -56,6 +57,7 @@ export const NAV: NavEntry[] = [
   { id: 'planning', label: 'Planning', icon: ListChecks },
   { id: 'backup', label: 'Backup', icon: Archive },
   { id: 'tools', label: 'Strumenti', icon: Wrench },
+  { id: 'help', label: 'Aiuto', icon: CircleHelp },
   { id: 'settings', label: 'Impostazioni', icon: Settings },
 ]
 

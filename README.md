@@ -26,6 +26,7 @@ Benvenuto! 👋 Questa pagina ti porta dal `git clone` alla tua prima modifica.
 | ✍️ Scrittura      | Email, Documenti                                                                                                                                                                                                     |
 | 💻 Sviluppo       | Git e GitHub, Claude Code, IDE, Terminale, Browser, Planning                                                                                                                                                         |
 | 🔧 Utilità        | Strumenti (JSON, conversione formati JSON/CSV/YAML/XML, validatori, colori, cronologia appunti, QR code, accesso remoto, musica, Node.js, Docker, Snippets, Prompt, API, SQL…), Backup                                                                      |
+| ❓ Aiuto           | Guida dentro l’app: una sezione per ogni voce della barra laterale, con le funzioni divise per categoria. È fissa in fondo alla barra, sotto Strumenti.
 | 🤖 Ovunque        | Assistente AI, ricerca `Ctrl+K` (anche nel codice della repo aperta), cartella di lavoro dalla barra laterale, menu veloce `Ctrl+Alt+N` (entrambe modificabili in Impostazioni → Scorciatoie), cattura dello schermo |
 
 Per aggiungere una sezione o usare i componenti dell'interfaccia segui **[.claude/rules/style.md](.claude/rules/style.md)** (layout, stile quadrato, temi, componenti di `components/ui.tsx`).
@@ -245,6 +246,10 @@ L'app installata si aggiorna da sola leggendo l'ultima release di `moris88/dev-h
 | Gli aggiornamenti non funzionano in sviluppo | è normale: valgono solo per l'app installata |
 
 Buon lavoro! 🎉
+
+## Aiuto (sezione)
+
+La guida sta nella voce **Aiuto** in fondo alla barra laterale, sotto Strumenti, e non si sposta né si nasconde. A sinistra ci sono le sezioni (Primi passi, Chat AI, poi una per ogni voce della barra); a destra le categorie e le voci di ciascuna. Il testo è statico, scritto in `src/shared/help.ts` (con `helpSectionsStart.ts` e `helpSectionsApps.ts`): quando cambi una sezione dell'app, aggiorna anche la sua guida. `test/help.test.ts` controlla che ogni sezione abbia testo e che nessuna voce manchi.
 
 ## Presentazioni (sezione)
 

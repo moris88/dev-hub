@@ -2023,7 +2023,8 @@ describe('impostazioni per categorie e tema', () => {
     const bottom = within(nav).getByRole('list', {
       name: 'Sezioni fisse in fondo',
     })
-    expect(within(bottom).getAllByRole('button')).toHaveLength(1)
+    expect(within(bottom).getAllByRole('button')).toHaveLength(2)
+    expect(within(bottom).getByRole('button', { name: /^Aiuto/ })).toBeTruthy()
     expect(within(nav).getByRole('button', { name: /^Chat AI/ })).toBeTruthy()
     expect(within(nav).getByRole('button', { name: 'Impostazioni' })).toBeTruthy()
   })

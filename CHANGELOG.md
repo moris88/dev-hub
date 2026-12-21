@@ -1,7 +1,8 @@
 # Changelog
 
-## [0.9.3] - non ancora rilasciata
+## [0.9.3] - 2026-12-21
 
+- Aiuto: nuova voce fissa in fondo alla barra laterale, sotto Strumenti. Spiega come usare ogni sezione dell'app, con le funzioni divise per categoria.
 - Strumenti → Presentazioni: ogni file Markdown della cartella di lavoro diventa una presentazione. Le slide si separano con una riga `---`, le note del relatore restano nel presentatore. Pubblico su uno schermo secondario, presentatore con note, prossima slide e cronometro, commenti del team in una finestra separata. L'AI revisiona la presentazione, la modifica (con anteprima) o ne crea una nuova. L'anteprima della slide non si rimpicciolisce più con note o pannello AI lunghi.
 - Strumenti → Conversione formati: converti tra JSON, CSV, YAML e XML in tutte le combinazioni, da testo incollato o da file. Tutto avviene sul computer.
 - Musica: pulsante «Brano casuale» nella riga delle modalità di ripetizione, con un'icona per ognuna. Le frecce su e giù riordinano i brani; l'ordine resta salvato per ogni cartella, e «Ordine alfabetico» lo riporta com'era. Il brano in ascolto non si interrompe quando lo sposti.
@@ -30,7 +31,7 @@
 - Barra di sistema: con un brano in riproduzione, l'icona Musica mostra l'equalizzatore animato e il titolo nel tooltip.
 - Finestra su Windows: il doppio clic sulla barra del titolo massimizza e ripristina in modo coerente, come in Windows 11.
 
-## [0.9.2] - 2026-12-21
+## [0.9.2] - 2026-12-20
 
 - Strumenti → Node.js: pnpm e yarn si installano con una versione di Node già presente, con un solo pulsante. Su Windows c'è «Aggiorna PATH», che rilegge il PATH dal sistema senza riavviare Dev Hub: pnpm e Node installati con l'app aperta si trovano subito.
 - Strumenti → Node.js: per la versione di Node scelta si controllano npm, pnpm e yarn e, se c'è una versione più recente della stessa serie, si propone l'aggiornamento. Si può anche saltare.
