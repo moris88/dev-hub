@@ -1,7 +1,10 @@
-import { Minus, Square, X } from 'lucide-react'
+import { Copy, Minus, Square, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 /** Pulsanti min/max/chiudi della finestra senza cornice di sistema: quadrati, la X ha il contorno rosso. */
 export function WindowControls() {
+  const [maximized, setMaximized] = useState(false)
+  useEffect(() => window.desktop?.onWindowMaximized?.(setMaximized), [])
   const run = (action: 'minimize' | 'maximize' | 'close') =>
     void window.desktop?.app?.windowControl?.(action)?.catch?.(() => undefined)
   const base = 'grid h-8 w-11 place-items-center border transition-colors'
@@ -18,11 +21,12 @@ export function WindowControls() {
       </button>
       <button
         type="button"
-        aria-label="Massimizza o ripristina"
+        aria-label={maximized ? 'Ripristina' : 'Massimizza'}
+        title={maximized ? 'Ripristina' : 'Massimizza'}
         onClick={() => run('maximize')}
         className={`${base} border-slate-700 text-slate-300 hover:border-slate-500 hover:bg-slate-800`}
       >
-        <Square size={12} />
+        {maximized ? <Copy size={13} /> : <Square size={12} />}
       </button>
       <button
         type="button"

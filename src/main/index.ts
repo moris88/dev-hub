@@ -26,7 +26,7 @@ import { discardAllRecordings } from './services/transcribe/recording'
 import { installSystemAudioHandler } from './services/transcribe/system-audio'
 import { createTrayRunner } from './services/tray-actions'
 import { scheduleUpdateChecks } from './services/updater'
-import { onNativeMaximize } from './services/window-fit'
+import { notifyMaximized, onNativeMaximize } from './services/window-fit'
 import { loadWindowStates } from './services/window-state-store'
 import { createTray, refreshTrayMenu } from './tray'
 import { APP_USER_MODEL_ID, createMainWindow } from './window'
@@ -55,6 +55,8 @@ if (!gotLock) {
     win.on('unmaximize', realignBars)
     win.on('enter-full-screen', realignBars)
     win.on('leave-full-screen', realignBars)
+    // Al caricamento (anche dopo un ricaricamento) il renderer riceve lo stato corrente dei pulsanti.
+    win.webContents.on('did-finish-load', () => notifyMaximized(win))
     return win
   }
 
