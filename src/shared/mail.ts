@@ -198,6 +198,8 @@ export function normalizeMailMessage(raw: Partial<MailMessage>): MailMessage {
     createdAt,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : createdAt,
     deletedAt: typeof raw.deletedAt === 'string' ? raw.deletedAt : null,
+    // Le email vecchie non hanno il campo: contano come già lette.
+    unseen: raw.unseen === true,
   }
 }
 

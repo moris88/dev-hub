@@ -389,9 +389,10 @@ export async function mailFetch(
             }
             const full = await withMarkdown(message, parsed)
             known.set(full.messageId, full)
+            // Alla prima sincronizzazione di una casella la posta già presente è vecchia: non conta come nuova.
             await storage.saveMailMessage({
               ...full,
-              unseen: full.direction === 'in',
+              unseen: account.lastFetchAt !== null && full.direction === 'in',
             })
             added++
           }
