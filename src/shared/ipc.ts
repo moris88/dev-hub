@@ -220,6 +220,8 @@ import type {
 import type { RemoteFile, RemoteStartInput, RemoteState } from './remote'
 import type { RepoDoc } from './repo-docs'
 import type { SettingsCategory } from './settings-categories'
+import type { SlideAiRequest, SlideAiResult } from './slide-ai'
+import type { SlideComment, SlideCommentInput, SlideSessionState } from './slides'
 import type { SqlConnection, SqlCsvFile, SqlQuery, SqlResult, SqlSchemaTable } from './sql'
 import type { StoredFile } from './stored-files'
 import type { TaskEstimateInput, TaskEstimateResult } from './task-estimate'
@@ -846,6 +848,18 @@ export const IPC = {
   repoDocs: {
     list: 'repo-docs:list',
   },
+  slides: {
+    start: 'slides:start',
+    state: 'slides:state',
+    go: 'slides:go',
+    end: 'slides:end',
+    openComments: 'slides:open-comments',
+    ai: 'slides:ai',
+    commentList: 'slides:comments-list',
+    commentSave: 'slides:comments-save',
+    commentResolve: 'slides:comments-resolve',
+    commentRemove: 'slides:comments-remove',
+  },
   claudeCode: {
     state: 'claude-code:state',
     projects: 'claude-code:projects',
@@ -873,6 +887,7 @@ export const IPC = {
     planningProgress: 'events:planning-progress',
     notesChanged: 'events:notes-changed',
     closeRequest: 'events:close-request',
+    windowMaximized: 'events:window-maximized',
     snippetOutput: 'events:snippet-output',
     nodeInstallOutput: 'events:node-install-output',
     transcribeProgress: 'events:transcribe-progress',
@@ -882,6 +897,7 @@ export const IPC = {
     gitOutput: 'events:git-output',
     archiveProgress: 'events:archive-progress',
     dataDirChanged: 'events:data-dir-changed',
+    slidesSync: 'events:slides-sync',
     aiEngineChanged: 'events:ai-engine-changed',
     clipboardChanged: 'events:clipboard-changed',
     convertNote: 'events:convert-note',
@@ -890,6 +906,8 @@ export const IPC = {
     barPopoverOpen: 'events:bar-popover-open',
     /** Elenco dei terminali aperti, per la barra (icona beige e menu del robottino). */
     barTerminals: 'events:bar-terminals',
+    /** Brano in riproduzione, per l'icona della musica nella barra (animazione mentre suona). */
+    barMusic: 'events:bar-music',
     alarmsChanged: 'events:alarms-changed',
     contextMenu: 'events:context-menu',
     gcalChanged: 'events:gcal-changed',
@@ -1705,6 +1723,22 @@ export interface DesktopApi {
   repoDocs: {
     list(root: string): Promise<RepoDoc[]>
   }
+  /** Presentazioni da Markdown: finestre pubblico/presentatore, commenti e AI sul file. */
+  slides: {
+    /** Apre pubblico (schermo secondario se c'è) e presentatore; ritorna la sessione. */
+    start(root: string, rel: string, index: number): Promise<SlideSessionState>
+    state(sessionId: string): Promise<SlideSessionState>
+    /** Sposta tutte le finestre della sessione sulla slide `index`. */
+    go(sessionId: string, index: number): Promise<void>
+    end(sessionId: string): Promise<void>
+    /** Finestra dei commenti per un file: sessione dedicata (`state` dà cartella e file). */
+    openComments(root: string, rel: string): Promise<SlideSessionState>
+    ai(request: SlideAiRequest): Promise<SlideAiResult>
+    commentList(root: string, rel: string): Promise<SlideComment[]>
+    commentSave(root: string, rel: string, comment: SlideCommentInput): Promise<SlideComment[]>
+    commentResolve(root: string, rel: string, id: string, resolved: boolean): Promise<SlideComment[]>
+    commentRemove(root: string, rel: string, id: string): Promise<SlideComment[]>
+  }
   /** Accesso remoto dalla rete locale (Strumenti → Accesso remoto). */
   remote: {
     state(): Promise<RemoteState>
@@ -2137,7 +2171,11 @@ export interface DesktopApi {
   onNotesChanged(listener: () => void): () => void
   /** Alla X della finestra: il renderer mostra il dialogo con le tre scelte. */
   onCloseRequest(listener: () => void): () => void
+  /** La finestra è massimizzata (a tutta l'area di lavoro) o è tornata alle dimensioni normali. */
+  onWindowMaximized(listener: (maximized: boolean) => void): () => void
   onDataDirChanged(listener: () => void): () => void
+  /** Indice di una presentazione aperta: pubblico, presentatore e commenti lo ricevono. */
+  onSlidesSync(listener: (state: SlideSessionState) => void): () => void
   onAiEngineChanged(listener: () => void): () => void
   onConvertNote(listener: (noteId: string) => void): () => void
   onAlarmsChanged(listener: () => void): () => void
@@ -2165,6 +2203,7 @@ export interface DesktopApi {
     /** Brano in riproduzione, pubblicato dalla finestra principale per il menu «Musica». */
     musicState(): Promise<BarMusicSnapshot>
     publishMusic(snapshot: BarMusicSnapshot): Promise<void>
+    onMusic(listener: (snapshot: BarMusicSnapshot) => void): () => void
     /** Registrazione di una riunione in corso, per l'indicatore della barra. */
     recordingState(): Promise<RecordingSnapshot>
     publishRecording(snapshot: RecordingSnapshot): Promise<void>

@@ -20,12 +20,19 @@ import { BarWindow } from './modules/bar/BarWindow'
 import { RegionOverlay } from './modules/capture/RegionOverlay'
 import { ContextMenuWindow } from './modules/menu/ContextMenuWindow'
 import { StickyWindow } from './modules/notes/StickyWindow'
+import { AudienceView } from './modules/presentations/AudienceView'
+import { CommentsWindow } from './modules/presentations/CommentsWindow'
+import { PresenterView } from './modules/presentations/PresenterView'
 import { QuickCapture } from './modules/quick/QuickCapture'
 import { ColorPickerOverlay } from './modules/tools/ColorPickerOverlay'
 import './styles/index.css'
 
 const params = new URLSearchParams(window.location.search)
 const stickyId = params.get('mode') === 'sticky' ? params.get('id') : null
+// Presentazioni: pubblico e presentatore condividono la sessione; i commenti hanno la loro finestra.
+const slidesSession = params.get('mode') === 'slides' ? params.get('session') : null
+const slidesRole = params.get('role')
+const commentsSession = params.get('mode') === 'comments' ? params.get('session') : null
 
 const quick = params.get('mode') === 'quick'
 const picker = params.get('mode') === 'picker'
@@ -51,6 +58,8 @@ startTheme(
     !region &&
     !quick &&
     !stickyId &&
+    !slidesSession &&
+    !commentsSession &&
     !assist &&
     !menu &&
     !bar &&
@@ -104,6 +113,14 @@ createRoot(document.getElementById('root') as HTMLElement).render(
         <BarSettingsPopover />
       ) : barSections ? (
         <BarSectionsPopover />
+      ) : slidesSession ? (
+        slidesRole === 'presenter' ? (
+          <PresenterView sessionId={slidesSession} />
+        ) : (
+          <AudienceView sessionId={slidesSession} />
+        )
+      ) : commentsSession ? (
+        <CommentsWindow sessionId={commentsSession} />
       ) : stickyId ? (
         <StickyWindow noteId={stickyId} />
       ) : (

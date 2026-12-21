@@ -87,6 +87,7 @@ export type View =
   | 'notes'
   | 'tools'
   | 'docs'
+  | 'presentations'
   | 'email'
   | 'code'
   | 'api'
