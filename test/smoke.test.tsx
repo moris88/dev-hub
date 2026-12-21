@@ -413,7 +413,8 @@ describe('meeting ed emergenze inseriti in anticipo', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^aggiungi$/i }))
     })
-    expect(screen.getAllByText('Meeting futuro').length).toBe(1)
+    // Il meeting è in un'altra settimana: «Eventi Programmati» mostra solo quella selezionata.
+    expect(screen.queryAllByText('Meeting futuro').length).toBe(0)
   })
 
   it('il calendario non ha «Modifica con AI» né l’interruttore API / Claude Code della proposta', async () => {

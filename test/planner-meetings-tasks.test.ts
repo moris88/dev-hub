@@ -45,6 +45,9 @@ describe('riunioni e task', () => {
     expect(keepsKind('meetings', 'FIXED')).toBe(true)
     expect(keepsKind('tasks', 'MEETING')).toBe(false)
     expect(keepsKind('tasks', 'PROJECT_P1')).toBe(true)
+    // «Altro» non è un task: nel filtro Task è solo occupato, come le riunioni nel filtro Riunioni.
+    expect(keepsKind('all', 'CUSTOM')).toBe(true)
+    expect(keepsKind('tasks', 'CUSTOM')).toBe(false)
   })
 
   it('un task non può coincidere con una riunione', () => {
@@ -118,14 +121,14 @@ describe('riunioni e task', () => {
     expect(result.weeks[weekKey(monday)]?.events).toHaveLength(1)
   })
 
-  it('le settimane passate restano in sola lettura', () => {
+  it('le settimane passate accettano le riunioni, senza sola lettura', () => {
     const now = new Date(2026, 11, 11, 15)
     const result = scheduleMeetingInWeeks(
       { title: 'Call vecchia', from: '2026-11-30', start: '10:00', end: '10:30' },
       { weeks: {}, settings: DEFAULT_SETTINGS, now, appProjectIds: [] },
     )
-    expect(result.eventId).toBeNull()
-    expect(result.messages.join(' ')).toContain('settimana passata')
+    expect(result.eventId).not.toBeNull()
+    expect(result.messages.join(' ')).not.toContain('sola lettura')
   })
 })
 

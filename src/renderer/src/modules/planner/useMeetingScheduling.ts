@@ -1,6 +1,7 @@
 import {
   type MeetingInput,
   type MeetingScheduleResult,
+  rescheduleMeeting,
   scheduleMeetingInWeeks,
 } from '@shared/planner/meeting-schedule'
 import { getMonday, type PlannerProject, weekKey } from '@shared/planner/scheduler'
@@ -37,5 +38,22 @@ export function useMeetingScheduling() {
     return result
   }
 
-  return { appProjects, projectsForDate, schedule }
+  /** Modifica un meeting già inserito nella settimana `oldKey` (vedi `rescheduleMeeting`). */
+  const reschedule = (input: MeetingInput, oldKey: string, eventId: string): MeetingScheduleResult => {
+    const result = rescheduleMeeting(
+      input,
+      {
+        weeks: planner.weeks,
+        settings: planner.settings,
+        now: new Date(),
+        appProjectIds: appProjects.map((project) => project.id),
+      },
+      oldKey,
+      eventId,
+    )
+    if (result.eventId) setPlanner((current) => ({ ...current, weeks: result.weeks }))
+    return result
+  }
+
+  return { appProjects, projectsForDate, schedule, reschedule }
 }

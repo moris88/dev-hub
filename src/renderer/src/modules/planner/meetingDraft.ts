@@ -4,7 +4,7 @@
 import { isInvalidMeetLink } from '@shared/meet-link'
 import { NO_PROJECT_KEY } from '@shared/meetings'
 import type { MeetingInput } from '@shared/planner/meeting-schedule'
-import type { PlannerProject } from '@shared/planner/scheduler'
+import type { CalendarEvent, PlannerProject } from '@shared/planner/scheduler'
 
 export interface MeetingDraft {
   title: string
@@ -32,6 +32,19 @@ export interface MeetingProjectOptions {
   others: AppProject[]
   /** Progetto effettivamente scelto, tra quelli proposti; undefined se nessuno. */
   selected?: { id: string; name: string; recordKey: string }
+}
+
+/** Bozza del form a partire da un meeting già inserito nel Planner. */
+export function draftOfEvent(event: CalendarEvent): MeetingDraft {
+  return {
+    title: event.title,
+    projectId: event.projectId ?? '',
+    date: event.start.slice(0, 10),
+    start: event.start.slice(11, 16),
+    end: event.end.slice(11, 16),
+    meetLink: event.meetLink ?? '',
+    attendees: event.attendees ?? [],
+  }
 }
 
 /** Progetti proposti per la data e progetto scelto. La chiave della riunione è il progetto dell'app. */

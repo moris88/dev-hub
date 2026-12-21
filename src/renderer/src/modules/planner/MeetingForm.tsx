@@ -1,6 +1,6 @@
 import { localDateKey } from '@shared/dates'
 import type { MeetingInput } from '@shared/planner/meeting-schedule'
-import { Plus } from 'lucide-react'
+import { Plus, Save } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { btnPrimary, btnSecondary, useToast } from '../../components/ui'
 import { MeetingFields } from './MeetingFields'
@@ -29,17 +29,25 @@ export function MeetingForm({
   onScheduled,
   onCancel,
   embedded = false,
+  initial,
+  edit,
+  onSaved,
 }: {
   value?: MeetingDraft
   onChange?: (patch: Partial<MeetingDraft>) => void
   onScheduled?: (input: MeetingInput, recordKey: string) => void
   onCancel?: () => void
   embedded?: boolean
+  /** Bozza di partenza quando si modifica un meeting esistente. */
+  initial?: MeetingDraft
+  /** Meeting da modificare: settimana e id dell'evento. Senza, il form crea un meeting nuovo. */
+  edit?: { weekKey: string; eventId: string }
+  onSaved?: () => void
 }) {
   const today = localDateKey()
   const meetings = useMeetingScheduling()
   const toast = useToast()
-  const [own, setOwn] = useState<MeetingDraft>(() => emptyDraft(today))
+  const [own, setOwn] = useState<MeetingDraft>(() => initial ?? emptyDraft(today))
   const draft = value ?? own
   const update = (patch: Partial<MeetingDraft>) =>
     onChange ? onChange(patch) : setOwn((current) => ({ ...current, ...patch }))
@@ -51,7 +59,7 @@ export function MeetingForm({
       onChange={update}
       appProjects={meetings.appProjects}
       projectsForDate={meetings.projectsForDate}
-      minDate={embedded ? undefined : today}
+      minDate={embedded || edit ? undefined : today}
     />
   )
 
@@ -60,6 +68,16 @@ export function MeetingForm({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!input) return
+    if (edit) {
+      const updated = meetings.reschedule(input, edit.weekKey, edit.eventId)
+      if (!updated.eventId) {
+        toast('error', updated.messages.join(' ') || 'Meeting non modificato.')
+        return
+      }
+      toast('success', updated.messages.join(' '))
+      onSaved?.()
+      return
+    }
     const result = meetings.schedule(input)
     if (!result.eventId) {
       toast('error', result.messages.join(' ') || 'Meeting non inserito.')
@@ -81,7 +99,7 @@ export function MeetingForm({
           </button>
         )}
         <button className={btnPrimary} type="submit" disabled={!input}>
-          <Plus size={16} /> Aggiungi
+          {edit ? <Save size={16} /> : <Plus size={16} />} {edit ? 'Salva' : 'Aggiungi'}
         </button>
       </div>
     </form>

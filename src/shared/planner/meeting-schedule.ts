@@ -98,11 +98,6 @@ export function scheduleMeetingInWeeks(
       continue
     }
     const monday = getMonday(day)
-    // Si pianifica nella settimana corrente (anche sui giorni passati) e nelle future; le passate sono in sola lettura.
-    if (monday < currentMonday) {
-      messages.push(`${label}: settimana passata, sola lettura.`)
-      continue
-    }
     const key = weekKey(monday)
     const data = weeks[key] ?? emptyWeek()
     const linked = sourceProject
@@ -132,7 +127,9 @@ export function scheduleMeetingInWeeks(
       messages.push(`${label}: ${error}`)
       continue
     }
-    const result = displaceTasks(event, [...data.events, event], weekFrame, settings, monday, now)
+    // Nelle settimane passate lo spazio libero è tutto quello della settimana, non solo il futuro.
+    const placeFrom = monday < currentMonday ? monday : now
+    const result = displaceTasks(event, [...data.events, event], weekFrame, settings, monday, placeFrom)
     if (result.error) {
       messages.push(`${label}: ${result.error}`)
       continue
@@ -153,5 +150,35 @@ export function scheduleMeetingInWeeks(
     weeks,
     messages: [`Meeting inserito in ${added} ${added === 1 ? 'giorno' : 'giorni'}.`, ...messages],
     eventId,
+  }
+}
+
+/**
+ * Modifica un meeting già inserito: lo toglie dalla sua settimana e lo reinserisce con le stesse regole.
+ * Se il nuovo orario non va, non cambia nulla e il motivo torna all'utente.
+ */
+export function rescheduleMeeting(
+  input: MeetingInput,
+  ctx: MeetingScheduleContext,
+  oldKey: string,
+  eventId: string,
+): MeetingScheduleResult {
+  const data = ctx.weeks[oldKey]
+  if (!data?.events.some((event) => event.id === eventId))
+    return { weeks: ctx.weeks, messages: ['Meeting non trovato.'], eventId: null }
+  const without = {
+    ...ctx.weeks,
+    [oldKey]: { ...data, events: data.events.filter((event) => event.id !== eventId) },
+  }
+  // Una modifica riguarda un solo giorno: la serie ricorrente non si ricrea.
+  const result = scheduleMeetingInWeeks({ ...input, repeatWeeks: 0 }, { ...ctx, weeks: without })
+  if (!result.eventId) return { weeks: ctx.weeks, messages: result.messages, eventId: null }
+  return {
+    weeks: result.weeks,
+    messages: [
+      'Meeting aggiornato.',
+      ...result.messages.filter((m) => !m.startsWith('Meeting inserito in ')),
+    ],
+    eventId: result.eventId,
   }
 }
