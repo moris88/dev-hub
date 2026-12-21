@@ -1,5 +1,5 @@
 import type { KindFilter } from '@shared/planner/scheduler'
-import { Layers3, ListChecks, Users } from 'lucide-react'
+import { CalendarDays, Layers3, ListChecks, Users } from 'lucide-react'
 import { chip } from '../../components/ui'
 
 const OPTIONS: { id: KindFilter; label: string; icon: typeof Users }[] = [
@@ -12,9 +12,12 @@ const OPTIONS: { id: KindFilter; label: string; icon: typeof Users }[] = [
 export function PlannerKindFilter({
   value,
   onChange,
+  google,
 }: {
   value: KindFilter
   onChange: (next: KindFilter) => void
+  /** Pulsante Google Calendar, nello stesso gruppo: acceso mostra gli eventi importati. */
+  google?: { on: boolean; count: number; onToggle: () => void }
 }) {
   return (
     <div role="group" aria-label="Mostra nel calendario" className="flex flex-wrap items-center gap-1">
@@ -29,6 +32,17 @@ export function PlannerKindFilter({
           <Icon size={13} /> {label}
         </button>
       ))}
+      {google && (
+        <button
+          type="button"
+          aria-pressed={google.on}
+          onClick={google.onToggle}
+          title="Mostra o nasconde gli eventi di Google Calendar (non cambia il Planner)"
+          className={chip(google.on, true)}
+        >
+          <CalendarDays size={13} /> Google ({google.count})
+        </button>
+      )}
     </div>
   )
 }

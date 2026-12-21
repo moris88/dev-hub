@@ -379,6 +379,14 @@ body {
   white-space: nowrap;
 }
 
+/* Vista Giorno: il titolo va a capo invece di essere tagliato. */
+.schedule-event-title--full {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .schedule-event-badge {
   position: absolute;
   top: 3px;
@@ -517,6 +525,13 @@ body {
 
 .schedule-cell--closed {
   background: rgb(15 23 42 / 70%);
+}
+
+/* Slot di un altro tipo rispetto al filtro attivo: visibili per l'occupazione, ma non cliccabili. */
+.schedule-event--muted {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
 }
 
 .schedule-event--past {

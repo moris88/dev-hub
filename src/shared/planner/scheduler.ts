@@ -199,11 +199,18 @@ export const isTaskType = (type: EventType): boolean => TASK_TYPES.includes(type
 /** Filtro del calendario: tutto, solo riunioni o solo task. */
 export type KindFilter = 'all' | 'meetings' | 'tasks'
 
-/** Il filtro nasconde solo l'altra famiglia; ferie, obbligatori e pause restano sempre visibili. */
+/**
+ * Il filtro evidenzia solo l'altra famiglia; ferie, obbligatori e pause restano sempre visibili.
+ * «Altro» (CUSTOM) non è un task: sta solo nel filtro «Tutti».
+ */
 export const keepsKind = (filter: KindFilter, type: EventType): boolean => {
   if (filter === 'all') return true
+  if (type === 'CUSTOM') return false
   return filter === 'meetings' ? !isTaskType(type) : type !== 'MEETING'
 }
+
+/** Tipi che si possono inserire dalla vista Task: progetti ed emergenze, senza «Altro». */
+export const TASK_CREATE_TYPES: EventType[] = TASK_TYPES.filter((type) => type !== 'CUSTOM')
 
 export const TYPE_LABELS: Record<EventType, string> = {
   VACATION: 'Ferie',
