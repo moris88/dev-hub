@@ -834,6 +834,7 @@ export const IPC = {
     rename: 'ide:rename',
     copy: 'ide:copy',
     trash: 'ide:trash',
+    delete: 'ide:delete',
     read: 'ide:read',
     save: 'ide:save',
     scripts: 'ide:scripts',
@@ -2084,6 +2085,8 @@ export interface DesktopApi {
     copy(root: string, fromRel: string, toDirRel: string): Promise<string>
     /** Sposta nel cestino del sistema (mai cancellazione definitiva). */
     trash(root: string, rel: string): Promise<void>
+    /** Elimina definitivamente un file (senza cestino). Irreversibile. */
+    delete(root: string, rel: string): Promise<void>
     read(root: string, rel: string): Promise<string>
     /** Rifiuta se il file su disco non è più `expected`. */
     save(root: string, rel: string, content: string, expected: string): Promise<void>

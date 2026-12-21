@@ -221,7 +221,7 @@ import {
   ideSearch,
 } from '../services/ide'
 import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
-import { ideCopy, ideRename, ideTrash } from '../services/ide-files'
+import { ideCopy, ideDelete, ideRename, ideTrash } from '../services/ide-files'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -1584,6 +1584,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     ideCopy(root, fromRel, toDirRel),
   )
   ipcMain.handle(IPC.ide.trash, (_e, root: unknown, rel: unknown) => ideTrash(root, rel))
+  ipcMain.handle(IPC.ide.delete, (_e, root: unknown, rel: unknown) => ideDelete(root, rel))
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
   ipcMain.handle(IPC.slides.start, (_e, root: unknown, rel: unknown, index: unknown) =>

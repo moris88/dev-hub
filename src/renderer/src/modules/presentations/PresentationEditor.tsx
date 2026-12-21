@@ -9,12 +9,10 @@ import { SlideStage } from './SlideStage'
 interface Props {
   folder: string
   rel: string
-  /** Un file creato dall'AI è pronto: la lista lo seleziona. */
-  onOpen: (rel: string) => void
 }
 
 /** Un file .md della cartella: testo a sinistra, anteprima delle slide e AI a destra. */
-export function PresentationEditor({ folder, rel, onOpen }: Props) {
+export function PresentationEditor({ folder, rel }: Props) {
   const toast = useToast()
   const [loaded, setLoaded] = useState<string | null>(null)
   const [text, setText] = useState('')
@@ -179,14 +177,12 @@ export function PresentationEditor({ folder, rel, onOpen }: Props) {
           )}
           <div className="border-slate-800 border-t pt-3">
             <SlideAiPanel
-              folder={folder}
               markdown={text}
               onApply={(next) => {
                 setText(next)
                 setPreview(0)
               }}
               onOpenSlide={(index) => setPreview(index)}
-              onCreated={onOpen}
             />
           </div>
         </div>

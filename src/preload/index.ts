@@ -778,6 +778,7 @@ const api: DesktopApi = {
     rename: (root: string, rel: string, name: string) => invoke(IPC.ide.rename, root, rel, name),
     copy: (root: string, fromRel: string, toDirRel: string) => invoke(IPC.ide.copy, root, fromRel, toDirRel),
     trash: (root: string, rel: string) => invoke(IPC.ide.trash, root, rel),
+    delete: (root: string, rel: string) => invoke(IPC.ide.delete, root, rel),
     read: (root: string, rel: string) => invoke(IPC.ide.read, root, rel),
     save: (root: string, rel: string, content: string, expected: string) =>
       invoke(IPC.ide.save, root, rel, content, expected),

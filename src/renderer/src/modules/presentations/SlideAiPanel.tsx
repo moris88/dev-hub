@@ -1,7 +1,6 @@
 import { unifiedDiff } from '@shared/planning/diff'
-import { SLIDE_AI_MAX_CHARS, type SlideAiKind, type SlideAiResult } from '@shared/slide-ai'
-import { slideFileName } from '@shared/slides'
-import { ClipboardCheck, FilePlus2, Pencil } from 'lucide-react'
+import { SLIDE_AI_MAX_CHARS, type SlideAiResult } from '@shared/slide-ai'
+import { ClipboardCheck, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import {
   btnPrimary,
@@ -16,28 +15,26 @@ import {
 } from '../../components/ui'
 import { cleanError } from '../git/HistoryTab'
 
+type AiTab = 'review' | 'edit'
+
 const LEVEL_LABEL = { info: 'Suggerimento', warning: 'Da controllare', error: 'Errore' } as const
 
 interface Props {
-  folder: string
   markdown: string
   /** Sostituisce il testo dell'editor con la proposta (senza salvare: lo fa l'utente). */
   onApply: (markdown: string) => void
   onOpenSlide: (index: number) => void
-  /** Il nuovo file è stato creato nella cartella di lavoro: `rel` è il suo percorso. */
-  onCreated: (rel: string) => void
 }
 
-/** Pannello AI: revisione, modifica o creazione di una presentazione. Nulla viene scritto senza conferma. */
-export function SlideAiPanel({ folder, markdown, onApply, onOpenSlide, onCreated }: Props) {
+/** Pannello AI: revisione o modifica della presentazione aperta. Nulla viene scritto senza conferma. */
+export function SlideAiPanel({ markdown, onApply, onOpenSlide }: Props) {
   const toast = useToast()
-  const [kind, setKind] = useState<SlideAiKind>('review')
+  const [kind, setKind] = useState<AiTab>('review')
   const [hint, setHint] = useState('')
-  const [topic, setTopic] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<SlideAiResult | null>(null)
 
-  const tooLong = kind !== 'create' && markdown.length > SLIDE_AI_MAX_CHARS
+  const tooLong = markdown.length > SLIDE_AI_MAX_CHARS
 
   const run = async () => {
     setBusy(true)
@@ -46,8 +43,7 @@ export function SlideAiPanel({ folder, markdown, onApply, onOpenSlide, onCreated
       setResult(
         await window.desktop.slides.ai({
           kind,
-          markdown: kind === 'create' ? undefined : markdown,
-          topic: kind === 'create' ? topic.trim() : undefined,
+          markdown,
           hint: hint.trim() || undefined,
         }),
       )
@@ -58,21 +54,9 @@ export function SlideAiPanel({ folder, markdown, onApply, onOpenSlide, onCreated
     }
   }
 
-  const createFile = async (next: Extract<SlideAiResult, { kind: 'create' | 'edit' }>) => {
-    try {
-      const rel = await window.desktop.ide.create(folder, '', slideFileName(topic), 'file')
-      await window.desktop.ide.save(folder, rel, next.markdown, '')
-      setResult(null)
-      onCreated(rel)
-      toast('success', 'Presentazione creata.')
-    } catch (e) {
-      toast('error', cleanError(e))
-    }
-  }
-
   return (
     <section aria-label="Assistente AI" className="space-y-3">
-      <Tabs<SlideAiKind>
+      <Tabs<AiTab>
         inline
         label="Operazione AI"
         value={kind}
@@ -82,21 +66,10 @@ export function SlideAiPanel({ folder, markdown, onApply, onOpenSlide, onCreated
         }}
         tabs={[
           { id: 'review', icon: ClipboardCheck, label: 'Revisiona' },
-          { id: 'edit', icon: Pencil, label: 'Modifica' },
-          { id: 'create', icon: FilePlus2, label: 'Crea nuova' },
+          { id: 'edit', icon: Pencil, label: 'Modifica con AI' },
         ]}
       />
 
-      {kind === 'create' && (
-        <Label text="Argomento della presentazione">
-          <input
-            className={field}
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="Es. Migrazione del backend a Lambda: cosa cambia per il team"
-          />
-        </Label>
-      )}
       <Label text="Indicazioni (facoltative)">
         <input
           className={field}
@@ -115,27 +88,13 @@ export function SlideAiPanel({ folder, markdown, onApply, onOpenSlide, onCreated
       <button
         type="button"
         className={btnPrimary}
-        disabled={busy || tooLong || (kind === 'create' ? !topic.trim() : !markdown.trim())}
+        disabled={busy || tooLong || !markdown.trim()}
         onClick={() => void run()}
       >
-        {busy
-          ? 'Lavoro…'
-          : kind === 'review'
-            ? 'Revisiona con AI'
-            : kind === 'edit'
-              ? 'Proponi modifiche'
-              : 'Crea con AI'}
+        {busy ? 'Lavoro…' : kind === 'review' ? 'Revisiona con AI' : 'Proponi modifiche'}
       </button>
 
-      {result && (
-        <Result
-          result={result}
-          onApply={onApply}
-          onOpenSlide={onOpenSlide}
-          onCreate={createFile}
-          current={markdown}
-        />
-      )}
+      {result && <Result result={result} onApply={onApply} onOpenSlide={onOpenSlide} current={markdown} />}
       {!result && !busy && kind === 'review' && <Empty>Nessuna revisione in corso.</Empty>}
     </section>
   )
@@ -146,13 +105,11 @@ function Result({
   current,
   onApply,
   onOpenSlide,
-  onCreate,
 }: {
   result: SlideAiResult
   current: string
   onApply: (markdown: string) => void
   onOpenSlide: (index: number) => void
-  onCreate: (result: Extract<SlideAiResult, { kind: 'create' | 'edit' }>) => Promise<void>
 }) {
   const redacted = Object.values(result.redactions).reduce((sum, n) => sum + n, 0)
   return (
@@ -187,19 +144,6 @@ function Result({
               Applica nell’editor
             </button>
             <span className="self-center text-slate-500 text-xs">Non salvato finché non premi «Salva».</span>
-          </div>
-        </>
-      )}
-
-      {result.kind === 'create' && (
-        <>
-          <pre className="max-h-72 overflow-auto border border-slate-800 bg-canvas p-3 font-mono text-slate-200 text-xs">
-            {result.markdown}
-          </pre>
-          <div className="flex gap-2">
-            <button type="button" className={btnPrimary} onClick={() => void onCreate(result)}>
-              Salva come nuovo file
-            </button>
           </div>
         </>
       )}

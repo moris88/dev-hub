@@ -45,6 +45,15 @@ export async function ideCopy(root: unknown, fromRel: unknown, toDirRel: unknown
   return dest.rel ? `${dest.rel}/${name}` : name
 }
 
+/** Elimina definitivamente un file, senza cestino. Le cartelle non si eliminano da qui. */
+export async function ideDelete(root: unknown, rel: unknown): Promise<void> {
+  const { rel: clean, full, stat } = await resolveInside(root, rel)
+  if (!clean) throw new Error('La radice del progetto non si elimina.')
+  if (!stat) throw new Error('La voce non esiste più.')
+  if (!stat.isFile()) throw new Error('Si possono eliminare solo file.')
+  await fs.rm(full)
+}
+
 /** Sposta una voce nel cestino del sistema (si ripristina da lì). */
 export async function ideTrash(root: unknown, rel: unknown): Promise<void> {
   const { rel: clean, full, stat } = await resolveInside(root, rel)

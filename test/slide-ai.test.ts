@@ -47,6 +47,13 @@ describe('shared/slide-ai', () => {
     expect(slideAiPrompt({ kind: 'review', markdown: '# A' }).tool).toBe('review')
     expect(slideAiPrompt({ kind: 'edit', markdown: '# A' }).tool).toBe('deck')
     expect(slideAiPrompt({ kind: 'create', topic: 'Lambda' }).prompt).toContain('Lambda')
+    // La guida alla realizzazione va all'AI quando crea o modifica, non in revisione.
+    expect(slideAiPrompt({ kind: 'create', topic: 'Lambda' }).system).toContain('<!-- notes -->')
+    expect(slideAiPrompt({ kind: 'create', topic: 'Lambda' }).system).toContain('layout: cover')
+    expect(slideAiPrompt({ kind: 'edit', markdown: '# A' }).system).toContain('Guida alla realizzazione')
+    expect(slideAiPrompt({ kind: 'review', markdown: '# A' }).system).not.toContain(
+      'Guida alla realizzazione',
+    )
   })
 
   it('ricava il nome del file dall’argomento', () => {

@@ -1,4 +1,5 @@
 // AI sulle presentazioni: revisione, modifica e creazione di Markdown a slide. Puro e testato.
+import { slideGuidePrompt } from './slide-guide'
 
 export type SlideAiKind = 'review' | 'edit' | 'create'
 
@@ -86,12 +87,12 @@ export function slideAiPrompt(request: SlideAiRequest): {
     }
   if (request.kind === 'edit')
     return {
-      system: `${SLIDE_AI_SYSTEM}\nApplica le modifiche richieste mantenendo il resto invariato (struttura, codice, link, note). Restituisci il file completo.`,
+      system: `${SLIDE_AI_SYSTEM}\nApplica le modifiche richieste mantenendo il resto invariato (struttura, codice, link, note). Restituisci il file completo.\n\nGuida alla realizzazione delle presentazioni:\n${slideGuidePrompt()}`,
       prompt: `<presentazione>\n${request.markdown ?? ''}\n</presentazione>${hintBlock}`,
       tool: 'deck',
     }
   return {
-    system: `${SLIDE_AI_SYSTEM}\nCrea una presentazione nuova sull'argomento indicato: una slide titolo, poi slide brevi (titolo e pochi punti), note del relatore dove utile. Restituisci il file completo.`,
+    system: `${SLIDE_AI_SYSTEM}\nCrea una presentazione nuova sull'argomento indicato: una slide titolo, poi slide brevi (titolo e pochi punti), note del relatore dove utile. Restituisci il file completo.\n\nGuida alla realizzazione delle presentazioni:\n${slideGuidePrompt()}`,
     prompt: `<argomento>\n${request.topic ?? ''}\n</argomento>${hintBlock}`,
     tool: 'deck',
   }
