@@ -1,7 +1,7 @@
 import { CLIP_MAX_OPTIONS, type ClipHistory } from '@shared/clipboard-history'
 import { Pause, Play } from 'lucide-react'
 import { Switch } from '../../components/Switch'
-import { fieldFixed, Label } from '../../components/ui'
+import { fieldFixed } from '../../components/ui'
 
 type Prefs = Partial<Pick<ClipHistory, 'paused' | 'ignorePasswords' | 'max'>>
 
@@ -29,14 +29,15 @@ export function ClipboardPrefs({
       <div className="flex items-center gap-2 text-slate-300 text-sm">
         <Switch
           on={history.ignorePasswords}
-          label="Ignora le password"
+          label="Ignora password e token"
           onChange={(on) => onChange({ ignorePasswords: on })}
         />
-        <span>Ignora le password</span>
+        <span>Ignora password e token</span>
       </div>
-      <Label text="Voci da conservare">
+      <label className="flex items-center gap-2 text-slate-300 text-sm">
+        Voci da conservare
         <select
-          className={`${fieldFixed} mt-1`}
+          className={fieldFixed}
           value={history.max}
           onChange={(e) => onChange({ max: Number(e.target.value) })}
         >
@@ -46,7 +47,7 @@ export function ClipboardPrefs({
             </option>
           ))}
         </select>
-      </Label>
+      </label>
     </div>
   )
 }

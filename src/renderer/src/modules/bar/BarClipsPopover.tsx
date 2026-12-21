@@ -1,14 +1,18 @@
 import { type ClipEntry, clipPreview } from '@shared/clipboard-history'
-import { ClipboardList, Copy, Trash2 } from 'lucide-react'
+import { ClipboardList, Copy, Eraser, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MenuGroupsList, menuInfoClass, menuItemClass } from '../../components/MenuButton'
 import { PopoverFrame } from '../../components/PopoverFrame'
 import { field, iconBtn, iconBtnDanger } from '../../components/ui'
 import { useClipboardHistory } from '../../lib/useClipboardHistory'
 
-/** Menu della cronologia appunti aperto dalla barra: cerca, copia o elimina una voce, o apre la sezione. */
+/** Dopo il primo clic su «Svuota» serve un secondo clic entro questo tempo (la barra non ha popup di conferma). */
+const CONFIRM_MS = 4000
+
+/** Menu della cronologia appunti aperto dalla barra: cerca, copia, fissa o elimina una voce, svuota o apre la sezione. */
 export function BarClipsPopover() {
   const [query, setQuery] = useState('')
+  const [clearArmed, setClearArmed] = useState(false)
   const { history, error } = useClipboardHistory(query)
 
   useEffect(() => {
@@ -18,6 +22,22 @@ export function BarClipsPopover() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Il primo clic arma lo svuotamento; il secondo, entro pochi secondi, lo esegue. Le voci fissate restano.
+  useEffect(() => {
+    if (!clearArmed) return
+    const timer = window.setTimeout(() => setClearArmed(false), CONFIRM_MS)
+    return () => window.clearTimeout(timer)
+  }, [clearArmed])
+
+  const clearAll = () => {
+    if (!clearArmed) {
+      setClearArmed(true)
+      return
+    }
+    setClearArmed(false)
+    void window.desktop.clipboardHistory.clear()
+  }
 
   // Copiata la voce, il menu si chiude: è già negli appunti, come con il clic in Strumenti.
   const copy = async (entry: ClipEntry) => {
@@ -51,6 +71,15 @@ export function BarClipsPopover() {
               },
             ],
           },
+          {
+            items: [
+              {
+                label: clearArmed ? 'Clic di nuovo: svuota (fissate escluse)' : 'Svuota la cronologia',
+                icon: Eraser,
+                onSelect: clearAll,
+              },
+            ],
+          },
         ]}
       />
       {history && entries.length === 0 && (
@@ -75,6 +104,15 @@ export function BarClipsPopover() {
             onClick={() => void copy(entry)}
           >
             <Copy size={14} />
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
+            aria-label={entry.pinned ? 'Sblocca la voce' : 'Fissa la voce'}
+            title={entry.pinned ? 'Sblocca la voce' : 'Fissa la voce'}
+            onClick={() => void window.desktop.clipboardHistory.pin(entry.id)}
+          >
+            {entry.pinned ? <PinOff size={14} /> : <Pin size={14} />}
           </button>
           <button
             type="button"

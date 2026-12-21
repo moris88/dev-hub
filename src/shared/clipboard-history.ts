@@ -39,14 +39,46 @@ export function classifyClip(text: string): ClipKind {
   return 'text'
 }
 
+/** Formati riconoscibili di token e chiavi (una sola parola, senza spazi). */
+const SECRET_PATTERNS: RegExp[] = [
+  /^gh[pousr]_[A-Za-z0-9]{20,}$/, // GitHub: personal, OAuth, server, refresh
+  /^github_pat_[A-Za-z0-9_]{20,}$/, // GitHub fine-grained
+  /^1000\.[0-9a-f]{20,}\.[0-9a-f]{20,}$/i, // Zoho: token OAuth
+  /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/, // JWT
+  /^sk-[A-Za-z0-9_-]{20,}$/, // OpenAI, Anthropic (sk-ant-…)
+  /^AIza[0-9A-Za-z_-]{35}$/, // Google (Gemini, API key)
+  /^hf_[A-Za-z0-9]{30,}$/, // Hugging Face
+  /^gsk_[A-Za-z0-9]{20,}$/, // Groq
+  /^xai-[A-Za-z0-9]{20,}$/, // xAI
+  /^(AKIA|ASIA)[0-9A-Z]{16}$/, // AWS access key
+  /^xox[abposr]-[A-Za-z0-9-]{10,}$/, // Slack
+  /^(sk|pk|rk)_(live|test)_[A-Za-z0-9]{16,}$/, // Stripe
+  /^npm_[A-Za-z0-9]{36}$/, // npm
+  /^glpat-[A-Za-z0-9_-]{20}$/, // GitLab
+  /^\d{10,}$/, // ID numerici lunghi
+]
+
+/** Token casuali: 20-128 caratteri alfanumerici (con - _ + / =), con maiuscole, minuscole e cifre. */
+const RANDOM_TOKEN_RE = /^[A-Za-z0-9_\-+/=]{20,128}$/
+
 /**
- * Euristica per le password: una sola riga senza spazi, 8-64 caratteri, con minuscole,
- * maiuscole, cifre e simboli. Non è una garanzia: è solo un filtro prudente.
+ * Riconosce i testi che sembrano credenziali: token di GitHub, Zoho, JWT, chiavi di AI e cloud,
+ * ID numerici lunghi, token casuali e password. Non è una garanzia: è un filtro prudente.
  */
-export function looksLikePassword(text: string): boolean {
+export function looksLikeSecret(text: string): boolean {
   const t = text.trim()
-  if (t.length < 8 || t.length > 64 || /\s/.test(t)) return false
-  return /[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t) && /[^A-Za-z0-9]/.test(t)
+  if (!t || /\s/.test(t)) return false
+  if (SECRET_PATTERNS.some((re) => re.test(t))) return true
+  if (RANDOM_TOKEN_RE.test(t) && /[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t)) return true
+  // Password: 8-64 caratteri con minuscole, maiuscole, cifre e simboli.
+  return (
+    t.length >= 8 &&
+    t.length <= 64 &&
+    /[a-z]/.test(t) &&
+    /[A-Z]/.test(t) &&
+    /\d/.test(t) &&
+    /[^A-Za-z0-9]/.test(t)
+  )
 }
 
 export function emptyClipHistory(): ClipHistory {
@@ -116,7 +148,7 @@ export function addClip(
   options: { skipPasswords?: boolean } = {},
 ): ClipHistory {
   if (!text.trim() || text.length > CLIP_MAX_CHARS) return history
-  if (options.skipPasswords && looksLikePassword(text)) return history
+  if (options.skipPasswords && looksLikeSecret(text)) return history
   const existing = history.entries.find((e) => e.text === text)
   const rest = history.entries.filter((e) => e.text !== text)
   const entry: ClipEntry = existing
