@@ -115,8 +115,14 @@ export function getMusicSnapshot(): BarMusicSnapshot {
   return music
 }
 
+/** Il brano si ripubblica ogni 2 s (heartbeat): si avvisa le finestre solo quando cambia davvero. */
 export function setMusicSnapshot(raw: unknown): void {
-  music = normalizeMusicSnapshot(raw)
+  const next = normalizeMusicSnapshot(raw)
+  if (next.title === music.title && next.playing === music.playing) return
+  music = next
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send(IPC.events.barMusic, music)
+  }
 }
 
 /** Terminali aperti, pubblicati dalla finestra principale: il menu del robottino e l'icona beige li usano. */

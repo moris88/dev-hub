@@ -1,12 +1,11 @@
 import { nextEventAfter, type TodayEvent } from '@shared/bar-events'
+import { CalendarClock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 /** Ogni quanto si rilegge l'orario: il minuto cambia con al più questo ritardo. */
 const TICK_MS = 15_000
 /** Ogni quanto si rileggono gli eventi di oggi per il prossimo appuntamento. */
 const EVENTS_MS = 60_000
-/** Titolo dell'evento accorciato per stare nella barra. */
-const TITLE_MAX = 18
 
 /** L'orario dentro la barra: «14:05», con il prossimo evento di oggi; su quelle verticali solo ore e minuti. */
 export function BarClock({ vertical }: { vertical: boolean }) {
@@ -51,11 +50,15 @@ export function BarClock({ vertical }: { vertical: boolean }) {
 
   const next = nextEventAfter(events, now.getHours() * 60 + now.getMinutes())
   return (
-    <span className="flex min-w-0 items-center gap-1.5 font-medium text-xs tabular-nums">
-      <span>{`${hours}:${minutes}`}</span>
+    <span className="flex min-w-0 items-center gap-2 font-medium text-xs tabular-nums">
+      <span className="shrink-0">{`${hours}:${minutes}`}</span>
       {next && (
-        <span className="truncate text-slate-400" title={next.title}>
-          {`· ${next.title.slice(0, TITLE_MAX)} ${next.minutes === 0 ? 'adesso' : `tra ${next.minutes}′`}`}
+        <span
+          className="flex shrink-0 items-center gap-1 text-slate-400"
+          title={`Prossimo evento: ${next.title}`}
+        >
+          <CalendarClock size={12} aria-hidden="true" />
+          <span>{next.minutes === 0 ? 'ora' : `${next.minutes} m`}</span>
         </span>
       )}
     </span>
