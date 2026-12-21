@@ -4,7 +4,7 @@
 import { normalizeAttendees } from '../attendees'
 import { isInvalidMeetLink, normalizeMeetLink } from '../meet-link'
 import type { WeekPlannerData } from '../types'
-import { displaceCustom, frameEvents, validateManual } from './scheduleEngine'
+import { displaceTasks, frameEvents, validateManual } from './scheduleEngine'
 import {
   addDays,
   atTime,
@@ -14,7 +14,6 @@ import {
   localDateTime,
   type Settings,
   weekKey,
-  weekLockTime,
 } from './scheduler'
 
 export interface MeetingInput {
@@ -77,7 +76,6 @@ export function scheduleMeetingInWeeks(
   if (input.meetLink && isInvalidMeetLink(input.meetLink)) return fail('Link della call non valido.')
 
   const currentMonday = getMonday(now)
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const projectId = input.projectId || undefined
   // Il progetto di partenza è quello della settimana della data scelta: nelle altre settimane si ritrova per id o per nome.
   const sourceWeek = weeks[weekKey(getMonday(first))] ?? emptyWeek()
@@ -95,20 +93,17 @@ export function scheduleMeetingInWeeks(
       day: '2-digit',
       month: '2-digit',
     })
-    if (day < todayStart) {
-      messages.push(`${label}: giorno già passato.`)
-      continue
-    }
     if (!isWorkingDay(settings, day)) {
       messages.push(`${label}: giorno non lavorativo o festivo, saltato.`)
       continue
     }
     const monday = getMonday(day)
-    const key = weekKey(monday)
-    if (monday <= currentMonday && now >= weekLockTime(settings, currentMonday)) {
-      messages.push(`${label}: la settimana è chiusa.`)
+    // Si pianifica nella settimana corrente (anche sui giorni passati) e nelle future; le passate sono in sola lettura.
+    if (monday < currentMonday) {
+      messages.push(`${label}: settimana passata, sola lettura.`)
       continue
     }
+    const key = weekKey(monday)
     const data = weeks[key] ?? emptyWeek()
     const linked = sourceProject
       ? (data.projects.find((item) => item.id === sourceProject.id) ??
@@ -131,13 +126,17 @@ export function scheduleMeetingInWeeks(
       start: localDateTime(atTime(day, input.start)),
       end: localDateTime(atTime(day, input.end)),
     }
-    const weekFrame = frameEvents(monday, settings, data.declinedFixed)
+    const weekFrame = frameEvents(monday, settings, data.declinedFixed, data.fixedEdits)
     const error = validateManual(event, [...weekFrame, ...data.events], settings)
     if (error) {
       messages.push(`${label}: ${error}`)
       continue
     }
-    const result = displaceCustom(event, [...data.events, event], weekFrame, settings, monday, now)
+    const result = displaceTasks(event, [...data.events, event], weekFrame, settings, monday, now)
+    if (result.error) {
+      messages.push(`${label}: ${result.error}`)
+      continue
+    }
     weeks[key] = { ...data, events: result.events }
     messages.push(...result.messages)
     eventId ??= event.id

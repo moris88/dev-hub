@@ -1,7 +1,12 @@
 import type { BarSettings } from './bar'
 import type { GitSettings } from './git'
 import type { MascotSettings } from './mascot'
-import type { CalendarEvent, PlannerProject, Settings as PlannerSettings } from './planner/scheduler'
+import type {
+  CalendarEvent,
+  FixedEdit,
+  PlannerProject,
+  Settings as PlannerSettings,
+} from './planner/scheduler'
 import type { ShortcutSettings } from './shortcuts'
 import type { TranscribeSettings } from './transcribe'
 import type { TraySettings } from './tray'
@@ -321,6 +326,8 @@ export interface WeekPlannerData {
   projects: PlannerProject[]
   events: CalendarEvent[]
   declinedFixed: string[]
+  /** Modifiche alle singole occorrenze degli obbligatori (id occorrenza → modifica). */
+  fixedEdits?: Record<string, FixedEdit>
   planAlerts: string[]
   retrospective: { nextWeek: string }
 }

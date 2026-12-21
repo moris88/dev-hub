@@ -4,8 +4,10 @@ import type { PlanWeekResult } from '@shared/ipc'
 import { normalizeMeetLink } from '@shared/meet-link'
 import {
   displaceCustom,
+  displaceTasks,
   findConflicts,
   frameEvents,
+  meetingClash,
   minutesByType,
   occupiedMinutes,
   occupies,
@@ -20,6 +22,7 @@ import {
   DURATION_OPTIONS,
   durationOf,
   type EventType,
+  type FixedEdit,
   getMonday,
   isEmergencyCard,
   isWorkingDay,
@@ -76,6 +79,7 @@ import { useWork } from '../../store/work'
 import { OpenInGit } from '../ide/OpenInGit'
 import { CustomCalendarView } from './CustomCalendarView'
 import { DayLogBar } from './DayLogBar'
+import { FixedEventForm } from './FixedEventForm'
 import { GcalSyncButton } from './GcalSyncButton'
 import {
   AbsencesView,
@@ -132,6 +136,9 @@ function EventEditor({
   onSave,
   onDelete,
   onToggleDecline,
+  hasFixedEdit,
+  onSaveFixed,
+  onResetFixed,
 }: {
   event: CalendarEvent
   isNew: boolean
@@ -149,6 +156,10 @@ function EventEditor({
   onSave: (event: CalendarEvent) => void
   onDelete: (event: CalendarEvent) => void
   onToggleDecline: (event: CalendarEvent) => void
+  /** Obbligatori: l'occorrenza ha una modifica salvata, e salvataggio / ripristino di questa sola occorrenza. */
+  hasFixedEdit: boolean
+  onSaveFixed: (edit: FixedEdit) => void
+  onResetFixed: () => void
 }) {
   const [title, setTitle] = useState(event.title)
   const [type, setType] = useState<EventType>(event.type)
@@ -267,35 +278,15 @@ function EventEditor({
       onClose={onClose}
     >
       {fixed ? (
-        <div className="space-y-4 text-sm">
-          <p>
-            <b>{event.title}</b>
-            <br />
-            <span className="text-slate-400">
-              {new Date(event.start).toLocaleDateString('it-IT')} · {event.start.slice(11, 16)}–
-              {event.end.slice(11, 16)}
-            </span>
-          </p>
-          {event.meetLink && (
-            <a href={event.meetLink} className="block text-emerald-300 hover:underline">
-              Entra nella call: {event.meetLink}
-            </a>
-          )}
-          <p className="text-slate-400 text-xs">
-            Gli eventi obbligatori non si cancellano. Rifiutandolo lo slot resta a calendario (barrato), viene
-            escluso dal report e puoi inserire al suo posto un permesso, un giorno di ferie o un meeting
-            importante.
-          </p>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={() => onToggleDecline(event)}
-              className="bg-amber-400 px-4 py-2 font-semibold text-[#020618] text-sm"
-            >
-              {event.declined ? 'Annulla rifiuto (partecipo)' : 'Rifiuta (non partecipo)'}
-            </button>
-          )}
-        </div>
+        <FixedEventForm
+          event={event}
+          readOnly={readOnly}
+          edited={hasFixedEdit}
+          declined={Boolean(event.declined)}
+          onSave={onSaveFixed}
+          onReset={onResetFixed}
+          onToggleDecline={() => onToggleDecline(event)}
+        />
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={readOnly} className="space-y-4">
@@ -583,13 +574,10 @@ export function PlannerView() {
   const isCurrentWeek = currentKey === weekKey(currentMonday)
   const isPastWeek = weekStart < currentMonday
   const lockTime = weekLockTime(settings, weekStart)
-  // Le settimane future si pianificano; quelle passate (o chiuse) restano consultabili in sola lettura.
-  const readOnly = isPastWeek || (isCurrentWeek && now >= lockTime)
-  const readOnlyReason = isPastWeek
-    ? 'Settimana passata: sola lettura (storico).'
-    : readOnly
-      ? 'Settimana chiusa: le modifiche erano consentite fino alla fine dell’ultimo giorno lavorativo.'
-      : undefined
+  // Le settimane passate restano in sola lettura. Quella corrente si modifica sempre, anche sui giorni già passati
+  // (per recuperare slot dimenticati).
+  const readOnly = isPastWeek
+  const readOnlyReason = isPastWeek ? 'Settimana passata: sola lettura (storico).' : undefined
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
@@ -604,8 +592,8 @@ export function PlannerView() {
   }, [now, currentMonday, plannerData.weeks, plannerData.retrospectiveAlertWeek])
 
   const frame = useMemo(
-    () => frameEvents(weekStart, settings, week.declinedFixed),
-    [weekStart, settings, week.declinedFixed],
+    () => frameEvents(weekStart, settings, week.declinedFixed, week.fixedEdits),
+    [weekStart, settings, week.declinedFixed, week.fixedEdits],
   )
   // Gli eventi Google sono separati: si vedono nel calendario ma non entrano in piano, conflitti o export.
   const gcal = useGcal()
@@ -825,18 +813,28 @@ export function PlannerView() {
             }
           })()
         : event
-    // Uno slot già esistente si sposta liberamente: le regole su ore e priorità valgono solo per i nuovi
-    // e per «Genera piano». Eventuali sovrapposizioni restano segnalate nel pannello conflitti.
+    // Uno slot già esistente si sposta liberamente (ore e priorità valgono per i nuovi e per «Genera piano»),
+    // ma riunioni e task non possono coincidere: una riunione sposta i task sovrapposti, un task non va sopra una riunione.
     const free = week.events.some((item) => item.id === normalized.id)
-    const error = free ? undefined : validateManual(normalized, allEvents, settings)
+    const error = free ? meetingClash(normalized, allEvents) : validateManual(normalized, allEvents, settings)
     if (error) {
       void showAlert('Slot non valido', error)
       return false
     }
     const others = week.events.filter((item) => item.id !== normalized.id)
-    const result = free
-      ? { events: [...others, normalized], messages: [] }
-      : displaceCustom(normalized, [...others, normalized], frame, settings, weekStart, now)
+    const withSelf = [...others, normalized]
+    let result: { events: CalendarEvent[]; messages: string[] }
+    if (normalized.type === 'MEETING') {
+      const displaced = displaceTasks(normalized, withSelf, frame, settings, weekStart, now)
+      if (displaced.error) {
+        void showAlert('Riunione non salvata', displaced.error)
+        return false
+      }
+      result = displaced
+    } else
+      result = free
+        ? { events: withSelf, messages: [] }
+        : displaceCustom(normalized, withSelf, frame, settings, weekStart, now)
     updateWeek((current) => ({ ...current, events: result.events }))
     const newConflicts = findConflicts([...frame, ...result.events]).filter(
       (conflict) => conflict.higher.id === normalized.id || conflict.lower.id === normalized.id,
@@ -863,9 +861,7 @@ export function PlannerView() {
           .map((event) => ({
             weekKey: key,
             event,
-            editable:
-              key > weekKey(currentMonday) ||
-              (key === weekKey(currentMonday) && now < weekLockTime(settings, currentMonday)),
+            editable: key >= weekKey(currentMonday),
           })),
       )
       .sort((a, b) => a.event.start.localeCompare(b.event.start))
@@ -895,7 +891,6 @@ export function PlannerView() {
       notify(["L'ora di fine deve essere successiva a quella di inizio."])
       return false
     }
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
     const weeks = { ...plannerData.weeks }
     const messages: string[] = []
     let added = 0
@@ -907,20 +902,17 @@ export function PlannerView() {
         day: '2-digit',
         month: '2-digit',
       })
-      if (day < todayStart) {
-        past += 1
-        continue
-      }
       if (!isWorkingDay(settings, day)) {
         nonWorking += 1
         continue
       }
       const monday = getMonday(day)
-      const key = weekKey(monday)
-      if (monday <= currentMonday && now >= weekLockTime(settings, currentMonday)) {
-        messages.push(`${label}: la settimana è chiusa.`)
+      // Settimane passate in sola lettura: nella settimana corrente anche i giorni già passati sono inseribili.
+      if (monday < currentMonday) {
+        past += 1
         continue
       }
+      const key = weekKey(monday)
       const data = weeks[key] ?? EMPTY_WEEK_DATA
       const interval =
         type === 'VACATION'
@@ -934,7 +926,7 @@ export function PlannerView() {
         start: localDateTime(interval.start),
         end: localDateTime(interval.end),
       }
-      const weekFrame = frameEvents(monday, settings, data.declinedFixed)
+      const weekFrame = frameEvents(monday, settings, data.declinedFixed, data.fixedEdits)
       const error = validateManual(event, [...weekFrame, ...data.events], settings)
       if (error) {
         messages.push(`${label}: ${error}`)
@@ -983,6 +975,27 @@ export function PlannerView() {
     updateWeek((current) => ({
       ...current,
       events: current.events.filter((item) => item.id !== event.id),
+    }))
+    setEditing(null)
+  }
+
+  /** Obbligatori: la modifica vale solo per questa occorrenza, il blocco ricorrente resta com'è. */
+  const saveFixed = (event: CalendarEvent, edit: FixedEdit) => {
+    if (readOnly) return
+    updateWeek((current) => ({
+      ...current,
+      fixedEdits: { ...current.fixedEdits, [event.id]: edit },
+    }))
+    setEditing(null)
+  }
+
+  const resetFixed = (event: CalendarEvent) => {
+    if (readOnly) return
+    updateWeek((current) => ({
+      ...current,
+      fixedEdits: Object.fromEntries(
+        Object.entries(current.fixedEdits ?? {}).filter(([id]) => id !== event.id),
+      ),
     }))
     setEditing(null)
   }
@@ -1186,8 +1199,8 @@ export function PlannerView() {
     const file = await window.desktop.files.openText('Calendario iCalendar', ['ics'])
     if (!file) return
     const end = addDays(weekStart, 7)
-    let current = [...allEvents]
-    const added: CalendarEvent[] = []
+    let events = [...week.events]
+    let added = 0
     let skipped = 0
     for (const item of parseIcs(file.content)) {
       const startDate = new Date(item.start)
@@ -1204,20 +1217,21 @@ export function PlannerView() {
         end: item.end,
         meetLink: item.meetLink,
       }
-      if (validateManual(candidate, current, settings)) {
+      if (validateManual(candidate, [...frame, ...events], settings)) {
         skipped++
         continue
       }
-      added.push(candidate)
-      current = [...current, candidate]
+      const displaced = displaceTasks(candidate, [...events, candidate], frame, settings, weekStart, now)
+      if (displaced.error) {
+        skipped++
+        continue
+      }
+      events = displaced.events
+      added++
     }
-    if (added.length)
-      updateWeek((state) => ({
-        ...state,
-        events: [...state.events, ...added],
-      }))
+    if (added) updateWeek((state) => ({ ...state, events }))
     notify([
-      `Importati ${added.length} meeting da ${file.name}${skipped ? ` (${skipped} ignorati: fuori settimana, fuori orario o sovrapposti a slot prioritari)` : ''}.`,
+      `Importati ${added} meeting da ${file.name}${skipped ? ` (${skipped} ignorati: fuori settimana, fuori orario o sovrapposti a slot prioritari)` : ''}.`,
     ])
   }
 
@@ -1646,6 +1660,9 @@ export function PlannerView() {
           onSave={saveEvent}
           onDelete={deleteEvent}
           onToggleDecline={toggleDecline}
+          hasFixedEdit={Boolean(week.fixedEdits?.[editing.event.id])}
+          onSaveFixed={(edit) => saveFixed(editing.event, edit)}
+          onResetFixed={() => resetFixed(editing.event)}
         />
       )}
       {reminder && reminderWeek && (
