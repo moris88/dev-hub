@@ -21,6 +21,8 @@ export interface MeetingRow {
   actions: MeetingAction[]
   /** Vero se la riunione è un evento del Planner (con o senza trascrizioni salvate). */
   planned: boolean
+  /** Link della call dell'evento del Planner, se c'è. */
+  meetLink?: string
 }
 
 export interface MeetingGroup {
@@ -36,7 +38,7 @@ const NO_PROJECT_NAME = 'Senza progetto'
 /** Date e titoli dei meeting del Planner: solo gli eventi di tipo MEETING. */
 export function plannedMeetings(
   weeks: Record<string, { events: CalendarEvent[]; projects: PlannerProject[] }>,
-): { id: string; title: string; date: string; projectId: string | null }[] {
+): { id: string; title: string; date: string; projectId: string | null; meetLink?: string }[] {
   return Object.values(weeks).flatMap((week) =>
     week.events
       .filter((e) => e.type === 'MEETING')
@@ -48,6 +50,7 @@ export function plannedMeetings(
           title: e.title,
           date: e.start.slice(0, 10),
           projectId: weekProject?.linkedProjectId ?? e.projectId ?? null,
+          meetLink: e.meetLink,
         }
       }),
   )
@@ -84,6 +87,7 @@ export function buildMeetingGroups(
         transcripts: existing?.transcripts ?? [],
         actions: existing?.actions ?? [],
         planned: true,
+        meetLink: p.meetLink,
       })
     }
     return { key, projectId, name, meetings: [...rows.values()].sort(byDate) }

@@ -7,10 +7,19 @@ import {
 } from '@shared/meeting-date'
 import { filterMeetingGroups, type MeetingGroup } from '@shared/meeting-groups'
 import type { ProjectMeetings } from '@shared/meetings'
-import { Plus } from 'lucide-react'
+import { Plus, Video } from 'lucide-react'
 import { useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
-import { askConfirm, btnPrimary, Empty, field, ListRow, listBox, SectionTitle } from '../../components/ui'
+import {
+  askConfirm,
+  btnPrimary,
+  Empty,
+  field,
+  iconBtn,
+  ListRow,
+  listBox,
+  SectionTitle,
+} from '../../components/ui'
 import type { MeetingSelection } from './MeetingsView'
 
 const subtitleOf = (date: string, transcripts: number): string => {
@@ -122,6 +131,19 @@ export function MeetingsList({
                   title={m.title}
                   subtitle={subtitleOf(m.date, m.transcripts.length)}
                   onSelect={() => onSelect({ key: m.key, id: m.id })}
+                  actions={
+                    m.meetLink ? (
+                      <button
+                        type="button"
+                        className={iconBtn}
+                        title="Apri il meet"
+                        aria-label={`Apri il meet di «${m.title}»`}
+                        onClick={() => window.open(m.meetLink, '_blank')}
+                      >
+                        <Video size={14} />
+                      </button>
+                    ) : undefined
+                  }
                   onDelete={
                     m.transcripts.length > 0 || m.source === 'manual'
                       ? () => removeMeeting(m.key, m.id, m.title)
