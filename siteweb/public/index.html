@@ -72,7 +72,7 @@
             <a class="button secondary" data-download="linux-appimage" href="https://github.com/moris88/dev-hub/releases/latest">Linux (AppImage)</a>
             <a class="button secondary" data-download="linux-deb" href="https://github.com/moris88/dev-hub/releases/latest">Linux (.deb)</a>
           </div>
-          <p class="meta" data-meta>Versione 0.8.3 · Windows 10 e 11 · Linux a 64 bit · <a href="https://github.com/moris88/dev-hub/releases">tutte le versioni</a></p>
+          <p class="meta" data-meta>Versione 0.9.3 · Windows 10 e 11 · Linux a 64 bit · <a href="https://github.com/moris88/dev-hub/releases">tutte le versioni</a></p>
         </div>
         <div class="ticker" aria-hidden="true">
           <div class="ticker-track">
@@ -219,8 +219,106 @@
         >
           <li class="current">
             <div class="release-head">
-              <h3>Versione 0.9.2</h3>
+              <h3>Versione 0.9.3</h3>
               <span class="badge">Corrente</span>
+            </div>
+            <ul class="changes">
+              <li>
+                Aiuto: nuova voce fissa in fondo alla barra laterale, sotto Strumenti. Spiega come usare ogni sezione dell’app, con le funzioni divise per categoria.
+              </li>
+              <li>
+                Calendario: riunioni e task non si sovrappongono più. Se sposti una riunione sopra un task, il task si sposta da solo nel primo spazio libero della settimana; un task non può essere messo sopra una riunione. Vale anche per «Genera piano».
+              </li>
+              <li>
+                Calendario: nella vista Giorno gli eventi che si sovrappongono si dividono in colonne, anche con il link della call.
+              </li>
+              <li>
+                Riunioni: l'intestazione mostra il nome della riunione selezionata, dopo quello del progetto.
+              </li>
+              <li>
+                Calendario: su ogni riunione c'è il pulsante «Riunione», che la apre nella sezione Riunioni.
+              </li>
+              <li>
+                Riunioni: ogni riunione del Planner con un link ha il pulsante «Apri il meet» nella lista.
+              </li>
+              <li>
+                Calendario: nella vista Giorno il titolo va a capo per intero e il pulsante «Entra» della call non viene più tagliato.
+              </li>
+              <li>
+                Calendario: nuove viste Giorno, Mese, Agenda e Ore per tipo accanto alla Settimana. Il filtro Tutto / Riunioni / Task vale in tutte le viste, e Esporta/Importa .ics stanno nella riga dei filtri.
+              </li>
+              <li>
+                Calendario: il filtro «Tutto / Riunioni / Task» sopra la griglia mostra solo una delle due famiglie. Con «Riunioni» i task non compaiono; con «Task» i meeting restano come slot «Occupato», senza titolo né call. Dal filtro si sceglie anche il tipo di slot da inserire, e «Altro» sta solo in «Tutto». Il pulsante Google è nel gruppo dei filtri.
+              </li>
+              <li>
+                Calendario: gli eventi obbligatori si modificano cliccandoli: titolo, orari e link della call cambiano solo per quella settimana, senza cancellarli e ricrearli. «Ripristina l'originale» annulla la modifica.
+              </li>
+              <li>
+                Meeting: nella lista «Programmati» la matita apre il form del meeting, lo stesso della creazione, per modificarlo senza passare dal calendario.
+              </li>
+              <li>
+                Meeting: gli eventi fissi/bloccati settimanali si modificano con la matita (titolo, giorno, orari, link). Le settimane passate già registrate mantengono gli orari di prima.
+              </li>
+              <li>
+                Calendario: in ogni vista (Giorno, Mese, Agenda, Ore per tipo) trovi il selettore della settimana, come nella Settimana.
+              </li>
+              <li>
+                Calendario: nel riepilogo della settimana ogni totale ha un colore suo, e l'etichetta ha lo stesso colore del valore.
+              </li>
+              <li>
+                Meeting: il titolo «Eventi Programmati» mostra le ore totali dei meeting della settimana selezionata.
+              </li>
+              <li>
+                Meeting: «Eventi Programmati» mostra solo i meeting della settimana selezionata.
+              </li>
+              <li>
+                Calendario: ogni evento si modifica ed elimina, anche se passato o di una settimana passata. Retrospettiva e totali si aggiornano subito.
+              </li>
+              <li>
+                Barra di sistema: con un brano in riproduzione, l'icona Musica mostra un equalizzatore animato, come nella barra laterale. Passando sopra l'icona si legge il titolo del brano.
+              </li>
+              <li>
+                Presentazioni: ogni file Markdown della cartella di lavoro diventa una presentazione. Le slide si separano con una riga ---, le note del relatore restano nel presentatore. Pubblico su uno schermo secondario, presentatore con note, prossima slide e cronometro, commenti del team in una finestra separata. L'AI revisiona la presentazione, la modifica (con anteprima) o ne crea una nuova.
+              </li>
+              <li>
+                Posta: il numero delle email non lette compare sulla scheda Posta e nella barra laterale. Alla prima sincronizzazione di una casella la posta già presente non conta più come nuova.
+              </li>
+              <li>
+                Musica: il pulsante «Brano casuale» sta nella riga delle modalità di ripetizione, ognuna con la sua icona.
+              </li>
+              <li>
+                Musica: puoi cambiare l'ordine dei brani con le frecce su e giù. L'ordine resta salvato per ogni cartella e «Ordine alfabetico» lo riporta com'era. Il brano in ascolto non si interrompe quando lo sposti.
+              </li>
+              <li>
+                Musica: il menu Musica della barra mostra di nuovo il brano in ascolto, anche dopo un cambio di brano nell'app.
+              </li>
+              <li>
+                Barra di sistema: accanto all'icona Git compare il ramo della cartella di lavoro, solo se la cartella è una repo Git.
+              </li>
+              <li>
+                Barra di sistema: l'orologio mostra il prossimo evento della giornata con un'icona di calendario e il tempo che manca, per esempio «40 m». Il nome dell'evento si legge passando sopra l'orologio.
+              </li>
+              <li>
+                Bacheca: il banner stagionale (per esempio Natale) non si schiaccia più quando la pagina è lunga.
+              </li>
+              <li>
+                Finestra: su Windows il doppio clic sulla barra del titolo massimizza la finestra e un altro doppio clic la ripristina, come nelle altre app.
+              </li>
+              <li>
+                Presentazioni: l'anteprima della slide non si rimpicciolisce più quando le note o il pannello AI sono lunghi.
+              </li>
+              <li>
+                Cronologia appunti: «Ignora password e token» riconosce anche i token di GitHub, Zoho e delle chiavi AI, i JWT e gli ID numerici lunghi.
+              </li>
+              <li>
+                Strumenti → Conversione formati: converti tra JSON, CSV, YAML e XML in tutte le combinazioni. Incolla o apri un file, scegli da dove e verso dove convertire, poi copia o salva il risultato. Tutto avviene sul tuo computer.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head">
+              <h3>Versione 0.9.2</h3>
+              <span class="mist">21 dicembre 2026</span>
             </div>
             <ul class="changes">
               <li>

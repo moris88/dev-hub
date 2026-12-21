@@ -102,6 +102,12 @@ describe('normalizzazione', () => {
     expect(m.text.length).toBe(500_000)
     expect(m.date).toBeNull()
   })
+
+  it('conserva il flag di non lettura; le email vecchie risultano lette', () => {
+    expect(normalizeMailMessage({ id: 'n1', unseen: true }).unseen).toBe(true)
+    expect(normalizeMailMessage({ id: 'n2', unseen: false }).unseen).toBe(false)
+    expect(normalizeMailMessage({ id: 'n3' }).unseen).toBe(false)
+  })
 })
 
 describe('testi delle segnalazioni', () => {

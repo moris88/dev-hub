@@ -1,8 +1,8 @@
 import { isInvalidMeetLink, normalizeMeetLink } from '@shared/meet-link'
 import { DAY_NAMES, type FixedBlock, type Settings } from '@shared/planner/scheduler'
-import { Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { btnSecondary, field, iconBtnDanger } from '../../components/ui'
+import { btnSecondary, field, iconBtn, iconBtnDanger } from '../../components/ui'
 
 type BlockDraft = Omit<FixedBlock, 'id' | 'meetLink'> & { meetLink: string }
 
@@ -11,7 +11,18 @@ const minutesOf = (value: string): number => {
   return hours * 60 + minutes
 }
 
-/** Eventi obbligatori o bloccati della settimana: si aggiungono e si tolgono, salvati subito nelle impostazioni del Planner. */
+const emptyBlock = (day: number): BlockDraft => ({
+  day,
+  start: '09:15',
+  end: '10:00',
+  title: '',
+  meetLink: '',
+})
+
+/**
+ * Eventi obbligatori o bloccati ricorrenti: si aggiungono, si modificano e si tolgono.
+ * Salvati subito nelle impostazioni del Planner; una modifica non tocca le settimane passate già registrate.
+ */
 export function FixedBlocksEditor({
   settings,
   onChange,
@@ -19,32 +30,52 @@ export function FixedBlocksEditor({
   settings: Settings
   onChange: (next: Settings) => void
 }) {
-  const [block, setBlock] = useState<BlockDraft>({
-    day: settings.workDays[0] ?? 1,
-    start: '09:15',
-    end: '10:00',
-    title: '',
-    meetLink: '',
-  })
+  const [block, setBlock] = useState<BlockDraft>(() => emptyBlock(settings.workDays[0] ?? 1))
+  /** Id del blocco in modifica: il form in alto ne mostra i valori. */
+  const [editingId, setEditingId] = useState<string | null>(null)
   const weeklyMinutes = settings.fixedBlocks.reduce(
     (total, item) => total + minutesOf(item.end) - minutesOf(item.start),
     0,
   )
+  const valid = Boolean(block.title.trim()) && block.end > block.start && !isInvalidMeetLink(block.meetLink)
 
-  const add = () => {
-    onChange({
-      ...settings,
-      fixedBlocks: [
-        ...settings.fixedBlocks,
-        {
-          ...block,
-          title: block.title.trim(),
-          meetLink: normalizeMeetLink(block.meetLink),
-          id: crypto.randomUUID(),
-        },
-      ],
-    })
+  const reset = () => {
+    setEditingId(null)
     setBlock({ ...block, title: '', meetLink: '' })
+  }
+
+  const save = () => {
+    const fields = {
+      day: block.day,
+      start: block.start,
+      end: block.end,
+      title: block.title.trim(),
+      meetLink: normalizeMeetLink(block.meetLink),
+    }
+    if (editingId) {
+      onChange({
+        ...settings,
+        fixedBlocks: settings.fixedBlocks.map((item) =>
+          item.id === editingId ? { ...item, ...fields } : item,
+        ),
+      })
+      setEditingId(null)
+      setBlock({ ...block, title: '', meetLink: '' })
+      return
+    }
+    onChange({ ...settings, fixedBlocks: [...settings.fixedBlocks, { ...fields, id: crypto.randomUUID() }] })
+    setBlock({ ...block, title: '', meetLink: '' })
+  }
+
+  const startEdit = (item: FixedBlock) => {
+    setEditingId(item.id)
+    setBlock({
+      day: item.day,
+      start: item.start,
+      end: item.end,
+      title: item.title,
+      meetLink: item.meetLink ?? '',
+    })
   }
 
   return (
@@ -52,7 +83,7 @@ export function FixedBlocksEditor({
       <h4 className="font-semibold text-sm">
         Eventi fissi/bloccati settimanali · {(weeklyMinutes / 60).toFixed(2)} h settimanali
       </h4>
-      <div className="grid gap-2 sm:grid-cols-[1fr_130px_100px_100px_auto]">
+      <div className="grid gap-2 sm:grid-cols-[1fr_130px_100px_100px_auto_auto]">
         <input
           className={field}
           placeholder="Titolo"
@@ -91,12 +122,17 @@ export function FixedBlocksEditor({
         <button
           type="button"
           className={btnSecondary}
-          aria-label="Aggiungi evento obbligatorio"
-          disabled={!block.title.trim() || block.end <= block.start || isInvalidMeetLink(block.meetLink)}
-          onClick={add}
+          aria-label={editingId ? 'Salva evento obbligatorio' : 'Aggiungi evento obbligatorio'}
+          disabled={!valid}
+          onClick={save}
         >
-          <Plus size={14} aria-hidden="true" />
+          {editingId ? <Save size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
         </button>
+        {editingId && (
+          <button type="button" className={btnSecondary} aria-label="Annulla modifica" onClick={reset}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
       <input
         className={field}
@@ -123,19 +159,29 @@ export function FixedBlocksEditor({
                   </a>
                 )}
               </span>
-              <button
-                type="button"
-                aria-label={`Elimina ${item.title}`}
-                className={iconBtnDanger}
-                onClick={() =>
-                  onChange({
-                    ...settings,
-                    fixedBlocks: settings.fixedBlocks.filter((v) => v.id !== item.id),
-                  })
-                }
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
+              <span className="flex gap-1">
+                <button
+                  type="button"
+                  aria-label={`Modifica ${item.title}`}
+                  className={iconBtn}
+                  onClick={() => startEdit(item)}
+                >
+                  <Pencil size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Elimina ${item.title}`}
+                  className={iconBtnDanger}
+                  onClick={() =>
+                    onChange({
+                      ...settings,
+                      fixedBlocks: settings.fixedBlocks.filter((v) => v.id !== item.id),
+                    })
+                  }
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </span>
             </li>
           ))}
       </ul>

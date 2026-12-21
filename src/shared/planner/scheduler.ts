@@ -104,6 +104,34 @@ export function normalizeTaskIds(raw: unknown): string[] {
     : []
 }
 
+/** Modifica di una singola occorrenza di un evento obbligatorio (il blocco ricorrente non cambia). */
+export interface FixedEdit {
+  title: string
+  /** Orari completi, AAAA-MM-GGTHH:MM:SS, nello stesso giorno dell'occorrenza. */
+  start: string
+  end: string
+  meetLink?: string
+}
+
+/** Legge le modifiche salvate (dati vecchi o modificati a mano): solo voci complete e con fine dopo inizio. */
+export function normalizeFixedEdits(raw: unknown): Record<string, FixedEdit> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const result: Record<string, FixedEdit> = {}
+  for (const [id, value] of Object.entries(raw)) {
+    if (!value || typeof value !== 'object') continue
+    const v = value as Record<string, unknown>
+    if (typeof v.title !== 'string' || !v.title.trim()) continue
+    if (typeof v.start !== 'string' || typeof v.end !== 'string' || !(v.start < v.end)) continue
+    result[id] = {
+      title: v.title.trim().slice(0, 200),
+      start: v.start,
+      end: v.end,
+      ...(typeof v.meetLink === 'string' && v.meetLink ? { meetLink: v.meetLink } : {}),
+    }
+  }
+  return result
+}
+
 export interface FixedBlock {
   id: string
   day: number
@@ -156,6 +184,33 @@ export const PRIORITY: Record<EventType, number> = {
 export const ABSENCE_TYPES: readonly EventType[] = ['VACATION', 'LEAVE', 'HOLIDAY']
 
 export const isAbsence = (type: EventType): boolean => ABSENCE_TYPES.includes(type)
+
+/** Task: attività di progetto, emergenze e slot «Altro». Non possono coincidere con una riunione. */
+export const TASK_TYPES: readonly EventType[] = [
+  'PROJECT_P1',
+  'PROJECT_P2',
+  'PROJECT_P3',
+  'EMERGENCY',
+  'CUSTOM',
+]
+
+export const isTaskType = (type: EventType): boolean => TASK_TYPES.includes(type)
+
+/** Filtro del calendario: tutto, solo riunioni o solo task. */
+export type KindFilter = 'all' | 'meetings' | 'tasks'
+
+/**
+ * Il filtro evidenzia solo l'altra famiglia; ferie, obbligatori e pause restano sempre visibili.
+ * «Altro» (CUSTOM) non è un task: sta solo nel filtro «Tutti».
+ */
+export const keepsKind = (filter: KindFilter, type: EventType): boolean => {
+  if (filter === 'all') return true
+  if (type === 'CUSTOM') return false
+  return filter === 'meetings' ? !isTaskType(type) : type !== 'MEETING'
+}
+
+/** Tipi che si possono inserire dalla vista Task: progetti ed emergenze, senza «Altro». */
+export const TASK_CREATE_TYPES: EventType[] = TASK_TYPES.filter((type) => type !== 'CUSTOM')
 
 export const TYPE_LABELS: Record<EventType, string> = {
   VACATION: 'Ferie',

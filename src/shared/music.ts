@@ -144,3 +144,38 @@ export function randomTrackIndex(
   const pick = Math.min(length - 2, Math.floor(random() * (length - 1)))
   return pick >= current ? pick + 1 : pick
 }
+
+/** Confronto dei nomi dei brani: alfabetico in italiano, i numeri in ordine naturale. */
+export function compareMusicNames(a: string, b: string): number {
+  return a.localeCompare(b, 'it', { numeric: true, sensitivity: 'base' })
+}
+
+/** Brani in ordine alfabetico per nome del file (come li elenca la cartella). */
+export function sortTracksByName(tracks: readonly MusicTrack[]): MusicTrack[] {
+  return [...tracks].sort((a, b) => compareMusicNames(a.name, b.name))
+}
+
+/**
+ * Applica l'ordine salvato (nomi dei file, nell'ordine scelto dall'utente).
+ * I brani non presenti nell'ordine salvato (file aggiunti dopo) vanno in fondo, in ordine alfabetico;
+ * i nomi salvati che non esistono più si ignorano.
+ */
+export function applyTrackOrder(tracks: readonly MusicTrack[], savedNames: readonly string[]): MusicTrack[] {
+  const rank = new Map(savedNames.map((name, i) => [name, i]))
+  const known = tracks
+    .filter((t) => rank.has(t.name))
+    .sort((a, b) => (rank.get(a.name) ?? 0) - (rank.get(b.name) ?? 0))
+  const unknown = sortTracksByName(tracks.filter((t) => !rank.has(t.name)))
+  return [...known, ...unknown]
+}
+
+/** Sposta la voce in posizione `from` alla posizione `to`. Null se gli indici non sono validi o non cambia nulla. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] | null {
+  const inRange = (i: number) => Number.isInteger(i) && i >= 0 && i < items.length
+  if (from === to || !inRange(from) || !inRange(to)) return null
+  const next = [...items]
+  const [moved] = next.splice(from, 1)
+  if (moved === undefined) return null
+  next.splice(to, 0, moved)
+  return next
+}

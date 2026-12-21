@@ -49,6 +49,7 @@ import { DocsSection } from './modules/docs/DocsSection'
 import { EmailHub } from './modules/email/EmailHub'
 import { EstimatorView } from './modules/estimator/EstimatorView'
 import { GitView } from './modules/git/GitView'
+import { HelpView } from './modules/help/HelpView'
 import { IdeView } from './modules/ide/IdeView'
 import { MailAutoRefresh } from './modules/mail/MailAutoRefresh'
 import { MeetingsView } from './modules/meetings/MeetingsView'
@@ -537,6 +538,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
             <BrowserView />
           ) : view === 'backup' ? (
             <BackupView />
+          ) : view === 'help' ? (
+            <HelpView />
           ) : (
             <SettingsView dataDir={dataDir} version={version} buildDate={buildDate} />
           )}

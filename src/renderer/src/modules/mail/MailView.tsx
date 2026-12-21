@@ -245,14 +245,21 @@ export function MailView() {
               <li key={threadOf(head)}>
                 <button
                   type="button"
-                  className={`w-full px-3 py-2 text-left text-sm ${unseen ? 'font-semibold' : ''} ${active ? 'bg-slate-800 text-slate-100' : 'text-slate-300 hover:bg-slate-900'}`}
+                  className={`w-full px-3 py-2 text-left text-sm ${active ? 'bg-slate-800 text-slate-100' : 'text-slate-300 hover:bg-slate-900'}`}
                   onClick={() => setSelectedId(head.id)}
                 >
-                  <span className="block truncate">
-                    {messageSubject(head)}
-                    {group.length > 1 && (
-                      <span className="ml-2 text-slate-500 text-xs">({group.length})</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    {unseen && (
+                      <span title="Non letta" className="badge-pop size-2 shrink-0 rounded-full bg-red-500">
+                        <span className="sr-only">Non letta</span>
+                      </span>
                     )}
+                    <span className="block truncate">
+                      {messageSubject(head)}
+                      {group.length > 1 && (
+                        <span className="ml-2 text-slate-500 text-xs">({group.length})</span>
+                      )}
+                    </span>
                   </span>
                   <span className="block truncate text-slate-500 text-xs">
                     {box === 'out'

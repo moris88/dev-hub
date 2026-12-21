@@ -1,3 +1,4 @@
+import { IPC } from '@shared/ipc'
 import { type BrowserWindow, screen } from 'electron'
 
 /**
@@ -5,6 +6,11 @@ import { type BrowserWindow, screen } from 'electron'
  * Presenza = la finestra è «massimizzata» da noi.
  */
 const normalBounds = new WeakMap<BrowserWindow, Electron.Rectangle>()
+
+/** Dice al renderer se la finestra è massimizzata, così l'icona del pulsante cambia. */
+export function notifyMaximized(win: BrowserWindow): void {
+  if (!win.isDestroyed()) win.webContents.send(IPC.events.windowMaximized, normalBounds.has(win))
+}
 
 /**
  * Massimizza sull'area di lavoro esatta invece del massimizzare nativo: Windows sconfina di qualche pixel
@@ -16,10 +22,11 @@ export function toggleMaximize(win: BrowserWindow): void {
   if (saved) {
     normalBounds.delete(win)
     win.setBounds(saved)
-    return
+  } else {
+    normalBounds.set(win, win.getBounds())
+    win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea)
   }
-  normalBounds.set(win, win.getBounds())
-  win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea)
+  notifyMaximized(win)
 }
 
 /** Se Windows massimizza comunque (es. Win+Freccia su), si annulla e si usa la stessa logica. */

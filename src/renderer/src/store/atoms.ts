@@ -87,6 +87,7 @@ export type View =
   | 'notes'
   | 'tools'
   | 'docs'
+  | 'presentations'
   | 'email'
   | 'code'
   | 'api'
@@ -99,6 +100,7 @@ export type View =
   | 'planning'
   | 'backup'
   | 'settings'
+  | 'help'
   | 'trash'
 export const viewAtom = atom<View>('dashboard')
 

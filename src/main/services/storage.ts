@@ -29,7 +29,12 @@ import { DEFAULT_MASCOT, normalizeMascot } from '@shared/mascot'
 import { normalizeProjectMeetings, type ProjectMeetings } from '@shared/meetings'
 import { DEFAULT_MODEL } from '@shared/models'
 import { normalizeRetroReport, type RetroReport } from '@shared/planner/retro-stats'
-import { DEFAULT_SETTINGS, normalizeTaskIds, normalizeWeekItems } from '@shared/planner/scheduler'
+import {
+  DEFAULT_SETTINGS,
+  normalizeFixedEdits,
+  normalizeTaskIds,
+  normalizeWeekItems,
+} from '@shared/planner/scheduler'
 import { normalizePrompt } from '@shared/prompts'
 import {
   DEFAULT_QUICK_SHORTCUT,
@@ -936,6 +941,7 @@ function normalizeWeek(value: Partial<WeekPlannerData>): WeekPlannerData {
       : [],
     events: Array.isArray(value.events) ? value.events : [],
     declinedFixed: Array.isArray(value.declinedFixed) ? value.declinedFixed : [],
+    fixedEdits: normalizeFixedEdits(value.fixedEdits),
     planAlerts: Array.isArray(value.planAlerts) ? value.planAlerts : [],
     retrospective: { nextWeek: value.retrospective?.nextWeek ?? '' },
   }

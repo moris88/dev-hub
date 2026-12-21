@@ -157,6 +157,16 @@ export function changeVolume(delta: number): void {
   setVolume(Math.round((state.volume + delta) * 20) / 20)
 }
 
+/**
+ * Nuovo ordine dei brani (spostamento o ritorno all'ordine alfabetico).
+ * Il brano in ascolto resta lo stesso, con il suo nuovo indice: la riproduzione non si interrompe.
+ */
+export function setTrackOrder(tracks: MusicTrack[]): void {
+  const playingId = state.tracks[state.index]?.id
+  const index = playingId === undefined ? -1 : tracks.findIndex((t) => t.id === playingId)
+  update({ tracks, index })
+}
+
 export function setRepeat(repeat: MusicRepeat): void {
   update({ repeat })
 }

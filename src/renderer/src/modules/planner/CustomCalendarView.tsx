@@ -4,8 +4,11 @@ import {
   dateKey,
   dayEnd,
   type EventType,
+  type KindFilter,
+  keepsKind,
   localDateTime,
   type Settings,
+  TASK_CREATE_TYPES,
   TYPE_LABELS,
   toMinutes,
   weekDays,
@@ -18,12 +21,16 @@ import {
   Flag,
   GripVertical,
   Lock,
+  Pencil,
   Plus,
   StickyNote,
   Video,
 } from 'lucide-react'
 import { useState } from 'react'
+import { btnSecondary } from '../../components/ui'
 import { GoogleEventBlock } from './GoogleEventBlock'
+import { OpenMeetingLink } from './OpenMeetingLink'
+import { PlannerKindFilter } from './PlannerKindFilter'
 
 const copyKey = (event: CalendarEvent) => `${event.title}|${event.start}|${event.end}`
 
@@ -38,10 +45,21 @@ interface CalendarViewProps {
   canGoNext: boolean
   conflictIds: Set<string>
   onWeekChange: (date: Date) => void
-  onSelect: (start: Date) => void
+  /** Cella libera: il filtro attivo decide cosa si può inserire (solo task, solo meeting, tutto). */
+  onSelect: (start: Date, kind: KindFilter) => void
   onEventClick: (event: CalendarEvent) => void
+  /** Apre la riunione nella sezione Riunioni. */
+  onOpenMeeting?: (event: CalendarEvent) => void
   /** Copia un evento di Google Calendar nel Planner (solo Meeting o Emergenza). */
   onCopyGoogle?: (event: CalendarEvent) => void
+  /** Pulsante Google nei filtri, se il calendario Google è attivo. */
+  google?: { on: boolean; count: number; onToggle: () => void }
+  /** File .ics: esporta la settimana e importa meeting (accanto ai filtri). */
+  /** Filtro Tutto / Riunioni / Task, tenuto da chi mostra il calendario. */
+  kind: KindFilter
+  onKindChange: (next: KindFilter) => void
+  onExportIcs?: () => void
+  onImportIcs?: () => void
   onEventMove: (event: CalendarEvent) => void
   /** Titolo del task su cui si lavora in ogni slot (id slot → titolo). */
   taskTitles?: Record<string, string>
@@ -127,7 +145,13 @@ export function CustomCalendarView({
   onWeekChange,
   onSelect,
   onEventClick,
+  onOpenMeeting,
   onCopyGoogle,
+  google,
+  kind,
+  onKindChange,
+  onExportIcs,
+  onImportIcs,
   onEventMove,
   taskTitles = {},
   dueNotes = {},
@@ -142,11 +166,11 @@ export function CustomCalendarView({
 
   // Un evento Google risulta già copiato se nel Planner c'è lo stesso titolo con lo stesso orario.
   const copiedKeys = new Set(events.filter((e) => e.origin !== 'google').map(copyKey))
-  const isEditable = (event: CalendarEvent) =>
-    !readOnly && !event.display && event.type !== 'FIXED' && event.origin !== 'google'
+  const isEditable = (event: CalendarEvent) => !readOnly && !event.display && event.origin !== 'google'
 
   const moveEventTo = (event: CalendarEvent, day: Date, minuteOfDay: number) => {
-    if (!isEditable(event) || event.type === 'VACATION') return
+    // Gli obbligatori si modificano dal form, non si trascinano: il blocco ricorrente resta fermo.
+    if (!isEditable(event) || event.type === 'VACATION' || event.type === 'FIXED') return
     const duration = new Date(event.end).getTime() - new Date(event.start).getTime()
     const nextStart = new Date(day)
     nextStart.setHours(Math.floor(minuteOfDay / 60), minuteOfDay % 60, 0, 0)
@@ -191,6 +215,30 @@ export function CustomCalendarView({
               year: 'numeric',
             }).format(weekStart)}
           </h3>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <PlannerKindFilter value={kind} onChange={onKindChange} google={google} />
+          {onExportIcs && (
+            <button
+              type="button"
+              onClick={onExportIcs}
+              className={btnSecondary}
+              title="Esporta gli slot della settimana in .ics (Google Calendar, Outlook)"
+            >
+              Esporta .ics
+            </button>
+          )}
+          {onImportIcs && (
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={onImportIcs}
+              className={btnSecondary}
+              title="Importa meeting da un file .ics (solo della settimana corrente)"
+            >
+              Importa .ics
+            </button>
+          )}
         </div>
         <p className="text-slate-500 text-xs">
           {readOnly
@@ -259,7 +307,12 @@ export function CustomCalendarView({
             })}
           </div>
           {days.map(({ index: weekday, name, date, key, holiday }) => {
-            const dayEvents = events.filter((event) => dateKey(new Date(event.start)) === key)
+            // Nella vista Riunioni i task non compaiono; nella vista Task le riunioni restano come slot «Occupato».
+            const dayEvents = events.filter(
+              (event) =>
+                dateKey(new Date(event.start)) === key &&
+                !(kind === 'meetings' && TASK_CREATE_TYPES.includes(event.type)),
+            )
             const foreground = dayEvents.filter((event) => !event.display)
             const lanes = layoutLanes(foreground)
             const closeMinutes = toMinutes(dayEnd(settings, weekday))
@@ -298,7 +351,7 @@ export function CustomCalendarView({
                     minute >= closeMinutes ||
                     dayEvents.some(
                       (item) =>
-                        item.display === 'background' &&
+                        (item.display === 'background' || !keepsKind(kind, item.type)) &&
                         new Date(item.start) < endsAt &&
                         new Date(item.end) > startsAt,
                     )
@@ -310,7 +363,7 @@ export function CustomCalendarView({
                       aria-label={`${name} ${timeLabel(startsAt)}: ${unavailable ? 'non disponibile' : 'aggiungi slot'}`}
                       className={`schedule-cell ${minute % 60 === 0 ? 'schedule-cell--hour' : ''} ${minute >= closeMinutes ? 'schedule-cell--closed' : ''}`}
                       style={{ top: slot * SLOT_HEIGHT, height: SLOT_HEIGHT }}
-                      onClick={() => onSelect(startsAt)}
+                      onClick={() => onSelect(startsAt, kind)}
                     >
                       {!unavailable && <Plus className="schedule-cell-plus" size={13} />}
                     </button>
@@ -337,8 +390,9 @@ export function CustomCalendarView({
                     )
                   const past = new Date(event.end) <= now
                   const inProgress = !past && new Date(event.start) <= now
-                  const editable = isEditable(event)
-                  const movable = editable && event.type !== 'VACATION'
+                  const muted = !keepsKind(kind, event.type)
+                  const editable = !muted && isEditable(event)
+                  const movable = editable && event.type !== 'VACATION' && event.type !== 'FIXED'
                   const lane = lanes.get(event.id) ?? { lane: 0, lanes: 1 }
                   const width = 100 / lane.lanes
                   const conflict = conflictIds.has(event.id)
@@ -375,7 +429,8 @@ export function CustomCalendarView({
                     <button
                       type="button"
                       key={event.id}
-                      className={`schedule-event ${eventClasses[event.type]} ${past ? 'schedule-event--past' : ''} ${inProgress ? 'schedule-event--in-progress' : ''} ${event.declined ? 'schedule-event--declined' : ''} ${conflict ? 'schedule-event--conflict' : ''} ${movable ? 'schedule-event--movable' : ''} ${google ? 'schedule-event--google' : ''}`}
+                      className={`schedule-event ${eventClasses[event.type]} ${past ? 'schedule-event--past' : ''} ${inProgress ? 'schedule-event--in-progress' : ''} ${event.declined ? 'schedule-event--declined' : ''} ${conflict ? 'schedule-event--conflict' : ''} ${movable ? 'schedule-event--movable' : ''} ${google ? 'schedule-event--google' : ''} ${muted ? 'schedule-event--muted' : ''}`}
+                      disabled={muted}
                       style={{
                         top,
                         height,
@@ -396,7 +451,11 @@ export function CustomCalendarView({
                       }}
                       onDragEnd={() => setDraggedId(null)}
                       onClick={() => onEventClick(event)}
-                      title={`${event.title}${taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}${event.meetLink ? ` · ${event.meetLink}` : ''} · ${TYPE_LABELS[event.type]} · ${timeLabel(new Date(event.start))}–${timeLabel(new Date(event.end))} · ${badge}${conflict ? ' · IN CONFLITTO' : ''}`}
+                      title={
+                        muted
+                          ? `Occupato · ${timeLabel(new Date(event.start))}–${timeLabel(new Date(event.end))}`
+                          : `${event.title}${taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}${event.meetLink ? ` · ${event.meetLink}` : ''} · ${TYPE_LABELS[event.type]} · ${timeLabel(new Date(event.start))}–${timeLabel(new Date(event.end))} · ${badge}${conflict ? ' · IN CONFLITTO' : ''}`
+                      }
                     >
                       <div className="schedule-event-topline">
                         <span className="schedule-event-time">
@@ -406,17 +465,23 @@ export function CustomCalendarView({
                           <CalendarDays size={11} aria-label="Google Calendar" />
                         ) : event.declined ? (
                           <Ban size={11} aria-label="Rifiutato" />
-                        ) : editable ? (
+                        ) : movable ? (
                           <GripVertical size={12} aria-label="Modificabile" />
+                        ) : editable ? (
+                          <Pencil size={11} aria-label="Modificabile dal form" />
                         ) : (
                           <Lock size={11} aria-label="Bloccato" />
                         )}
                       </div>
                       <span className="schedule-event-title">
-                        {google ? event.title : `${TYPE_LABELS[event.type]} · ${event.title}`}
-                        {taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}
+                        {muted
+                          ? 'Occupato'
+                          : google
+                            ? event.title
+                            : `${TYPE_LABELS[event.type]} · ${event.title}`}
+                        {!muted && taskTitles[event.id] ? ` → ${taskTitles[event.id]}` : ''}
                       </span>
-                      {event.meetLink && (
+                      {event.meetLink && !muted && (
                         <span
                           role="link"
                           tabIndex={0}
@@ -438,6 +503,9 @@ export function CustomCalendarView({
                           <Video size={10} aria-hidden />
                           <span className="schedule-event-label">Entra</span>
                         </span>
+                      )}
+                      {event.type === 'MEETING' && !muted && onOpenMeeting && (
+                        <OpenMeetingLink title={event.title} onOpen={() => onOpenMeeting(event)} />
                       )}
                       <span className="schedule-event-badge">{badge}</span>
                     </button>
@@ -511,18 +579,23 @@ function CalendarLegend() {
       <ul className="list-disc space-y-0.5 pl-4">
         <li>Clicca uno spazio libero per creare uno slot; l'orario scelto viene sempre rispettato.</li>
         <li>
-          Clicca uno slot per modificarlo, eliminarlo o (se obbligatorio/meeting) rifiutarlo; trascinalo per
-          spostarlo.
+          Clicca uno slot per modificarlo (anche obbligatori e meeting); eliminarlo o rifiutarlo. Trascina gli
+          slot per spostarli: gli obbligatori no.
         </li>
         <li>
           Non puoi inserire uno slot sopra uno di priorità superiore; i conflitti vanno risolti dal pannello
           dedicato.
         </li>
         <li>
-          Le modifiche sono possibili fino alla fine dell'ultimo giorno lavorativo (anche sugli slot passati).
+          Riunioni e task non si sovrappongono: spostando una riunione sopra un task, il task si sposta da
+          solo nel primo spazio libero. Un task non può essere spostato sopra una riunione.
         </li>
         <li>
-          La settimana successiva è in sola lettura; la precedente resta visibile fino a martedì alle 10:00.
+          Ogni evento si modifica ed elimina, anche se passato o di una settimana passata. Retrospettiva e
+          totali si ricalcolano dagli eventi attuali.
+        </li>
+        <li>
+          Il filtro «Riunioni» / «Task» mostra solo una delle due famiglie; le altre voci restano visibili.
         </li>
         <li>Pausa pranzo, preparazione postazione e festivi sono sempre bloccati.</li>
       </ul>

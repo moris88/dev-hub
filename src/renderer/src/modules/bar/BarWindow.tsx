@@ -6,11 +6,14 @@ import {
   isVerticalEdge,
   splitBarModules,
 } from '@shared/bar'
+import type { BarMusicSnapshot } from '@shared/bar-popovers'
 import { IDLE_RECORDING, type RecordingSnapshot } from '@shared/meeting-recording'
 import { useEffect, useState } from 'react'
+import { MusicBars } from '../../components/MusicBars'
 import { BAR_ICONS, BAR_MORE_ICON } from '../../lib/bar-icons'
 import { BarClock } from './BarClock'
 import { BarRecordingSegment } from './BarRecordingSegment'
+import { useBarBranch } from './useBarBranch'
 
 /** Icone che occupa l'indicatore di registrazione (puntino, ferma, vai alla riunione), in posti della barra. */
 const RECORDING_SLOTS = 3
@@ -21,7 +24,9 @@ export function BarWindow() {
   const [recording, setRecording] = useState<RecordingSnapshot>(IDLE_RECORDING)
   const [error, setError] = useState<string | null>(null)
   const [terminalCount, setTerminalCount] = useState(0)
+  const [music, setMusic] = useState<BarMusicSnapshot>({ title: null, playing: false })
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight })
+  const branch = useBarBranch()
 
   useEffect(() => {
     void window.desktop.bar
@@ -46,6 +51,15 @@ export function BarWindow() {
       .then((list) => setTerminalCount(list.length))
       .catch(() => undefined)
     return window.desktop.barEvents.onTerminals((list) => setTerminalCount(list.length))
+  }, [])
+
+  // Brano in riproduzione: l'icona della musica mostra l'equalizzatore animato mentre suona.
+  useEffect(() => {
+    void window.desktop.barEvents
+      .musicState()
+      .then(setMusic)
+      .catch(() => undefined)
+    return window.desktop.barEvents.onMusic(setMusic)
   }, [])
 
   // La barra occupa tutto il lato dello schermo: quante icone entrano dipende dalla sua lunghezza.
@@ -89,17 +103,29 @@ export function BarWindow() {
       {visible.map((id) => {
         const Icon = BAR_ICONS[id]
         const label = barModuleLabel(id)
+        // Icona Git con il ramo accanto, solo se la cartella di lavoro è una repo e la barra è orizzontale.
+        const withBranch = id === 'open-git' && branch !== null
+        const showBranchText = withBranch && !vertical
+        const playingMusic = id === 'music' && music.playing
+        const musicLabel = playingMusic && music.title ? `${label} · ${music.title}` : label
         return (
           <button
             key={id}
             type="button"
-            title={label}
-            aria-label={label}
+            title={withBranch ? `${label} · ${branch}` : musicLabel}
+            aria-label={withBranch ? `${label}, ramo ${branch}` : musicLabel}
             onClick={() => run(id)}
-            className={slotClass}
+            className={showBranchText ? `${slotClass} flex-none px-2` : slotClass}
           >
             {id === 'clock' ? (
               <BarClock vertical={vertical} />
+            ) : playingMusic ? (
+              <MusicBars playing />
+            ) : showBranchText ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Icon size={16} aria-hidden="true" />
+                <span className="max-w-[8rem] truncate text-xs">{branch}</span>
+              </span>
             ) : (
               <Icon
                 size={16}

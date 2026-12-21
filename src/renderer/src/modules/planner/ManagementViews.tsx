@@ -5,6 +5,7 @@ import {
   DAY_NAMES,
   DURATION_OPTIONS,
   dayIndex,
+  durationOf,
   isAbsence,
   maxProjectsOf,
   type PlannerProject,
@@ -18,6 +19,7 @@ import { btnPrimary, btnSecondary, field, iconBtn, iconBtnDanger, Modal } from '
 import { useAiEngine } from '../../lib/useAiEngine'
 import { eventMinutes, formatDuration } from './duration'
 import { FixedBlocksEditor } from './FixedBlocksEditor'
+import { MeetingEditModal } from './MeetingEditModal'
 import { MeetingForm } from './MeetingForm'
 import type { Retrospective } from './plannerData'
 import { RetroEstimates } from './RetroEstimates'
@@ -194,11 +196,13 @@ function UpcomingList({
   items,
   empty,
   describe,
+  onEdit,
   onDelete,
 }: {
   items: UpcomingEvent[]
   empty: string
   describe: (event: CalendarEvent) => string
+  onEdit?: (weekKey: string, event: CalendarEvent) => void
   onDelete: (weekKey: string, id: string) => void
 }) {
   return (
@@ -222,6 +226,17 @@ function UpcomingList({
             )}
           </div>
           <div className="flex shrink-0 gap-1">
+            {editable && onEdit && (
+              <button
+                type="button"
+                title="Modifica"
+                aria-label={`Modifica ${event.title}`}
+                onClick={() => onEdit(key, event)}
+                className={iconBtn}
+              >
+                <Pencil size={15} />
+              </button>
+            )}
             {editable && (
               <button
                 type="button"
@@ -316,7 +331,6 @@ export function AbsencesView({
           <input
             className={`${fieldClass} mt-1.5`}
             type="date"
-            min={today}
             value={from}
             onChange={(event) => setFrom(event.target.value)}
           />
@@ -327,7 +341,6 @@ export function AbsencesView({
             <input
               className={`${fieldClass} mt-1.5`}
               type="date"
-              min={from || today}
               value={to}
               onChange={(event) => setTo(event.target.value)}
             />
@@ -420,6 +433,7 @@ export function MeetingsView({
   onDelete: (weekKey: string, id: string) => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<{ weekKey: string; event: CalendarEvent } | null>(null)
   return (
     <div className="space-y-6">
       <ViewHeader
@@ -436,14 +450,19 @@ export function MeetingsView({
           <MeetingForm onCancel={() => setAdding(false)} onScheduled={() => setAdding(false)} />
         </Modal>
       )}
+      {editing && (
+        <MeetingEditModal weekKey={editing.weekKey} event={editing.event} onClose={() => setEditing(null)} />
+      )}
       <div>
         <h4 className="mb-2 font-semibold text-sm">
-          Eventi Programmati (una volta passati non si possono più modificare/eliminare)
+          Eventi Programmati (settimana selezionata) ·{' '}
+          {(upcoming.reduce((sum, item) => sum + durationOf(item.event), 0) / 60).toFixed(2)} h settimanali
         </h4>
         <UpcomingList
           items={upcoming}
           empty="Nessun meeting programmato."
           describe={(event) => `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`}
+          onEdit={(weekKey, event) => setEditing({ weekKey, event })}
           onDelete={onDelete}
         />
       </div>

@@ -33,6 +33,7 @@ import {
 } from '@shared/validators'
 import { useAtom } from 'jotai'
 import {
+  ArrowLeftRight,
   Binary,
   Braces,
   CalendarClock,
@@ -54,6 +55,7 @@ import {
   Palette,
   Pilcrow,
   Pipette,
+  Presentation,
   QrCode,
   Regex,
   ShieldCheck,
@@ -78,11 +80,13 @@ import {
 import { pendingToolAtom } from '../../store/atoms'
 import { ApiView } from '../api/ApiView'
 import { CodeView } from '../code/CodeView'
+import { PresentationsView } from '../presentations/PresentationsView'
 import { PromptsView } from '../prompts/PromptsView'
 import { SqlView } from '../sql/SqlView'
 import { Base64FileTool } from './Base64FileTool'
 import { ClipboardHistoryTool } from './ClipboardHistoryTool'
 import { DockerTool } from './DockerTool'
+import { FormatConvertTool } from './FormatConvertTool'
 import { JsonInput } from './JsonInput'
 import { JsonSearch, JsonSql } from './JsonQueryTool'
 import { MusicTool } from './MusicTool'
@@ -1121,6 +1125,13 @@ const TOOLS: ToolItem[] = [
     render: () => <JsonTool />,
   },
   {
+    id: 'format-convert',
+    label: 'Conversione formati',
+    icon: ArrowLeftRight,
+    text: 'Converte tra JSON, CSV, YAML e XML, in tutte le combinazioni.',
+    render: () => <FormatConvertTool />,
+  },
+  {
     id: 'base64',
     label: 'Base64',
     icon: Binary,
@@ -1297,6 +1308,15 @@ const TOOLS: ToolItem[] = [
     fill: true,
     ownHeader: true,
     render: () => <SqlView />,
+  },
+  {
+    id: 'presentations',
+    label: 'Presentazioni',
+    icon: Presentation,
+    text: 'Presentazioni dai file Markdown della cartella di lavoro: slide, note del relatore, presentatore e commenti del team.',
+    fill: true,
+    ownHeader: true,
+    render: () => <PresentationsView />,
   },
 ]
 

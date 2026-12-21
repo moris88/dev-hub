@@ -50,6 +50,8 @@ import { cleanQuickInput } from '@shared/quick-tasks'
 import type { RemoteStartInput } from '@shared/remote'
 import { isSettingsCategory } from '@shared/settings-categories'
 import { checkShortcut, shortcutLabel } from '@shared/shortcuts'
+import type { SlideAiRequest } from '@shared/slide-ai'
+import type { SlideCommentInput } from '@shared/slides'
 import { SNIPPET_MAX_CODE, snippetTimeoutMs } from '@shared/snippets'
 import {
   CSV_SOURCE_ID,
@@ -219,7 +221,7 @@ import {
   ideSearch,
 } from '../services/ide'
 import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
-import { ideCopy, ideRename, ideTrash } from '../services/ide-files'
+import { ideCopy, ideDelete, ideRename, ideTrash } from '../services/ide-files'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -308,6 +310,9 @@ import {
 import { listRepoDocs } from '../services/repo-docs'
 import { retrospective } from '../services/retrospective-ai'
 import { capture, listScreens, regionDone, regionShot } from '../services/screen-capture'
+import { runSlideAi } from '../services/slide-ai'
+import { addSlideComment, listSlideComments, updateSlideComment } from '../services/slide-comments'
+import { endSlides, goSlide, openSlideComments, slideState, startSlides } from '../services/slides'
 import { runSnippet, stopSnippet } from '../services/snippets-run'
 import { loadSchema, runSql, type SqlTarget, testConnection } from '../services/sql'
 import { closeStickyWindow, isCollapsed, openStickyWindow, toggleCollapse } from '../services/sticky-manager'
@@ -1579,8 +1584,35 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     ideCopy(root, fromRel, toDirRel),
   )
   ipcMain.handle(IPC.ide.trash, (_e, root: unknown, rel: unknown) => ideTrash(root, rel))
+  ipcMain.handle(IPC.ide.delete, (_e, root: unknown, rel: unknown) => ideDelete(root, rel))
   ipcMain.handle(IPC.ide.read, (_e, root: unknown, rel: unknown) => ideRead(root, rel))
   ipcMain.handle(IPC.repoDocs.list, (_e, root: unknown) => listRepoDocs(root))
+  ipcMain.handle(IPC.slides.start, (_e, root: unknown, rel: unknown, index: unknown) =>
+    startSlides(root, rel, index),
+  )
+  ipcMain.handle(IPC.slides.state, (_e, id: unknown) => slideState(String(id)))
+  ipcMain.handle(IPC.slides.go, (_e, id: unknown, index: unknown) => goSlide(String(id), index))
+  ipcMain.handle(IPC.slides.end, (_e, id: unknown) => endSlides(String(id)))
+  ipcMain.handle(IPC.slides.openComments, (_e, root: unknown, rel: unknown) => openSlideComments(root, rel))
+  ipcMain.handle(IPC.slides.ai, (_e, request: unknown) => {
+    if (!request || typeof request !== 'object') throw new Error('Richiesta non valida.')
+    return runSlideAi(request as SlideAiRequest)
+  })
+  ipcMain.handle(IPC.slides.commentList, (_e, root: unknown, rel: unknown) =>
+    listSlideComments(String(root), String(rel)),
+  )
+  ipcMain.handle(IPC.slides.commentSave, (_e, root: unknown, rel: unknown, input: unknown) => {
+    if (!input || typeof input !== 'object') throw new Error('Commento non valido.')
+    return addSlideComment(String(root), String(rel), input as SlideCommentInput)
+  })
+  ipcMain.handle(
+    IPC.slides.commentResolve,
+    (_e, root: unknown, rel: unknown, id: unknown, resolved: unknown) =>
+      updateSlideComment(String(root), String(rel), String(id), { resolved: resolved === true }),
+  )
+  ipcMain.handle(IPC.slides.commentRemove, (_e, root: unknown, rel: unknown, id: unknown) =>
+    updateSlideComment(String(root), String(rel), String(id), 'remove'),
+  )
   ipcMain.handle(IPC.ide.save, (_e, root: unknown, rel: unknown, content: unknown, expected: unknown) =>
     ideSave(root, rel, content, expected),
   )

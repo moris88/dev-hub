@@ -2,6 +2,10 @@ import { join } from 'node:path'
 import { app, BrowserWindow, type WebPreferences } from 'electron'
 import { askCloseAction, isQuitting } from './services/app-lifecycle'
 import { openInAppBrowser } from './services/browser'
+import { toggleMaximize } from './services/window-fit'
+
+/** Messaggio di Windows del doppio clic sulla barra (area di trascinamento). */
+const WM_NCLBUTTONDBLCLK = 0x00a3
 
 // L'app ha un solo tema scuro.
 const BACKGROUND = '#080d12'
@@ -53,11 +57,20 @@ export function createMainWindow(): BrowserWindow {
     // Windows 11 arrotonderebbe gli angoli e disegnerebbe un bordo attorno a una finestra senza cornice:
     // li spegniamo, come nei menu, così la finestra è squadrata come il resto dell'app.
     thickFrame: false,
+    // Su Windows il doppio clic farebbe anche la massimizzazione nativa, in conflitto con toggleMaximize
+    // (il gancio sotto non può fermarla): la si toglie, così c'è una sola logica a massimizzare e ripristinare.
+    maximizable: process.platform !== 'win32',
     roundedCorners: false,
     backgroundColor: BACKGROUND,
     autoHideMenuBar: true,
     webPreferences: SECURE_WEB_PREFERENCES,
   })
+
+  // Su Windows, senza cornice e senza `thickFrame`, il doppio clic sulla barra non massimizza da solo:
+  // il messaggio arriva qui e si usa la stessa funzione del pulsante massimizza.
+  if (process.platform === 'win32') {
+    win.hookWindowMessage(WM_NCLBUTTONDBLCLK, () => toggleMaximize(win))
+  }
 
   win.once('ready-to-show', () => {
     win.show()

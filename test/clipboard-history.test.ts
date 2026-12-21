@@ -7,7 +7,7 @@ import {
   clipPreview,
   emptyClipHistory,
   filterClips,
-  looksLikePassword,
+  looksLikeSecret,
   normalizeClipHistory,
   removeClip,
   togglePin,
@@ -26,14 +26,30 @@ describe('classifyClip', () => {
   })
 })
 
-describe('looksLikePassword', () => {
-  it('segnala stringhe con maiuscole, minuscole, cifre e simboli', () => {
-    expect(looksLikePassword('Tr0ub4dor&3')).toBe(true)
+describe('looksLikeSecret', () => {
+  it('segnala password con maiuscole, minuscole, cifre e simboli', () => {
+    expect(looksLikeSecret('Tr0ub4dor&3')).toBe(true)
   })
-  it('non segnala frasi, hash esadecimali o testi corti', () => {
-    expect(looksLikePassword('questa è una frase lunga')).toBe(false)
-    expect(looksLikePassword('3f2a9c1e8b7d6054')).toBe(false)
-    expect(looksLikePassword('Ab1!')).toBe(false)
+  it('segnala token di GitHub, Zoho, JWT e chiavi AI o cloud', () => {
+    expect(looksLikeSecret('ghp_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5')).toBe(true)
+    expect(looksLikeSecret('github_pat_11ABCDEFG0123456789_abcdefghijklmnop')).toBe(true)
+    expect(looksLikeSecret('1000.3f2a9c1e8b7d6054a1b2c3d4.9e8d7c6b5a4f3e2d1c0b9a8f')).toBe(true)
+    expect(looksLikeSecret('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.SflKxwRJSMeKKF2QT4fwpM')).toBe(true)
+    expect(looksLikeSecret('sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx')).toBe(true)
+    expect(looksLikeSecret('AIzaSyD1234567890abcdefghijklmnopqrstu')).toBe(true)
+    expect(looksLikeSecret('AKIAIOSFODNN7EXAMPLE')).toBe(true)
+  })
+  it('segnala gli ID numerici lunghi e i token casuali', () => {
+    expect(looksLikeSecret('123456789012')).toBe(true)
+    expect(looksLikeSecret('Xq8Zt2Lp9Wm4Vb7Nc1Rk6Jh3')).toBe(true)
+  })
+  it('non segnala frasi, hash esadecimali, numeri corti o URL', () => {
+    expect(looksLikeSecret('questa è una frase lunga')).toBe(false)
+    expect(looksLikeSecret('3f2a9c1e8b7d6054')).toBe(false)
+    expect(looksLikeSecret('375106')).toBe(false)
+    expect(looksLikeSecret('Ab1!')).toBe(false)
+    expect(looksLikeSecret('https://esempio.it/a?b=1')).toBe(false)
+    expect(looksLikeSecret('zoho-extension-toolkit')).toBe(false)
   })
 })
 

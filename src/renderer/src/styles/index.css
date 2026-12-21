@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Classi che i deck Markdown delle presentazioni possono usare: Tailwind le genera anche se il file è dell'utente. */
+@source inline("grid grid-cols-{1,2,3,4} gap-{2,3,4,6,8} col-span-{2,3,4} text-{xs,sm,base,lg,xl,2xl,3xl,4xl,5xl,6xl,7xl,8xl} opacity-{40,50,60,70,80} absolute relative top-{4,6,8} right-{4,6,8,10} bottom-{4,6,8} left-{4,6,8} text-{left,center,right} font-{bold,semibold} items-center justify-center flex flex-col");
+
 /* Cascadia Code (SIL Open Font License) incluso nell'app: stesso aspetto su Windows e Linux. */
 @font-face {
   font-family: "Cascadia Code";
@@ -376,6 +379,14 @@ body {
   white-space: nowrap;
 }
 
+/* Vista Giorno: il titolo va a capo invece di essere tagliato. */
+.schedule-event-title--full {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .schedule-event-badge {
   position: absolute;
   top: 3px;
@@ -514,6 +525,13 @@ body {
 
 .schedule-cell--closed {
   background: rgb(15 23 42 / 70%);
+}
+
+/* Slot di un altro tipo rispetto al filtro attivo: visibili per l'occupazione, ma non cliccabili. */
+.schedule-event--muted {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
 }
 
 .schedule-event--past {
@@ -1744,4 +1762,122 @@ html.light {
   .mascot-act-music {
     animation: none;
   }
+}
+
+/* Deck convertiti da pptx (solo dentro una slide, classe `.slide-deck`). I colori arrivano dagli stili inline. */
+.slide-deck {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+/* Il deck è pensato per una tela di 960 px (canvasWidth), la slide ne ha 1280: si riduce tutto il contenuto del 25%.
+   Solo le slide con classi di deck, le altre restano come sono. */
+.slide-deck:has(.griglia, .box) {
+  zoom: 0.75;
+}
+.slide-deck .griglia {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+/* I titoli dentro i box prendono il colore del box, come il resto del testo del deck. */
+.slide-deck .box :is(h1, h2, h3, h4) {
+  color: inherit;
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+.slide-deck .box p {
+  margin: 0.25rem 0;
+}
+.slide-deck .colonna {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+}
+.slide-deck .box {
+  min-width: 0;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.slide-deck pre.codice {
+  padding: 0.5rem 0.75rem;
+}
+.slide-deck .compatto {
+  padding: 0.75rem 1.5rem;
+  font-size: 1.75rem;
+}
+.slide-deck .etichetta {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.slide-deck .etichetta-alto {
+  margin-bottom: 2rem;
+}
+.slide-deck .pill {
+  display: inline-block;
+  padding: 0.25rem 1rem;
+  font-size: 1.5rem;
+}
+.slide-deck .badge-obiettivo {
+  display: inline-block;
+  margin-bottom: 1rem;
+  font-size: 1.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.slide-deck .num {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+.slide-deck .tabella {
+  width: 100%;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+  font-size: 1.75rem;
+}
+.slide-deck .tabella td,
+.slide-deck .tabella th {
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+}
+.slide-deck .codice {
+  font-size: 1.6rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+.slide-deck .disclaimer {
+  margin-top: 2rem;
+  font-size: 1.4rem;
+}
+.slide-deck .piede {
+  position: absolute;
+  right: 5rem;
+  bottom: 1.5rem;
+  left: 5rem;
+  font-size: 1.4rem;
+  opacity: 0.6;
+}
+/* Note del relatore in un riquadro a scorrimento: i pallini stanno dentro la riga, altrimenti il bordo li taglia. */
+.notes-md ul,
+.notes-md ol {
+  margin-left: 0;
+  list-style-position: inside;
+}
+.slide-deck .numero-slide {
+  position: absolute;
+  right: 5rem;
+  bottom: 1.5rem;
+  font-size: 1.4rem;
+  opacity: 0.6;
 }

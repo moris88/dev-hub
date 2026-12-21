@@ -36,7 +36,10 @@ export function ProjectWorkspace({
   return (
     <div className="min-w-0 space-y-4">
       <header>
-        <h2 className="font-semibold text-lg">{group.name}</h2>
+        <h2 className="font-semibold text-lg">
+          {group.name}
+          {selectedRow && <span className="font-normal text-slate-400"> · {selectedRow.title}</span>}
+        </h2>
         <p className="text-sm text-slate-400">
           {pdfs.length === 1 ? '1 trascrizione' : `${pdfs.length} trascrizioni`} in questo progetto
         </p>

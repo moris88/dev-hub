@@ -3,7 +3,7 @@
 /** Sempre in cima, nell'ordine dato, e mai nascoste. */
 export const SIDEBAR_FIXED_TOP = ['dashboard', 'board']
 /** Sempre in fondo all'elenco, nell'ordine dato, e mai nascoste. */
-export const SIDEBAR_FIXED_BOTTOM = ['tools', 'settings']
+export const SIDEBAR_FIXED_BOTTOM = ['tools', 'help', 'settings']
 /** Lunghezza massima del nome di una sezione. */
 export const SIDEBAR_NAME_MAX = 40
 

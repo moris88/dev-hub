@@ -8,8 +8,10 @@ import {
   dayIndex,
   durationOf,
   type EventType,
+  type FixedEdit,
   hasWeekTasks,
   isEmergencyCard,
+  isTaskType,
   isWorkingDay,
   localDateTime,
   maxProjectsOf,
@@ -84,7 +86,12 @@ function makeEvent(
 export const isBackground = (event: CalendarEvent) => event.display === 'background'
 
 /** Eventi generati dalle impostazioni: pause, preparazione, festivi e blocchi obbligatori. */
-export function frameEvents(weekStart: Date, settings: Settings, declinedFixed: string[]): CalendarEvent[] {
+export function frameEvents(
+  weekStart: Date,
+  settings: Settings,
+  declinedFixed: string[],
+  fixedEdits: Record<string, FixedEdit> = {},
+): CalendarEvent[] {
   const events: CalendarEvent[] = []
   for (const day of weekDays(settings, weekStart)) {
     const end = dayEnd(settings, day.index)
@@ -133,16 +140,17 @@ export function frameEvents(weekStart: Date, settings: Settings, declinedFixed: 
     }
     for (const block of settings.fixedBlocks.filter((item) => item.day === day.index)) {
       const id = `fixed-${block.id}-${day.key}`
+      // Una modifica salvata vale solo per questa occorrenza: il blocco ricorrente resta com'è.
+      const edit: FixedEdit | undefined = fixedEdits[id]
       events.push(
         makeEvent(
           id,
-          block.title,
-          {
-            start: atTime(day.date, block.start),
-            end: atTime(day.date, block.end),
-          },
+          edit?.title ?? block.title,
+          edit
+            ? { start: new Date(edit.start), end: new Date(edit.end) }
+            : { start: atTime(day.date, block.start), end: atTime(day.date, block.end) },
           'FIXED',
-          { declined: declinedFixed.includes(id), meetLink: block.meetLink },
+          { declined: declinedFixed.includes(id), meetLink: edit ? edit.meetLink : block.meetLink },
         ),
       )
     }
@@ -233,6 +241,18 @@ function dailyMinutes(events: CalendarEvent[], type: EventType, date: Date, exce
     .reduce((total, event) => total + durationOf(event), 0)
 }
 
+/** Un task non può coincidere con una riunione: restituisce il motivo se il task la sovrappone. */
+export function meetingClash(candidate: CalendarEvent, events: CalendarEvent[]): string | undefined {
+  if (!isTaskType(candidate.type)) return undefined
+  const meeting = events.find(
+    (event) =>
+      event.id !== candidate.id && occupies(event) && event.type === 'MEETING' && overlaps(event, candidate),
+  )
+  return meeting
+    ? `Il task si sovrappone al meeting "${meeting.title}": riunioni e task non possono coincidere.`
+    : undefined
+}
+
 /**
  * Valida uno slot inserito/spostato manualmente. L'orario non viene mai modificato:
  * se esiste già uno slot di priorità superiore l'inserimento è rifiutato.
@@ -250,6 +270,8 @@ export function validateManual(
   if (!withinWorkingHours(settings, candidate))
     return 'Lo slot deve rientrare negli orari lavorativi, fuori da pausa pranzo, preparazione postazione e festivi.'
   const others = events.filter((event) => event.id !== candidate.id && occupies(event))
+  const clash = meetingClash(candidate, events)
+  if (clash) return clash
   const higher = others.find(
     (event) => overlaps(event, candidate) && PRIORITY[event.type] < PRIORITY[candidate.type],
   )
@@ -543,27 +565,28 @@ export function regeneratePlan(
       )
   }
 
-  const customInConflict = events.filter(
+  // Task (Altro o di progetto) che coincidono con una riunione, o un «Altro» sotto una priorità superiore: si spostano.
+  const taskInConflict = events.filter(
     (event) =>
-      event.type === 'CUSTOM' &&
+      isTaskType(event.type) &&
       new Date(event.start) >= now &&
       [...frame, ...events].some(
         (other) =>
           other.id !== event.id &&
           occupies(other) &&
-          PRIORITY[other.type] < PRIORITY.CUSTOM &&
+          (other.type === 'MEETING' || (event.type === 'CUSTOM' && PRIORITY[other.type] < PRIORITY.CUSTOM)) &&
           overlaps(other, event),
       ),
   )
-  for (const item of customInConflict) {
+  for (const item of taskInConflict) {
     const moved = relocate(item, [...frame, ...events], settings, weekStart, now)
     events = events.filter((event) => event.id !== item.id)
     if (moved) {
       events.push(moved)
       alerts.push(
-        `Altro "${item.title}" spostato a ${moved.start.slice(0, 10)} ${moved.start.slice(11, 16)}.`,
+        `${TYPE_LABELS[item.type]} "${item.title}" spostato a ${moved.start.slice(0, 10)} ${moved.start.slice(11, 16)}.`,
       )
-    } else alerts.push(`Altro "${item.title}" rimasto fuori dal calendario.`)
+    } else alerts.push(`${TYPE_LABELS[item.type]} "${item.title}" rimasto fuori dal calendario.`)
   }
 
   return { events, alerts }
@@ -601,6 +624,47 @@ export function displaceCustom(
         `"${item.title}" (Altro) spostato a ${moved.start.slice(0, 10)} ${moved.start.slice(11, 16)}.`,
       )
     } else messages.push(`"${item.title}" (Altro) rimosso: nessuno spazio libero in settimana.`)
+  }
+  return { events: next, messages }
+}
+
+export interface TaskDisplacement {
+  events: CalendarEvent[]
+  messages: string[]
+  /** Motivo per cui la riunione non si salva: un task non trova uno spazio libero. */
+  error?: string
+}
+
+/**
+ * Una riunione ha la precedenza sui task: quelli che la sovrappongono si spostano nel primo spazio libero
+ * della settimana, con segnalazione. Se uno non trova posto la riunione non si salva e nulla viene spostato.
+ */
+export function displaceTasks(
+  meeting: CalendarEvent,
+  events: CalendarEvent[],
+  frame: CalendarEvent[],
+  settings: Settings,
+  weekStart: Date,
+  now: Date,
+): TaskDisplacement {
+  let next = events
+  const messages: string[] = []
+  const hits = events.filter(
+    (event) =>
+      event.id !== meeting.id && isTaskType(event.type) && occupies(event) && overlaps(event, meeting),
+  )
+  for (const item of hits) {
+    const moved = relocate(item, [...frame, ...next], settings, weekStart, now)
+    if (!moved)
+      return {
+        events,
+        messages: [],
+        error: `Nessuno spazio libero nella settimana per spostare "${item.title}" (${TYPE_LABELS[item.type]}): la riunione non è stata salvata.`,
+      }
+    next = [...next.filter((event) => event.id !== item.id), moved]
+    messages.push(
+      `"${item.title}" (${TYPE_LABELS[item.type]}) spostato a ${moved.start.slice(0, 10)} ${moved.start.slice(11, 16)}.`,
+    )
   }
   return { events: next, messages }
 }
