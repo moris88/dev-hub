@@ -195,6 +195,12 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     })
     const s = await planning.startSession(dir, 'create')
     id = s.id
+    await planning.change(dir, id, (x) => ({
+      ...x,
+      contextAt: '2026-12-22T10:00:00.000Z',
+      contextDoc: '# Progetto',
+    }))
+    await planning.advance(dir, id)
     await planning.saveRequirements(dir, id, {
       functional: 'Filtro per data',
       nonFunctional: '',

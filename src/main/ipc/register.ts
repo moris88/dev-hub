@@ -279,8 +279,10 @@ import * as planningAgent from '../services/planning/agent'
 import * as planningAttachments from '../services/planning/attachments'
 import { claudeExecState } from '../services/planning/claude-exec'
 import * as planningClosing from '../services/planning/closing'
+import * as planningDiscard from '../services/planning/discard'
 import * as planningDocs from '../services/planning/documents'
 import * as planningExec from '../services/planning/execute'
+import * as planningContext from '../services/planning/repo-context'
 import { checkRequirements } from '../services/planning/requirements-check'
 import * as planningRuns from '../services/planning/runs'
 import * as planning from '../services/planning/session'
@@ -1470,6 +1472,13 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.recap, (_e, folder: unknown, id: unknown) =>
     planningAttachments.writeRecap(folder, id),
   )
+  ipcMain.handle(IPC.planning.context, (_e, folder: unknown, id: unknown) =>
+    planningContext.writeContext(folder, id),
+  )
+  ipcMain.handle(IPC.planning.discard, (_e, folder: unknown, id: unknown) =>
+    planningDiscard.discardCreated(folder, id),
+  )
+  ipcMain.handle(IPC.planning.wipe, (_e, folder: unknown) => planningDiscard.wipeDevhub(folder))
   ipcMain.handle(IPC.planning.overview, (_e, folders: unknown) => planning.overview(folders))
   ipcMain.handle(IPC.planning.checkRequirements, (_e, folder: unknown, id: unknown) =>
     checkRequirements(folder, id),

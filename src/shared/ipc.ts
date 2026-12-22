@@ -795,6 +795,9 @@ export const IPC = {
     attach: 'planning:attach',
     detach: 'planning:detach',
     recap: 'planning:recap',
+    context: 'planning:context',
+    discard: 'planning:discard',
+    wipe: 'planning:wipe',
     checkRequirements: 'planning:check-requirements',
     start: 'planning:start',
     requirements: 'planning:requirements',
@@ -2025,6 +2028,12 @@ export interface DesktopApi {
     detach(folder: string, id: string, name: string): Promise<PlanningSession>
     /** L'AI legge gli allegati e scrive RECAP.md. */
     recap(folder: string, id: string): Promise<PlanningSession>
+    /** Passo Contesto: l'app legge il progetto e scrive CONTEXT.md nella cartella del planning. */
+    writeContext(folder: string, id: string): Promise<PlanningSession>
+    /** «Scarta»: cancella nella repo i file creati dal planning (quelli modificati dopo restano). */
+    discard(folder: string, id: string): Promise<{ removed: string[]; kept: string[] }>
+    /** «Cancella tutto»: cancella per sempre la cartella `.devhub` della repo. */
+    wipe(folder: string): Promise<void>
     /** Nel passo dei requisiti: l'AI valuta se i requisiti sono chiari e completi. */
     checkRequirements(folder: string, id: string): Promise<RequirementsCheck>
     /** Con `replace` la sessione già presente finisce in archivio. */

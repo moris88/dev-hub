@@ -730,6 +730,27 @@ export const HELP_APPS: HelpSection[] = [
         title: 'Le fasi',
         items: [
           {
+            title: 'Contesto',
+            body: [
+              'Il primo passo legge il progetto da solo e scrive CONTEXT.md: architettura, comandi e regole. Non serve fare nulla; se la scrittura fallisce, premi «Riprova».',
+              'Il file sta nella cartella del planning e le fasi successive dell’AI lo leggono. Lo trovi in «Mostra CONTEXT.md».',
+            ],
+          },
+          {
+            title: 'Attesa',
+            body: [
+              'Mentre l’AI ragiona compare un Dino runner: salta con spazio, freccia su o un clic.',
+              '«Ferma il gioco» lo chiude per quella richiesta; alla richiesta successiva torna.',
+            ],
+          },
+          {
+            title: 'Scarta e cancella tutto',
+            body: [
+              '«Scarta», accanto a «Stoppa / Salva e esci», elimina i file che il planning ha creato nella repository. I file che hai modificato dopo la scrittura restano.',
+              'In «Altro» c’è «Cancella tutto»: elimina la cartella .devhub della repository, con tutti i planning. Entrambe le azioni chiedono conferma.',
+            ],
+          },
+          {
             title: 'Requisiti',
             body: [
               'Descrivi cosa vuoi ottenere nel passo «Requisiti», poi premi «Controlla con AI»: l’AI segnala ambiguità e lacune senza modificare nulla.',

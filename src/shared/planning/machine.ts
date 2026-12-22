@@ -61,9 +61,9 @@ export const SCENARIOS: ScenarioInfo[] = [
 export const scenarioTitle = (id: Scenario): string => SCENARIOS.find((s) => s.id === id)?.title ?? id
 
 const STEPS: Record<Scenario, StepId[]> = {
-  create: ['requirements', 'plan', 'todo', 'execution', 'closing'],
-  modify: ['requirements', 'survey', 'plan', 'todo', 'execution', 'closing'],
-  bugfix: ['requirements', 'survey', 'todo', 'execution', 'closing'],
+  create: ['context', 'requirements', 'plan', 'todo', 'execution', 'closing'],
+  modify: ['context', 'requirements', 'survey', 'plan', 'todo', 'execution', 'closing'],
+  bugfix: ['context', 'requirements', 'survey', 'todo', 'execution', 'closing'],
 }
 
 export const stepsFor = (scenario: Scenario): StepId[] => STEPS[scenario]
@@ -71,6 +71,7 @@ export const stepsFor = (scenario: Scenario): StepId[] => STEPS[scenario]
 export function stepLabel(step: StepId, scenario: Scenario): string {
   const bugfix = scenario === 'bugfix'
   const labels: Record<StepId, string> = {
+    context: 'Contesto',
     requirements: bugfix ? 'Segnalazioni' : 'Requisiti',
     survey: bugfix ? 'Diagnosi' : 'Sopralluogo',
     plan: 'Pianificazione',
@@ -136,7 +137,7 @@ export function newSession(scenario: Scenario, id: string, now: Date): PlanningS
     version: 1,
     id,
     scenario,
-    step: 'requirements',
+    step: 'context',
     phase: 'idle',
     requirements: { functional: '', nonFunctional: '', extra: '' },
     survey: null,
@@ -153,6 +154,8 @@ export function newSession(scenario: Scenario, id: string, now: Date): PlanningS
     attachments: [],
     recap: '',
     recapOf: [],
+    contextAt: null,
+    contextDoc: '',
     messages: [],
     settings: { checks: [], pauseEachTask: false },
     usage: { input: 0, output: 0 },
@@ -222,6 +225,8 @@ export function normalizeSession(raw: unknown): PlanningSession | null {
       .slice(0, MAX_ATTACHMENTS),
     recap: text(o.recap, MAX_DOC_CHARS),
     recapOf: strings(o.recapOf).slice(0, MAX_ATTACHMENTS),
+    contextAt: typeof o.contextAt === 'string' ? text(o.contextAt, 40) || null : null,
+    contextDoc: text(o.contextDoc, MAX_DOC_CHARS),
     survey: survey && {
       feasibility: text(survey.feasibility),
       strengths: strings(survey.strengths),
@@ -297,6 +302,8 @@ export function normalizeSession(raw: unknown): PlanningSession | null {
 /** Perché non si può ancora andare avanti; stringa vuota se si può. */
 export function blockedReason(session: PlanningSession): string {
   switch (session.step) {
+    case 'context':
+      return session.contextAt ? '' : 'Il contesto del progetto non è ancora pronto.'
     case 'requirements': {
       const missing = requirementFields(session.scenario).find(
         (f) => f.required && !session.requirements[f.key].trim(),
@@ -353,11 +360,15 @@ export function goToStep(session: PlanningSession, step: StepId): PlanningSessio
   const docs = { ...session.docs }
   if (again.includes('plan')) delete docs.PLAN
   if (again.includes('todo')) delete docs.TODO
+  // tornando al Contesto il file si riscrive: quello vecchio non vale più
+  const rewrite = step === 'context'
   return {
     ...session,
     step,
     phase: 'idle',
     docs,
+    contextAt: rewrite ? null : session.contextAt,
+    contextDoc: rewrite ? '' : session.contextDoc,
     context: step === 'requirements' ? { read: [], omitted: [] } : session.context,
     tasks: again.includes('todo') ? [] : session.tasks,
     survey:
