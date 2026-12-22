@@ -415,6 +415,7 @@ export const IPC = {
     reposTerminal: 'git:repos-terminal',
     reposVscode: 'git:repos-vscode',
     ideVscode: 'ide:vscode',
+    ideReveal: 'ide:reveal',
     status: 'git:status',
     log: 'git:log',
     show: 'git:show',
@@ -787,6 +788,7 @@ export const IPC = {
   planning: {
     inspect: 'planning:inspect',
     overview: 'planning:overview',
+    reveal: 'planning:reveal',
     archived: 'planning:archived',
     deleteArchived: 'planning:delete-archived',
     rootDocs: 'planning:root-docs',
@@ -799,7 +801,7 @@ export const IPC = {
     advance: 'planning:advance',
     back: 'planning:back',
     pause: 'planning:pause',
-    discard: 'planning:discard',
+    archive: 'planning:archive',
     generate: 'planning:generate',
     cancel: 'planning:cancel',
     draft: 'planning:draft',
@@ -1372,6 +1374,8 @@ export interface DesktopApi {
       openVscode(id: string): Promise<void>
       /** Apre una cartella qualsiasi (IDE) in VS Code. */
       openVscodeFolder(dir: string): Promise<void>
+      /** Mostra in Esplora file una cartella qualsiasi (IDE, Claude, Terminale). */
+      revealFolder(dir: string): Promise<void>
     }
     status(id: string): Promise<GitStatus>
     log(id: string, query: LogQuery): Promise<GitLogPage>
@@ -2007,12 +2011,15 @@ export interface DesktopApi {
     /** Motore delle funzioni AI del Planning (requisiti, recap, documenti); non dell'esecuzione. */
     /** I planning (attivo e in archivio) di ogni cartella dell'elenco. */
     overview(folders: string[]): Promise<PlanningFolderOverview[]>
+    /** Apre nell'esploratore la cartella `.devhub/planning` della cartella indicata. */
+    reveal(folder: string): Promise<void>
     /** Un planning in archivio, in sola lettura. */
     archived(folder: string, file: string): Promise<PlanningSession>
     /** Elimina per sempre un planning in archivio. */
-    deleteArchived(folder: string, file: string, docs: DocName[]): Promise<void>
+    /** `file` vuoto = il planning attivo `id`; altrimenti un file dell'archivio. */
+    deleteArchived(folder: string, file: string, docs: DocName[], id?: string): Promise<void>
     /** I .md del planning presenti nella cartella (PLAN, TODO, ENDING, TESTING, BUGS). */
-    rootDocs(folder: string, file: string): Promise<DocName[]>
+    rootDocs(folder: string, id: string, file?: string): Promise<DocName[]>
     /** Sceglie dei PDF e li allega ai requisiti (null se annullato). */
     attach(folder: string, id: string): Promise<PlanningSession | null>
     detach(folder: string, id: string, name: string): Promise<PlanningSession>
@@ -2021,12 +2028,13 @@ export interface DesktopApi {
     /** Nel passo dei requisiti: l'AI valuta se i requisiti sono chiari e completi. */
     checkRequirements(folder: string, id: string): Promise<RequirementsCheck>
     /** Con `replace` la sessione già presente finisce in archivio. */
-    start(folder: string, scenario: Scenario, replace: boolean): Promise<PlanningSession>
+    start(folder: string, scenario: Scenario): Promise<PlanningSession>
     saveRequirements(folder: string, id: string, requirements: Requirements): Promise<PlanningSession>
     advance(folder: string, id: string): Promise<PlanningSession>
     back(folder: string, id: string, step: StepId): Promise<PlanningSession>
     setPaused(folder: string, id: string, paused: boolean): Promise<PlanningSession>
-    discard(folder: string): Promise<void>
+    /** Mette da parte un planning attivo (manuale): il file va in archivio. */
+    archive(folder: string, id: string): Promise<void>
     /** Chiama l'AI; l'avanzamento arriva da `onProgress`. */
     generate(folder: string, id: string, request: GenerateRequest): Promise<GenerateResult>
     cancel(runId: string): Promise<void>
@@ -2052,7 +2060,7 @@ export interface DesktopApi {
       restore(folder: string, id: string, taskId: string, force: boolean): Promise<RestoreResult>
       diff(folder: string, id: string, taskId: string): Promise<TaskDiff[]>
       reload(folder: string, id: string): Promise<PlanningSession>
-      bugs(folder: string): Promise<string>
+      bugs(folder: string, id: string): Promise<string>
       scripts(folder: string, id: string): Promise<ScriptsInfo>
       /** Approva gli script scelti, ciascuno con il comando mostrato. */
       setChecks(folder: string, id: string, checks: ApprovedScript[]): Promise<PlanningSession>

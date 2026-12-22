@@ -49,7 +49,7 @@ import { installArgs, isWorkspaceRoot, readProject, runChecks, runInstall } from
 import { readRootDoc, writeRootDoc } from './documents'
 import { applyWrites, dropWrites, readTarget, revertWrites, savedWrites, toDiff, type Write } from './files'
 import { beginRun } from './runs'
-import { change, isGitFolder, readSession, touchesBlockedRepo, workFolder } from './session'
+import { change, isGitFolder, requireSession, touchesBlockedRepo, workFolder } from './session'
 import { type AiRules, hasSecret, listTree, readFiles, rulesFor } from './workspace'
 
 const TASK_TOKENS = 16_000
@@ -118,8 +118,7 @@ const TASK_TOOL = {
 }
 
 async function currentSession(folder: string, id: unknown): Promise<PlanningSession> {
-  const session = await readSession(folder)
-  if (!session || session.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
+  const session = await requireSession(folder, id)
   if (session.step !== 'execution') throw new Error('Il planning non è nel passo di esecuzione.')
   return session
 }
@@ -176,7 +175,7 @@ export async function executionInfo(input: unknown, id: unknown): Promise<Execut
 /** Controlla la cartella, crea il ramo se richiesto e segna l'avvio. */
 export async function startExecution(input: unknown, id: unknown, branch: unknown): Promise<PlanningSession> {
   const folder = await workFolder(input)
-  const { done } = beginRun(randomUUID(), folder)
+  const { done } = beginRun(randomUUID(), folder, String(id), true)
   try {
     const session = await currentSession(folder, id)
     if (session.execution.startedAt) return session
@@ -242,20 +241,23 @@ async function setTask(
     ...s,
     tasks: s.tasks.map((t, i) => (i === index ? { ...t, ...patch, status } : t)),
   }))
-  const todo = await readRootDoc(folder, 'TODO')
+  const todo = await readRootDoc(folder, 'TODO', session.dir)
   if (todo !== null && sameTasks(todo, session.tasks))
-    await writeRootDoc(folder, 'TODO', setTaskMark(todo, index, status), null)
+    await writeRootDoc(folder, 'TODO', setTaskMark(todo, index, status), null, session.dir)
   return session
 }
 
-export async function addBugs(folder: string, bugs: Bug[]): Promise<void> {
+export async function addBugs(folder: string, id: unknown, bugs: Bug[]): Promise<void> {
   if (!bugs.length) return
-  const before = (await readRootDoc(folder, 'BUGS')) ?? ''
-  await writeRootDoc(folder, 'BUGS', appendBugs(before, bugs), null)
+  const { dir } = await requireSession(folder, id)
+  const before = (await readRootDoc(folder, 'BUGS', dir)) ?? ''
+  await writeRootDoc(folder, 'BUGS', appendBugs(before, bugs), null, dir)
 }
 
-export async function readBugs(input: unknown): Promise<string> {
-  return (await readRootDoc(await workFolder(input), 'BUGS')) ?? ''
+export async function readBugs(input: unknown, id: unknown): Promise<string> {
+  const folder = await workFolder(input)
+  const { dir } = await requireSession(folder, id)
+  return (await readRootDoc(folder, 'BUGS', dir)) ?? ''
 }
 
 async function askChanges(
@@ -370,7 +372,7 @@ async function work(
   fix?: { failure: string; include: string[] },
 ): Promise<{ result: TaskResult; writes: Write[] }> {
   const rules = await rulesFor(folder)
-  const plan = session.scenario === 'bugfix' ? '' : ((await readRootDoc(folder, 'PLAN')) ?? '')
+  const plan = session.scenario === 'bugfix' ? '' : ((await readRootDoc(folder, 'PLAN', session.dir)) ?? '')
   const task = session.tasks[index] as PlanningSession['tasks'][number]
   refuseSecrets(
     [
@@ -504,7 +506,7 @@ async function afterWrites(
   const session = await setTask(folder, id, index, task.status, { checks })
   const bad = failed(checks)
   if (!bad) return { ...outcome, session }
-  await addBugs(folder, [
+  await addBugs(folder, id, [
     {
       description: `Controllo «${bad.name}» fallito dopo il task «${task.title}»`,
       file: '',
@@ -526,7 +528,7 @@ export async function runTask(
 ): Promise<TaskOutcome> {
   const folder = await workFolder(input)
   const run = String(runId ?? '').slice(0, 64)
-  const { abort, done } = beginRun(run, folder)
+  const { abort, done } = beginRun(run, folder, String(id), true)
   try {
     await assertAiAllowed(folder)
     const session = await currentSession(folder, id)
@@ -536,7 +538,7 @@ export async function runTask(
     const index = session.tasks.findIndex((t) => t.status === 'todo')
     const task = session.tasks[index]
     if (!task) throw new Error('Non ci sono altri task da fare.')
-    const todo = await readRootDoc(folder, 'TODO')
+    const todo = await readRootDoc(folder, 'TODO', session.dir)
     if (todo === null || !sameTasks(todo, session.tasks))
       throw new Error('TODO.md è cambiato o non c’è più: usa «Rileggi i task da TODO.md».')
 
@@ -559,7 +561,7 @@ export async function runTask(
       await currentSession(folder, id)
       emit({ runId: run, type: 'status', text: 'Scrivo i file…' })
       await applyWrites(folder, session.id, task.id, writes, [], defaultEngine() === 'claude-code')
-      await addBugs(folder, result.bugs)
+      await addBugs(folder, id, result.bugs)
       packages = await requestPackages(folder, id, result.packages)
       const status = result.manual ? 'manual' : 'done'
       const message = summary(result)
@@ -574,7 +576,7 @@ export async function runTask(
       if ((await savedWrites(folder, session.id, task.id)).length) throw error
       const next = await setTask(folder, id, index, 'todo', { result: message })
       if (!(error instanceof Blocked)) throw error
-      await addBugs(folder, [
+      await addBugs(folder, id, [
         { description: `Task «${task.title}» bloccato: ${message}`, file: '', severity: 'bloccante' },
       ])
       return { session: next, status: 'blocked', message }
@@ -642,7 +644,7 @@ export async function checkNow(
 ): Promise<CheckRun> {
   const folder = await workFolder(input)
   const run = String(runId ?? '').slice(0, 64)
-  const { abort, done } = beginRun(run, folder)
+  const { abort, done } = beginRun(run, folder, String(id), true)
   try {
     const session = await currentSession(folder, id)
     if (!session.settings.checks.length) throw new Error('Non hai approvato nessuno script.')
@@ -668,7 +670,7 @@ export async function fixTask(
 ): Promise<TaskOutcome> {
   const folder = await workFolder(input)
   const run = String(runId ?? '').slice(0, 64)
-  const { abort, done } = beginRun(run, folder)
+  const { abort, done } = beginRun(run, folder, String(id), true)
   try {
     await assertAiAllowed(folder)
     const session = await currentSession(folder, id)
@@ -694,7 +696,7 @@ export async function fixTask(
       await currentSession(folder, id)
       writing = writes.length > 0
       await applyWrites(folder, session.id, task.id, writes, previous, defaultEngine() === 'claude-code')
-      await addBugs(folder, result.bugs)
+      await addBugs(folder, id, result.bugs)
       packages = await requestPackages(folder, id, result.packages)
       const status = result.manual ? 'manual' : task.status
       const message = `${task.result}\nCorrezione: ${summary(result)}`.trim()
@@ -730,7 +732,7 @@ export async function install(
 ): Promise<InstallResult> {
   const folder = await workFolder(input)
   const run = String(runId ?? '').slice(0, 64)
-  const { abort, done } = beginRun(run, folder)
+  const { abort, done } = beginRun(run, folder, String(id), true)
   try {
     const session = await currentSession(folder, id)
     await assertBranch(folder, session)
@@ -738,7 +740,7 @@ export async function install(
     if (!request) throw new Error('Questa installazione non è più in attesa.')
     const out = await runInstall(folder, request, abort.signal, outputTo(emit, run))
     if (!out.ok) {
-      await addBugs(folder, [
+      await addBugs(folder, id, [
         { description: `Installazione di «${request.name}» fallita`, file: 'package.json', severity: 'alta' },
       ])
       return { session, ok: false, message: out.output }
@@ -774,7 +776,7 @@ function findTask(session: PlanningSession, taskId: unknown) {
 /** Decisioni dell'utente: «done» = fatto (o tengo le modifiche), «skip» = lo faccio io. */
 export async function markTask(input: unknown, id: unknown, taskId: unknown, action: unknown) {
   const folder = await workFolder(input)
-  const { done } = beginRun(randomUUID(), folder)
+  const { done } = beginRun(randomUUID(), folder, String(id), true)
   try {
     const session = await currentSession(folder, id)
     const { index, task } = findTask(session, taskId)
@@ -798,7 +800,7 @@ export async function restoreTask(
   force: unknown,
 ): Promise<RestoreResult> {
   const folder = await workFolder(input)
-  const { done } = beginRun(randomUUID(), folder)
+  const { done } = beginRun(randomUUID(), folder, String(id), true)
   try {
     const session = await currentSession(folder, id)
     const { index, task } = lastTask(session, taskId)
@@ -825,10 +827,10 @@ export async function taskDiff(input: unknown, id: unknown, taskId: unknown): Pr
 /** Dopo modifiche a mano a TODO.md: la lista dei task torna quella del file. */
 export async function reloadTasks(input: unknown, id: unknown): Promise<PlanningSession> {
   const folder = await workFolder(input)
-  const { done } = beginRun(randomUUID(), folder)
+  const { done } = beginRun(randomUUID(), folder, String(id), true)
   try {
-    await currentSession(folder, id)
-    const todo = await readRootDoc(folder, 'TODO')
+    const session = await currentSession(folder, id)
+    const todo = await readRootDoc(folder, 'TODO', session.dir)
     const found = todo === null ? [] : parseTodo(todo)
     if (!found.length) throw new Error('In TODO.md non ci sono task nel formato «- [ ] titolo».')
     return await change(folder, id, (s) => {

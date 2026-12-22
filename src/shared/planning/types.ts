@@ -106,8 +106,9 @@ export interface PlanningFolderInfo {
   aiBlocked: boolean
   /** File di contesto e di lavoro già presenti. */
   files: string[]
-  session: PlanningSession | null
-  /** Perché la sessione salvata non si può leggere. */
+  /** I planning attivi della cartella (ognuno in un suo file). */
+  sessions: PlanningSession[]
+  /** Perché una sessione salvata non si può leggere. */
   sessionError: string
 }
 
@@ -138,7 +139,8 @@ export interface PlanningFolderOverview {
   name: string
   /** Perché la cartella non si legge (spostata, cancellata…). */
   error: string
-  active: PlanningSummary | null
+  /** I planning attivi della cartella, dal più recente. */
+  active: PlanningSummary[]
   archived: PlanningSummary[]
 }
 

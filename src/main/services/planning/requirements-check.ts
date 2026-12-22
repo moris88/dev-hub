@@ -8,7 +8,7 @@ import {
 } from '@shared/planning/requirements-check'
 import { explain } from '../ai'
 import { callToolWith } from '../ai-engine-call'
-import { readSession, touchesBlockedRepo, workFolder } from './session'
+import { requireSession, touchesBlockedRepo, workFolder } from './session'
 
 export async function checkRequirements(input: unknown, id: unknown): Promise<RequirementsCheck> {
   const folder = await workFolder(input)
@@ -16,8 +16,7 @@ export async function checkRequirements(input: unknown, id: unknown): Promise<Re
     throw new Error(
       'Questa cartella tocca una repo «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.',
     )
-  const session = await readSession(folder)
-  if (!session || session.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
+  const session = await requireSession(folder, id)
   if (session.step !== 'requirements') throw new Error('Il controllo si fa nel passo dei requisiti.')
   try {
     const { input: raw } = await callToolWith(

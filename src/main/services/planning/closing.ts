@@ -10,13 +10,12 @@ import { fingerprint, readRootDoc, removeRootDoc, writeRootDoc } from './documen
 import { addBugs } from './execute'
 import { changedFiles } from './files'
 import { beginRun } from './runs'
-import { change, discardSession, readSession, workFolder } from './session'
+import { change, requireSession, workFolder } from './session'
 
 const MAX_PROBLEM = 4000
 
 async function current(folder: string, id: unknown): Promise<PlanningSession> {
-  const session = await readSession(folder)
-  if (!session || session.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
+  const session = await requireSession(folder, id)
   if (session.step !== 'closing') throw new Error('Il planning non è nel passo di chiusura.')
   return session
 }
@@ -28,7 +27,7 @@ async function inClosing<T>(
   body: (folder: string, session: PlanningSession) => Promise<T>,
 ): Promise<T> {
   const folder = await workFolder(input)
-  const { done } = beginRun(randomUUID(), folder)
+  const { done } = beginRun(randomUUID(), folder, String(id), true)
   try {
     return await body(folder, await current(folder, id))
   } finally {
@@ -41,7 +40,7 @@ export async function closingInfo(input: unknown, id: unknown): Promise<ClosingI
   const folder = await workFolder(input)
   const session = await current(folder, id)
   const doc = async (name: ContextDoc) => {
-    const file = await readRootDoc(folder, name)
+    const file = await readRootDoc(folder, name, session.dir)
     const draft = session.drafts[name]
     return {
       exists: file !== null,
@@ -73,15 +72,15 @@ export const reportProblem = (input: unknown, id: unknown, problem: unknown) =>
       .map((l) => l.trim())
       .filter(Boolean)
     if (!lines.length) throw new Error('Descrivi il problema.')
-    const todo = await readRootDoc(folder, 'TODO')
+    const todo = await readRootDoc(folder, 'TODO', session.dir)
     if (todo === null || !sameTasks(todo, session.tasks))
       throw new Error('TODO.md manca o è stato cambiato a mano: sistemalo prima di aggiungere il task.')
     const title = `Correggi: ${(lines[0] as string).slice(0, 200)}`
     const content = `${todo.trimEnd()}\n- [ ] ${title}\n${lines.map((l) => `  ${l}`).join('\n')}\n`
     const added = parseTodo(content).at(-1)
     if (!added) throw new Error('Non riesco ad aggiungere il task a TODO.md.')
-    await writeRootDoc(folder, 'TODO', content, null)
-    await addBugs(folder, [{ description: lines.join(' ').slice(0, 500), file: '', severity: 'alta' }])
+    await writeRootDoc(folder, 'TODO', content, null, session.dir)
+    await addBugs(folder, id, [{ description: lines.join(' ').slice(0, 500), file: '', severity: 'alta' }])
     return change(folder, id, (s) => {
       const { ENDING: _e, TESTING: _t, ...docs } = s.docs
       const { ENDING: _de, TESTING: _dt, CLAUDE: _dc, README: _dr, ...drafts } = s.drafts
@@ -109,14 +108,15 @@ export const skipDoc = (input: unknown, id: unknown, name: unknown) =>
     })
   })
 
-/** Chiude il planning: la sessione va in archivio e i .md scelti si tolgono dalla cartella (con copia). */
+/**
+ * Chiude il planning: passa a «concluso» e i .md scelti si tolgono dalla cartella (con copia).
+ * Il planning resta nella lista finché non lo archivi a mano: l'archiviazione non parte da sola.
+ */
 export async function finish(input: unknown, id: unknown, removeDocs: unknown): Promise<void> {
-  const folder = await inClosing(input, id, async (folder, session) => {
+  await inClosing(input, id, async (folder, session) => {
     if (!approved(session) || !session.closing.validatedAt)
       throw new Error('Prima approva ENDING.md e TESTING.md e conferma i test.')
-    for (const name of parseDocList(removeDocs)) await removeRootDoc(folder, name)
+    for (const name of parseDocList(removeDocs)) await removeRootDoc(folder, name, session.dir)
     await change(folder, id, (s) => ({ ...s, phase: 'completed' }))
-    return folder
   })
-  await discardSession(folder)
 }

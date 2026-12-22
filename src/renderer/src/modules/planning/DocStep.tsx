@@ -104,7 +104,7 @@ export function DocStep({
 
   if (draft === undefined)
     return (
-      <section className="max-w-3xl space-y-3 text-sm">
+      <section className="space-y-3 text-sm">
         <p className="text-slate-300">
           {name === 'PLAN'
             ? 'L’AI scrive il piano d’azione, con i dubbi da chiarire. Nella cartella non cambia niente finché non approvi.'
@@ -130,7 +130,7 @@ export function DocStep({
     )
 
   return (
-    <section className="max-w-4xl space-y-4">
+    <section className="space-y-4">
       <DraftEditor
         id={session.id}
         name={name}

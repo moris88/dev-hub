@@ -282,7 +282,7 @@ export function ClosingStep(props: Props) {
 
   const shared = { ...props, busy: locked }
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <Outcome session={session} info={info} />
       <Report {...shared} name="ENDING" />
       <Report {...shared} name="TESTING" />
@@ -327,7 +327,7 @@ export function ClosingStep(props: Props) {
             />
           ))}
           <section aria-label="Concludi" className="space-y-3 border border-emerald-400/50 p-3 text-sm">
-            <DocsPicker folder={folder} value={remove} onChange={setRemove} />
+            <DocsPicker folder={folder} id={session.id} value={remove} onChange={setRemove} />
             <button type="button" className={btnPrimary} disabled={locked} onClick={() => void finish()}>
               <Flag size={14} /> Concludi e ricomincia
             </button>

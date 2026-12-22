@@ -6,6 +6,8 @@ import { attachmentName, docRel, isPlanDir, planDirName } from '@shared/planning
 import { requirementsText } from '@shared/planning/prompts'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../src/main/services/app-notify', () => ({ notifyApp: () => {} }))
+
 vi.mock('../src/main/services/app-config', () => ({
   getStorage: () => ({ listGitRepos: async () => [] }),
 }))
@@ -60,7 +62,7 @@ describe('allegati e RECAP.md', () => {
   afterAll(() => fs.rm(root, { recursive: true, force: true }))
 
   it('copia i PDF, scrive RECAP.md una volta e rinomina la cartella dal titolo', async () => {
-    const s = await startSession(work, 'create', false)
+    const s = await startSession(work, 'create')
     await expect(addAttachments(work, s.id, [path.join(root, 'note.txt')])).rejects.toThrow(/PDF/)
     const pdf = path.join(root, 'bando.pdf')
     const added = await addAttachments(work, s.id, [pdf, pdf])
@@ -77,7 +79,7 @@ describe('allegati e RECAP.md', () => {
     expect(await fs.readdir(path.join(work, next.dir))).toEqual(
       expect.arrayContaining(['RECAP.md', 'allegati']),
     )
-    expect((await readSession(work))?.step).not.toBe('requirements')
+    expect((await readSession(work, s.id))?.step).not.toBe('requirements')
     await expect(writeRecap(work, s.id)).rejects.toThrow(/requisiti/)
   })
 })

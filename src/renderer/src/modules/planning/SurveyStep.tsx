@@ -73,7 +73,7 @@ export function SurveyStep(props: StepActions) {
 
   if (!survey)
     return (
-      <section className="max-w-3xl space-y-3 text-sm">
+      <section className="space-y-3 text-sm">
         <p className="text-slate-300">
           {bugfix
             ? 'L’AI legge la cartella e cerca le cause dei problemi descritti.'
@@ -90,7 +90,7 @@ export function SurveyStep(props: StepActions) {
     )
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <section aria-label={bugfix ? 'Diagnosi' : 'Fattibilità'} className="border border-slate-800 p-4">
         <MarkdownView text={survey.feasibility} />
       </section>

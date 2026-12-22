@@ -9,10 +9,12 @@ import {
   newSession,
   nextStep,
   normalizeSession,
-  SESSION_FILE,
+  sessionFileOf,
   stepsFor,
 } from '@shared/planning/machine'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../src/main/services/app-notify', () => ({ notifyApp: () => {} }))
 
 const store = vi.hoisted(() => ({ repos: [] as unknown[] }))
 vi.mock('../src/main/services/app-config', () => ({
@@ -83,13 +85,13 @@ describe.skipIf(!hasGit)('Planning: sessione salvata nella cartella', () => {
   it('salva, riprende e tiene .devhub fuori da git', async () => {
     execFileSync('git', ['init', '-q'], { cwd: dir })
     await fs.writeFile(path.join(dir, 'README.md'), 'x')
-    const s = await planning.startSession(dir, 'create', false)
+    const s = await planning.startSession(dir, 'create')
     const requirements = { functional: 'esporta CSV', nonFunctional: '', extra: '' }
     await planning.saveRequirements(dir, s.id, requirements)
     await planning.setPaused(dir, s.id, true)
     const info = await planning.inspectFolder(dir)
     expect(info).toMatchObject({ isGit: true, files: ['README.md'], aiBlocked: false })
-    expect(info.session).toMatchObject({ phase: 'paused', requirements })
+    expect(info.sessions[0]).toMatchObject({ id: s.id, phase: 'paused', requirements })
     expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString()).not.toContain('.devhub')
     expect((await planning.advance(dir, s.id)).step).toBe('plan')
     // la ripetizione del salvataggio automatico è innocua, un testo diverso no
@@ -98,23 +100,28 @@ describe.skipIf(!hasGit)('Planning: sessione salvata nella cartella', () => {
     expect((await planning.backTo(dir, s.id, 'requirements')).step).toBe('requirements')
   })
 
-  it('non sostituisce una sessione senza richiesta e archivia quella vecchia', async () => {
-    const first = await planning.startSession(dir, 'create', false)
-    await expect(planning.startSession(dir, 'bugfix', false)).rejects.toThrow(/già un planning/)
-    const second = await planning.startSession(dir, 'bugfix', true)
-    await expect(planning.setPaused(dir, first.id, true)).rejects.toThrow(/cambiata/)
-    await planning.discardSession(dir)
-    expect((await planning.inspectFolder(dir)).session).toBeNull()
-    expect(await fs.readdir(path.join(dir, '.devhub/planning/archive'))).toHaveLength(2)
+  it('più planning nella stessa cartella restano attivi insieme; l’archiviazione è a mano', async () => {
+    const first = await planning.startSession(dir, 'create')
+    const second = await planning.startSession(dir, 'bugfix')
+    expect(first.id).not.toBe(second.id)
+    expect((await planning.inspectFolder(dir)).sessions.map((s) => s.id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    )
+    await planning.archiveSession(dir, first.id)
+    const left = await planning.inspectFolder(dir)
+    expect(left.sessions.map((s) => s.id)).toEqual([second.id])
+    expect(await fs.readdir(path.join(dir, '.devhub/planning/archive'))).toHaveLength(1)
     expect(second.scenario).toBe('bugfix')
+    expect(await planning.revealPlanningDir(dir)).toMatch(/[\\/]\.devhub[\\/]planning$/)
   })
 
-  it('segnala una sessione rovinata invece di sovrascriverla', async () => {
-    await planning.startSession(dir, 'create', false)
-    await fs.writeFile(path.join(dir, SESSION_FILE), '{')
+  it('segnala una sessione rovinata senza fermare le altre', async () => {
+    const good = await planning.startSession(dir, 'create')
+    const bad = await planning.startSession(dir, 'create')
+    await fs.writeFile(path.join(dir, sessionFileOf(bad.id)), '{')
     const info = await planning.inspectFolder(dir)
     expect(info.sessionError).toMatch(/rovinata/)
-    await expect(planning.startSession(dir, 'create', false)).rejects.toThrow(/già un planning/)
+    expect(info.sessions.map((s) => s.id)).toEqual([good.id])
   })
 
   it('rifiuta cartelle non adatte e link simbolici', async () => {
@@ -125,7 +132,7 @@ describe.skipIf(!hasGit)('Planning: sessione salvata nella cartella', () => {
     const outside = path.join(tmp, 'fuori')
     await fs.mkdir(outside, { recursive: true })
     await fs.symlink(outside, path.join(dir, '.devhub'))
-    await expect(planning.startSession(dir, 'create', false)).rejects.toThrow(/non la uso/)
+    await expect(planning.startSession(dir, 'create')).rejects.toThrow(/non la uso/)
     expect(await fs.readdir(outside)).toEqual([])
   })
 

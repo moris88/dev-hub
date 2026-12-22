@@ -77,10 +77,7 @@ function Start({
 
   if (!info) return <p className="text-slate-500 text-sm">Controllo la cartella…</p>
   return (
-    <section
-      aria-label="Avvio esecuzione"
-      className="max-w-3xl space-y-3 border border-slate-800 p-4 text-sm"
-    >
+    <section aria-label="Avvio esecuzione" className="space-y-3 border border-slate-800 p-4 text-sm">
       <p className="text-slate-300">
         I task vengono eseguiti uno alla volta, nell’ordine di TODO.md. L’AI modifica file; partono solo gli
         script che approvi e le installazioni che confermi. Nessun commit. Ogni modifica si può annullare.
@@ -160,7 +157,7 @@ function Live({ run }: { run: Execution }) {
 /** Esecuzione dei task: avanzamento, scrittura in diretta, diff, decisioni manuali e BUGS.md. */
 export function ExecutionStep({ folder, session, keep }: Props) {
   const toast = useToast()
-  const execution = useExecution()
+  const execution = useExecution(session.id)
   const run = execution?.sessionId === session.id ? execution : null
   const running = !!run?.running
   const [busy, setBusy] = useState(false)
@@ -172,14 +169,14 @@ export function ExecutionStep({ folder, session, keep }: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: BUGS.md si rilegge a ogni cambio della sessione
   useEffect(() => {
     let alive = true
-    api.bugs(folder).then(
+    api.bugs(folder, session.id).then(
       (text) => alive && setBugs(text),
       () => alive && setBugs(''),
     )
     return () => {
       alive = false
     }
-  }, [folder, session.updatedAt])
+  }, [folder, session.id, session.updatedAt])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: gli script si rileggono dopo ogni modifica
   useEffect(() => {
@@ -205,7 +202,7 @@ export function ExecutionStep({ folder, session, keep }: Props) {
     setBusy(true)
     try {
       await task()
-      clearExecutionResult()
+      clearExecutionResult(session.id)
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -265,7 +262,7 @@ export function ExecutionStep({ folder, session, keep }: Props) {
 
   if (!session.execution.startedAt)
     return (
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-4">
         <Start folder={folder} session={session} keep={keep} onPauseEach={pauseEach}>
           {checks}
         </Start>
@@ -286,7 +283,7 @@ export function ExecutionStep({ folder, session, keep }: Props) {
   const manual = tasks.filter((t) => t.status === 'manual').length
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-slate-200 text-sm">
           Task affrontati: {faced} di {tasks.length}
@@ -301,12 +298,12 @@ export function ExecutionStep({ folder, session, keep }: Props) {
                   type="button"
                   className={btnSecondary}
                   disabled={run.pausing}
-                  onClick={pauseExecution}
+                  onClick={() => pauseExecution(session.id)}
                 >
                   <Pause size={14} /> Pausa
                 </button>
               )}
-              <button type="button" className={btnSecondary} onClick={() => void abortExecution()}>
+              <button type="button" className={btnSecondary} onClick={() => void abortExecution(session.id)}>
                 <Square size={13} /> Interrompi
               </button>
             </>

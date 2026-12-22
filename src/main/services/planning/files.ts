@@ -5,7 +5,7 @@ import path from 'node:path'
 import { writeRefusal } from '@shared/planning/changes'
 import { unifiedDiff } from '@shared/planning/diff'
 import type { ChangedFile, PlanningSession, TaskDiff } from '@shared/planning/types'
-import { sessionDir } from './session'
+import { sessionRootDir } from './session'
 
 export interface Write {
   path: string
@@ -64,7 +64,7 @@ interface Manifest {
 
 async function taskDir(folder: string, sessionId: string, taskId: string): Promise<string> {
   if (![sessionId, taskId].every((v) => /^[\w-]{1,64}$/.test(v))) throw new Error('Richiesta non valida.')
-  return path.join((await sessionDir(folder, true)) as string, 'runs', sessionId, taskId)
+  return path.join((await sessionRootDir(folder)) as string, 'runs', sessionId, taskId)
 }
 
 /** Applica le modifiche di un task; prima salva le copie, così si possono confrontare e annullare. */
