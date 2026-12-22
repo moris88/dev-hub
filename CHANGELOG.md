@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.5] - 2026-12-22
+
+- Planning: il primo passo di ogni planning è «Contesto». L'app legge il progetto (struttura, file di configurazione, README) e scrive da sola CONTEXT.md con architettura, comandi e regole; le fasi successive dell'AI lo leggono. Il passo si riscrive tornando indietro, finché non è iniziata l'esecuzione. I planning già aperti non cambiano.
+- Planning: mentre l'AI ragiona compare un Dino runner (salto con spazio, freccia su o clic). Si ferma con «Ferma il gioco», e alla richiesta successiva torna.
+- Planning: la scrittura dell'AI non ridisegna più la vista a ogni parola: il testo in arrivo si aggiorna a blocchi, e il gioco scorre con passo fisso. Si riducono gli scatti durante la scrittura.
+- Planning: nuovo pulsante «Scarta» accanto a «Stoppa / Salva e esci», che elimina i file creati dal planning nella repository (con conferma; i file modificati dopo la scrittura restano). In «Altro», «Cancella tutto» elimina la cartella `.devhub` della repository, dopo conferma.
+
 ## [0.9.4] - 2026-12-22
 
 - Barra laterale: la voce Calendario mostra i minuti che mancano al prossimo evento di oggi. Ferie, permessi, festivi ed eventi importati da Google Calendar non contano; il badge compare solo se c'è un evento ancora da iniziare.
