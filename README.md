@@ -73,6 +73,12 @@ non quella che usi davvero. La chiave Anthropic si inserisce in _Impostazioni �
 
 > 💡 L'interfaccia si ricarica da sola; dopo una modifica a **main** o **preload** riavvia `pnpm dev`.
 
+## 🧪 Dati di prova (`demo-dati/`)
+
+La cartella `demo-dati/` contiene dati finti nel formato su disco dell'app: progetti, sprint, task, stime, note adesive, documenti, bozze email, calendario, rubrica, API, SQL, sveglie, countdown, diagrammi e riunioni.
+
+Per provarla, apri Impostazioni → Dati e backup → Cartella dati → «Cambia cartella…» e scegli `demo-dati`. Usa una copia se non vuoi toccare i tuoi dati reali: l'app scrive nella cartella scelta. I percorsi di `sqlconn/` e `sqlcsv/` sono assoluti (`E:\Progetti\PERSONALI\dev-hub\demo-dati\sql\`): se sposti il progetto, aggiornali o modifica quelle connessioni.
+
 ## 🏗️ Com'è fatta
 
 Un'app Electron ha mondi separati che si parlano con messaggi (IPC):
