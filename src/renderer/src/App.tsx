@@ -23,6 +23,7 @@ import { btnPrimary, btnSecondary, DialogHost, navItem, Toaster } from './compon
 import { useActiveAlarmCount } from './components/useActiveAlarmCount'
 import { useEmailUnseenCount } from './components/useEmailUnseenCount'
 import { useGitChangeCount } from './components/useGitChangeCount'
+import { useNextEvent } from './components/useNextEvent'
 import { useTerminalTabCount } from './components/useTerminalTabCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
 import { type NavItem, useNavItems } from './lib/nav'
@@ -62,7 +63,6 @@ import { ToolsView } from './modules/tools/ToolsView'
 import { useTrashCount } from './modules/trash/TrashView'
 import { WorkView } from './modules/work/WorkView'
 import {
-  claudeFullscreenAtom,
   emailTabAtom,
   focusAttachmentAtom,
   focusDocAtom,
@@ -71,7 +71,6 @@ import {
   focusRequestAtom,
   focusSnippetAtom,
   focusTaskAtom,
-  ideFullscreenAtom,
   loadedAtom,
   pendingAskAtom,
   pendingScriptsAtom,
@@ -85,7 +84,7 @@ import {
   type View,
   viewAtom,
 } from './store/atoms'
-import { BrowserSync, browserSiteAtom } from './store/browser'
+import { BrowserSync, browserSiteAtom, browserTabsAtom } from './store/browser'
 import { DataSync } from './store/DataSync'
 import { DiagramsSync } from './store/diagrams'
 import { mascotActivityAtom } from './store/mascot'
@@ -174,10 +173,6 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const [view, setView] = useAtom(viewAtom)
   const openMeetings = useCallback(() => setView('meetings'), [setView])
   useRecordingCommands(openMeetings)
-  // IDE a schermo intero: la barra delle sezioni si nasconde solo su quella sezione.
-  const ideFullOn = useAtomValue(ideFullscreenAtom)
-  const claudeFullOn = useAtomValue(claudeFullscreenAtom)
-  const fullscreen = (ideFullOn && view === 'ide') || (claudeFullOn && view === 'claude')
   const sidebarPrefs = useAtomValue(sidebarPrefsAtom)
   const nav = useNavItems()
   const [browserSite, setBrowserSite] = useAtom(browserSiteAtom)
@@ -228,6 +223,8 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const terminalTabs = useTerminalTabCount()
   const emailUnseen = useEmailUnseenCount()
   const alarmCount = useActiveAlarmCount()
+  const openTabs = useAtomValue(browserTabsAtom).length
+  const nextEvent = useNextEvent()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
   const setFocusSnippet = useSetAtom(focusSnippetAtom)
   const setFocusPrompt = useSetAtom(focusPromptAtom)
@@ -305,15 +302,19 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   )
 
   /** Contatore di una voce: accanto al testo a barra aperta, sull'icona a barra chiusa (come in Impostazioni). */
-  const counterBadge = (value: number, title: string) => (
+  const counterBadge = (value: number | string, title: string) => (
     <span
       key={value}
-      className={`badge-pop bg-slate-700 text-slate-300 ${collapsed ? 'absolute -top-0.5 -right-0.5 px-1 text-[10px]' : 'ml-auto px-1.5 text-xs'}`}
+      className={`badge-pop bg-slate-700 text-slate-300 ${collapsed ? 'absolute -top-0.5 -right-0.5 px-1 text-[10px]' : 'ml-auto shrink-0 whitespace-nowrap px-1.5 text-xs'}`}
       title={title}
     >
       {value}
     </span>
   )
+  /** Titolo del contatore schede: singolare o plurale. */
+  const openTabsLabel = openTabs === 1 ? 'scheda aperta' : 'schede aperte'
+  /** Minuti al prossimo evento di oggi, come nella barra in alto: «ora» se è adesso. */
+  const nextEventLabel = nextEvent ? (nextEvent.minutes === 0 ? 'ora' : `${nextEvent.minutes} m`) : ''
 
   /** Una voce della sidebar: stesso aspetto in ogni gruppo (fissi in alto, spostabili, fissi in fondo). */
   const renderNavItem = (n: NavItem, i: number) => (
@@ -353,6 +354,20 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         {collapsed && n.id === 'alarms' && alarmCount > 0 && (
           <span className="sr-only">{alarmCount} sveglie accese</span>
         )}
+        {n.id === 'browser' && openTabs > 0 && counterBadge(openTabs, `${openTabs} ${openTabsLabel}`)}
+        {n.id === 'planner' &&
+          nextEvent &&
+          counterBadge(nextEventLabel, `Prossimo evento tra ${nextEventLabel}: ${nextEvent.title}`)}
+        {collapsed && n.id === 'planner' && nextEvent && (
+          <span className="sr-only">
+            Prossimo evento tra {nextEventLabel}: {nextEvent.title}
+          </span>
+        )}
+        {collapsed && n.id === 'browser' && openTabs > 0 && (
+          <span className="sr-only">
+            {openTabs} {openTabsLabel}
+          </span>
+        )}
       </button>
     </li>
   )
@@ -370,7 +385,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
     <div className="flex h-full">
       <nav
         aria-label="Sezioni"
-        className={`${fullscreen ? 'hidden' : 'flex'} shrink-0 flex-col border-slate-800 border-r bg-slate-950 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-52'}`}
+        className={`flex shrink-0 flex-col border-slate-800 border-r bg-slate-950 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-52'}`}
       >
         <div className="drag-region h-10 shrink-0" />
         <div

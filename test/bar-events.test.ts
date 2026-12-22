@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { POPOVER_WIDTH, popoverRect, todayEvents } from '../src/shared/bar-events'
+import { nextEventAfter, POPOVER_WIDTH, popoverRect, todayEvents } from '../src/shared/bar-events'
 import type { CalendarEvent } from '../src/shared/planner/scheduler'
 
 const DAY = '2026-12-18'
@@ -53,6 +53,38 @@ describe('todayEvents', () => {
 
   it('un titolo vuoto diventa «Senza titolo»', () => {
     expect(todayEvents([ev({ title: '   ' })], DAY)[0]?.title).toBe('Senza titolo')
+  })
+
+  it('esclude ferie, permessi e festivi', () => {
+    const rows = todayEvents(
+      [
+        ev({ id: 'ferie', type: 'VACATION' }),
+        ev({ id: 'permesso', type: 'LEAVE', start: `${DAY}T10:00`, end: `${DAY}T12:00` }),
+        ev({ id: 'festivo', type: 'HOLIDAY', start: `${DAY}T11:00`, end: `${DAY}T12:00` }),
+        ev({ id: 'riunione', start: `${DAY}T15:00`, end: `${DAY}T16:00` }),
+        ev({ id: 'google', origin: 'google', start: `${DAY}T17:00`, end: `${DAY}T18:00` }),
+      ],
+      DAY,
+    )
+    expect(rows.map((r) => r.id)).toEqual(['riunione'])
+  })
+})
+
+describe('nextEventAfter', () => {
+  const rows = [
+    { id: 'a', title: 'Riunione', start: '09:00', end: '09:30', meetLink: null },
+    { id: 'b', title: 'Review', start: '14:30', end: '15:00', meetLink: null },
+    { id: 'c', title: 'Senza ora', start: '', end: '', meetLink: null },
+  ]
+
+  it('dà i minuti che mancano al prossimo evento non ancora iniziato', () => {
+    expect(nextEventAfter(rows, 8 * 60)).toEqual({ title: 'Riunione', minutes: 60 })
+    expect(nextEventAfter(rows, 14 * 60 + 30)).toEqual({ title: 'Review', minutes: 0 })
+  })
+
+  it('non dà nulla se tutti gli eventi sono già iniziati o non hanno orario', () => {
+    expect(nextEventAfter(rows, 15 * 60)).toBeNull()
+    expect(nextEventAfter([], 8 * 60)).toBeNull()
   })
 })
 

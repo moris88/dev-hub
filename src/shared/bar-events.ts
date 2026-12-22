@@ -1,5 +1,5 @@
 import type { BarEdge, Rect } from './bar'
-import type { CalendarEvent } from './planner/scheduler'
+import { type CalendarEvent, isAbsence } from './planner/scheduler'
 
 /** Una riga del menu degli eventi di oggi. */
 export interface TodayEvent {
@@ -36,10 +36,20 @@ export function nextEventAfter(events: TodayEvent[], nowMinutes: number): NextEv
   return null
 }
 
-/** Gli eventi del giorno, in ordine d'orario, senza quelli rifiutati o in sfondo. */
+/**
+ * Gli eventi del giorno, in ordine d'orario, senza quelli rifiutati, in sfondo, di assenza
+ * (ferie, permessi, festivi) o importati da Google Calendar: il prossimo evento è solo quello del Planner.
+ */
 export function todayEvents(events: CalendarEvent[], day: string): TodayEvent[] {
   return events
-    .filter((e) => e.start.startsWith(day) && !e.declined && e.display !== 'background')
+    .filter(
+      (e) =>
+        e.start.startsWith(day) &&
+        !e.declined &&
+        e.display !== 'background' &&
+        e.origin !== 'google' &&
+        !isAbsence(e.type),
+    )
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((e) => {
       const start = e.start.slice(11, 16)
