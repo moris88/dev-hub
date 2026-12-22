@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.9.4] - 2026-12-22
+
 ## [0.9.3] - 2026-12-21
 
 - Aiuto: nuova voce fissa in fondo alla barra laterale, sotto Strumenti. Spiega come usare ogni sezione dell'app, con le funzioni divise per categoria.
@@ -10,7 +12,6 @@
 - Barra di sistema: accanto all'icona Git compare il ramo della cartella di lavoro, solo se la cartella è una repo Git. L'orologio mostra il prossimo evento della giornata con il tempo che manca; il nome dell'evento si legge passando sopra l'orologio.
 - Cronologia appunti: «Ignora password e token» riconosce anche i token di GitHub, Zoho, JWT e le chiavi di AI e cloud.
 - Bacheca: il banner stagionale (per esempio Natale) non si schiaccia più quando la pagina è lunga.
-
 - Calendario: riunioni e task non possono coincidere. Spostando una riunione sopra un task, il task si sposta nel primo spazio libero (anche in «Genera piano»); un task non va sopra una riunione.
 - Riunioni: l'intestazione della riunione selezionata mostra anche il suo nome, dopo quello del progetto.
 - Calendario: su ogni riunione c'è il pulsante «Riunione», che apre la riunione nella sezione Riunioni già selezionata (settimana, giorno, agenda).
