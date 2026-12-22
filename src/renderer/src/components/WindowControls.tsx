@@ -7,10 +7,10 @@ export function WindowControls() {
   useEffect(() => window.desktop?.onWindowMaximized?.(setMaximized), [])
   const run = (action: 'minimize' | 'maximize' | 'close') =>
     void window.desktop?.app?.windowControl?.(action)?.catch?.(() => undefined)
-  const base = 'grid h-8 w-11 place-items-center border transition-colors'
+  const base = 'grid h-6 w-11 place-items-center border transition-colors'
 
   return (
-    <div className="no-drag fixed top-0 right-0 z-[60] flex gap-1 p-1">
+    <div className="no-drag fixed top-0 right-0 z-60 flex gap-1 p-1">
       <button
         type="button"
         aria-label="Riduci a icona"

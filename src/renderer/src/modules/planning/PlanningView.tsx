@@ -7,7 +7,7 @@ import type {
 } from '@shared/planning/types'
 import { sameFolder } from '@shared/work-folder'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { FolderOpen, RefreshCw, ShieldOff } from 'lucide-react'
+import { FolderOpen, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MenuGroup } from '../../components/MenuButton'
 import { askConfirm, PageHeader, useToast } from '../../components/ui'
@@ -16,6 +16,7 @@ import { workFolderAtom } from '../../store/workFolder'
 import { cleanError } from '../git/HistoryTab'
 import { FolderMenus } from '../ide/FolderMenus'
 import { ClosingStep } from './ClosingStep'
+import { ContextStep } from './ContextStep'
 import { DocStep } from './DocStep'
 import type { Flushers } from './DraftEditor'
 import { ExecutionStep } from './ExecutionStep'
@@ -153,6 +154,19 @@ export function PlanningView() {
     const active = writing && !writing.done && writing.sessionId === session.id ? writing : null
     /** Un salvataggio in ritardo non deve riaprire un planning nel frattempo chiuso. */
     const keep = (next: PlanningSession) => setSession((cur) => (cur?.id === next.id ? next : cur))
+    /** Passo Contesto: l'app scrive CONTEXT.md; l'esito torna al passo, che mostra il riprova. */
+    const writeContext = async (): Promise<boolean> => {
+      setBusy(true)
+      try {
+        keep(await api.writeContext(info.folder, session.id))
+        return true
+      } catch (e) {
+        toast('error', cleanError(e))
+        return false
+      } finally {
+        setBusy(false)
+      }
+    }
     const actions: StepActions = {
       session,
       info,
@@ -186,6 +200,21 @@ export function PlanningView() {
         }),
       proceed: () => void run(async () => keep(await api.advance(info.folder, session.id))),
     }
+    /** «Scarta»: cancella nella repo i file creati da questo planning. Dopo la conferma. */
+    const discard = async () => {
+      const ok = await askConfirm({
+        title: 'Scartare il planning?',
+        text: 'Cancello dalla repo i file che questo planning ha creato. I file che hai modificato dopo restano dove sono. Il planning resta nell’elenco.',
+        confirmLabel: 'Scarta',
+        danger: true,
+      })
+      if (!ok) return
+      await run(async () => {
+        const out = await api.discard(info.folder, session.id)
+        const kept = out.kept.length ? `, ${out.kept.length} lasciati perché modificati` : ''
+        toast('success', `${out.removed.length} file eliminati${kept}.`)
+      })
+    }
     const executing = !!execution?.running && execution.sessionId === session.id
     const stop = () =>
       run(async () => {
@@ -208,9 +237,18 @@ export function PlanningView() {
         stopDisabled={busy}
         onBack={(step) => void run(async () => setSession(await api.back(info.folder, session.id, step)))}
         onStop={() => void stop()}
+        onDiscard={() => void discard()}
       >
         {active ? (
           <WritingPane run={active} onCancel={() => void cancelRun(session.id)} />
+        ) : session.step === 'context' ? (
+          <ContextStep
+            key={session.id}
+            session={session}
+            busy={busy}
+            onWrite={writeContext}
+            onContinue={() => void run(async () => keep(await api.advance(info.folder, session.id)))}
+          />
         ) : session.step === 'requirements' ? (
           <RequirementsStep
             key={session.id}
@@ -259,9 +297,38 @@ export function PlanningView() {
     )
   }
 
+  /** «Cancella tutto»: elimina per sempre la cartella `.devhub` della repo (tutti i planning). */
+  const wipe = async () => {
+    if (!info) return
+    const ok = await askConfirm({
+      title: 'Cancellare tutti i planning?',
+      text: `Elimino per sempre la cartella .devhub di «${info.name}»: tutti i planning, attivi e archiviati, e i loro documenti. Non si può annullare.`,
+      confirmLabel: 'Cancella tutto',
+      danger: true,
+    })
+    if (!ok) return
+    await run(async () => {
+      await window.desktop.planning.wipe(info.folder)
+      setOpenPlanning(null)
+      setSession(null)
+      await inspect(info.folder)
+      toast('success', 'Cartella .devhub eliminata.')
+    })
+  }
+
   // voci del menu «Altro» di questa sezione: l'elenco si rilegge o la cartella dei planning si apre
   const planningMenu: MenuGroup[] = info
     ? [
+        {
+          items: [
+            {
+              label: 'Cancella tutto',
+              icon: Trash2,
+              hint: 'Elimina la cartella .devhub della repo',
+              onSelect: () => void wipe(),
+            },
+          ],
+        },
         {
           items: [
             {

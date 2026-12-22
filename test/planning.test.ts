@@ -30,8 +30,25 @@ describe('Planning: macchina a stati', () => {
     expect(stepsFor('bugfix')).not.toContain('plan')
   })
 
+  it('ogni planning nuovo parte dal Contesto, prima dei requisiti', () => {
+    expect(stepsFor('modify').slice(0, 2)).toEqual(['context', 'requirements'])
+    expect(stepsFor('bugfix').slice(0, 2)).toEqual(['context', 'requirements'])
+    const fresh = newSession('modify', 'c', new Date())
+    expect(fresh.step).toBe('context')
+    expect(blockedReason(fresh)).toMatch(/contesto/)
+    expect(() => nextStep(fresh)).toThrow()
+    const ready = nextStep({ ...fresh, contextAt: '2026-12-22T10:00:00.000Z', contextDoc: '# Progetto' })
+    expect(ready.step).toBe('requirements')
+  })
+
+  it('tornando al Contesto il file si riscrive', () => {
+    const s = { ...newSession('create', 'd', new Date()), step: 'requirements' as const }
+    const back = goToStep({ ...s, contextAt: 'x', contextDoc: 'vecchio' }, 'context')
+    expect(back).toMatchObject({ step: 'context', contextAt: null, contextDoc: '' })
+  })
+
   it('va avanti solo con i requisiti e torna indietro solo prima dell’esecuzione', () => {
-    const s = newSession('modify', 'a', new Date())
+    const s = { ...newSession('modify', 'a', new Date()), step: 'requirements' as const }
     expect(blockedReason(s)).toMatch(/Requisiti funzionali/)
     expect(() => nextStep(s)).toThrow()
     const filled = nextStep({ ...s, requirements: { ...s.requirements, functional: 'x' } })
@@ -86,6 +103,12 @@ describe.skipIf(!hasGit)('Planning: sessione salvata nella cartella', () => {
     execFileSync('git', ['init', '-q'], { cwd: dir })
     await fs.writeFile(path.join(dir, 'README.md'), 'x')
     const s = await planning.startSession(dir, 'create')
+    await planning.change(dir, s.id, (x) => ({
+      ...x,
+      contextAt: '2026-12-22T10:00:00.000Z',
+      contextDoc: '# Progetto',
+    }))
+    await planning.advance(dir, s.id)
     const requirements = { functional: 'esporta CSV', nonFunctional: '', extra: '' }
     await planning.saveRequirements(dir, s.id, requirements)
     await planning.setPaused(dir, s.id, true)

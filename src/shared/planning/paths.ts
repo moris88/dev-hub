@@ -7,6 +7,9 @@ export const PLANNING_ROOT = '.devhub/plans'
 const LEGACY_ROOT = 'planning'
 export const ATTACH_DIR = 'allegati'
 export const RECAP_FILE = 'RECAP.md'
+/** Il contesto del progetto scritto dall'app nel passo Contesto (diverso da RECAP.md, che viene dai PDF). */
+export const CONTEXT_FILE = 'CONTEXT.md'
+export const MAX_CONTEXT_CHARS = 60_000
 export const MAX_ATTACHMENTS = 10
 export const MAX_ATTACH_BYTES = 20 * 1024 * 1024
 /** Testo dei PDF mandato all'AI per scrivere RECAP.md. */

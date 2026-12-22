@@ -5480,7 +5480,7 @@ describe('sezione Git', () => {
   it('apre terminale e VS Code nella repo attiva e il pulsante GitHub dipende dal remote', async () => {
     await openGit()
     await tick()
-    await pickMenu('Apri in…', /Terminale/)
+    await pickMenu('Apri in…', /^Terminale$/)
     await pickMenu('Apri in…', /VS Code/)
     expect(calls).toContain('terminal:r1')
     expect(calls).toContain('vscode:r1')

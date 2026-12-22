@@ -22,11 +22,11 @@ describe('robottino: impostazioni', () => {
     })
   })
 
-  it('i predefiniti: notifiche di sistema, frasi attive', () => {
+  it('i predefiniti: notifiche di sistema e nel fumetto, frasi attive', () => {
     expect(DEFAULT_MASCOT).toEqual({
       motion: true,
       notifications: true,
-      bubbleInApp: false,
+      bubbleInApp: true,
       talk: true,
     })
   })
@@ -39,21 +39,18 @@ describe('robottino: impostazioni', () => {
 })
 
 describe('robottino: instradamento delle notifiche', () => {
-  it('notifiche spente: niente, né in primo piano né in background', () => {
+  it('notifiche spente: niente', () => {
     const off = { ...DEFAULT_MASCOT, notifications: false, bubbleInApp: true }
-    expect(noticeRoute(off, true)).toBe('none')
-    expect(noticeRoute(off, false)).toBe('none')
+    expect(noticeRoute(off)).toBe('none')
   })
 
-  it('il fumetto solo con l’app in primo piano e canale del robottino', () => {
-    const bubble = { ...DEFAULT_MASCOT, bubbleInApp: true }
-    expect(noticeRoute(bubble, true)).toBe('bubble')
-    expect(noticeRoute(bubble, false)).toBe('system')
+  it('con il fumetto attivo: di sistema e nel fumetto', () => {
+    const both = { ...DEFAULT_MASCOT, bubbleInApp: true }
+    expect(noticeRoute(both)).toBe('both')
   })
 
-  it('canale di sistema: di sistema anche in primo piano', () => {
-    expect(noticeRoute(DEFAULT_MASCOT, true)).toBe('system')
-    expect(noticeRoute(DEFAULT_MASCOT, false)).toBe('system')
+  it('senza fumetto: solo di sistema', () => {
+    expect(noticeRoute({ ...DEFAULT_MASCOT, bubbleInApp: false })).toBe('system')
   })
 })
 

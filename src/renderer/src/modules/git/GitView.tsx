@@ -460,6 +460,15 @@ export function GitView() {
                             setView('claude')
                           },
                         },
+                        {
+                          label: 'Terminale in Dev Hub',
+                          icon: SquareTerminal,
+                          hint: 'Apri una shell nella repo',
+                          onSelect: () => {
+                            setWorkFolder(active.path)
+                            setView('terminal')
+                          },
+                        },
                       ],
                     },
                     {

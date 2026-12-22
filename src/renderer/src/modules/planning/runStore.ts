@@ -17,6 +17,9 @@ export interface PlanningRun {
   error: string
 }
 
+/** Ogni quanto si aggiorna il testo in arrivo: abbastanza fluido, senza un ridisegno per parola. */
+const FLUSH_MS = 120
+
 const all = new Map<string, PlanningRun>()
 const listeners = new Set<() => void>()
 
@@ -71,14 +74,37 @@ export function startRun(
     result: null,
     error: '',
   })
+  // I frammenti dell'AI arrivano uno per uno: si raggruppano per non ridisegnare la vista a ogni parola.
+  let buffered = ''
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const flush = () => {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    if (!buffered) return
+    const chunk = buffered
+    buffered = ''
+    patch(sessionId, runId, (r) => ({ text: r.text + chunk }))
+  }
   const off = window.desktop.planning.onProgress((p) => {
     if (p.runId !== runId) return
-    patch(sessionId, runId, (r) => (p.type === 'status' ? { status: p.text } : { text: r.text + p.text }))
+    if (p.type === 'status') {
+      flush()
+      patch(sessionId, runId, () => ({ status: p.text }))
+      return
+    }
+    buffered += p.text
+    timer ??= setTimeout(flush, FLUSH_MS)
   })
   window.desktop.planning
     .generate(folder, sessionId, { runId, kind, instruction })
-    .then((result) => patch(sessionId, runId, () => ({ done: true, result })))
-    .catch((e) => patch(sessionId, runId, () => ({ done: true, error: cleanError(e) })))
+    .then((result) => {
+      flush()
+      patch(sessionId, runId, () => ({ done: true, result }))
+    })
+    .catch((e) => {
+      flush()
+      patch(sessionId, runId, () => ({ done: true, error: cleanError(e) }))
+    })
     .finally(off)
   return true
 }

@@ -1,8 +1,8 @@
 import { scenarioTitle, stepLabel, stepsFor } from '@shared/planning/machine'
 import type { PlanningSession, StepId } from '@shared/planning/types'
-import { Check, LogOut } from 'lucide-react'
+import { Check, LogOut, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Badge, btnSecondary } from '../../components/ui'
+import { Badge, btnDanger, btnSecondary } from '../../components/ui'
 
 const TONE = {
   current: 'border-emerald-400 bg-emerald-950/30 text-emerald-200',
@@ -18,6 +18,7 @@ export function StepWizard({
   stopDisabled,
   onBack,
   onStop,
+  onDiscard,
   children,
 }: {
   folder: string
@@ -27,6 +28,8 @@ export function StepWizard({
   stopDisabled: boolean
   onBack: (step: StepId) => void
   onStop: () => void
+  /** «Scarta»: cancella nella repo i file creati dal planning (con conferma). */
+  onDiscard: () => void
   children: ReactNode
 }) {
   const steps = stepsFor(session.scenario)
@@ -42,6 +45,9 @@ export function StepWizard({
           </span>
           <button type="button" className={btnSecondary} disabled={stopDisabled} onClick={onStop}>
             <LogOut size={14} /> Stoppa / Salva e esci
+          </button>
+          <button type="button" className={btnDanger} disabled={busy} onClick={onDiscard}>
+            <Trash2 size={14} /> Scarta
           </button>
         </div>
         <nav aria-label="Passi del planning">

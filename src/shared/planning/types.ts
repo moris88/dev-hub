@@ -1,7 +1,7 @@
 /** Sezione Planning: tipi condivisi tra main e interfaccia. */
 
 export type Scenario = 'create' | 'modify' | 'bugfix'
-export type StepId = 'requirements' | 'survey' | 'plan' | 'todo' | 'execution' | 'closing'
+export type StepId = 'context' | 'requirements' | 'survey' | 'plan' | 'todo' | 'execution' | 'closing'
 export type Phase = 'idle' | 'generating' | 'awaitingUser' | 'paused' | 'error' | 'completed'
 export type DocName = 'PLAN' | 'TODO' | 'ENDING' | 'TESTING' | 'BUGS' | 'CLAUDE' | 'README'
 /** In TODO.md: `[ ]`, `[~]`, `[X]`, `[#]`. */
@@ -90,6 +90,10 @@ export interface PlanningSession {
   recap: string
   /** Gli allegati da cui è stato scritto RECAP.md (per avvisare se sono cambiati). */
   recapOf: string[]
+  /** Quando l'app ha scritto CONTEXT.md (il passo Contesto è fatto). Null finché non c'è. */
+  contextAt: string | null
+  /** Il contenuto di CONTEXT.md: architettura, comandi e regole del progetto, letto dalle fasi AI. */
+  contextDoc: string
   settings: { checks: ApprovedScript[]; pauseEachTask: boolean }
   usage: { input: number; output: number }
   git: { branch: string | null; baseCommit: string | null }

@@ -275,7 +275,7 @@ export function SettingsView({
                   <SectionTitle>Aggiornamenti</SectionTitle>
                   <p className="text-slate-400 text-sm">
                     Dev Hub cerca nuove versioni tra le release GitHub all'avvio e ogni 6 ore, le scarica da
-                    solo e ti chiede se riavviare. Funziona nell'app installata, non in sviluppo.
+                    solo e ti chiede se riavviare.
                   </p>
                   <div className="flex flex-wrap items-center gap-4">
                     <label className="flex items-center gap-2 text-slate-300 text-sm">

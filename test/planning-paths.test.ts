@@ -24,7 +24,13 @@ vi.mock('../src/main/services/chat-files', () => ({
 }))
 
 import { addAttachments, removeAttachment, writeRecap } from '../src/main/services/planning/attachments'
-import { advance, readSession, saveRequirements, startSession } from '../src/main/services/planning/session'
+import {
+  advance,
+  change,
+  readSession,
+  saveRequirements,
+  startSession,
+} from '../src/main/services/planning/session'
 
 describe('cartella del planning (puro)', () => {
   it('nomi e percorsi', () => {
@@ -63,6 +69,12 @@ describe('allegati e RECAP.md', () => {
 
   it('copia i PDF, scrive RECAP.md una volta e rinomina la cartella dal titolo', async () => {
     const s = await startSession(work, 'create')
+    await change(work, s.id, (x) => ({
+      ...x,
+      contextAt: '2026-12-22T10:00:00.000Z',
+      contextDoc: '# Progetto',
+    }))
+    await advance(work, s.id)
     await expect(addAttachments(work, s.id, [path.join(root, 'note.txt')])).rejects.toThrow(/PDF/)
     const pdf = path.join(root, 'bando.pdf')
     const added = await addAttachments(work, s.id, [pdf, pdf])

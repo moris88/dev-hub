@@ -85,6 +85,8 @@ export function requirementsText(session: PlanningSession): string {
       .map((f) => `${f.label}:\n${session.requirements[f.key].trim()}`),
     // RECAP.md sostituisce i PDF allegati: non si rielaborano a ogni passo
     session.recap.trim() ? `Informazioni estratte dagli allegati (RECAP.md):\n${session.recap.trim()}` : '',
+    // CONTEXT.md descrive il progetto: lo leggono tutte le fasi AI, dopo il passo Contesto
+    session.contextDoc.trim() ? `Contesto del progetto (CONTEXT.md):\n${session.contextDoc.trim()}` : '',
   ]
     .filter(Boolean)
     .join('\n\n')

@@ -7,7 +7,7 @@ export interface MascotSettings {
   motion: boolean
   /** Le notifiche informative dell'app (posta, download, cattura, allarmi, promemoria) sono attive. */
   notifications: boolean
-  /** Con l'app in primo piano le notifiche compaiono nel fumetto del robottino invece che di sistema. */
+  /** Ogni notifica compare anche nel fumetto del robottino, oltre a quella di sistema (il fumetto si vede a finestra aperta). */
   bubbleInApp: boolean
   /** Il robottino dice ogni tanto una frase nel fumetto. Non prevale sulle notifiche dell'app. */
   talk: boolean
@@ -16,7 +16,7 @@ export interface MascotSettings {
 export const DEFAULT_MASCOT: MascotSettings = {
   motion: true,
   notifications: true,
-  bubbleInApp: false,
+  bubbleInApp: true,
   talk: true,
 }
 
@@ -33,12 +33,12 @@ export function normalizeMascot(raw: unknown): MascotSettings {
   }
 }
 
-export type NoticeRoute = 'none' | 'system' | 'bubble'
+export type NoticeRoute = 'none' | 'system' | 'both'
 
-/** Dove va una notifica: spenta = nulla; app in primo piano e canale del fumetto = fumetto; altrimenti di sistema. */
-export function noticeRoute(settings: MascotSettings, appFocused: boolean): NoticeRoute {
+/** Dove va una notifica: spenta = nulla; con il fumetto attivo = fumetto e di sistema; altrimenti solo di sistema. */
+export function noticeRoute(settings: MascotSettings): NoticeRoute {
   if (!settings.notifications) return 'none'
-  return appFocused && settings.bubbleInApp ? 'bubble' : 'system'
+  return settings.bubbleInApp ? 'both' : 'system'
 }
 
 /** Ogni quanto il robottino dice una frase. */

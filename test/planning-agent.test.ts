@@ -137,9 +137,20 @@ describe('Planning: AI e salvataggio', () => {
     progress.length = 0
   })
 
+  /** Il passo Contesto lo scrive l'app: qui basta che il file risulti pronto. */
+  const contextReady = async (sid: string) => {
+    await planning.change(dir, sid, (s) => ({
+      ...s,
+      contextAt: '2026-12-22T10:00:00.000Z',
+      contextDoc: '# Progetto',
+    }))
+    await planning.advance(dir, sid)
+  }
+
   async function ready(scenario: 'create' | 'modify', text = 'filtro per data') {
     const s = await planning.startSession(dir, scenario)
     id = s.id
+    await contextReady(s.id)
     await planning.saveRequirements(dir, s.id, { functional: text, nonFunctional: '', extra: '' })
     return planning.advance(dir, s.id)
   }
@@ -241,6 +252,7 @@ describe('Planning: AI e salvataggio', () => {
     await expect(generate(dir, s.id, { runId: 'r4', kind: 'PLAN' }, send)).rejects.toThrow(/segreto/)
     expect(ai.prompts).toEqual([])
     const clean = await planning.startSession(dir, 'create')
+    await contextReady(clean.id)
     await planning.saveRequirements(dir, clean.id, { functional: 'x', nonFunctional: '', extra: '' })
     await planning.advance(dir, clean.id)
     ai.hang = true

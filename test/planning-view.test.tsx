@@ -10,7 +10,7 @@ import type {
   PlanningProgress,
   PlanningSession,
 } from '@shared/planning/types'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DialogHost } from '../src/renderer/src/components/ui'
@@ -76,6 +76,8 @@ function mount() {
           return update(id, (s) => ({ ...s, requirements }))
         },
         advance: async (_f: string, id: string) => update(id, (s) => nextStep(s)),
+        writeContext: async (_f: string, id: string) =>
+          update(id, (s) => ({ ...s, contextAt: '2026-12-22T10:00:00.000Z', contextDoc: '# Progetto' })),
         back: async (_f: string, id: string) => at(id),
         setPaused: async (_f: string, id: string, paused: boolean) => {
           calls.push(`paused:${paused}`)
@@ -139,6 +141,8 @@ describe('sezione Planning', () => {
     await tick()
     expect(screen.getByText('C:/da-git')).toBeTruthy()
     await click(/Modifica implementazione/)
+    // il passo Contesto si prepara da solo: poi si va avanti ai requisiti
+    await click(/Continua con i requisiti/)
     expect(screen.getByRole('button', { name: /Continua/ })).toHaveProperty('disabled', true)
     await act(
       async () =>
@@ -164,6 +168,7 @@ describe('sezione Planning', () => {
     await click(/Correzione fix/)
     expect(sessions.map((s) => s.id)).toEqual(['s0', 's2'])
     expect(screen.queryByRole('dialog')).toBeNull()
+    await click(/Continua con i requisiti/)
     expect(screen.getByLabelText(/Bug da correggere/)).toBeTruthy()
   })
 
@@ -173,8 +178,10 @@ describe('sezione Planning', () => {
     await tick()
     await resumeFromList()
     await click(/Genera PLAN.md/)
-    expect(screen.getByRole('region', { name: 'Scrittura in corso' }).textContent).toContain(
-      'Piano in arrivo',
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Scrittura in corso' }).textContent).toContain(
+        'Piano in arrivo',
+      ),
     )
     first.unmount()
     mount()
