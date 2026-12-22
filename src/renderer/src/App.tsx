@@ -24,6 +24,7 @@ import { useActiveAlarmCount } from './components/useActiveAlarmCount'
 import { useEmailUnseenCount } from './components/useEmailUnseenCount'
 import { useGitChangeCount } from './components/useGitChangeCount'
 import { useNextEvent } from './components/useNextEvent'
+import { useNotesDueToday } from './components/useNotesDueToday'
 import { useTerminalTabCount } from './components/useTerminalTabCount'
 import { WorkFolderButton } from './components/WorkFolderButton'
 import { type NavItem, useNavItems } from './lib/nav'
@@ -223,7 +224,9 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const terminalTabs = useTerminalTabCount()
   const emailUnseen = useEmailUnseenCount()
   const alarmCount = useActiveAlarmCount()
-  const openTabs = useAtomValue(browserTabsAtom).length
+  const notesDue = useNotesDueToday()
+  // Solo le schede libere: quelle dei siti fissati non compaiono nella barra schede della sezione Browser.
+  const openTabs = useAtomValue(browserTabsAtom).filter((tab) => tab.siteId === null).length
   const nextEvent = useNextEvent()
   const [convertNoteId, setConvertNoteId] = useState<string | null>(null)
   const setFocusSnippet = useSetAtom(focusSnippetAtom)
@@ -349,6 +352,10 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         {n.id === 'email' && emailUnseen > 0 && counterBadge(emailUnseen, `${emailUnseen} email non lette`)}
         {collapsed && n.id === 'email' && emailUnseen > 0 && (
           <span className="sr-only">{emailUnseen} email non lette</span>
+        )}
+        {n.id === 'notes' && notesDue > 0 && counterBadge(notesDue, `${notesDue} note in scadenza oggi`)}
+        {collapsed && n.id === 'notes' && notesDue > 0 && (
+          <span className="sr-only">{notesDue} note in scadenza oggi</span>
         )}
         {n.id === 'alarms' && alarmCount > 0 && counterBadge(alarmCount, `${alarmCount} sveglie accese`)}
         {collapsed && n.id === 'alarms' && alarmCount > 0 && (
