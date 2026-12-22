@@ -82,6 +82,16 @@ function desktop() {
       onCloseRequest: noop,
       onMascotBubble: noop,
       onDataDirChanged: noop,
+      barEvents: {
+        today: async () => [],
+        publishMusic: async () => undefined,
+        publishRecording: async () => undefined,
+        publishTerminals: async () => undefined,
+        onMusic: noop,
+        onRecordingChanged: noop,
+        onTerminals: noop,
+        onOpen: noop,
+      },
       onMusicCommand: () => noop,
       onRecordingCommand: () => noop,
       onAiEngineChanged: noop,
@@ -1589,7 +1599,14 @@ describe('impostazioni per categorie e tema', () => {
         }),
       )
     })
-    expect(screen.getByLabelText('Shell')).toBeTruthy()
+    // la shell sta nel menu «Altro» del Terminale
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Altro' }))
+    })
+    expect(screen.getByRole('menuitemradio', { name: /Windows PowerShell/ })).toBeTruthy()
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'Escape' })
+    })
     expect(started).toHaveLength(1)
     await act(async () => {
       fireEvent.click(
@@ -1627,12 +1644,10 @@ describe('impostazioni per categorie e tema', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Claude' }))
     })
-    const start = screen.getByRole('button', {
-      name: /Nuova istanza di Claude Code/,
-    }) as HTMLButtonElement
-    expect(start.disabled).toBe(true)
+    // senza cartella il pulsante «Nuova istanza» della barra delle schede non avvia nulla
+    const start = screen.getByRole('button', { name: 'Nuova istanza' })
     await act(async () => {
-      fireEvent.submit(document.getElementById('claude-start') as HTMLFormElement)
+      fireEvent.click(start)
     })
     expect(started).toEqual([])
     await pickWorkFolder('E:/Progetti/app')
@@ -5494,7 +5509,7 @@ describe('sezione Git', () => {
     expect(started).toHaveLength(0)
     await click(
       screen.getByRole('button', {
-        name: /Nuova istanza di Claude Code/,
+        name: 'Nuova istanza',
       }),
     )
     // una sessione rimasta aperta da un test precedente chiede conferma prima di riavviare

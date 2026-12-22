@@ -2,30 +2,21 @@ import { ideLanguage, remapPath } from '@shared/ide'
 import { insertDebuggerAt, insertDebugLogAt } from '@shared/ide-debugger'
 import { matchesShortcut } from '@shared/shortcuts'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Maximize2, Minimize2, PanelLeft } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { CodeEditor } from '../../components/CodeEditor'
-import { askConfirm, btnSecondary, Empty, PageHeader, useToast } from '../../components/ui'
+import { askConfirm, Empty, PageHeader, useToast } from '../../components/ui'
 import { usePersistedFlag } from '../../lib/usePersistedFlag'
 import { useShortcuts } from '../../lib/useShortcuts'
-import {
-  ideActiveAtom,
-  ideClaudeOpenAtom,
-  ideFilesAtom,
-  ideFullscreenAtom,
-  pendingIdeOpenAtom,
-} from '../../store/atoms'
+import { ideActiveAtom, ideClaudeOpenAtom, ideFilesAtom, pendingIdeOpenAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { FindBar, selectInEditor } from './FindBar'
+import { FolderMenus } from './FolderMenus'
 import { IdeAiPanel } from './IdeAiPanel'
 import { IdeClaudePanel, ideClaudeTerminals, startIdeClaude } from './IdeClaudePanel'
 import { IdeFileActions } from './IdeFileActions'
 import { IdeTerminalPanel } from './IdeScripts'
 import { IdeSidebar, type SideTab } from './IdeSidebar'
 import { IdeTabs } from './IdeTabs'
-import { OpenInClaude } from './OpenInClaude'
-import { OpenInGit } from './OpenInGit'
-import { OpenInTerminal } from './OpenInTerminal'
 import { useIdeTabsMemory } from './useIdeTabsMemory'
 
 type OpenFile = {
@@ -60,7 +51,6 @@ export function IdeView() {
   const [files, setFiles] = useAtom(ideFilesAtom)
   const [active, setActive] = useAtom(ideActiveAtom)
   const [jumpTo, setJumpTo] = useAtom(pendingIdeOpenAtom)
-  const [fullscreen, setFullscreen] = useAtom(ideFullscreenAtom)
   // L'esploratore (colonna sinistra) si può nascondere per dare spazio al codice; la scelta resta.
   const [explorer, setExplorer] = usePersistedFlag('devhub.ide.explorer', true)
   const [saving, setSaving] = useState(false)
@@ -260,33 +250,13 @@ export function IdeView() {
   }
 
   return (
-    <div className={`flex h-full min-h-0 flex-col gap-3 ${fullscreen ? 'px-3 py-2' : 'px-6 py-5'}`}>
+    <div className="flex h-full min-h-0 flex-col gap-3 px-6 py-5">
       <PageHeader title="IDE" text="Esplora i file di un progetto e fai piccole correzioni.">
-        {root && (
-          <button
-            type="button"
-            className={btnSecondary}
-            onClick={() => setExplorer((v) => !v)}
-            aria-pressed={!explorer}
-            title={explorer ? 'Nascondi esplora file' : 'Mostra esplora file'}
-          >
-            <PanelLeft size={14} />
-            {explorer ? 'Nascondi esplora file' : 'Mostra esplora file'}
-          </button>
-        )}
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() => setFullscreen((v) => !v)}
-          aria-pressed={fullscreen}
-          title={fullscreen ? 'Torna alla vista normale' : 'Occupa tutta la finestra con l’IDE'}
-        >
-          {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
-        </button>
-        {root && <OpenInTerminal dir={root} />}
-        {root && <OpenInClaude dir={root} />}
-        {root && <OpenInGit dir={root} />}
+        <FolderMenus
+          dir={root}
+          current="ide"
+          explorer={{ open: explorer, onToggle: () => setExplorer((v) => !v) }}
+        />
       </PageHeader>
       {!root ? (
         <Empty>Scegli la cartella di una repo per vederne i file.</Empty>

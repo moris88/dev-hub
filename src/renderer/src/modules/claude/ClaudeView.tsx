@@ -1,27 +1,17 @@
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
 import { type GitRepo, repoForFolder } from '@shared/git'
 import { USER_SCOPE } from '@shared/git-claude'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import {
-  Code,
-  Files,
-  FolderGit2,
-  History,
-  Maximize2,
-  Minimize2,
-  Settings2,
-  SquareTerminal,
-  Terminal,
-} from 'lucide-react'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { Files, FolderGit2, History, Settings2, SquareTerminal } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { ActiveFolder } from '../../components/ActiveFolder'
 import { TerminalTabs } from '../../components/TerminalTabs'
-import { Badge, btnPrimary, btnSecondary, Empty, PageHeader, Tabs } from '../../components/ui'
+import { Badge, btnSecondary, Empty, PageHeader, Tabs } from '../../components/ui'
 import { createTerminalGroup } from '../../lib/terminal-group'
-import { claudeFullscreenAtom, viewAtom } from '../../store/atoms'
+import { viewAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { ClaudeTab } from '../git/ClaudeTab'
-import { OpenInGit } from '../ide/OpenInGit'
+import { FolderMenus } from '../ide/FolderMenus'
 import { ClaudeHistory } from './ClaudeHistory'
 
 /** Le istanze di Claude Code: ognuna è un processo separato, con la sua scheda. */
@@ -75,13 +65,8 @@ const instances = createTerminalGroup({
 export function ClaudeView() {
   // La cartella è la cartella di lavoro della barra laterale: qui non si sceglie.
   const folder = useAtomValue(workFolderAtom)
-  const setWorkFolder = useSetAtom(workFolderAtom)
-  const setView = useSetAtom(viewAtom)
-  const [fullscreen, setFullscreen] = useAtom(claudeFullscreenAtom)
   const [state, setState] = useState<ClaudeCodeState | null>(null)
   const [tab, setTab] = useState<'terminale' | 'configurazione' | 'repo'>('terminale')
-  // A schermo intero resta solo il terminale: niente schede.
-  const activeTab = fullscreen ? 'terminale' : tab
   const [configTab, setConfigTab] = useState<'files' | 'history'>('files')
   const { tabs } = instances.useState()
   const dir = folder.trim()
@@ -109,66 +94,30 @@ export function ClaudeView() {
   }
 
   return (
-    <div
-      className={`flex h-full min-h-0 flex-col gap-3 overflow-y-auto ${fullscreen ? 'px-3 py-2' : 'px-6 pt-5 pb-10'}`}
-    >
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto px-6 pt-5 pb-10">
       <PageHeader
         title="Claude"
         text="Claude Code dentro Dev Hub, nella cartella che scegli. Resta aperto anche cambiando sezione."
       >
-        {activeTab === 'terminale' && (
-          <button
-            type="submit"
-            form="claude-start"
-            className={btnPrimary}
-            disabled={!dir || !state?.installed}
-          >
-            <Terminal size={15} /> Nuova istanza di Claude Code
-          </button>
-        )}
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() => setFullscreen((v) => !v)}
-          aria-pressed={fullscreen}
-          title={fullscreen ? 'Torna alla vista normale' : 'Occupa tutta la finestra con Claude'}
-        >
-          {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-          {fullscreen ? 'Esci da schermo intero' : 'Schermo intero'}
-        </button>
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() => {
-            // stessa cartella dell'IDE = si torna lì com'era; altrimenti l'IDE apre questa
-            const target = dir
-            if (target) setWorkFolder(target)
-            setView('ide')
-          }}
-        >
-          <Code size={15} /> Apri nell'IDE
-        </button>
-        {dir ? <OpenInGit dir={dir} /> : null}
+        <FolderMenus dir={dir} current="claude" />
       </PageHeader>
-      {!fullscreen && (
-        <Tabs
-          label="Sezione Claude"
-          tabs={[
-            { id: 'terminale', icon: SquareTerminal, label: 'Claude Code' },
-            {
-              id: 'configurazione',
-              icon: Settings2,
-              label: 'Configurazione generale',
-            },
-            { id: 'repo', icon: FolderGit2, label: 'Impostazioni repo' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-      )}
-      {activeTab === 'repo' ? (
+      <Tabs
+        label="Sezione Claude"
+        tabs={[
+          { id: 'terminale', icon: SquareTerminal, label: 'Claude Code' },
+          {
+            id: 'configurazione',
+            icon: Settings2,
+            label: 'Configurazione generale',
+          },
+          { id: 'repo', icon: FolderGit2, label: 'Impostazioni repo' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'repo' ? (
         <RepoSettings folder={dir} />
-      ) : activeTab === 'configurazione' ? (
+      ) : tab === 'configurazione' ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <Tabs
             inline

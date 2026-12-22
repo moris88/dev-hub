@@ -149,14 +149,10 @@ export const ideFilesAtom = atom<{ root: string; path: string; content: string; 
 
 /** Scheda attiva dell'IDE (percorso relativo del file). */
 export const ideActiveAtom = atom<string | null>(null)
-/** IDE a schermo intero: nasconde la barra delle sezioni e lascia tutto lo spazio all'editor. */
-export const ideFullscreenAtom = atom(false)
 /** Pannello Claude a destra dell'IDE aperto: resta aperto anche cambiando sezione (le istanze continuano a girare). */
 export const ideClaudeOpenAtom = atom(false)
-/** Claude a schermo intero: stessa logica dell'IDE, solo nella sezione Claude. */
-export const claudeFullscreenAtom = atom(false)
-/** Cartella del planning aperto: cambiando sezione si ritrova dov'era. */
-export const openPlanningAtom = atom<string | null>(null)
+/** Planning aperto (cartella e id della sessione): cambiando sezione si ritrova dov'era. */
+export const openPlanningAtom = atom<{ folder: string; id: string } | null>(null)
 /** Strumento da aprire entrando in Strumenti (dall'elenco dei terminali aperti). */
 export const pendingToolAtom = atom<string | null>(null)
 /** Repo di cui mostrare gli script entrando in Git (dall'elenco dei terminali aperti). */
