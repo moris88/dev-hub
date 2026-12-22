@@ -394,7 +394,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         aria-label="Sezioni"
         className={`flex shrink-0 flex-col border-slate-800 border-r bg-slate-950 transition-[width] duration-200 ${collapsed ? 'w-16' : 'w-52'}`}
       >
-        <div className="drag-region h-10 shrink-0" />
+        <div className="drag-region h-8 shrink-0" />
         <div
           className={`flex items-center gap-2 pb-2 font-semibold text-slate-100 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}
         >
@@ -516,7 +516,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         <TimerWidget compact={collapsed} />
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="drag-region h-10 shrink-0" />
+        <div className="drag-region h-8 shrink-0" />
         <div key={view} className="view-enter min-h-0 flex-1">
           {!loaded ? (
             <div className="p-6 text-slate-400">Caricamento dati…</div>
