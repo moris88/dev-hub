@@ -1,14 +1,13 @@
 import { Loader2, Square } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { btnSecondary } from '../../components/ui'
 import type { PlanningRun } from './runStore'
-
-const SKELETON = ['w-1/3', 'w-5/6', 'w-2/3', 'w-3/4', 'w-1/2']
+import { WaitGame } from './WaitGame'
 
 /** La scrittura in diretta: riga per riga man mano che arriva, oppure uno scheletro mentre si prepara. */
 export function WritingPane({ run, onCancel }: { run: PlanningRun; onCancel: () => void }) {
   const box = useRef<HTMLDivElement>(null)
-  const lines = run.text ? run.text.split('\n') : []
+  const lines = useMemo(() => (run.text ? run.text.split('\n') : []), [run.text])
   const file = run.kind === 'survey' ? '' : `${run.kind}.md`
   useEffect(() => {
     if (run.text && box.current) box.current.scrollTop = box.current.scrollHeight
@@ -31,11 +30,8 @@ export function WritingPane({ run, onCancel }: { run: PlanningRun; onCancel: () 
       </div>
       <div ref={box} className="h-96 overflow-auto border border-slate-800 bg-slate-950 p-3">
         {lines.length === 0 ? (
-          <div aria-hidden className="space-y-3">
-            {SKELETON.map((w) => (
-              <div key={w} className={`h-3 animate-pulse bg-slate-800 ${w}`} />
-            ))}
-          </div>
+          // mentre l'AI ragiona: un gioco, che si può fermare; a primo testo sparisce
+          <WaitGame />
         ) : (
           <pre className="font-mono text-slate-300 text-xs leading-5">
             {lines.map((line, i) => (
