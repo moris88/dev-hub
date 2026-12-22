@@ -461,7 +461,7 @@ export function GitView() {
                           },
                         },
                         {
-                          label: 'Terminale',
+                          label: 'Terminale in Dev Hub',
                           icon: SquareTerminal,
                           hint: 'Apri una shell nella repo',
                           onSelect: () => {
