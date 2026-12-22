@@ -41,9 +41,11 @@ export const menuPanelClass = `z-30 w-72 ${menuPanelBase}`
 
 /** Gruppi di voci con titoli e separatori: il contenuto di un pannello di menu. `onDone` (se c'è) chiude il menu prima dell'azione. */
 export function MenuGroupsList({ groups, onDone }: { groups: MenuGroup[]; onDone?: () => void }) {
+  // un gruppo senza voci (es. «Planning» nella sezione Planning) non deve lasciare un separatore vuoto
+  const visible = groups.filter((g) => g.items.length > 0)
   return (
     <>
-      {groups.map((g, gi) => (
+      {visible.map((g, gi) => (
         <div key={g.title ?? gi} className={gi > 0 ? 'mt-1 border-slate-800 border-t pt-1' : ''}>
           {g.title && <div className={menuGroupTitleClass}>{g.title}</div>}
           {g.items.map((i) => {
@@ -110,12 +112,15 @@ export function MenuGroupsList({ groups, onDone }: { groups: MenuGroup[]; onDone
   )
 }
 
+/** Larghezza del pannello (`menuPanelClass`, w-72), per scegliere il lato dove aprirlo. */
+const MENU_WIDTH = 288
+
 /** Bottone che apre un menu di azioni raggruppate; si chiude con clic fuori, Esc o dopo la scelta. */
 export function MenuButton({
   label,
   icon: Icon,
   groups,
-  align = 'right',
+  align = 'auto',
   badge,
   disabled = false,
   title,
@@ -124,7 +129,8 @@ export function MenuButton({
   label: string
   icon: LucideIcon
   groups: MenuGroup[]
-  align?: 'left' | 'right'
+  /** `auto`: a sinistra se il pannello ci sta nella finestra, altrimenti a destra. */
+  align?: 'auto' | 'left' | 'right'
   /** Contenuto accanto all'etichetta del bottone (es. commit da inviare). */
   badge?: ReactNode
   disabled?: boolean
@@ -133,7 +139,18 @@ export function MenuButton({
   iconOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const [side, setSide] = useState<'left' | 'right'>('left')
   const ref = useRef<HTMLDivElement>(null)
+
+  /** Sceglie il lato al momento dell'apertura, perché la posizione del pulsante cambia con la finestra. */
+  const toggle = () => {
+    if (!open && ref.current) {
+      const { left } = ref.current.getBoundingClientRect()
+      const fits = left + MENU_WIDTH <= window.innerWidth - 8
+      setSide(align === 'auto' ? (fits ? 'left' : 'right') : align)
+    }
+    setOpen((o) => !o)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -159,7 +176,7 @@ export function MenuButton({
         disabled={disabled}
         title={title}
         aria-label={iconOnly ? label : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
       >
         {iconOnly ? (
           <Icon size={14} />
@@ -173,7 +190,7 @@ export function MenuButton({
         <div
           role="menu"
           aria-label={label}
-          className={`absolute top-full mt-1 ${menuPanelClass} ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-full mt-1 ${menuPanelClass} ${side === 'right' ? 'right-0' : 'left-0'}`}
         >
           <MenuGroupsList groups={groups} onDone={() => setOpen(false)} />
         </div>
