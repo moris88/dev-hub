@@ -7,6 +7,8 @@ const GAP = 8
 /** Posizione della coda rispetto al bordo sinistro del fumetto (px), e metà della sua larghezza. */
 const TAIL_X = 24
 const TAIL_HALF = 6
+/** Larghezza minima del fumetto (px): con la barra chiusa (w-16) il testo andrebbe a capo lettera per lettera. */
+const BUBBLE_MIN_WIDTH = 224
 
 /**
  * Fumetto del robottino. Sta sopra il robottino della barra laterale e lo segue quando la barra cambia
@@ -27,16 +29,17 @@ export function MascotBubble() {
       if (el && anchor) {
         const r = anchor.getBoundingClientRect()
         el.style.bottom = `${window.innerHeight - r.top + GAP}px`
-        // Il fumetto resta dentro la barra laterale: oltre il suo bordo c'è la scheda del browser,
-        // che è una vista nativa e coprirebbe il testo.
+        // Se possibile il fumetto resta dentro la barra laterale. Con la barra chiusa è troppo stretta
+        // per il testo: in quel caso può uscire sull'area di lavoro, con una larghezza minima leggibile.
         const side = anchor.closest('nav[aria-label="Sezioni"]')?.getBoundingClientRect()
-        const minLeft = side ? side.left + 8 : 8
-        const maxRight = side ? side.right - 8 : window.innerWidth - 8
+        const minLeft = 8
+        const sideRight = side ? side.right - 8 : window.innerWidth - 8
+        const maxRight = Math.min(Math.max(sideRight, minLeft + BUBBLE_MIN_WIDTH), window.innerWidth - 8)
         el.style.maxWidth = `${maxRight - minLeft}px`
         // Il fumetto si centra sul robottino e la coda cade sul suo centro (anche ai bordi della barra).
         const cx = r.left + r.width / 2
         const width = el.offsetWidth
-        const left = Math.min(Math.max(minLeft, cx - TAIL_X - TAIL_HALF), maxRight - width)
+        const left = Math.min(Math.max(minLeft, cx - TAIL_X - TAIL_HALF), Math.max(minLeft, maxRight - width))
         el.style.left = `${left}px`
         if (tailRef.current) tailRef.current.style.left = `${cx - left - TAIL_HALF}px`
       }
