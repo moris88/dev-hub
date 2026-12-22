@@ -78,9 +78,9 @@ export function ListRow({
 }) {
   const body = (
     <>
-      <span className={`block ${wrap ? 'break-words' : 'truncate'}`}>{title}</span>
+      <span className={`block ${wrap ? 'wrap-break-word' : 'truncate'}`}>{title}</span>
       {subtitle !== undefined && (
-        <span className={`block text-slate-500 text-xs ${wrap ? 'break-words' : 'truncate'}`}>
+        <span className={`block text-slate-500 text-xs ${wrap ? 'wrap-break-word' : 'truncate'}`}>
           {subtitle}
         </span>
       )}
