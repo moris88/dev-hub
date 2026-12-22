@@ -129,6 +129,18 @@ export const HELP_APPS: HelpSection[] = [
           },
         ],
       },
+      {
+        title: 'Pomodoro',
+        items: [
+          {
+            title: 'Lavoro e pause',
+            body: [
+              'La sezione Pomodoro avvia la fase di lavoro o una pausa breve o lunga, ciascuna come countdown con notifica.',
+              'Le durate (lavoro, pausa breve e pausa lunga) si scrivono nei campi sotto i pulsanti e si applicano quando esci dal campo. Restano salvate su questo computer.',
+            ],
+          },
+        ],
+      },
     ],
   },
   {

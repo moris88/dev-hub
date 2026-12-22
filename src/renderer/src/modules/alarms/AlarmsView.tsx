@@ -32,6 +32,8 @@ import {
 } from '../../components/ui'
 import { pendingCreateAtom } from '../../store/atoms'
 import { CountdownSection } from './CountdownSection'
+import { PomodoroSection } from './PomodoroSection'
+import { RunningCountdowns } from './RunningCountdowns'
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -118,6 +120,7 @@ function Hero({ now, next }: { now: Date; next: { alarm: Alarm; at: Date } | nul
         </p>
         <p className="mt-1 text-slate-400">{date}</p>
       </div>
+      <RunningCountdowns />
       <div className="flex items-center gap-4">
         <span className="grid h-14 w-14 place-items-center border border-emerald-400/40 bg-emerald-500/10 text-emerald-400">
           <AlarmClock size={28} />
@@ -472,8 +475,6 @@ export function AlarmsView() {
 
       <Hero now={now} next={next} />
 
-      <CountdownSection now={now} />
-
       <h2 className="font-semibold text-slate-200">Sveglie</h2>
 
       {alarms && alarms.length === 0 ? (
@@ -503,6 +504,10 @@ export function AlarmsView() {
           </button>
         </div>
       )}
+
+      <CountdownSection now={now} />
+
+      <PomodoroSection />
 
       {editing && (
         <AlarmEditor

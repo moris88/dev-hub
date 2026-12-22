@@ -3423,7 +3423,7 @@ describe('sezione Allarmi', () => {
   it('avvia un countdown personalizzato con nome e lo elimina', async () => {
     await openAlarms([])
     const start = screen.getByRole('button', {
-      name: /Avvia/,
+      name: 'Avvia',
     }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
     await act(async () => {
@@ -3438,7 +3438,7 @@ describe('sezione Allarmi', () => {
       })
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Avvia/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Avvia' }))
     })
     expect(calls).toContain('timer:150:running:Pizza')
     await act(async () => {
