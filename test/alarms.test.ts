@@ -117,6 +117,8 @@ vi.mock('electron', () => ({
     getAllWindows: () => [
       {
         isDestroyed: () => false,
+        isVisible: () => true,
+        isMinimized: () => false,
         webContents: { send: (c: string) => mocks.sent.push(c) },
       },
     ],

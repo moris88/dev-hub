@@ -45,7 +45,7 @@ export interface BarNotice {
   at: string
 }
 
-/** Dove vanno le notifiche: spente, di sistema, o nel fumetto del robottino con l'app in primo piano. */
+/** Dove vanno le notifiche: spente, solo di sistema, o di sistema e nel fumetto del robottino (`bubble`). */
 export const NOTIFY_ROUTES = ['off', 'system', 'bubble'] as const
 export type NotifyRoute = (typeof NOTIFY_ROUTES)[number]
 
@@ -67,5 +67,5 @@ export function mascotPatchFor(route: NotifyRoute): Pick<MascotSettings, 'notifi
 export const NOTIFY_ROUTE_LABELS: Record<NotifyRoute, string> = {
   off: 'Disattive',
   system: 'Di sistema',
-  bubble: 'Nel robottino, con l’app in primo piano',
+  bubble: 'Di sistema e nel robottino',
 }

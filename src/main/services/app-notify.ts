@@ -61,20 +61,20 @@ function showSystem(title: string, body: string, o: NoticeOptions): void {
 }
 
 /**
- * Notifica dell'app. Secondo le impostazioni del robottino va di sistema, nel suo fumetto
- * (solo con l'app in primo piano) oppure non va da nessuna parte.
+ * Notifica dell'app. Secondo le impostazioni del robottino va sempre di sistema, e in più nel suo
+ * fumetto nelle finestre visibili; oppure non va da nessuna parte.
  */
 export async function notifyApp(title: string, body: string, options: NoticeOptions = {}): Promise<void> {
   const shortTitle = title.slice(0, MAX_TITLE)
   const shortBody = body.slice(0, MAX_BODY)
   recordNotice(shortTitle, shortBody)
-  const focused = BrowserWindow.getFocusedWindow() !== null
-  const route = noticeRoute(await currentMascot(), focused)
+  const route = noticeRoute(await currentMascot())
   if (route === 'none') return
-  if (route === 'bubble') {
+  if (route === 'both') {
     const bubble: MascotBubble = { title: shortTitle, body: shortBody }
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IPC.events.mascotBubble, bubble)
-    return
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isVisible() && !win.isMinimized()) win.webContents.send(IPC.events.mascotBubble, bubble)
+    }
   }
   if (!Notification.isSupported()) return
   showSystem(shortTitle, shortBody, options)

@@ -44,7 +44,7 @@ export function MascotSettings() {
         />
         <Row
           title="Notifiche nel robottino"
-          text="Con l'app in primo piano le notifiche compaiono nel fumetto del robottino invece che di sistema. In background restano quelle di sistema."
+          text="Ogni notifica compare anche nel fumetto del robottino, oltre a quella di sistema. Il fumetto si vede solo con la finestra aperta."
           on={mascot.bubbleInApp}
           label="Notifiche nel fumetto del robottino"
           disabled={!mascot.notifications}
