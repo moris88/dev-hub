@@ -1,6 +1,9 @@
 import {
   type CalendarEvent,
   dateKey,
+  dayEnd,
+  dayIndex,
+  dayStart,
   type KindFilter,
   type Settings,
   TYPE_LABELS,
@@ -86,11 +89,16 @@ export function DayView({
     [items, kind],
   )
   const lanes = useMemo(() => lanesOf(blocks), [blocks])
-  const startMinute = toMinutes(settings.workStart)
-  const endMinute = toMinutes(settings.workEnd)
+  // La griglia del giorno va dall'inizio alla fine di quel giorno (con gli orari ridotti, se impostati).
+  const startMinute = toMinutes(dayStart(settings, dayIndex(day)))
+  const endMinute = toMinutes(dayEnd(settings, dayIndex(day)))
   const hours: number[] = []
   for (let minute = startMinute; minute < endMinute; minute += 60) hours.push(minute)
   const topOf = (minute: number) => ((minute - startMinute) / 60) * HOUR_PX
+  // Ferie e festività oscurano tutto il giorno; un permesso oscura solo le ore che copre.
+  const absentDay = items.some((event) => event.type === 'VACATION' || event.type === 'HOLIDAY')
+  const leaveAt = (minute: number) =>
+    blocks.some(({ event, from, to }) => event.type === 'LEAVE' && from < minute + 60 && to > minute)
 
   return (
     <div className="relative ml-14" style={{ height: hours.length * HOUR_PX }}>
@@ -101,10 +109,10 @@ export function DayView({
           <button
             key={minute}
             type="button"
-            disabled={readOnly}
+            disabled={readOnly || absentDay || leaveAt(minute)}
             onClick={() => onSlotClick(start)}
             aria-label={`Aggiungi slot alle ${String(Math.floor(minute / 60)).padStart(2, '0')}:00`}
-            className="absolute inset-x-0 border-slate-800 border-t text-left enabled:hover:bg-slate-900/40 disabled:cursor-default"
+            className="absolute inset-x-0 border-slate-800 border-t text-left enabled:hover:bg-slate-900/40 disabled:cursor-default disabled:bg-slate-950/70"
             style={{ top: topOf(minute), height: HOUR_PX }}
           />
         )

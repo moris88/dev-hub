@@ -1,3 +1,4 @@
+import { hoursProblem } from '@shared/planner/hours'
 import { withItalianHolidays } from '@shared/planner/italian-holidays'
 import type { EstimateComparison } from '@shared/planner/retro-stats'
 import {
@@ -492,8 +493,11 @@ export function CalendarSettings({
       first.current = false
       return
     }
+    // Orari incoerenti: non si salva, il messaggio sotto le impostazioni dice cosa correggere.
+    if (hoursProblem(draft)) return
     save.current({ ...draft, fixedBlocks: latestBlocks.current })
   }, [draft])
+  const problem = hoursProblem(draft)
   const toggleDay = (day: number) =>
     update({
       workDays: draft.workDays.includes(day)
@@ -528,6 +532,11 @@ export function CalendarSettings({
             onChange={(event) => update({ workEnd: event.target.value })}
           />
         </label>
+        {problem && (
+          <p role="alert" className="col-span-full text-red-300 text-sm">
+            {problem} Le modifiche non si salvano finché l'orario non è corretto.
+          </p>
+        )}
         <label className={label}>
           Preparazione postazione (min, bloccati a inizio giornata)
           <input
@@ -643,6 +652,20 @@ export function CalendarSettings({
                 className="w-24 border border-slate-700 bg-slate-950 px-1 py-1 text-xs"
                 type="time"
                 step="900"
+                title="Inizio giornata ritardato (facoltativo)"
+                aria-label={`Inizio ritardato ${name}`}
+                value={draft.lateStartDays[String(day)] ?? ''}
+                onChange={(event) => {
+                  const lateStartDays = { ...draft.lateStartDays }
+                  if (event.target.value) lateStartDays[String(day)] = event.target.value
+                  else delete lateStartDays[String(day)]
+                  update({ lateStartDays })
+                }}
+              />
+              <input
+                className="w-24 border border-slate-700 bg-slate-950 px-1 py-1 text-xs"
+                type="time"
+                step="900"
                 title="Fine giornata ridotta (facoltativa)"
                 aria-label={`Fine ridotta ${name}`}
                 value={draft.shortDays[String(day)] ?? ''}
@@ -657,7 +680,7 @@ export function CalendarSettings({
           ))}
         </div>
         <p className="mt-1 text-slate-500 text-xs">
-          L'orario a destra indica un'uscita anticipata per quel giorno.
+          A sinistra l'inizio ritardato, a destra l'uscita anticipata per quel giorno. Vuoto = orari generali.
         </p>
       </section>
       <section>

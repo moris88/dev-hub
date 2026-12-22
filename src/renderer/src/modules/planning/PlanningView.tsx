@@ -1,4 +1,3 @@
-import { scenarioTitle, stepLabel } from '@shared/planning/machine'
 import type {
   DocName,
   PlanningFolderInfo,
@@ -8,12 +7,14 @@ import type {
 } from '@shared/planning/types'
 import { sameFolder } from '@shared/work-folder'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Play, ShieldOff, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { askConfirm, btnPrimary, btnSecondary, PageHeader, useToast } from '../../components/ui'
+import { FolderOpen, RefreshCw, ShieldOff } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { MenuGroup } from '../../components/MenuButton'
+import { askConfirm, PageHeader, useToast } from '../../components/ui'
 import { openPlanningAtom } from '../../store/atoms'
 import { workFolderAtom } from '../../store/workFolder'
 import { cleanError } from '../git/HistoryTab'
+import { FolderMenus } from '../ide/FolderMenus'
 import { ClosingStep } from './ClosingStep'
 import { DocStep } from './DocStep'
 import type { Flushers } from './DraftEditor'
@@ -29,7 +30,10 @@ import { SurveyStep } from './SurveyStep'
 import type { StepActions } from './steps'
 import { WritingPane } from './WritingPane'
 
-/** Sezione Planning: sulla cartella di lavoro si sceglie lo scenario, poi il percorso a passi salvato nella cartella. */
+/**
+ * Sezione Planning. Senza un planning aperto mostra lo scenario per iniziarne uno nuovo e l'elenco
+ * di tutti i planning attivi (anche in background); con un planning aperto mostra il suo percorso a passi.
+ */
 export function PlanningView() {
   const toast = useToast()
   // La cartella è quella di lavoro della barra laterale: qui non si sceglie.
@@ -41,44 +45,56 @@ export function PlanningView() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [session, setSession] = useState<PlanningSession | null>(null)
-  const [openFolder, setOpenFolder] = useAtom(openPlanningAtom)
+  const [openPlanning, setOpenPlanning] = useAtom(openPlanningAtom)
   const draft = useRef<Requirements | null>(null)
   const latest = useRef(0)
   const flushers = useRef<Flushers>(new Set()).current
-  const writing = usePlanningRun()
-  const execution = useExecution()
+  // «Aggiorna l'elenco» incrementa `listRev`: l'elenco si rilegge anche senza cambi di cartella
+  const [listRev, setListRev] = useState(0)
+  const listRefresh = useMemo(() => ({ info, listRev }), [info, listRev])
+  // scrittura ed esecuzione sono per sessione: restano attive anche se si esce dal planning
+  const writing = usePlanningRun(session?.id ?? null)
+  const execution = useExecution(session?.id ?? null)
 
-  const inspect = useCallback(async (target: string, reopen = false) => {
-    const turn = ++latest.current
-    setError('')
-    setInfo(null)
-    setSession(null)
-    if (!target.trim()) return
-    try {
-      const next = await window.desktop.planning.inspect(target.trim())
-      if (turn !== latest.current) return
-      rememberFolder(next.folder)
-      setInfo(next)
-      if (reopen && next.session) setSession(next.session)
-    } catch (e) {
-      if (turn === latest.current) setError(cleanError(e))
-    }
-  }, [])
+  const inspect = useCallback(
+    async (target: string, reopenId: string | null = null) => {
+      const turn = ++latest.current
+      setError('')
+      setInfo(null)
+      setSession(null)
+      if (!target.trim()) return
+      try {
+        const next = await window.desktop.planning.inspect(target.trim())
+        if (turn !== latest.current) return
+        rememberFolder(next.folder)
+        setInfo(next)
+        const found = reopenId ? next.sessions.find((s) => s.id === reopenId) : undefined
+        if (found) setSession(found)
+        else if (reopenId) setOpenPlanning(null)
+      } catch (e) {
+        if (turn === latest.current) setError(cleanError(e))
+      }
+    },
+    [setOpenPlanning],
+  )
 
-  // all'ingresso e a ogni cambio della cartella di lavoro: si legge il planning di quella cartella
-  // (se è quello rimasto aperto nella sezione, si riprende com'era)
+  // all'ingresso e a ogni cambio della cartella di lavoro: si legge la cartella
+  // (se il planning aperto è della stessa cartella, si riprende com'era)
   useEffect(() => {
     if (shown.current === workFolder) return
-    const reopen = shown.current === null && openFolder !== null && sameFolder(openFolder, workFolder)
+    const reopen =
+      shown.current === null && openPlanning !== null && sameFolder(openPlanning.folder, workFolder)
+        ? openPlanning.id
+        : null
     shown.current = workFolder
-    if (openFolder !== null && !reopen) setOpenFolder(null)
+    if (openPlanning !== null && reopen === null) setOpenPlanning(null)
     void inspect(workFolder, reopen)
-  }, [workFolder, openFolder, inspect, setOpenFolder])
+  }, [workFolder, openPlanning, inspect, setOpenPlanning])
 
   // la scrittura è finita (anche mentre si era altrove): si mostra l'esito
   useEffect(() => {
     if (!writing?.done || !session || writing.sessionId !== session.id) return
-    clearRun()
+    clearRun(session.id)
     if (writing.error) toast('error', writing.error)
     if (!writing.result) return
     const written = writing.result.session
@@ -104,37 +120,20 @@ export function PlanningView() {
     }
   }
 
-  const enter = (next: PlanningSession, where: string) => {
+  const enter = (next: PlanningSession, folder: string) => {
     draft.current = null
     setSession(next)
-    setOpenFolder(where)
+    setOpenPlanning({ folder, id: next.id })
   }
 
+  /** Un nuovo planning si aggiunge agli altri: nulla viene sostituito o archiviato. */
   const start = async (scenario: Scenario) => {
     if (!info) return
-    const existing = !!info.session || !!info.sessionError
-    if (
-      existing &&
-      !(await askConfirm({
-        title: 'Iniziare un nuovo planning?',
-        text: 'Quello salvato in questa cartella viene spostato in archivio.',
-        confirmLabel: 'Inizia da capo',
-      }))
-    )
-      return
-    await run(async () =>
-      enter(await window.desktop.planning.start(info.folder, scenario, existing), info.folder),
-    )
+    await run(async () => enter(await window.desktop.planning.start(info.folder, scenario), info.folder))
   }
 
-  const resume = () =>
-    run(async () => {
-      if (!info?.session) return
-      enter(await window.desktop.planning.setPaused(info.folder, info.session.id, false), info.folder)
-    })
-
-  /** Dall'elenco: la cartella diventa quella di lavoro e ne riprende il planning. */
-  const resumeAt = (target: string) =>
+  /** Dall'elenco: la cartella diventa quella di lavoro e il planning scelto riprende. */
+  const resumeAt = (target: string, id: string) =>
     run(async () => {
       latest.current++
       const next = await window.desktop.planning.inspect(target)
@@ -143,24 +142,10 @@ export function PlanningView() {
       setWorkFolder(next.folder)
       rememberFolder(next.folder)
       setInfo(next)
-      if (!next.session) throw new Error('In questa cartella non c’è più un planning in corso.')
-      enter(await window.desktop.planning.setPaused(next.folder, next.session.id, false), next.folder)
+      if (!next.sessions.some((s) => s.id === id))
+        throw new Error('Questo planning non c’è più nella cartella.')
+      enter(await window.desktop.planning.setPaused(next.folder, id, false), next.folder)
     })
-
-  const discard = async () => {
-    if (!info) return
-    const ok = await askConfirm({
-      title: 'Abbandonare il planning?',
-      text: 'La sessione viene spostata in archivio. I file del progetto non cambiano.',
-      confirmLabel: 'Abbandona',
-      danger: true,
-    })
-    if (!ok) return
-    await run(async () => {
-      await window.desktop.planning.discard(info.folder)
-      await inspect(info.folder)
-    })
-  }
 
   if (session && info) {
     const api = window.desktop.planning
@@ -175,7 +160,7 @@ export function PlanningView() {
       flushers,
       generate: (kind, instruction) => {
         if (!startRun(info.folder, session.id, kind, instruction))
-          toast('info', 'C’è già una scrittura in corso: aspetta che finisca.')
+          toast('info', 'C’è già una scrittura in corso su questo planning: aspetta che finisca.')
       },
       saveDraft: async (name, content) => keep(await api.saveDraft(info.folder, session.id, name, content)),
       saveAnswers: async (answers) => keep(await api.saveAnswers(info.folder, session.id, answers)),
@@ -204,14 +189,14 @@ export function PlanningView() {
     const executing = !!execution?.running && execution.sessionId === session.id
     const stop = () =>
       run(async () => {
-        await cancelRun()
-        if (executing) await abortExecution()
+        await cancelRun(session.id)
+        if (executing) await abortExecution(session.id)
         for (const flush of flushers) await flush()
         // ciò che il salvataggio automatico non ha ancora scritto va salvato prima di uscire
         if (session.step === 'requirements' && draft.current) await save(draft.current)
         draft.current = null
         await api.setPaused(info.folder, session.id, true)
-        setOpenFolder(null)
+        setOpenPlanning(null)
         await inspect(info.folder)
         toast('success', 'Planning salvato: lo riprendi quando vuoi.')
       })
@@ -225,7 +210,7 @@ export function PlanningView() {
         onStop={() => void stop()}
       >
         {active ? (
-          <WritingPane run={active} onCancel={() => void cancelRun()} />
+          <WritingPane run={active} onCancel={() => void cancelRun(session.id)} />
         ) : session.step === 'requirements' ? (
           <RequirementsStep
             key={session.id}
@@ -265,7 +250,7 @@ export function PlanningView() {
             {...actions}
             keep={keep}
             onFinished={() => {
-              setOpenFolder(null)
+              setOpenPlanning(null)
               void inspect(info.folder)
             }}
           />
@@ -274,15 +259,38 @@ export function PlanningView() {
     )
   }
 
-  const saved = info?.session
+  // voci del menu «Altro» di questa sezione: l'elenco si rilegge o la cartella dei planning si apre
+  const planningMenu: MenuGroup[] = info
+    ? [
+        {
+          items: [
+            {
+              label: 'Aggiorna l’elenco',
+              icon: RefreshCw,
+              hint: 'Rilegge i planning della cartella',
+              onSelect: () => setListRev((v) => v + 1),
+            },
+            {
+              label: 'Apri la cartella dei planning',
+              icon: FolderOpen,
+              hint: '.devhub/planning nella cartella attiva',
+              onSelect: () =>
+                void window.desktop.planning
+                  .reveal(info.folder)
+                  .catch((e: unknown) => toast('error', cleanError(e))),
+            },
+          ],
+        },
+      ]
+    : []
 
   return (
     <div className="h-full space-y-4 overflow-y-auto px-6 py-5">
       <PageHeader
         title="Planning"
-        text="Pianifica un lavoro su una cartella, passo per passo: requisiti, piano, task, esecuzione e documenti."
+        text="Pianifica un lavoro su una cartella, passo per passo: requisiti, piano, task, esecuzione e documenti. Più planning possono girare insieme, anche sulla stessa cartella."
       >
-        <span title="Vale per requisiti, recap e documenti; chi scrive il codice dei task si sceglie nell'esecuzione"></span>
+        <FolderMenus dir={info?.folder ?? workFolder} current="planning" altro={planningMenu} />
       </PageHeader>
       {error && (
         <p role="alert" className="text-amber-300 text-sm">
@@ -308,40 +316,18 @@ export function PlanningView() {
       ) : (
         !error && (
           <p className="text-slate-500 text-sm">
-            {workFolder ? 'Carico il planning…' : 'Scegli la cartella di lavoro dalla barra laterale.'}
+            {workFolder ? 'Carico i planning…' : 'Scegli la cartella di lavoro dalla barra laterale.'}
           </p>
         )
       )}
-      {saved && (
-        <section aria-label="Sessione salvata" className="space-y-2 border border-emerald-400/50 p-4 text-sm">
-          <p className="font-medium text-slate-100">
-            Planning salvato: {scenarioTitle(saved.scenario)}, passo «{stepLabel(saved.step, saved.scenario)}»
-          </p>
-          <p className="text-slate-500 text-xs">
-            Aggiornato il {new Date(saved.updatedAt).toLocaleString('it-IT')}
-            {saved.requirements.functional &&
-              ` · ${saved.requirements.functional.split('\n')[0]?.slice(0, 120)}`}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} disabled={busy} onClick={() => void resume()}>
-              <Play size={14} /> Riprendi sessione salvata
-            </button>
-            <button type="button" className={btnSecondary} disabled={busy} onClick={() => void discard()}>
-              <Trash2 size={14} /> Abbandona
-            </button>
-          </div>
-        </section>
-      )}
       {info?.sessionError && (
         <p role="alert" className="text-amber-300 text-sm">
-          {info.sessionError} Scegliendo uno scenario viene spostata in archivio.
+          {info.sessionError}
         </p>
       )}
-      <h2 className="font-semibold text-slate-200">
-        {saved ? 'Oppure inizia un nuovo planning' : 'Scegli lo scenario'}
-      </h2>
+      <h2 className="font-semibold text-slate-200">Nuovo planning</h2>
       <ScenarioSelector disabled={!info || busy} onSelect={(s) => void start(s)} />
-      <PlanningList busy={busy} refresh={info} onResume={(f) => void resumeAt(f)} />
+      <PlanningList busy={busy} refresh={listRefresh} onResume={(folder, id) => void resumeAt(folder, id)} />
     </div>
   )
 }

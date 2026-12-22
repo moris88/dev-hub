@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { newSession } from '@shared/planning/machine'
+import { summarize } from '@shared/planning/summary'
 import type { PlanningProgress, PlanningSession, TaskOutcome, TaskStatus } from '@shared/planning/types'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
@@ -42,14 +43,17 @@ function mount() {
           finish: async (_f: string, _id: string, remove: string[]) => void calls.push(`finish:${remove}`),
         },
         rootDocs: async () => ['PLAN', 'TODO'],
-        overview: async () => [],
+        overview: async () =>
+          saved
+            ? [{ folder: 'C:/app', name: 'app', error: '', active: [summarize(saved)], archived: [] }]
+            : [],
         inspect: async (folder: string) => ({
           folder,
           name: 'app',
           isGit: true,
           aiBlocked: false,
           files: [],
-          session: saved,
+          sessions: saved ? [saved] : [],
           sessionError: '',
         }),
         setPaused: async () => saved,
@@ -156,7 +160,7 @@ describe('Planning: esecuzione in interfaccia', () => {
     }
     mount()
     await tick()
-    await click(/Riprendi sessione salvata/)
+    await click(/Riprendi il planning di app/)
     await click(/Avvia esecuzione/)
     expect(calls).toEqual(['start:planning/x'])
     expect(screen.getByRole('region', { name: 'Lavoro in corso' }).textContent).toContain('codice del task 1')
@@ -189,7 +193,7 @@ describe('Planning: esecuzione in interfaccia', () => {
     }
     mount()
     await tick()
-    await click(/Riprendi sessione salvata/)
+    await click(/Riprendi il planning di app/)
     expect(screen.getByRole('alert').textContent).toMatch(/Interrotto a metà/)
     expect(screen.getByRole('button', { name: /Riprendi esecuzione|Esegui/ })).toHaveProperty(
       'disabled',
@@ -207,7 +211,7 @@ describe('Planning: esecuzione in interfaccia', () => {
     }
     mount()
     await tick()
-    await click(/Riprendi sessione salvata/)
+    await click(/Riprendi il planning di app/)
     await act(async () => void fireEvent.click(screen.getByLabelText('Approva test')))
     await tick()
     await click(/^Installa$/)
@@ -234,7 +238,7 @@ describe('Planning: esecuzione in interfaccia', () => {
     }
     mount()
     await tick()
-    await click(/Riprendi sessione salvata/)
+    await click(/Riprendi il planning di app/)
     expect(screen.queryByRole('region', { name: 'CLAUDE.md' })).toBeNull()
     await click(/I test sono andati bene/)
     expect(screen.getByRole('region', { name: 'CLAUDE.md' }).textContent).toContain('+riga proposta')

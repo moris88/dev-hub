@@ -13,7 +13,7 @@ import {
 import { MAX_DOC_CHARS, nextStep } from '@shared/planning/machine'
 import { docRel } from '@shared/planning/paths'
 import type { ApproveResult, DocName, PlanningSession, Question } from '@shared/planning/types'
-import { change, planFolder, readSession, sessionDir, workFolder } from './session'
+import { change, planFolder, requireSession, sessionRootDir, workFolder } from './session'
 
 type Editable = 'PLAN' | 'TODO' | 'ENDING' | 'TESTING' | 'CLAUDE' | 'README'
 
@@ -76,15 +76,15 @@ export const saveAnswers = (folder: unknown, id: unknown, answers: unknown) =>
   })
 
 /** La cartella del planning in corso (o quella indicata): lì stanno PLAN, TODO, ENDING, TESTING e BUGS. */
-async function docFile(folder: string, name: DocName, dir: string | undefined, create: boolean) {
-  const where = dir ?? (await readSession(folder))?.dir ?? ''
+async function docFile(folder: string, name: DocName, dir: string, create: boolean) {
+  const where = dir
   const rel = docRel(where, name)
   if (rel !== `${name}.md`) await planFolder(folder, where, create)
   return path.join(folder, rel)
 }
 
 /** Il documento, se esiste; un link o una cartella con quel nome bloccano tutto. */
-export async function readRootDoc(folder: string, name: DocName, dir?: string): Promise<string | null> {
+export async function readRootDoc(folder: string, name: DocName, dir: string): Promise<string | null> {
   const file = await docFile(folder, name, dir, false)
   const stat = await fs.lstat(file).catch(() => null)
   if (!stat) return null
@@ -99,13 +99,13 @@ export async function writeRootDoc(
   name: DocName,
   content: string,
   previous: string | null,
-  dir?: string,
+  dir: string,
 ) {
   const target = await docFile(folder, name, dir, true)
   if (previous !== null) {
-    const dir = path.join((await sessionDir(folder, true)) as string, 'archive', 'docs')
-    await fs.mkdir(dir, { recursive: true })
-    await fs.writeFile(path.join(dir, `${Date.now()}-${name}.md`), previous, { flag: 'wx' })
+    const copies = path.join((await sessionRootDir(folder)) as string, 'archive', 'docs')
+    await fs.mkdir(copies, { recursive: true })
+    await fs.writeFile(path.join(copies, `${Date.now()}-${name}.md`), previous, { flag: 'wx' })
   }
   const tmp = path.join(path.dirname(target), `.${name}.${randomUUID()}.tmp`)
   await fs.writeFile(tmp, content, { encoding: 'utf-8', flag: 'wx' })
@@ -115,11 +115,10 @@ export async function writeRootDoc(
 /** Parte dal file già presente nella cartella invece di farne scrivere uno nuovo. */
 export async function adoptDoc(input: unknown, id: unknown, name: unknown): Promise<PlanningSession> {
   const folder = await workFolder(input)
-  const session = await readSession(folder)
-  if (!session) throw new Error('Nessun planning in questa cartella.')
+  const session = await requireSession(folder, id)
   const doc = editable(session, name)
   // quello nella cartella del planning, altrimenti quello nella radice del progetto
-  const content = (await readRootDoc(folder, doc)) ?? (await readRootDoc(folder, doc, ''))
+  const content = (await readRootDoc(folder, doc, session.dir)) ?? (await readRootDoc(folder, doc, ''))
   if (content === null) throw new Error(`${doc}.md non c’è più.`)
   if (content.length > MAX_DOC_CHARS) throw new Error(`${doc}.md è troppo lungo.`)
   return change(folder, id, (s) => withDraft(s, editable(s, doc), content))
@@ -138,8 +137,7 @@ export async function approveDoc(
   const folder = await workFolder(input)
   let exists = false
   let write: (() => Promise<void>) | null = null
-  const current = await readSession(folder)
-  if (!current || current.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
+  const current = await requireSession(folder, id)
   const doc = editable(current, name)
   const draft = current.drafts[doc] ?? ''
   const context = doc === 'CLAUDE' || doc === 'README' ? doc : null
@@ -147,7 +145,7 @@ export async function approveDoc(
   const base = context && current.step === 'closing' ? current.closing.base[context] : undefined
   const problems = base ? (draft.trim() ? [] : ['Il documento è vuoto.']) : docProblems(doc, draft)
   if (problems.length) throw new Error(problems.join(' '))
-  const previous = await readRootDoc(folder, doc)
+  const previous = await readRootDoc(folder, doc, current.dir)
   if (base && (previous === null || fingerprint(previous) !== base))
     throw new Error(`${doc}.md è cambiato dopo la proposta: rigenera l’aggiornamento.`)
   let content = doc === 'TODO' ? freshTodo(draft) : `${draft.trimEnd()}\n`
@@ -156,7 +154,7 @@ export async function approveDoc(
     if (overwrite !== true) return { session: current, exists: true }
     exists = true
   }
-  if (previous !== content) write = () => writeRootDoc(folder, doc, content, previous)
+  if (previous !== content) write = () => writeRootDoc(folder, doc, content, previous, current.dir)
   await write?.()
   const hash = fingerprint(content)
   const session = await change(folder, id, (s) => {
@@ -181,10 +179,10 @@ export async function approveDoc(
 }
 
 /** Toglie un documento dalla cartella tenendone una copia in archivio. */
-export async function removeRootDoc(folder: string, name: DocName, dir?: string): Promise<void> {
+export async function removeRootDoc(folder: string, name: DocName, dir: string): Promise<void> {
   const previous = await readRootDoc(folder, name, dir)
   if (previous === null) return
-  const copies = path.join((await sessionDir(folder, true)) as string, 'archive', 'docs')
+  const copies = path.join((await sessionRootDir(folder)) as string, 'archive', 'docs')
   await fs.mkdir(copies, { recursive: true })
   await fs.writeFile(path.join(copies, `${Date.now()}-${name}.md`), previous, { flag: 'wx' })
   await fs.unlink(await docFile(folder, name, dir, false))

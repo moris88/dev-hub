@@ -7,6 +7,9 @@ import { packageJsonRefusal, parsePackageRequests, scriptSignatures } from '@sha
 import { unifiedDiff } from '@shared/planning/diff'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir() } }))
+vi.mock('../src/main/services/app-notify', () => ({ notifyApp: () => {} }))
+
 const ai = vi.hoisted(() => ({
   results: [] as unknown[],
   prompts: [] as string[],
@@ -149,7 +152,7 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
   let planDir = ''
   /** I documenti del planning stanno nella sua cartella (`planning/<nome>`), CLAUDE.md e README.md nella radice. */
   const at = async (name: string) => {
-    const s = await planning.readSession(dir).catch(() => null)
+    const s = await planning.readSession(dir, id).catch(() => null)
     if (s) planDir = s.dir
     return /^(PLAN|TODO|BUGS|ENDING|TESTING)\.md$/.test(name)
       ? path.join(dir, planDir, name)
@@ -190,7 +193,7 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
       text: '',
       update: [],
     })
-    const s = await planning.startSession(dir, 'create', false)
+    const s = await planning.startSession(dir, 'create')
     id = s.id
     await planning.saveRequirements(dir, id, {
       functional: 'Filtro per data',
@@ -300,7 +303,7 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     ai.fail = 'rete assente'
     await expect(run()).rejects.toThrow(/rete/)
     expect(await read('src/a.ts')).toBe('mio\n')
-    expect((await planning.inspectFolder(dir)).session?.tasks[0]?.status).toBe('todo')
+    expect((await planning.inspectFolder(dir)).sessions[0]?.tasks[0]?.status).toBe('todo')
     await expect(read('BUGS.md')).rejects.toThrow()
   })
 
@@ -428,7 +431,7 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
   const write = (kind: string) =>
     generate(dir, id, { runId: crypto.randomUUID(), kind, instruction: '' }, () => {})
   const skipRest = async () => {
-    for (const t of (await planning.inspectFolder(dir)).session?.tasks ?? [])
+    for (const t of (await planning.inspectFolder(dir)).sessions[0]?.tasks ?? [])
       if (t.status === 'todo') await exec.markTask(dir, id, t.id, 'skip')
   }
   const reports = async () => {
@@ -499,7 +502,8 @@ describe('Planning: esecuzione', { timeout: 30_000 }, () => {
     await expect(read('PLAN.md')).rejects.toThrow()
     await expect(read('TODO.md')).rejects.toThrow()
     expect(await read('ENDING.md')).toContain('Changelog')
-    expect((await planning.inspectFolder(dir)).session).toBeNull()
+    // concludere non archivia: il planning resta nella cartella, concluso, finché non lo archivi a mano
+    expect((await planning.inspectFolder(dir)).sessions[0]?.phase).toBe('completed')
     const archived = await fs.readdir(path.join(dir, '.devhub/planning/archive/docs'))
     expect(archived.some((f) => f.endsWith('PLAN.md'))).toBe(true)
     expect(archived.some((f) => f.endsWith('TODO.md'))).toBe(true)

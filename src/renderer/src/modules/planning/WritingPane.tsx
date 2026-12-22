@@ -14,7 +14,7 @@ export function WritingPane({ run, onCancel }: { run: PlanningRun; onCancel: () 
     if (run.text && box.current) box.current.scrollTop = box.current.scrollHeight
   }, [run.text])
   return (
-    <section aria-label="Scrittura in corso" className="max-w-4xl space-y-3">
+    <section aria-label="Scrittura in corso" className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Loader2 size={16} className="animate-spin text-emerald-300" />
         <p role="status" className="text-slate-200">

@@ -12,6 +12,8 @@ import {
 import type { PlanningProgress } from '@shared/planning/types'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../src/main/services/app-notify', () => ({ notifyApp: () => {} }))
+
 const ai = vi.hoisted(() => ({
   prompts: [] as string[],
   tools: {} as Record<string, unknown>,
@@ -102,9 +104,10 @@ describe('Planning: AI e salvataggio', () => {
   const progress: PlanningProgress[] = []
   const send = (p: PlanningProgress) => progress.push(p)
   let planDir = ''
+  let id = ''
   /** I documenti del planning stanno nella sua cartella (`planning/<nome>`), CLAUDE.md e README.md nella radice. */
   const at = async (name: string) => {
-    const s = await planning.readSession(dir).catch(() => null)
+    const s = await planning.readSession(dir, id).catch(() => null)
     if (s) planDir = s.dir
     return /^(PLAN|TODO|BUGS|ENDING|TESTING)\.md$/.test(name)
       ? path.join(dir, planDir, name)
@@ -135,7 +138,8 @@ describe('Planning: AI e salvataggio', () => {
   })
 
   async function ready(scenario: 'create' | 'modify', text = 'filtro per data') {
-    const s = await planning.startSession(dir, scenario, false)
+    const s = await planning.startSession(dir, scenario)
+    id = s.id
     await planning.saveRequirements(dir, s.id, { functional: text, nonFunctional: '', extra: '' })
     return planning.advance(dir, s.id)
   }
@@ -236,7 +240,7 @@ describe('Planning: AI e salvataggio', () => {
     const s = await ready('create', `usa ${'sk-ant-'}api03-${'z9Y8'.repeat(12)}`)
     await expect(generate(dir, s.id, { runId: 'r4', kind: 'PLAN' }, send)).rejects.toThrow(/segreto/)
     expect(ai.prompts).toEqual([])
-    const clean = await planning.startSession(dir, 'create', true)
+    const clean = await planning.startSession(dir, 'create')
     await planning.saveRequirements(dir, clean.id, { functional: 'x', nonFunctional: '', extra: '' })
     await planning.advance(dir, clean.id)
     ai.hang = true
@@ -245,6 +249,6 @@ describe('Planning: AI e salvataggio', () => {
     await expect(generate(dir, clean.id, { runId: 'r6', kind: 'PLAN' }, send)).rejects.toThrow(/in corso/)
     cancelRun('r5')
     await expect(run).rejects.toThrow(/interrotta/)
-    expect((await planning.inspectFolder(dir)).session?.drafts).toEqual({})
+    expect((await planning.inspectFolder(dir)).sessions[0]?.drafts).toEqual({})
   })
 })

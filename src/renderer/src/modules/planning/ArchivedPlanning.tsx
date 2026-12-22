@@ -20,11 +20,14 @@ export type Section = 'requirements' | 'tasks' | 'RECAP' | DocName
 /** Un planning in sola lettura (in archivio o in corso, con `file` vuoto): requisiti, task e documenti. */
 export function ArchivedPlanning({
   folder,
+  id,
   file,
   initial = 'requirements',
   onClose,
 }: {
   folder: string
+  /** Sessione del planning (serve per quello in corso, con `file` vuoto). */
+  id: string
   file: string
   initial?: Section
   onClose: () => void
@@ -37,11 +40,12 @@ export function ArchivedPlanning({
     const load = file
       ? window.desktop.planning.archived(folder, file)
       : window.desktop.planning.inspect(folder).then((info) => {
-          if (!info.session) throw new Error('In questa cartella non c’è più un planning in corso.')
-          return info.session
+          const found = info.sessions.find((s) => s.id === id)
+          if (!found) throw new Error('Questo planning non c’è più nella cartella.')
+          return found
         })
     load.then(setSession, (e) => setError(cleanError(e)))
-  }, [folder, file])
+  }, [folder, id, file])
 
   const docs = session
     ? (Object.keys(session.drafts) as DocName[]).filter((d) => session.drafts[d]?.trim())

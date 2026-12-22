@@ -154,7 +154,7 @@ import {
   setChatSources,
 } from '../services/chat'
 import * as history from '../services/claude-history'
-import { claudeCodeState } from '../services/claude-terminal'
+import { checkFolder, claudeCodeState } from '../services/claude-terminal'
 import {
   clearClipHistory,
   copyClip,
@@ -762,6 +762,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.git.reposTerminal, (_e, id: string) => gitOpen.openTerminal(String(id ?? '')))
   ipcMain.handle(IPC.git.reposVscode, (_e, id: string) => gitOpen.openVscode(String(id ?? '')))
   ipcMain.handle(IPC.git.ideVscode, (_e, dir: unknown) => gitOpen.openVscodeFolder(dir))
+  ipcMain.handle(IPC.git.ideReveal, async (_e, dir: unknown) => {
+    const error = await shell.openPath(await checkFolder(dir))
+    if (error) throw new Error(error)
+  })
   ipcMain.handle(IPC.git.reposReadme, (_e, id: string) => gitReadme.readReadme(String(id ?? '')))
   ipcMain.handle(IPC.git.reposReveal, async (_event, id: string) => {
     const error = await shell.openPath(await git.repoFolder(String(id ?? '')))
@@ -1448,6 +1452,10 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   )
   ipcMain.handle(IPC.terminal.stop, (e, id: unknown) => stopTerminal(e.sender.id, id))
   ipcMain.handle(IPC.planning.inspect, (_e, folder: unknown) => planning.inspectFolder(folder))
+  ipcMain.handle(IPC.planning.reveal, async (_e, folder: unknown) => {
+    const error = await shell.openPath(await planning.revealPlanningDir(folder))
+    if (error) throw new Error(error)
+  })
   ipcMain.handle(IPC.planning.attach, async (event, folder: unknown, id: unknown) => {
     const result = await showOpen(event, {
       title: 'Allega PDF ai requisiti',
@@ -1466,17 +1474,19 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.checkRequirements, (_e, folder: unknown, id: unknown) =>
     checkRequirements(folder, id),
   )
-  ipcMain.handle(IPC.planning.deleteArchived, (_e, folder: unknown, file: unknown, docs: unknown) =>
-    planning.deleteArchived(folder, file, docs),
+  ipcMain.handle(
+    IPC.planning.deleteArchived,
+    (_e, folder: unknown, file: unknown, docs: unknown, id: unknown) =>
+      planning.deleteArchived(folder, file, docs, id),
   )
-  ipcMain.handle(IPC.planning.rootDocs, (_e, folder: unknown, file: unknown) =>
-    planning.rootDocs(folder, file),
+  ipcMain.handle(IPC.planning.rootDocs, (_e, folder: unknown, id: unknown, file: unknown) =>
+    planning.rootDocs(folder, id, file),
   )
   ipcMain.handle(IPC.planning.archived, (_e, folder: unknown, file: unknown) =>
     planning.readArchived(folder, file),
   )
-  ipcMain.handle(IPC.planning.start, (_e, folder: unknown, scenario: unknown, replace: unknown) =>
-    planning.startSession(folder, scenario, replace),
+  ipcMain.handle(IPC.planning.start, (_e, folder: unknown, scenario: unknown) =>
+    planning.startSession(folder, scenario),
   )
   ipcMain.handle(IPC.planning.requirements, (_e, folder: unknown, id: unknown, value: unknown) =>
     planning.saveRequirements(folder, id, value),
@@ -1488,7 +1498,9 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.pause, (_e, folder: unknown, id: unknown, paused: unknown) =>
     planning.setPaused(folder, id, paused),
   )
-  ipcMain.handle(IPC.planning.discard, (_e, folder: unknown) => planning.discardSession(folder))
+  ipcMain.handle(IPC.planning.archive, (_e, folder: unknown, id: unknown) =>
+    planning.archiveSession(folder, id),
+  )
   ipcMain.handle(IPC.planning.generate, (event, folder: unknown, id: unknown, request: unknown) =>
     planningAgent.generate(folder, id, request, (progress) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.planningProgress, progress)
@@ -1523,7 +1535,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
   ipcMain.handle(IPC.planning.execReload, (_e, folder: unknown, id: unknown) =>
     planningExec.reloadTasks(folder, id),
   )
-  ipcMain.handle(IPC.planning.bugs, (_e, folder: unknown) => planningExec.readBugs(folder))
+  ipcMain.handle(IPC.planning.bugs, (_e, folder: unknown, id: unknown) => planningExec.readBugs(folder, id))
   ipcMain.handle(IPC.planning.scripts, (_e, folder: unknown, id: unknown) =>
     planningExec.scriptsInfo(folder, id),
   )

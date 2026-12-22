@@ -266,6 +266,22 @@ body {
   overflow: hidden;
   border-left: 1px solid var(--c-line2);
   background-color: var(--c-panel);
+}
+
+/* Giorno festivo o di ferie: copre tutta la colonna, senza righe della griglia. */
+.schedule-day-closed {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgb(15 23 42 / 70%);
+  pointer-events: none;
+}
+
+/* Righe della griglia solo nella fascia oraria del giorno: fuori non ci sono righe. */
+.schedule-day-open {
+  position: absolute;
+  left: 0;
+  right: 0;
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
@@ -290,8 +306,10 @@ body {
   border-top-color: var(--c-line);
 }
 
+/* Slot non disponibili (festivi, ferie, permessi, pausa, occupati): oscurati e non selezionabili. */
 .schedule-cell:disabled {
   cursor: default;
+  background: rgb(15 23 42 / 70%);
 }
 
 .schedule-cell:hover:not(:disabled) {
@@ -521,10 +539,6 @@ body {
 
 .schedule-day-column--holiday {
   opacity: 0.8;
-}
-
-.schedule-cell--closed {
-  background: rgb(15 23 42 / 70%);
 }
 
 /* Slot di un altro tipo rispetto al filtro attivo: visibili per l'occupazione, ma non cliccabili. */

@@ -4,6 +4,7 @@ import { Archive, Eye, Play } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   askConfirm,
+  Badge,
   chip,
   Empty,
   iconBtn,
@@ -15,12 +16,14 @@ import {
 import { cleanError } from '../git/HistoryTab'
 import { ArchivedPlanning, type Section } from './ArchivedPlanning'
 import { DeletePlanning } from './DeletePlanning'
+import { useRunningExecutions } from './execStore'
 import { forgetFolder, readFolders } from './folders'
+import { useWritingSessions } from './runStore'
 import { StatusBadge } from './StatusBadge'
 
 interface Props {
-  /** Riapre il planning attivo della cartella. */
-  onResume: (folder: string) => void
+  /** Riapre un planning attivo (cartella e id della sessione). */
+  onResume: (folder: string, id: string) => void
   busy: boolean
   /** Cambia quando si torna all'elenco, per rileggerlo. */
   refresh: unknown
@@ -39,14 +42,28 @@ const describe = (s: PlanningSummary) =>
     .filter(Boolean)
     .join(' · ')
 
-/** Tutti i planning delle cartelle usate: quelli in corso si riprendono, quelli archiviati si consultano. */
+/**
+ * Tutti i planning delle cartelle usate: quelli attivi si riprendono o si archiviano a mano
+ * (l'archiviazione non è mai automatica), quelli archiviati si consultano.
+ */
 export function PlanningList({ onResume, busy, refresh }: Props) {
   const [items, setItems] = useState<PlanningFolderOverview[] | null>(null)
   const toast = useToast()
-  const [deleting, setDeleting] = useState<{ folder: string; name: string; file: string } | null>(null)
-  const [viewing, setViewing] = useState<{ folder: string; summary: PlanningSummary; tab?: Section } | null>(
-    null,
-  )
+  // scritture ed esecuzioni in corso, anche su planning di altre sezioni: aggiornano l'elenco
+  const writing = useWritingSessions()
+  const running = useRunningExecutions()
+  const liveKey = [...writing, ...running].join('|')
+  const [deleting, setDeleting] = useState<{
+    folder: string
+    name: string
+    id: string
+    file: string
+  } | null>(null)
+  const [viewing, setViewing] = useState<{
+    folder: string
+    summary: PlanningSummary
+    tab?: Section
+  } | null>(null)
 
   /** Un pulsante per ogni documento scritto: si apre in sola lettura. */
   const docButtons = (folder: string, summary: PlanningSummary) =>
@@ -65,33 +82,36 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
   const load = useCallback(async () => {
     setItems(await window.desktop.planning.overview(readFolders()).catch(() => []))
   }, [])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` serve solo a rileggere l'elenco
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `refresh` e `liveKey` servono solo a rileggere l'elenco
   useEffect(() => {
     void load()
-  }, [load, refresh])
+  }, [load, refresh, liveKey])
 
-  const archive = async (i: PlanningFolderOverview) => {
+  const archive = async (folder: string, name: string, id: string) => {
     const ok = await askConfirm({
       title: 'Archiviare il planning?',
-      text: `Il planning di «${i.name}» passa tra gli archiviati, in sola lettura. I file del progetto non cambiano.`,
+      text: `Il planning di «${name}» passa tra gli archiviati, in sola lettura. I file del progetto non cambiano.`,
       confirmLabel: 'Archivia',
       danger: true,
     })
     if (!ok) return
-    await window.desktop.planning.discard(i.folder).catch((e) => toast('error', cleanError(e)))
+    await window.desktop.planning.archive(folder, id).catch((e) => toast('error', cleanError(e)))
     await load()
   }
 
-  const remove = async (folder: string, file: string, docs: DocName[]) => {
+  const remove = async (folder: string, file: string, id: string, docs: DocName[]) => {
     setDeleting(null)
     await window.desktop.planning
-      .deleteArchived(folder, file, docs)
+      .deleteArchived(folder, file, docs, id)
       .catch((e) => toast('error', cleanError(e)))
     await load()
   }
 
   if (!items) return null
-  const active = items.filter((i) => i.active || i.error)
+  const active = items.flatMap((i) =>
+    i.active.map((summary) => ({ folder: i.folder, name: i.name, summary })),
+  )
+  const broken = items.filter((i) => i.error)
   const archived = items.flatMap((i) =>
     i.archived.map((summary) => ({ folder: i.folder, name: i.name, summary })),
   )
@@ -100,51 +120,68 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
     <div className="space-y-4">
       <section aria-label="Planning in corso" className="space-y-2">
         <SectionTitle>Planning in corso</SectionTitle>
-        {active.length === 0 ? (
+        {active.length === 0 && broken.length === 0 ? (
           <Empty>Nessun planning in corso nelle cartelle usate.</Empty>
         ) : (
           <ul className={listBox}>
-            {active.map((i) => (
+            {active.map(({ folder, name, summary: s }) => (
               <ListRow
-                key={i.folder}
+                key={`${folder}/${s.id}`}
                 title={
                   <span className="flex items-center gap-2">
-                    {i.active && <StatusBadge status={i.active.status} />}
-                    <span className="truncate">{`${i.name}${i.active?.title ? ` — ${i.active.title}` : ''}`}</span>
+                    <StatusBadge status={s.status} />
+                    {writing.includes(s.id) && <Badge>In scrittura</Badge>}
+                    {running.includes(s.id) && <Badge>In esecuzione</Badge>}
+                    <span className="truncate">{`${name}${s.title ? ` — ${s.title}` : ''}`}</span>
                   </span>
                 }
-                subtitle={i.active ? `${describe(i.active)} · ${i.folder}` : `${i.error} · ${i.folder}`}
-                onSelect={i.active && !busy ? () => onResume(i.folder) : undefined}
+                subtitle={`${describe(s)} · ${folder}`}
+                onSelect={busy ? undefined : () => onResume(folder, s.id)}
                 actions={
-                  i.active && (
-                    <>
-                      {docButtons(i.folder, i.active)}
-                      <button
-                        type="button"
-                        className={iconBtn}
-                        aria-label={`Riprendi il planning di ${i.name}`}
-                        title="Riprendi"
-                        disabled={busy}
-                        onClick={() => onResume(i.folder)}
-                      >
-                        <Play size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className={iconBtn}
-                        aria-label={`Archivia il planning di ${i.name}`}
-                        title="Archivia (sola lettura)"
-                        disabled={busy}
-                        onClick={() => void archive(i)}
-                      >
-                        <Archive size={15} />
-                      </button>
-                    </>
-                  )
+                  <>
+                    {docButtons(folder, s)}
+                    <button
+                      type="button"
+                      className={iconBtn}
+                      aria-label={`Riprendi il planning di ${name}`}
+                      title="Riprendi"
+                      disabled={busy}
+                      onClick={() => onResume(folder, s.id)}
+                    >
+                      <Play size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className={iconBtn}
+                      aria-label={`Archivia il planning di ${name}`}
+                      title="Archivia (sola lettura, a mano)"
+                      disabled={busy}
+                      onClick={() => void archive(folder, name, s.id)}
+                    >
+                      <Archive size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className={iconBtn}
+                      aria-label={`Consulta il planning di ${name}`}
+                      title="Consulta"
+                      onClick={() => setViewing({ folder, summary: s })}
+                    >
+                      <Eye size={15} />
+                    </button>
+                  </>
                 }
-                deleteLabel={i.active ? 'Elimina per sempre' : 'Togli dall’elenco'}
+                deleteLabel="Elimina per sempre"
+                onDelete={() => setDeleting({ folder, name, id: s.id, file: '' })}
+              />
+            ))}
+            {broken.map((i) => (
+              <ListRow
+                key={`broken/${i.folder}`}
+                title={<span className="truncate">{i.name}</span>}
+                subtitle={`${i.error} · ${i.folder}`}
+                deleteLabel="Togli dall’elenco"
                 onDelete={() => {
-                  if (i.active) return setDeleting({ folder: i.folder, name: i.name, file: '' })
                   forgetFolder(i.folder)
                   void load()
                 }}
@@ -169,7 +206,7 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
                 subtitle={describe(summary)}
                 onSelect={() => setViewing({ folder, summary })}
                 deleteLabel="Elimina per sempre"
-                onDelete={() => setDeleting({ folder, name, file: summary.file })}
+                onDelete={() => setDeleting({ folder, name, id: summary.id, file: summary.file })}
                 actions={
                   <>
                     {docButtons(folder, summary)}
@@ -192,15 +229,17 @@ export function PlanningList({ onResume, busy, refresh }: Props) {
       {deleting && (
         <DeletePlanning
           folder={deleting.folder}
+          id={deleting.id}
           file={deleting.file}
           name={deleting.name}
           onClose={() => setDeleting(null)}
-          onConfirm={(docs) => void remove(deleting.folder, deleting.file, docs)}
+          onConfirm={(docs) => void remove(deleting.folder, deleting.file, deleting.id, docs)}
         />
       )}
       {viewing && (
         <ArchivedPlanning
           folder={viewing.folder}
+          id={viewing.summary.id}
           file={viewing.summary.file}
           initial={viewing.tab}
           onClose={() => setViewing(null)}

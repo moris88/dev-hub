@@ -30,8 +30,9 @@ import { client, explain } from '../ai'
 import { recordUsage } from '../ai-usage'
 import { fingerprint, readRootDoc, withDraft } from './documents'
 import { changedFiles } from './files'
+import { announceDone, announceError } from './notify'
 import { beginRun } from './runs'
-import { change, readSession, touchesBlockedRepo, workFolder } from './session'
+import { change, requireSession, touchesBlockedRepo, workFolder } from './session'
 import { type AiRules, hasSecret, listTree, readFiles, rulesFor } from './workspace'
 
 const MAX_INSTRUCTION = 4000
@@ -214,7 +215,7 @@ export async function generate(
   const runId = String(o.runId ?? '').slice(0, 64)
   const instruction = typeof o.instruction === 'string' ? o.instruction.slice(0, MAX_INSTRUCTION) : ''
   const folder = await workFolder(input)
-  const { abort, done } = beginRun(runId, folder)
+  const { abort, done } = beginRun(runId, folder, String(id), false)
   const status = (text: string) => send({ runId, type: 'status', text })
   const stopIfAsked = () => {
     if (abort.signal.aborted) throw new Error('Scrittura interrotta.')
@@ -224,8 +225,7 @@ export async function generate(
       throw new Error(
         'Questa cartella tocca una repo «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.',
       )
-    const session = await readSession(folder)
-    if (!session || session.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
+    const session = await requireSession(folder, id)
     allowedStep(session, kind)
     const rules = await rulesFor(folder)
     const previous = kind === 'survey' ? '' : (session.drafts[kind] ?? '')
@@ -250,7 +250,7 @@ export async function generate(
     const changes = closing ? await changedFiles(folder, session) : []
     // il file da aggiornare in chiusura; se non c'è si scrive da zero come negli altri passi
     const updating = closing && (kind === 'CLAUDE' || kind === 'README') ? kind : null
-    const current = updating ? await readRootDoc(folder, updating) : null
+    const current = updating ? await readRootDoc(folder, updating, session.dir) : null
     if (current !== null) {
       if (current.length > MAX_DOC_CHARS)
         throw new Error(`${updating}.md è troppo lungo per aggiornarlo qui.`)
@@ -264,7 +264,7 @@ export async function generate(
     let source: { path: string; content: string } | undefined
     const wantsPlan = kind === 'TODO' || kind === 'ENDING' || kind === 'TESTING'
     if (wantsPlan && session.scenario !== 'bugfix') {
-      const plan = await readRootDoc(folder, 'PLAN')
+      const plan = await readRootDoc(folder, 'PLAN', session.dir)
       if (plan === null && kind === 'TODO')
         throw new Error('PLAN.md non c’è più: torna al passo del piano e approvalo.')
       if (plan !== null) {
@@ -373,7 +373,12 @@ export async function generate(
           }
         : out
     })
+    announceDone(next, `${kind} pronto da rivedere.`)
     return { session: next, warnings }
+  } catch (error) {
+    // l'interruzione la chiede l'utente: non è un errore da segnalare
+    if (!abort.signal.aborted) announceError(null, error instanceof Error ? error.message : String(error))
+    throw error
   } finally {
     done()
   }

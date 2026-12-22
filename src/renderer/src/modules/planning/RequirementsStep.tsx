@@ -44,7 +44,7 @@ export function RequirementsStep({
 
   return (
     <form
-      className="max-w-3xl space-y-5"
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault()
         if (!reason) onContinue(requirements)

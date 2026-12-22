@@ -187,6 +187,35 @@ export function accentScale(accent: string, dark: boolean): AccentScale {
 export const isDarkBase = (hex: string): boolean =>
   hexToHsl(isHexColor(hex) ? hex : DEFAULT_CUSTOM_BG)[2] < 0.5
 
+/** Colori delle serie dei grafici: il primario e due tonalità ricavate ruotando solo la tinta. */
+export interface ChartColors {
+  primary: string
+  secondary: string
+  tertiary: string
+}
+
+/** Gradi di rotazione della tinta per ciascuna serie rispetto al primario. */
+export const CHART_HUE_STEPS = { primary: 0, secondary: 150, tertiary: 270 } as const
+
+/**
+ * Colori dei grafici: stessa saturazione e luminosità del primario (la scala `400` dell'accent),
+ * cambia solo la tonalità. Colori quasi grigi restano grigi: non c'è tinta da ruotare.
+ */
+export function chartColors(prefs: ThemePrefs, date: Date, dark: boolean): ChartColors {
+  const base = accentScale(effectiveAccent(prefs, date), dark).shades['400']
+  const [h, s, l] = hexToHsl(base)
+  const at = (step: number) => hslToHex((h + step) % 360, s, l)
+  return {
+    primary: at(CHART_HUE_STEPS.primary),
+    secondary: at(CHART_HUE_STEPS.secondary),
+    tertiary: at(CHART_HUE_STEPS.tertiary),
+  }
+}
+
+/** Tema scuro attivo con queste preferenze (anche prima che `applyTheme` le applichi al documento). */
+export const isDarkPrefs = (prefs: ThemePrefs, systemDark: boolean): boolean =>
+  prefs.mode === 'custom' ? isDarkBase(prefs.customBg) : resolveDark(prefs.mode, systemDark)
+
 const SLATE_STEPS = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'] as const
 
 /**

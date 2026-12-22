@@ -14,6 +14,7 @@ import {
 import { Pause, Play, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { btnPrimary, btnSecondary, field, iconBtnDanger, useToast } from '../../components/ui'
+import { notifyTimersChanged, TIMERS_CHANGED_EVENT } from '../../lib/timerEvents'
 
 /** Una cifra a pannello: al cambio la metà alta cade e quella nuova si alza, come sui tabelloni a palette. */
 function Flap({ ch, color }: { ch: string; color: string }) {
@@ -114,35 +115,40 @@ function TimerCard({
           ? `Tempo scaduto · durata ${describeDuration(timer.durationSec)}`
           : `${timer.state === 'paused' ? 'In pausa · ' : ''}durata ${describeDuration(timer.durationSec)}`}
       </p>
-      <div className="mt-auto flex items-center justify-between border-slate-800 border-t pt-2">
-        <div className="flex gap-1">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-slate-800 border-t pt-2">
+        <div className="flex flex-wrap gap-1">
           {!done && (
             <button
               type="button"
               className={btnSecondary}
+              title={running ? 'Pausa' : 'Riprendi'}
+              aria-label={running ? 'Pausa' : 'Riprendi'}
               onClick={() =>
                 onChange(running ? pauseTimer(timer, new Date()) : resumeTimer(timer, new Date()))
               }
             >
-              {running ? <Pause size={14} /> : <Play size={14} />} {running ? 'Pausa' : 'Riprendi'}
+              {running ? <Pause size={14} /> : <Play size={14} />}
             </button>
           )}
           {!done && (
             <button
               type="button"
               className={btnSecondary}
+              title="Aggiungi un minuto"
               aria-label="Aggiungi un minuto"
               onClick={() => onChange(addTime(timer, 60, new Date()))}
             >
-              +1 min
+              <Plus size={14} />
             </button>
           )}
           <button
             type="button"
             className={done ? btnPrimary : btnSecondary}
+            title="Riavvia"
+            aria-label="Riavvia"
             onClick={() => onChange(restartTimer(timer, new Date()))}
           >
-            <RotateCcw size={14} /> Riavvia
+            <RotateCcw size={14} />
           </button>
         </div>
         <button
@@ -177,13 +183,19 @@ export function CountdownSection({ now }: { now: Date }) {
 
   useEffect(() => {
     void load()
-    return window.desktop.onAlarmsChanged(() => void load())
+    const reload = () => void load()
+    window.addEventListener(TIMERS_CHANGED_EVENT, reload)
+    const off = window.desktop.onAlarmsChanged(reload)
+    return () => {
+      window.removeEventListener(TIMERS_CHANGED_EVENT, reload)
+      off()
+    }
   }, [load])
 
   const save = async (t: CountdownTimer) => {
     try {
       await window.desktop.timers.save(t)
-      await load()
+      notifyTimersChanged()
     } catch {
       toast('error', 'Salvataggio non riuscito.')
     }
@@ -270,7 +282,7 @@ export function CountdownSection({ now }: { now: Date }) {
               onDelete={() =>
                 void window.desktop.timers
                   .remove(t.id)
-                  .then(load)
+                  .then(notifyTimersChanged)
                   .catch(() => toast('error', 'Eliminazione non riuscita.'))
               }
             />

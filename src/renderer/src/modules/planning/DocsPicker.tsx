@@ -5,11 +5,14 @@ import { Checkbox } from '../../components/Checkbox'
 /** I .md del planning presenti nella cartella, da spuntare per toglierli. Nessuno spuntato all'inizio. */
 export function DocsPicker({
   folder,
+  id,
   file = '',
   value,
   onChange,
 }: {
   folder: string
+  /** Sessione del planning. */
+  id: string
   /** Planning in archivio; vuoto = quello in corso. */
   file?: string
   value: DocName[]
@@ -17,8 +20,8 @@ export function DocsPicker({
 }) {
   const [present, setPresent] = useState<DocName[] | null>(null)
   useEffect(() => {
-    window.desktop.planning.rootDocs(folder, file).then(setPresent, () => setPresent([]))
-  }, [folder, file])
+    window.desktop.planning.rootDocs(folder, id, file || undefined).then(setPresent, () => setPresent([]))
+  }, [folder, id, file])
 
   if (!present) return null
   if (!present.length)

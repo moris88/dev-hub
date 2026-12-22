@@ -3,6 +3,7 @@ import {
   type CalendarEvent,
   dateKey,
   dayEnd,
+  dayStart,
   type EventType,
   type KindFilter,
   keepsKind,
@@ -315,6 +316,26 @@ export function CustomCalendarView({
             )
             const foreground = dayEvents.filter((event) => !event.display)
             const lanes = layoutLanes(foreground)
+            // Festività e ferie oscurano tutto il giorno; un permesso solo il suo orario (vedi `unavailable`).
+            const absentDay =
+              holiday || dayEvents.some((event) => event.type === 'VACATION' || event.type === 'HOLIDAY')
+            // Lo slot è oscurato se non si può usare: festività, ferie, permessi, pausa, occupazioni.
+            const blockedAt = (minute: number): boolean => {
+              const from = new Date(date)
+              from.setHours(Math.floor(minute / 60), minute % 60, 0, 0)
+              const to = new Date(from.getTime() + SLOT_MINUTES * 60_000)
+              return (
+                readOnly ||
+                absentDay ||
+                dayEvents.some(
+                  (item) =>
+                    (item.display === 'background' || item.type === 'LEAVE' || !keepsKind(kind, item.type)) &&
+                    new Date(item.start) < to &&
+                    new Date(item.end) > from,
+                )
+              )
+            }
+            const openMinutes = toMinutes(dayStart(settings, weekday))
             const closeMinutes = toMinutes(dayEnd(settings, weekday))
             const isToday = key === dateKey(now)
             const nowMinute = now.getHours() * 60 + now.getMinutes()
@@ -323,7 +344,7 @@ export function CustomCalendarView({
               <div
                 key={key}
                 title={`Calendario ${name}`}
-                className={`schedule-day-column ${holiday ? 'schedule-day-column--holiday' : ''}`}
+                className={`schedule-day-column ${absentDay ? 'schedule-day-column--holiday' : ''}`}
                 style={{ height: totalSlots * SLOT_HEIGHT }}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
@@ -336,32 +357,39 @@ export function CustomCalendarView({
                     0,
                     Math.min(totalSlots - 1, Math.floor((event.clientY - bounds.top) / SLOT_HEIGHT)),
                   )
-                  moveEventTo(moving, date, startMinutes + slot * SLOT_MINUTES)
+                  const minute = startMinutes + slot * SLOT_MINUTES
+                  // Fuori dall'orario del giorno non si sposta nulla: quelle ore non esistono per quella colonna.
+                  if (!absentDay && minute >= openMinutes && minute < closeMinutes)
+                    moveEventTo(moving, date, minute)
                   setDraggedId(null)
                 }}
               >
+                {absentDay ? (
+                  <div className="schedule-day-closed" />
+                ) : (
+                  <div
+                    className="schedule-day-open"
+                    style={{
+                      top: Math.max(0, ((openMinutes - startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT),
+                      height: Math.max(0, ((closeMinutes - openMinutes) / SLOT_MINUTES) * SLOT_HEIGHT),
+                    }}
+                  />
+                )}
                 {Array.from({ length: totalSlots }, (_, slot) => {
                   const minute = startMinutes + slot * SLOT_MINUTES
+                  // Orari prima dell'inizio o dopo la fine del giorno: non si mostrano.
+                  if (absentDay || minute < openMinutes || minute >= closeMinutes) return null
                   const startsAt = new Date(date)
                   startsAt.setHours(Math.floor(minute / 60), minute % 60, 0, 0)
-                  const endsAt = new Date(startsAt.getTime() + SLOT_MINUTES * 60_000)
-                  const unavailable =
-                    readOnly ||
-                    holiday ||
-                    minute >= closeMinutes ||
-                    dayEvents.some(
-                      (item) =>
-                        (item.display === 'background' || !keepsKind(kind, item.type)) &&
-                        new Date(item.start) < endsAt &&
-                        new Date(item.end) > startsAt,
-                    )
+                  const unavailable = blockedAt(minute)
                   return (
                     <button
                       key={minute}
                       type="button"
                       disabled={unavailable}
+                      title={unavailable ? 'Indisponibile' : undefined}
                       aria-label={`${name} ${timeLabel(startsAt)}: ${unavailable ? 'non disponibile' : 'aggiungi slot'}`}
-                      className={`schedule-cell ${minute % 60 === 0 ? 'schedule-cell--hour' : ''} ${minute >= closeMinutes ? 'schedule-cell--closed' : ''}`}
+                      className={`schedule-cell ${minute % 60 === 0 ? 'schedule-cell--hour' : ''}`}
                       style={{ top: slot * SLOT_HEIGHT, height: SLOT_HEIGHT }}
                       onClick={() => onSelect(startsAt, kind)}
                     >
@@ -372,18 +400,39 @@ export function CustomCalendarView({
                 {dayEvents.map((event) => {
                   const startMinute = minutesIntoDay(event.start)
                   const endMinute = minutesIntoDay(event.end)
-                  const top = Math.max(0, ((startMinute - startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT)
-                  const height = Math.max(
-                    SLOT_HEIGHT,
-                    ((endMinute - startMinute) / SLOT_MINUTES) * SLOT_HEIGHT,
-                  )
+                  // Ferie e festivi coprono tutta la colonna, anche se salvati con orari vuoti (00:00–00:00).
+                  const fullDay = event.type === 'VACATION' || event.type === 'HOLIDAY'
+                  const top = fullDay
+                    ? 0
+                    : Math.max(0, ((startMinute - startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT)
+                  const height = fullDay
+                    ? totalSlots * SLOT_HEIGHT
+                    : Math.max(SLOT_HEIGHT, ((endMinute - startMinute) / SLOT_MINUTES) * SLOT_HEIGHT)
                   const background = event.display === 'background'
-                  if (background)
+                  // Lo sfondo (pausa, preparazione) si taglia alla fascia oraria del giorno: fuori non si vede.
+                  const clipFrom = Math.max(startMinute, openMinutes)
+                  const clipTo = Math.min(endMinute, closeMinutes)
+                  // Festività dalle impostazioni: sullo sfondo, ma occupa tutta la colonna come le ferie.
+                  if (background && absentDay && event.type === 'HOLIDAY')
                     return (
                       <div
                         key={event.id}
                         className={`schedule-event schedule-event--background ${eventClasses[event.type]}`}
-                        style={{ top, height, zIndex: 1 }}
+                        style={{ top: 0, height: totalSlots * SLOT_HEIGHT, zIndex: 3 }}
+                      >
+                        <span className="schedule-background-label">{event.title}</span>
+                      </div>
+                    )
+                  if (background)
+                    return absentDay || clipTo <= clipFrom ? null : (
+                      <div
+                        key={event.id}
+                        className={`schedule-event schedule-event--background ${eventClasses[event.type]}`}
+                        style={{
+                          top: ((clipFrom - startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT,
+                          height: ((clipTo - clipFrom) / SLOT_MINUTES) * SLOT_HEIGHT,
+                          zIndex: 1,
+                        }}
                       >
                         <span className="schedule-background-label">{event.title}</span>
                       </div>

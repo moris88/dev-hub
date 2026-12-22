@@ -1,11 +1,13 @@
 import type { TerminalShell, TerminalShellId } from '@shared/terminal'
 import { useAtomValue } from 'jotai'
+import { SquareTerminal } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ActiveFolder } from '../../components/ActiveFolder'
 import { TerminalTabs } from '../../components/TerminalTabs'
-import { fieldFixed, PageHeader, useToast } from '../../components/ui'
+import { PageHeader, useToast } from '../../components/ui'
 import { createTerminalGroup } from '../../lib/terminal-group'
 import { workFolderAtom } from '../../store/workFolder'
+import { FolderMenus } from '../ide/FolderMenus'
 
 /** I terminali della sezione: restano aperti cambiando sezione. */
 const terminals = createTerminalGroup({ place: { view: 'terminal' } })
@@ -66,21 +68,28 @@ export function TerminalTool() {
         title="Terminale"
         text="Le shell del computer dentro Dev Hub: ogni terminale è indipendente e resta aperto anche cambiando sezione."
       >
-        <select
-          aria-label="Shell"
-          className={fieldFixed}
-          value={shell}
-          onChange={(e) => {
-            setShell(e.target.value as TerminalShellId)
-            write(SHELL_KEY, e.target.value)
-          }}
-        >
-          {shells.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        <FolderMenus
+          dir={folder}
+          current="terminal"
+          altro={
+            shells.length > 0
+              ? [
+                  {
+                    title: 'Shell',
+                    items: shells.map((s) => ({
+                      label: s.label,
+                      icon: SquareTerminal,
+                      selected: s.id === shell,
+                      onSelect: () => {
+                        setShell(s.id)
+                        write(SHELL_KEY, s.id)
+                      },
+                    })),
+                  },
+                ]
+              : []
+          }
+        />
       </PageHeader>
       <ActiveFolder folder={folder} empty="cartella utente" />
       <TerminalTabs

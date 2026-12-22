@@ -13,7 +13,7 @@ import type { PlanningSession } from '@shared/planning/types'
 import { explain } from '../ai'
 import { callToolWith } from '../ai-engine-call'
 import { pdfText } from '../chat-files'
-import { change, planFolder, readSession, touchesBlockedRepo, workFolder } from './session'
+import { change, planFolder, requireSession, touchesBlockedRepo, workFolder } from './session'
 
 const RECAP_SYSTEM = `Leggi i documenti PDF allegati ai requisiti di un lavoro software ed estrai SOLO le informazioni utili a pianificarlo e svilupparlo: obiettivi, funzionalità, regole, dati, vincoli, schermate, casi limite, scadenze, riferimenti.
 Scrivi RECAP.md in Markdown, in italiano, con titoli per argomento e per ogni informazione il documento da cui viene. Niente informazioni inventate; se qualcosa è ambiguo o contraddittorio segnalalo in una sezione «Punti da chiarire». Rispondi solo con lo strumento submit_recap.`
@@ -46,8 +46,7 @@ async function attachDir(folder: string, session: PlanningSession, create: boole
 
 async function current(input: unknown, id: unknown) {
   const folder = await workFolder(input)
-  const session = await readSession(folder)
-  if (!session || session.id !== id) throw new Error('La sessione nella cartella è cambiata: riaprila.')
+  const session = await requireSession(folder, id)
   if (session.step !== 'requirements') throw new Error('Gli allegati si gestiscono nel passo dei requisiti.')
   return { folder, session }
 }

@@ -91,3 +91,32 @@ describe('colore dei tag', () => {
     expect(tagColors('boh', true)).toEqual(tagColors('#34d399', true))
   })
 })
+
+describe('colori dei grafici', () => {
+  it("il primario è la tinta dell'accent; le altre serie cambiano solo la tonalità", async () => {
+    const { chartColors, accentScale, hexToHsl, DEFAULT_THEME } = await import('../src/shared/theme')
+    const prefs = { ...DEFAULT_THEME, seasonal: false, accent: '#38bdf8' }
+    const date = new Date('2026-06-10T10:00:00')
+    for (const dark of [true, false]) {
+      const colors = chartColors(prefs, date, dark)
+      const [h, s, l] = hexToHsl(accentScale('#38bdf8', dark).shades['400'])
+      const [h1, s1, l1] = hexToHsl(colors.primary)
+      expect(Math.abs(h1 - h)).toBeLessThan(2)
+      for (const hex of [colors.secondary, colors.tertiary]) {
+        const [, sx, lx] = hexToHsl(hex)
+        expect(Math.abs(sx - s)).toBeLessThan(0.02)
+        expect(Math.abs(lx - l)).toBeLessThan(0.02)
+      }
+      expect(colors.secondary).not.toBe(colors.primary)
+      expect(colors.tertiary).not.toBe(colors.secondary)
+      expect(Math.abs(s1 - s)).toBeLessThan(0.02)
+      expect(Math.abs(l1 - l)).toBeLessThan(0.02)
+    }
+  })
+  it('isDarkPrefs segue la modalità e il colore di base del tema personalizzato', async () => {
+    const { isDarkPrefs, DEFAULT_THEME } = await import('../src/shared/theme')
+    expect(isDarkPrefs({ ...DEFAULT_THEME, mode: 'light' }, true)).toBe(false)
+    expect(isDarkPrefs({ ...DEFAULT_THEME, mode: 'night' }, false)).toBe(true)
+    expect(isDarkPrefs({ ...DEFAULT_THEME, mode: 'custom', customBg: '#f7f3e8' }, true)).toBe(false)
+  })
+})

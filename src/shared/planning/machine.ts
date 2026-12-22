@@ -12,6 +12,11 @@ import type {
 
 export const SESSION_DIR = '.devhub/planning'
 export const SESSION_FILE = `${SESSION_DIR}/session.json`
+/** Una sessione attiva per file (`<id>.json`): più planning possono stare nella stessa cartella. */
+export const SESSIONS_DIR = `${SESSION_DIR}/sessions`
+export const sessionFileOf = (id: string): string => `${SESSIONS_DIR}/${id}.json`
+/** Un id di sessione è un UUID: serve anche a impedire percorsi strani nel nome del file. */
+export const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const ARCHIVE_DIR = `${SESSION_DIR}/archive`
 /** Nome dei file in archivio, come li scrive l'app. */
 export const ARCHIVE_NAME = /^\d+-[0-9a-f]{8}\.json$/

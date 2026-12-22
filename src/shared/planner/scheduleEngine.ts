@@ -6,6 +6,7 @@ import {
   dateKey,
   dayEnd,
   dayIndex,
+  dayStart,
   durationOf,
   type EventType,
   type FixedEdit,
@@ -101,7 +102,7 @@ export function frameEvents(
           `holiday-${day.key}`,
           'Festivo',
           {
-            start: atTime(day.date, settings.workStart),
+            start: atTime(day.date, dayStart(settings, day.index)),
             end: atTime(day.date, end),
           },
           'HOLIDAY',
@@ -124,7 +125,7 @@ export function frameEvents(
         ),
       )
     if (settings.setupMinutes > 0) {
-      const start = atTime(day.date, settings.workStart)
+      const start = atTime(day.date, dayStart(settings, day.index))
       events.push(
         makeEvent(
           `setup-${day.key}`,
@@ -166,7 +167,7 @@ export function workWindow(settings: Settings, date: Date): Interval[] {
   const index = dayIndex(date)
   let free: Interval[] = [
     {
-      start: atTime(date, settings.workStart),
+      start: atTime(date, dayStart(settings, index)),
       end: atTime(date, dayEnd(settings, index)),
     },
   ]
@@ -175,7 +176,7 @@ export function workWindow(settings: Settings, date: Date): Interval[] {
     end: atTime(date, settings.lunchEnd),
   })
   if (settings.setupMinutes > 0) {
-    const start = atTime(date, settings.workStart)
+    const start = atTime(date, dayStart(settings, index))
     free = subtract(free, {
       start,
       end: new Date(start.getTime() + settings.setupMinutes * 60_000),
@@ -267,7 +268,14 @@ export function validateManual(
       return 'Il giorno selezionato non è lavorativo o è festivo.'
     return undefined
   }
-  if (!withinWorkingHours(settings, candidate))
+  // Un permesso può cadere anche fuori dall'orario di lavoro (es. entrata posticipata): deve solo essere un intervallo valido nello stesso giorno.
+  if (candidate.type === 'LEAVE') {
+    if (
+      !(new Date(candidate.start) < new Date(candidate.end)) ||
+      dateKey(new Date(candidate.start)) !== dateKey(new Date(candidate.end))
+    )
+      return 'Il permesso deve iniziare prima di finire, nello stesso giorno.'
+  } else if (!withinWorkingHours(settings, candidate))
     return 'Lo slot deve rientrare negli orari lavorativi, fuori da pausa pranzo, preparazione postazione e festivi.'
   const others = events.filter((event) => event.id !== candidate.id && occupies(event))
   const clash = meetingClash(candidate, events)
@@ -671,7 +679,7 @@ export function displaceTasks(
 
 export function vacationInterval(settings: Settings, date: Date): Interval {
   return {
-    start: atTime(date, settings.workStart),
+    start: atTime(date, dayStart(settings, dayIndex(date))),
     end: atTime(date, dayEnd(settings, dayIndex(date))),
   }
 }

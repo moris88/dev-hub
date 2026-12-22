@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.4] - 2026-12-22
+
+- Barra laterale: la voce Calendario mostra i minuti che mancano al prossimo evento di oggi. Ferie, permessi, festivi ed eventi importati da Google Calendar non contano; il badge compare solo se c'è un evento ancora da iniziare.
+- Barra laterale: la voce Browser mostra il numero di schede libere aperte; le schede dei siti fissati non vengono contate.
+- Barra laterale: la voce Note adesive mostra quante note non cestinate scadono oggi.
+- Barra di sistema: il prossimo evento non considera più ferie, permessi, festivi ed eventi importati da Google Calendar.
+- Allarmi: nuova sezione Pomodoro con durate di lavoro, pausa breve e pausa lunga configurabili, da avviare con un clic. Le durate restano salvate su questo computer e la sezione è descritta in Aiuto.
+- Allarmi: in cima alla pagina compare l'elenco dei countdown in corso, con il conteggio sempre visibile.
+- Allarmi: i pulsanti dei countdown (pausa, +1 minuto, riavvio) sono icone con suggerimento e non vanno più a capo.
+- Dashboard: i grafici usano il colore primario scelto in Aspetto; le serie successive alla prima cambiano solo tonalità.
+- Calendario (Impostazioni del Planner): per ogni giorno si può impostare un inizio ritardato, accanto all'uscita anticipata. Orari incoerenti (per esempio fine prima dell'inizio) non si salvano finché non vengono corretti, con un messaggio che indica il problema.
+- Calendario: ferie e festivi coprono tutta la colonna del giorno; un permesso oscura solo le ore che copre. Fuori dall'orario di lavoro non si sposta nulla e non si mostrano le ore inesistenti.
+- Calendario: un permesso può iniziare anche fuori dall'orario di lavoro (per esempio un'entrata posticipata), purché inizi e finisca nello stesso giorno.
+- Calendario: con le impostazioni predefinite non ci sono più eventi obbligatori di esempio (planning, stand-up, allineamenti); li aggiungi tu dalle impostazioni del Planner.
+- Documentazione: la cartella `demo-dati/` contiene dati di prova (progetti, task, riunioni, trascrizioni e analisi) da usare come cartella dati; è esclusa da git tramite `.gitignore` e il README spiega come usarla.
+
 ## [0.9.3] - 2026-12-21
 
 - Aiuto: nuova voce fissa in fondo alla barra laterale, sotto Strumenti. Spiega come usare ogni sezione dell'app, con le funzioni divise per categoria.
@@ -10,7 +26,6 @@
 - Barra di sistema: accanto all'icona Git compare il ramo della cartella di lavoro, solo se la cartella è una repo Git. L'orologio mostra il prossimo evento della giornata con il tempo che manca; il nome dell'evento si legge passando sopra l'orologio.
 - Cronologia appunti: «Ignora password e token» riconosce anche i token di GitHub, Zoho, JWT e le chiavi di AI e cloud.
 - Bacheca: il banner stagionale (per esempio Natale) non si schiaccia più quando la pagina è lunga.
-
 - Calendario: riunioni e task non possono coincidere. Spostando una riunione sopra un task, il task si sposta nel primo spazio libero (anche in «Genera piano»); un task non va sopra una riunione.
 - Riunioni: l'intestazione della riunione selezionata mostra anche il suo nome, dopo quello del progetto.
 - Calendario: su ogni riunione c'è il pulsante «Riunione», che apre la riunione nella sezione Riunioni già selezionata (settimana, giorno, agenda).
