@@ -63,12 +63,18 @@ describe('riunioni e task', () => {
     const p1 = ev('p', 'PROJECT_P1', at(7, 14), at(7, 15), 'Progetto')
     const meeting = ev('m', 'MEETING', at(7, 11, 30), at(7, 12, 30), 'Riunione')
     const events = [custom, p1, meeting]
-    const result = displaceTasks(meeting, events, frame, DEFAULT_SETTINGS, monday, new Date(2026, 11, 7, 8))
+    // Stand-up 10:00–10:30 fisso: il primo spazio libero del task è dopo di lui.
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      fixedBlocks: [{ id: 'fb-2', day: 0, start: '10:00', end: '10:30', title: 'Stand-up' }],
+    }
+    const fixed = frameEvents(monday, settings, [])
+    const result = displaceTasks(meeting, events, fixed, settings, monday, new Date(2026, 11, 7, 8))
     expect(result.error).toBeUndefined()
     expect(result.messages).toHaveLength(1)
     const moved = result.events.find((item) => item.id === 'c')
     expect(moved?.start).toBe(at(7, 10, 30))
-    expect(findConflicts([...frame, ...result.events])).toEqual([])
+    expect(findConflicts([...fixed, ...result.events])).toEqual([])
     expect(
       result.events.filter((item) => isTaskType(item.type)).some((item) => overlaps(item, meeting)),
     ).toBe(false)
@@ -133,11 +139,18 @@ describe('riunioni e task', () => {
 })
 
 describe('eventi obbligatori modificabili per occorrenza', () => {
-  // Lunedì: «Planning settimanale» 09:15–10:00 (blocco fb-1).
+  // Blocchi di prova: lunedì «Planning settimanale» 09:15–10:00 (fb-1), martedì «Allineamento team» (fb-3).
+  const withBlocks = {
+    ...DEFAULT_SETTINGS,
+    fixedBlocks: [
+      { id: 'fb-1', day: 0, start: '09:15', end: '10:00', title: 'Planning settimanale' },
+      { id: 'fb-3', day: 1, start: '09:15', end: '10:00', title: 'Allineamento team' },
+    ],
+  }
   const occurrence = 'fixed-fb-1-2026-12-07'
 
   it('una modifica cambia solo quell’occorrenza, il blocco ricorrente resta com’era', () => {
-    const edited = frameEvents(monday, DEFAULT_SETTINGS, [], {
+    const edited = frameEvents(monday, withBlocks, [], {
       [occurrence]: {
         title: 'Planning spostato',
         start: '2026-12-07T11:00:00',
@@ -156,7 +169,7 @@ describe('eventi obbligatori modificabili per occorrenza', () => {
   })
 
   it('senza modifiche il calendario obbligatori è quello di sempre', () => {
-    expect(frameEvents(monday, DEFAULT_SETTINGS, [], {})).toEqual(frameEvents(monday, DEFAULT_SETTINGS, []))
+    expect(frameEvents(monday, withBlocks, [], {})).toEqual(frameEvents(monday, withBlocks, []))
   })
 
   it('normalizzazione: scarta le modifiche incomplete o con fine prima dell’inizio', () => {

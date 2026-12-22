@@ -149,6 +149,8 @@ export interface Settings {
   workEnd: string
   /** Orario di fine ridotto per giorni specifici (indice giorno → HH:MM) */
   shortDays: Record<string, string>
+  /** Orario di inizio ritardato per giorni specifici (indice giorno → HH:MM) */
+  lateStartDays: Record<string, string>
   lunchStart: string
   lunchEnd: string
   /** Minuti bloccati a inizio giornata per preparare la postazione */
@@ -251,6 +253,7 @@ export const DEFAULT_SETTINGS: Settings = {
   workStart: '09:00',
   workEnd: '18:00',
   shortDays: { '4': '16:00' },
+  lateStartDays: {},
   lunchStart: '13:00',
   lunchEnd: '14:00',
   setupMinutes: 15,
@@ -258,44 +261,8 @@ export const DEFAULT_SETTINGS: Settings = {
   minBudgets: { P1: 600, P2: 360 },
   maxProjects: { ...DEFAULT_MAX_PROJECTS },
   holidays: [],
-  fixedBlocks: [
-    {
-      id: 'fb-1',
-      day: 0,
-      start: '09:15',
-      end: '10:00',
-      title: 'Planning settimanale',
-    },
-    { id: 'fb-2', day: 0, start: '10:00', end: '10:30', title: 'Stand-up' },
-    {
-      id: 'fb-3',
-      day: 1,
-      start: '09:15',
-      end: '10:00',
-      title: 'Allineamento team',
-    },
-    {
-      id: 'fb-4',
-      day: 2,
-      start: '09:15',
-      end: '10:00',
-      title: 'Allineamento team',
-    },
-    {
-      id: 'fb-5',
-      day: 3,
-      start: '09:15',
-      end: '10:00',
-      title: 'Allineamento team',
-    },
-    {
-      id: 'fb-6',
-      day: 4,
-      start: '15:30',
-      end: '16:00',
-      title: 'Review & retrospettiva',
-    },
-  ],
+  // Nessun evento obbligatorio di default: li aggiunge l'utente dalle impostazioni del Planner.
+  fixedBlocks: [],
 }
 
 export function getMonday(date = new Date()): Date {
@@ -356,6 +323,11 @@ export function projectType(priority: ProjectPriority): EventType {
 
 export function dayEnd(settings: Settings, index: number): string {
   return settings.shortDays[String(index)] ?? settings.workEnd
+}
+
+/** Inizio della giornata del giorno indicato: quello ritardato se impostato, altrimenti quello generale. */
+export function dayStart(settings: Settings, index: number): string {
+  return settings.lateStartDays[String(index)] ?? settings.workStart
 }
 
 export function isWorkingDay(settings: Settings, date: Date): boolean {
