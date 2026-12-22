@@ -7,6 +7,7 @@ import { packageJsonRefusal, parsePackageRequests, scriptSignatures } from '@sha
 import { unifiedDiff } from '@shared/planning/diff'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir() } }))
 vi.mock('../src/main/services/app-notify', () => ({ notifyApp: () => {} }))
 
 const ai = vi.hoisted(() => ({
