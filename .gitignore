@@ -33,3 +33,6 @@ Thumbs.db
 
 # Sito (siteweb): dipendenze del server Express
 siteweb/node_modules/
+
+# Testing
+/demo-dati
