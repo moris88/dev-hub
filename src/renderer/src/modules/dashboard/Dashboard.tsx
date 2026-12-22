@@ -21,11 +21,11 @@ import {
   HBars,
   LineChart,
   Meter,
-  SERIES,
 } from '../../components/charts'
 import { SeasonBanner } from '../../components/SeasonBanner'
 import { Badge, chip, Empty, PageHeader } from '../../components/ui'
 import { PRIORITY_COLOR, PRIORITY_LABEL, STATUS_LABEL } from '../../lib/labels'
+import { useChartColors } from '../../lib/useChartColors'
 import {
   focusTaskAtom,
   plannerDataAtom,
@@ -102,6 +102,7 @@ export function Dashboard() {
   const setFocus = useSetAtom(focusTaskAtom)
   const [weeks, setWeeks] = useState(8)
   const [sprintId, setSprintId] = useState('')
+  const colors = useChartColors()
 
   const now = useMemo(() => new Date(), [])
   const stats = useMemo(
@@ -145,8 +146,8 @@ export function Dashboard() {
     values: [w.completed, w.created],
   }))
   const weeklySeries = [
-    { label: 'Completati', color: SERIES.blue },
-    { label: 'Creati', color: SERIES.orange },
+    { label: 'Completati', color: colors.primary },
+    { label: 'Creati', color: colors.secondary },
   ]
   const statusRows: BarRow[] = stats.byStatus.map((s) => ({
     label: STATUS_LABEL[s.key as keyof typeof STATUS_LABEL],
@@ -273,7 +274,7 @@ export function Dashboard() {
           <ChartCard
             title="Ore registrate per settimana"
             subtitle="Dal cronometro e dagli inserimenti manuali"
-            legend={[{ label: 'Ore', color: SERIES.aqua }]}
+            legend={[{ label: 'Ore', color: colors.tertiary }]}
             table={{
               head: ['Settimana dal', 'Ore'],
               rows: stats.weekly.map((w, i) => [dayMonth(w.start), h(stats.weeklyTracked[i] ?? 0) ?? 0]),
@@ -284,7 +285,7 @@ export function Dashboard() {
                 label: dayMonth(w.start),
                 values: [h(stats.weeklyTracked[i] ?? 0) ?? 0],
               }))}
-              series={[{ label: 'Ore', color: SERIES.aqua }]}
+              series={[{ label: 'Ore', color: colors.tertiary }]}
               unit=" h"
             />
           </ChartCard>
@@ -293,8 +294,8 @@ export function Dashboard() {
             title="Stima contro tempo reale"
             subtitle="Task chiusi con tempo registrato, per progetto (ore)"
             legend={[
-              { label: 'Stimate', color: SERIES.blue },
-              { label: 'Reali', color: SERIES.orange },
+              { label: 'Stimate', color: colors.primary },
+              { label: 'Reali', color: colors.secondary },
             ]}
             table={{
               head: ['Progetto', 'Stimate', 'Reali'],
@@ -312,8 +313,8 @@ export function Dashboard() {
                   values: [h(a.estimate) ?? 0, h(a.actual) ?? 0],
                 }))}
                 series={[
-                  { label: 'Stimate', color: SERIES.blue },
-                  { label: 'Reali', color: SERIES.orange },
+                  { label: 'Stimate', color: colors.primary },
+                  { label: 'Reali', color: colors.secondary },
                 ]}
                 unit=" h"
               />
@@ -325,8 +326,8 @@ export function Dashboard() {
             title="Burndown dello sprint"
             subtitle="Ore residue: linea ideale contro andamento reale"
             legend={[
-              { label: 'Ideale', color: SERIES.blue },
-              { label: 'Reale', color: SERIES.orange },
+              { label: 'Ideale', color: colors.primary },
+              { label: 'Reale', color: colors.secondary },
             ]}
             actions={
               activeSprints.length > 1 ? (
@@ -358,8 +359,8 @@ export function Dashboard() {
                   values: [h(b.ideal), h(b.actual)],
                 }))}
                 series={[
-                  { label: 'Ideale', color: SERIES.blue, dashed: true },
-                  { label: 'Reale', color: SERIES.orange },
+                  { label: 'Ideale', color: colors.primary, dashed: true },
+                  { label: 'Reale', color: colors.secondary },
                 ]}
                 unit=" h"
               />
@@ -392,7 +393,7 @@ export function Dashboard() {
               ]),
             }}
           >
-            <HBars rows={priorityRows} color={SERIES.orange} empty="Nessun task aperto." />
+            <HBars rows={priorityRows} color={colors.secondary} empty="Nessun task aperto." />
           </ChartCard>
 
           <ChartCard
@@ -403,7 +404,7 @@ export function Dashboard() {
               rows: stats.dueBuckets.map((s) => [DUE_LABEL[s.key] ?? s.key, s.count]),
             }}
           >
-            <HBars rows={dueRows} color={SERIES.blue} empty="Nessun task aperto." />
+            <HBars rows={dueRows} color={colors.primary} empty="Nessun task aperto." />
           </ChartCard>
 
           <ChartCard
@@ -414,7 +415,7 @@ export function Dashboard() {
               rows: stats.projects.map((p) => [p.name, p.open, p.done, hours(p.openMinutes)]),
             }}
           >
-            <HBars rows={projectRows} color={SERIES.aqua} empty="Nessun progetto con task aperti." />
+            <HBars rows={projectRows} color={colors.tertiary} empty="Nessun progetto con task aperti." />
           </ChartCard>
 
           <ChartCard
@@ -425,7 +426,7 @@ export function Dashboard() {
               rows: calendarRows.map((r) => [r.label, r.text]),
             }}
           >
-            <HBars rows={calendarRows} color={SERIES.blue} empty="Nessuno slot questa settimana." />
+            <HBars rows={calendarRows} color={colors.primary} empty="Nessuno slot questa settimana." />
           </ChartCard>
 
           <ChartCard
