@@ -3,12 +3,17 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { type ClaudeCodeState, NO_FOLDER_MESSAGE } from '@shared/claude-code'
+import { refreshWindowsPath } from './windows-path'
 
 /** Su Windows la console cerca i programmi prima nella cartella corrente: questi file si spaccerebbero per `claude`. */
 const SHADOWS = ['claude.exe', 'claude.cmd', 'claude.bat', 'claude.com']
 
-/** Controlla che `claude` sia installato (lanciato dalla cartella utente, mai da quella scelta). */
-export function claudeCodeState(): Promise<ClaudeCodeState> {
+/**
+ * Controlla che `claude` sia installato (lanciato dalla cartella utente, mai da quella scelta).
+ * Prima rilegge il PATH dal registro: Claude Code installato dopo l'avvio di Dev Hub deve comunque trovarsi.
+ */
+export async function claudeCodeState(): Promise<ClaudeCodeState> {
+  await refreshWindowsPath().catch(() => undefined)
   return new Promise((resolve) => {
     // Su Windows serve la shell per `claude.cmd`: comando fisso in un'unica stringa, senza argomenti a parte (DEP0190).
     const windows = process.platform === 'win32'

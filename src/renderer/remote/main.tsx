@@ -52,7 +52,8 @@ function App() {
   )
 
   useEffect(() => {
-    if (!initToken()) return setStatus('denied')
+    // Senza codice di accesso il server non chiede il token: si decide solo con la risposta di `ping`.
+    initToken()
     api
       .get('ping')
       .then(() => setStatus('ok'))

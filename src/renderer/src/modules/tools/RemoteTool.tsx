@@ -33,6 +33,7 @@ export function RemoteTool() {
   const [files, setFiles] = useState<RemoteFile[]>([])
   const [address, setAddress] = useState('')
   const [port, setPort] = useState(REMOTE_DEFAULT_PORT)
+  const [requireToken, setRequireToken] = useState(true)
   const [qr, setQr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -97,13 +98,30 @@ export function RemoteTool() {
   }
 
   if (!state) return null
+  const tokenOn = state.running ? state.requireToken : requireToken
   return (
     <div className="min-h-0 w-full flex-1 space-y-5 overflow-y-auto">
-      <p className="flex items-start gap-2 border border-amber-800 bg-amber-950/30 p-3 text-amber-200 text-sm">
+      <p
+        className={`flex items-start gap-2 border p-3 text-sm ${
+          tokenOn
+            ? 'border-amber-800 bg-amber-950/30 text-amber-200'
+            : 'border-red-700 bg-red-950/40 text-red-200'
+        }`}
+      >
         <TriangleAlert size={16} className="mt-0.5 shrink-0" />
-        Il traffico sulla rete locale non è cifrato (HTTP): usalo solo su reti di cui ti fidi. Chi ha il QR
-        code può leggere e modificare task, note, documenti, calendario, allarmi ed email. Fermando il server
-        il codice non vale più.
+        {tokenOn ? (
+          <span>
+            Il traffico sulla rete locale non è cifrato (HTTP): usalo solo su reti di cui ti fidi. Chi ha il
+            QR code può leggere e modificare task, note, documenti, calendario, allarmi ed email. Fermando il
+            server il codice non vale più.
+          </span>
+        ) : (
+          <span>
+            Senza codice di accesso chiunque sulla stessa rete che conosce l'indirizzo può leggere e
+            modificare task, note, documenti, calendario, allarmi ed email. Usa questa opzione solo su reti
+            private e fidate.
+          </span>
+        )}
       </p>
 
       {!state.running ? (
@@ -135,11 +153,20 @@ export function RemoteTool() {
               onChange={(e) => setPort(Number(e.target.value))}
             />
           </label>
+          <label className="flex items-center gap-2 pb-2 text-slate-300 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--accent)]"
+              checked={requireToken}
+              onChange={(e) => setRequireToken(e.target.checked)}
+            />
+            Richiedi il codice di accesso
+          </label>
           <button
             type="button"
             className={btnPrimary}
             disabled={busy || !address}
-            onClick={() => void run(() => window.desktop.remote.start({ address, port }))}
+            onClick={() => void run(() => window.desktop.remote.start({ address, port, requireToken }))}
           >
             <Play size={14} /> Avvia
           </button>
@@ -151,6 +178,12 @@ export function RemoteTool() {
         <div className="flex flex-wrap gap-5">
           {qr && <img src={qr} alt="QR code per collegare il dispositivo" className="h-64 w-64 bg-white" />}
           <div className="min-w-0 flex-1 space-y-3 text-sm">
+            <p className="text-slate-300">
+              Indirizzo del server:{' '}
+              <b className="font-mono text-slate-100">
+                {state.address}:{state.port}
+              </b>
+            </p>
             <p className="text-slate-300">
               Inquadra il QR code con la fotocamera del dispositivo connesso alla stessa rete. La prima volta
               il sistema può chiedere il permesso del firewall.
@@ -185,7 +218,7 @@ export function RemoteTool() {
                     key={c.ip}
                     title={c.ip}
                     subtitle={`Ultimo accesso ${new Date(c.lastSeen).toLocaleTimeString('it-IT')}`}
-                    onDelete={() => void revoke(c.ip)}
+                    onDelete={state.requireToken ? () => void revoke(c.ip) : undefined}
                     deleteLabel="Scollega il dispositivo"
                   />
                 ))}

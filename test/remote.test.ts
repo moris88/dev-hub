@@ -31,6 +31,10 @@ describe('remote', () => {
     expect(remoteUrl('192.168.1.2', 4780, 'abc')).toBe('http://192.168.1.2:4780/#t=abc')
   })
 
+  it('senza codice di accesso l URL non ha frammento', () => {
+    expect(remoteUrl('192.168.1.2', 4780, null)).toBe('http://192.168.1.2:4780/')
+  })
+
   it('rifiuta nomi file pericolosi', () => {
     expect(safeFileName('foto.jpg')).toBe('foto.jpg')
     for (const bad of ['../x', 'a/b', 'a\\b', '..', 'con.txt', 'x.', 'a:b', '', 42])

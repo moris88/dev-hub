@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.6] - 2026-12-30
+
+- Accesso remoto: nuova casella «Richiedi il codice di accesso». Se la tolgi, il telefono si collega con il solo indirizzo, senza codice nel QR; il banner avvisa che chiunque sulla rete può entrare. Con il codice spento «Scollega» non è disponibile.
+- Accesso remoto: la pagina del telefono e del secondo PC mostra la percentuale di avanzamento quando scarichi un file dalla cartella di scambio, con i pulsanti Pausa, Riprendi e Annulla.
+- Claude: su Windows Claude Code installato dopo l'avvio di Dev Hub viene trovato senza riavviare l'app. Il PATH si rilegge dal registro prima del controllo, e «Riprova» funziona anche per Planning, IDE e avvio del terminale Claude.
+
 ## [0.9.5] - 2026-12-22
 
 - Planning: il primo passo di ogni planning è «Contesto». L'app legge il progetto (struttura, file di configurazione, README) e scrive da sola CONTEXT.md con architettura, comandi e regole; le fasi successive dell'AI lo leggono. Il passo si riscrive tornando indietro, finché non è iniziata l'esecuzione. I planning già aperti non cambiano.

@@ -17,6 +17,7 @@ import { recordUsage } from '../ai-usage'
 import { getStorage } from '../app-config'
 import { claudeCodeState } from '../claude-terminal'
 import { killTree, runGit, runGitOk } from '../git-run'
+import { refreshWindowsPath } from '../windows-path'
 import { readTarget, revertWrites, type Write } from './files'
 import type { AiRules } from './workspace'
 
@@ -30,6 +31,7 @@ const TEXT_TAIL = 6000
  * richiederebbe la shell, che altererebbe gli argomenti (schema e regole in JSON).
  */
 export async function claudeBinary(): Promise<string | null> {
+  await refreshWindowsPath().catch(() => undefined)
   if (process.platform !== 'win32') return (await claudeCodeState()).installed ? 'claude' : null
   return new Promise((resolve) => {
     // dalla cartella utente: `where` cerca anche nella cartella corrente

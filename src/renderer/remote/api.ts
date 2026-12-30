@@ -58,16 +58,100 @@ export async function uploadFile(file: File, onProgress: (ratio: number) => void
   })
 }
 
-/** Scarica un file con il token (un link semplice non può mandare l'header). */
-export async function downloadFile(name: string): Promise<void> {
-  const res = await fetch(`/api/files/${encodeURIComponent(name)}`, {
-    headers: { Authorization: `Bearer ${localStorage.getItem(KEY) ?? ''}` },
-  })
-  if (!res.ok) throw new Error('Download non riuscito.')
-  const url = URL.createObjectURL(await res.blob())
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+export interface DownloadState {
+  ratio: number
+  paused: boolean
+}
+
+export interface DownloadHandle {
+  /** Ferma la lettura: il server smette di inviare (per la rete il trasferimento si ferma). */
+  pause(): void
+  resume(): void
+  /** Annulla: scarta quanto già ricevuto, senza salvare nulla. */
+  stop(): void
+  /** Risolve a download salvato o annullato; rifiuta in caso di errore reale. */
+  done: Promise<void>
+}
+
+export class DownloadCancelled extends Error {}
+
+/**
+ * Scarica un file con il token (un link semplice non può mandare l'header), a blocchi.
+ * `size` è la dimensione nota dall'elenco, usata se il server non manda Content-Length.
+ * Pausa e ripresa fermano e riprendono la lettura del flusso: la rete si regola da sola.
+ */
+export function startDownload(
+  name: string,
+  size: number,
+  onState: (state: DownloadState) => void,
+): DownloadHandle {
+  const abort = new AbortController()
+  let paused = false
+  let stopped = false
+  let wake: (() => void) | null = null
+  let ratio = 0
+  const emit = () => onState({ ratio, paused })
+
+  const done = (async () => {
+    const res = await fetch(`/api/files/${encodeURIComponent(name)}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem(KEY) ?? ''}` },
+      signal: abort.signal,
+    })
+    if (!res.ok || !res.body) throw new Error('Download non riuscito.')
+    const total = Number(res.headers.get('Content-Length')) || size
+    const reader = res.body.getReader()
+    const chunks: BlobPart[] = []
+    let received = 0
+    try {
+      for (;;) {
+        while (paused && !stopped) await new Promise<void>((resolve) => (wake = resolve))
+        if (stopped) throw new DownloadCancelled('Download annullato.')
+        const { done: finished, value } = await reader.read()
+        if (finished) break
+        chunks.push(value)
+        received += value.byteLength
+        if (total > 0) {
+          ratio = Math.min(1, received / total)
+          emit()
+        }
+      }
+    } catch (e) {
+      await reader.cancel().catch(() => undefined)
+      if (stopped) throw new DownloadCancelled('Download annullato.')
+      throw e
+    }
+    ratio = 1
+    emit()
+    const url = URL.createObjectURL(new Blob(chunks))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  })()
+
+  emit()
+  return {
+    pause() {
+      if (stopped || paused) return
+      paused = true
+      emit()
+    },
+    resume() {
+      if (stopped || !paused) return
+      paused = false
+      wake?.()
+      emit()
+    },
+    stop() {
+      if (stopped) return
+      stopped = true
+      abort.abort()
+      wake?.()
+    },
+    done: done.catch((e: unknown) => {
+      if (e instanceof DownloadCancelled || (e instanceof DOMException && e.name === 'AbortError')) return
+      throw e
+    }),
+  }
 }
