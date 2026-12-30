@@ -1,5 +1,9 @@
 # Changelog
 
+## [Non rilasciato]
+
+- Strumenti: ogni strumento si può spostare dal menu di Strumenti alla barra laterale e viceversa. Si ordinano sia nel menu di Strumenti («Ordina e sposta») sia in Impostazioni → Sidebar.
+
 ## [0.9.6] - 2026-12-30
 
 - Accesso remoto: nuova casella «Richiedi il codice di accesso». Se la tolgi, il telefono si collega con il solo indirizzo, senza codice nel QR; il banner avvisa che chiunque sulla rete può entrare. Con il codice spento «Scollega» non è disponibile.

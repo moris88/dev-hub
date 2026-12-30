@@ -288,6 +288,7 @@ Scheda **Analisi** (predefinita): questionario a clic per la call con il cliente
 - **Nuovo file / Nuova cartella** (`FileTree.tsx`, `NewEntryForm.tsx`): i pulsanti sopra l'albero creano nella cartella indicata (ultima cliccata, o radice). Il nome passa da `ideEntryName` (`shared/ide.ts`) e il main `ideCreate` (`services/ide.ts`, IPC `ide:create`) rifiuta nomi già presenti e percorsi fuori dalla radice; i file vuoti si aprono subito.
 - **Ricerca nel codice** (Ctrl+K, gruppo «Codice», `useCodeHits.ts`): cerca nei file della repo aperta nella sezione corrente (IDE, Claude o Git) e apre il file nell'IDE alla riga (`pendingIdeOpenAtom`).
 - **Nomi della sidebar** (Impostazioni → Sidebar): ogni sezione si può rinominare, solo su questo computer; il nome del sito del browser non cambia.
+- **Strumenti nella barra laterale**: ogni strumento si sposta dal menu di Strumenti alla barra laterale e viceversa (pulsante in Impostazioni → Sidebar, o «Ordina e sposta» nel menu di Strumenti). Ordine e posizione restano su questo computer.
 - **Rielabora con AI** nel form Task: titolo, descrizione e singoli sottotask si riscrivono con l'AI, con «Applica» o «Scarta».
 - **Più terminali**: Terminale, Claude e il pannello dell'IDE aprono più schede indipendenti, ognuna con il suo processo.
 - **Esploratore IDE**: si nasconde con un pulsante; «Torna alla radice» riporta le nuove cartelle alla radice del progetto.
