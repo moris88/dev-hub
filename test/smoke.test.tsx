@@ -4352,6 +4352,10 @@ describe('sezione Git', () => {
             excluded: [{ path: 'pnpm-lock.yaml', reason: 'lockfile' }],
             secrets: [],
             tokens: 1234,
+            promptTokens: 1400,
+            outputTokens: 3000,
+            engine: 'api',
+            contextTokens: null,
             rulesFrom: [],
             ...options.aiPreview,
           }
@@ -5409,11 +5413,14 @@ describe('sezione Git', () => {
       'feat(git): aggiunge la cosa',
     )
     expect(screen.getByText('Mancano i test')).toBeTruthy()
-    // la seconda volta il riepilogo non si ripete
+    // ogni richiesta mostra di nuovo il riepilogo: nulla parte senza conferma
     calls.length = 0
     await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
     await tick()
-    expect(screen.queryByRole('dialog', { name: 'Cosa viene inviato all’AI' })).toBeNull()
+    const again = screen.getByRole('dialog', { name: 'Cosa viene inviato all’AI' })
+    expect(calls.some((c) => c.startsWith('ai-suggest'))).toBe(false)
+    await click(within(again).getByRole('button', { name: 'Invia e suggerisci' }))
+    await tick()
     expect(calls).toContain('ai-suggest:')
   })
 
@@ -5737,8 +5744,10 @@ describe('sezione Git', () => {
         ],
       },
     })
-    localStorage.setItem('devhub.git.ai-ok.r1', '1')
     await click(screen.getByRole('button', { name: /Suggerisci con AI/ }))
+    await tick()
+    const dialog = screen.getByRole('dialog', { name: 'Cosa viene inviato all’AI' })
+    await click(within(dialog).getByRole('button', { name: 'Invia e suggerisci' }))
     await tick()
     await click(screen.getByRole('button', { name: 'Prepara il commit 2' }))
     await tick()

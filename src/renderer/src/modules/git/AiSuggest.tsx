@@ -1,9 +1,17 @@
+import type { AiEngine } from '@shared/ai-engine'
 import type { CommitAiPreview, CommitSplit, CommitSuggestion } from '@shared/git-commit-prompt'
 import { Sparkles, X } from 'lucide-react'
 import { btnPrimary, btnSecondary, iconBtn, Modal } from '../../components/ui'
 import { SecretFindings } from './SecretFindings'
 
-/** Riepilogo di ciò che sta per andare all'AI: si mostra la prima volta per repo e ogni volta che ci sono segreti. */
+const ENGINE_LABEL: Record<AiEngine, string> = {
+  api: 'API Anthropic',
+  'claude-code': 'Claude Code',
+  lmstudio: 'LM Studio',
+  llama: 'Modello integrato',
+}
+
+/** Riepilogo di ciò che sta per andare all'AI, con i token stimati: si mostra a ogni richiesta. */
 export function AiSendDialog({
   repoId,
   preview,
@@ -19,6 +27,8 @@ export function AiSendDialog({
   onConfirm: () => void
 }) {
   const secretFiles = [...new Set(preview.secrets.map((s) => s.path))]
+  const total = preview.promptTokens + preview.outputTokens
+  const tooLong = preview.contextTokens !== null && total > preview.contextTokens
   return (
     <Modal
       title="Cosa viene inviato all’AI"
@@ -29,16 +39,42 @@ export function AiSendDialog({
           <button type="button" className={btnSecondary} onClick={onCancel}>
             Annulla
           </button>
-          <button type="button" className={btnPrimary} onClick={onConfirm}>
+          <button type="button" className={btnPrimary} disabled={tooLong} onClick={onConfirm}>
             {secretFiles.length > 0 ? 'Escludi questi file e invia' : 'Invia e suggerisci'}
           </button>
         </>
       }
     >
       <div className="space-y-4 text-sm">
+        <section aria-label="Token stimati" className="space-y-1 border border-slate-800 bg-panel p-3">
+          <p className="text-slate-300">
+            Motore: <b>{ENGINE_LABEL[preview.engine]}</b>
+          </p>
+          <p className="text-slate-300">
+            In ingresso: circa <b>{preview.promptTokens.toLocaleString('it-IT')}</b> token (di cui il diff
+            circa {preview.tokens.toLocaleString('it-IT')}).
+          </p>
+          <p className="text-slate-300">
+            In risposta: fino a <b>{preview.outputTokens.toLocaleString('it-IT')}</b> token.
+          </p>
+          {preview.contextTokens !== null && (
+            <p className="text-slate-300">
+              Contesto del modello locale: <b>{preview.contextTokens.toLocaleString('it-IT')}</b> token.
+            </p>
+          )}
+          <p className="text-slate-500 text-xs">
+            Stime sul testo (circa 3,5 caratteri per token): il conteggio reale del modello può differire.
+          </p>
+        </section>
+        {tooLong && (
+          <div role="alert" className="border border-amber-400/50 bg-amber-950/30 p-3 text-amber-100">
+            Non ci sta nel contesto del modello locale: servono circa {total.toLocaleString('it-IT')} token su{' '}
+            {preview.contextTokens?.toLocaleString('it-IT')}. Escludi dei file (o riduci le modifiche), oppure
+            aumenta la finestra di contesto nelle impostazioni del motore.
+          </div>
+        )}
         <p className="text-slate-300">
-          Solo le righe modificate dei file di codice in stage (circa{' '}
-          <b>{preview.tokens.toLocaleString('it-IT')}</b> token), più gli ultimi messaggi della repo per
+          Solo le righe modificate dei file di codice in stage, più gli ultimi messaggi della repo per
           copiarne lo stile. Nessun altro file viene letto.
         </p>
         {secretFiles.length > 0 && (
