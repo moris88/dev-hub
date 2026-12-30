@@ -49,7 +49,17 @@ export const contactsAtom = atom<Contact[]>([])
 export const requestsAtom = atom<ApiRequest[]>([])
 
 export const settingsAtom = atom<PublicSettings>({
-  ai: { hasKey: false, model: '', systemPrompt: '', monthlyTokenBudget: 0 },
+  ai: {
+    hasKey: false,
+    model: '',
+    systemPrompt: '',
+    monthlyTokenBudget: 0,
+    lmStudioUrl: '',
+    lmStudioModel: '',
+    lmStudioContextTokens: 0,
+    llamaModelFile: '',
+    llamaContextTokens: 0,
+  },
   git: DEFAULT_GIT_SETTINGS,
   bar: DEFAULT_BAR,
   planner: DEFAULT_SETTINGS,

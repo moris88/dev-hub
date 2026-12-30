@@ -24,6 +24,15 @@ import { cleanFolderName, folderNameError } from '@shared/doc-folders'
 import { newEmail, newId } from '@shared/factories'
 import { DEFAULT_GIT_SETTINGS, type GitRepo, normalizeGitRepo, normalizeGitSettings } from '@shared/git'
 import { diagnosisId, type JobDiagnosisRecord, normalizeDiagnosisRecord } from '@shared/git-actions-ai'
+import { safeModelFileName } from '@shared/llama-models'
+import { LLAMA_CONTEXT_TOKENS, normalizeLlamaContext } from '@shared/llama-server'
+import {
+  LM_STUDIO_DEFAULT_CONTEXT,
+  LM_STUDIO_DEFAULT_URL,
+  normalizeLmStudioContext,
+  normalizeLmStudioModel,
+  normalizeLmStudioUrl,
+} from '@shared/lmstudio'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MASCOT, normalizeMascot } from '@shared/mascot'
 import { normalizeProjectMeetings, type ProjectMeetings } from '@shared/meetings'
@@ -95,6 +104,10 @@ const BACKUP_KEEP_DAYS = 14
 
 const todayKey = (): string => new Date().toISOString().slice(0, 10)
 
+/** Nome di file del modello: solo caratteri sicuri, niente percorsi. */
+const normalizeModelFile = (value: unknown): string =>
+  typeof value === 'string' ? safeModelFileName(value.trim()) : ''
+
 export const defaultSettings = (): AppSettings => ({
   schemaVersion: SCHEMA_VERSION,
   ai: {
@@ -102,6 +115,11 @@ export const defaultSettings = (): AppSettings => ({
     model: DEFAULT_MODEL,
     systemPrompt: '',
     monthlyTokenBudget: 0,
+    lmStudioUrl: LM_STUDIO_DEFAULT_URL,
+    lmStudioModel: '',
+    lmStudioContextTokens: LM_STUDIO_DEFAULT_CONTEXT,
+    llamaModelFile: '',
+    llamaContextTokens: LLAMA_CONTEXT_TOKENS,
   },
   git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
@@ -132,6 +150,11 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
     model: s.ai.model,
     systemPrompt: s.ai.systemPrompt,
     monthlyTokenBudget: s.ai.monthlyTokenBudget,
+    lmStudioUrl: s.ai.lmStudioUrl,
+    lmStudioModel: s.ai.lmStudioModel,
+    lmStudioContextTokens: s.ai.lmStudioContextTokens,
+    llamaModelFile: s.ai.llamaModelFile,
+    llamaContextTokens: s.ai.llamaContextTokens,
   },
   git: s.git,
   planner: s.planner,
@@ -343,6 +366,11 @@ export class DataStorage {
         ...stored?.ai,
         systemPrompt: normalizeSystemPrompt(stored?.ai?.systemPrompt),
         monthlyTokenBudget: normalizeBudget(stored?.ai?.monthlyTokenBudget),
+        lmStudioUrl: normalizeLmStudioUrl(stored?.ai?.lmStudioUrl),
+        lmStudioModel: normalizeLmStudioModel(stored?.ai?.lmStudioModel),
+        lmStudioContextTokens: normalizeLmStudioContext(stored?.ai?.lmStudioContextTokens),
+        llamaModelFile: normalizeModelFile(stored?.ai?.llamaModelFile),
+        llamaContextTokens: normalizeLlamaContext(stored?.ai?.llamaContextTokens),
       },
       git: normalizeGitSettings(stored?.git),
       planner: { ...base.planner, ...stored?.planner },
@@ -377,6 +405,26 @@ export class DataStorage {
           patch.aiMonthlyTokenBudget !== undefined
             ? normalizeBudget(patch.aiMonthlyTokenBudget)
             : current.ai.monthlyTokenBudget,
+        lmStudioUrl:
+          patch.aiLmStudioUrl !== undefined
+            ? normalizeLmStudioUrl(patch.aiLmStudioUrl)
+            : current.ai.lmStudioUrl,
+        lmStudioModel:
+          patch.aiLmStudioModel !== undefined
+            ? normalizeLmStudioModel(patch.aiLmStudioModel)
+            : current.ai.lmStudioModel,
+        lmStudioContextTokens:
+          patch.aiLmStudioContextTokens !== undefined
+            ? normalizeLmStudioContext(patch.aiLmStudioContextTokens)
+            : current.ai.lmStudioContextTokens,
+        llamaModelFile:
+          patch.aiLlamaModelFile !== undefined
+            ? normalizeModelFile(patch.aiLlamaModelFile)
+            : current.ai.llamaModelFile,
+        llamaContextTokens:
+          patch.aiLlamaContextTokens !== undefined
+            ? normalizeLlamaContext(patch.aiLlamaContextTokens)
+            : current.ai.llamaContextTokens,
       },
       git: patch.git ? normalizeGitSettings(patch.git) : current.git,
       planner: patch.planner ?? current.planner,

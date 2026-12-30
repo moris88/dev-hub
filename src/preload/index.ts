@@ -487,6 +487,30 @@ const api: DesktopApi = {
       }
     },
   },
+  llama: {
+    status: () => invoke(IPC.llama.status),
+    installBinary: () => invoke(IPC.llama.installBinary),
+    listModels: () => invoke(IPC.llama.listModels),
+    downloadModel: (source) => invoke(IPC.llama.downloadModel, source),
+    setModel: (fileName) => invoke(IPC.llama.setModel, fileName),
+    start: () => invoke(IPC.llama.start),
+    stop: () => invoke(IPC.llama.stop),
+    onProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: unknown) => {
+        const p = progress as { stage?: unknown; receivedBytes?: unknown; totalBytes?: unknown }
+        if ((p?.stage === 'binary' || p?.stage === 'model') && typeof p.receivedBytes === 'number')
+          listener({
+            stage: p.stage,
+            receivedBytes: p.receivedBytes,
+            totalBytes: typeof p.totalBytes === 'number' ? p.totalBytes : null,
+          })
+      }
+      ipcRenderer.on(IPC.events.llamaProgress, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC.events.llamaProgress, handler)
+      }
+    },
+  },
   meetings: {
     list: () => invoke(IPC.meetings.list),
     saveAliases: (key, aliases) => invoke(IPC.meetings.saveAliases, key, aliases),

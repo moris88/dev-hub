@@ -164,10 +164,15 @@ export async function promptRegenerate(raw: unknown): Promise<{ text: string; va
 /** Prova sul posto: il prompt compilato va al modello scelto nelle impostazioni (non si salva nulla). */
 export async function promptRun(raw: unknown): Promise<PromptRunResult> {
   const text = textOf(obj(raw).text, 'Il prompt compilato', PROMPT_TEXT_MAX)
-  if (defaultEngine() === 'claude-code') {
+  if (defaultEngine() !== 'api') {
     const out = await textWith('prompt', '', text, PROMPT_RUN_MAX_TOKENS)
     if (!out.text) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
-    return { text: out.text, model: 'Claude Code', inputTokens: 0, outputTokens: 0 }
+    return {
+      text: out.text,
+      model: defaultEngine() === 'claude-code' ? 'Claude Code' : 'LM Studio',
+      inputTokens: 0,
+      outputTokens: 0,
+    }
   }
   const { anthropic, model, userSystem } = await client()
   const system = mergeSystem(userSystem, undefined)

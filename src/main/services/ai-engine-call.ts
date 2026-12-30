@@ -1,11 +1,13 @@
 import os from 'node:os'
-import { promptText } from '@shared/ai-engine'
+import { isLocalEngine, promptText } from '@shared/ai-engine'
 import { featureFromTool } from '@shared/ai-usage'
+import { parseStructured } from '@shared/lmstudio'
 import { mergeSystem } from '@shared/system-prompt'
 import { callTool, client, explain } from './ai'
 import { defaultEngine } from './ai-engine-default'
 import { recordUsage } from './ai-usage'
 import { getStorage } from './app-config'
+import { lmStudioChat } from './lmstudio'
 import { claudeBinary, runClaude } from './planning/claude-exec'
 
 type Tool = Parameters<typeof callTool>[2]
@@ -22,8 +24,24 @@ export async function callToolWith(
   maxTokens: number,
   /** Funzione nel consumo; se manca si ricava dal nome del tool. */
   feature?: string,
+  signal?: AbortSignal,
 ): Promise<{ input: unknown; model: string }> {
   if (defaultEngine() === 'api') return callTool(system, prompt, tool, maxTokens)
+  if (isLocalEngine(defaultEngine())) {
+    const { result, model } = await lmStudioChat({
+      system: system ?? '',
+      turns: [{ role: 'user', content: `${tool.description}\n\n${promptText(prompt)}` }],
+      maxTokens,
+      feature: feature ?? featureFromTool(tool.name),
+      schema: { name: tool.name, schema: tool.input_schema },
+      signal,
+    })
+    if (result.finishReason === 'length')
+      throw new Error(
+        'Risposta troncata: il modello locale ha superato il limite di risposta. Riduci i requisiti.',
+      )
+    return { input: parseStructured(result.text), model }
+  }
   const bin = await claudeBinary()
   if (!bin)
     throw new Error('Claude Code non risulta installato come eseguibile nativo («claude.exe»): scegli l’API.')
@@ -46,7 +64,14 @@ export async function callToolWith(
     JSON.stringify(tool.input_schema),
   ]
   const text = `${tool.description}\n\n${promptText(prompt)}`
-  const outcome = await runClaude(bin, os.tmpdir(), args, text, new AbortController().signal, () => undefined)
+  const outcome = await runClaude(
+    bin,
+    os.tmpdir(),
+    args,
+    text,
+    signal ?? new AbortController().signal,
+    () => undefined,
+  )
   if (outcome.usage)
     recordUsage(feature ?? featureFromTool(tool.name), outcome.model || 'claude-code', outcome.usage)
   if (!outcome.ok) throw new Error(`Claude Code: ${outcome.error || 'nessun risultato.'}`)
@@ -80,14 +105,19 @@ export async function textWith(
   system: string,
   turns: string | TextTurn[],
   maxTokens: number,
+  signal?: AbortSignal,
 ): Promise<{ text: string; truncated: boolean }> {
   const list = typeof turns === 'string' ? [{ role: 'user' as const, content: turns }] : turns
+  if (isLocalEngine(defaultEngine())) {
+    const { result } = await lmStudioChat({ system, turns: list, maxTokens, feature, signal })
+    return { text: result.text.trim(), truncated: result.finishReason === 'length' }
+  }
   if (defaultEngine() === 'claude-code') {
     const prompt =
       list.length === 1
         ? (list[0]?.content ?? '')
         : `${list.map((t) => `${t.role === 'user' ? 'UTENTE' : 'ASSISTENTE'}: ${t.content}`).join('\n\n')}\n\nRispondi all'ultimo messaggio dell'utente.`
-    const { input } = await callToolWith(system, prompt, TEXT_TOOL, maxTokens, feature)
+    const { input } = await callToolWith(system, prompt, TEXT_TOOL, maxTokens, feature, signal)
     const text = (input as { text?: unknown } | null)?.text
     return {
       text: typeof text === 'string' ? text.trim() : '',

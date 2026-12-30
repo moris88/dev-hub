@@ -159,6 +159,7 @@ import type { IdeEntry } from './ide'
 import type { IdeAiRequest, IdeEdit } from './ide-ai'
 import type { IdeReview } from './ide-review'
 import type { FileMatches, SearchOptions } from './ide-search'
+import type { LlamaDownloadSource, LlamaProgress, LlamaStatus } from './llama-server'
 import type {
   MailAccountInput,
   MailReplyContext,
@@ -296,6 +297,15 @@ export const IPC = {
     summarizeAnalysis: 'ai:summarize-analysis',
     engine: 'ai:engine',
     setEngine: 'ai:set-engine',
+  },
+  llama: {
+    status: 'llama:status',
+    installBinary: 'llama:install-binary',
+    listModels: 'llama:list-models',
+    downloadModel: 'llama:download-model',
+    setModel: 'llama:set-model',
+    start: 'llama:start',
+    stop: 'llama:stop',
   },
   backup: { exportZip: 'backup:export-zip', importZip: 'backup:import-zip' },
   attachments: {
@@ -905,6 +915,7 @@ export const IPC = {
     dataDirChanged: 'events:data-dir-changed',
     slidesSync: 'events:slides-sync',
     aiEngineChanged: 'events:ai-engine-changed',
+    llamaProgress: 'events:llama-progress',
     clipboardChanged: 'events:clipboard-changed',
     convertNote: 'events:convert-note',
     quickOpen: 'events:quick-open',
@@ -1194,6 +1205,21 @@ export interface DesktopApi {
     engineInstall(): Promise<void>
     /** Avanzamento del download durante `engineInstall`. Ritorna la funzione per smettere di ascoltare. */
     onEngineProgress(listener: (progress: EngineProgress) => void): () => void
+  }
+  /** Motore integrato llama-server: binario, modelli e processo locale. */
+  llama: {
+    status(): Promise<LlamaStatus>
+    /** Scarica e verifica il binario di llama.cpp (solo dopo conferma nella UI). */
+    installBinary(): Promise<void>
+    /** Modelli GGUF presenti nella cartella dell'app. */
+    listModels(): Promise<string[]>
+    /** Scarica un modello dal catalogo o da un URL https .gguf. Ritorna il file e il SHA-256. */
+    downloadModel(source: LlamaDownloadSource): Promise<{ fileName: string; sha256: string }>
+    setModel(fileName: string): Promise<void>
+    start(): Promise<number>
+    stop(): Promise<void>
+    /** Avanzamento di installBinary e downloadModel. Ritorna la funzione per smettere di ascoltare. */
+    onProgress(listener: (progress: LlamaProgress) => void): () => void
   }
   meetings: {
     list(): Promise<ProjectMeetings[]>

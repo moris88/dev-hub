@@ -39,7 +39,8 @@ import type {
   TaskStatus,
 } from '@shared/planning/types'
 import { mergeSystem } from '@shared/system-prompt'
-import { callTool, client, explain } from '../ai'
+import { client, explain } from '../ai'
+import { callToolWith } from '../ai-engine-call'
 import { defaultEngine } from '../ai-engine-default'
 import { recordUsage } from '../ai-usage'
 import { runGit } from '../git-run'
@@ -265,6 +266,14 @@ async function askChanges(
   signal: AbortSignal,
   send: (preview: { file: string; code: string }) => void,
 ): Promise<unknown> {
+  if (defaultEngine() !== 'api') {
+    // LM Studio: nessuno streaming dei parametri, il task arriva tutto alla fine.
+    const out = await unlessAborted(
+      callToolWith(TASK_SYSTEM, prompt, TASK_TOOL, TASK_TOKENS, undefined, signal),
+      signal,
+    )
+    return out.input
+  }
   const { anthropic, model, userSystem } = await client()
   try {
     const stream = anthropic.messages.stream(
@@ -405,7 +414,10 @@ async function work(
   if (tree.length) {
     send('status', 'Scelgo i file da leggere…')
     const prompt = `${selectPrompt(session, tree, [])}\n\n${taskText(session, index)}`
-    const { input } = await unlessAborted(callTool(TASK_SELECT_SYSTEM, prompt, SELECT_TOOL, 2000), signal)
+    const { input } = await unlessAborted(
+      callToolWith(TASK_SELECT_SYSTEM, prompt, SELECT_TOOL, 2000, undefined, signal),
+      signal,
+    )
     wanted = strings((input as { paths?: unknown })?.paths).slice(0, 20)
   }
   if (fix) wanted = [...new Set([...fix.include, ...wanted])]
