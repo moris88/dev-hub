@@ -34,7 +34,8 @@ type Notify = (channel: string) => void
 
 interface Running {
   server: http.Server
-  token: string
+  /** `null` = server senza codice di accesso (solo rete). */
+  token: string | null
   address: string
   port: number
 }
@@ -77,10 +78,12 @@ export function lanAddresses(): RemoteAddress[] {
 export function remoteState(): RemoteState {
   return {
     running: current !== null,
+    address: current?.address ?? null,
     url: current ? remoteUrl(current.address, current.port, current.token) : null,
     addresses: lanAddresses(),
     port: current?.port ?? REMOTE_DEFAULT_PORT,
     clients: [...clients].map(([ip, lastSeen]) => ({ ip, lastSeen })),
+    requireToken: current ? current.token !== null : true,
   }
 }
 
@@ -251,7 +254,7 @@ function handler(notify: Notify) {
 
       const block = fails.get(ip)
       if (block && block.until > Date.now()) return send(res, 429, { error: 'Troppi tentativi.' })
-      if (!authorized(req, run.token)) {
+      if (run.token !== null && !authorized(req, run.token)) {
         const count = (block?.count ?? 0) + 1
         fails.set(ip, {
           count,
@@ -300,7 +303,7 @@ export async function startRemote(input: RemoteStartInput, notify: Notify): Prom
   })
   current = {
     server,
-    token: randomBytes(32).toString('base64url'),
+    token: input.requireToken === false ? null : randomBytes(32).toString('base64url'),
     address: input.address,
     port: input.port,
   }
@@ -346,7 +349,8 @@ export async function removeFromInbox(name: string): Promise<void> {
  * devono inquadrare il nuovo QR code per rientrare (il token è unico per avvio).
  */
 export function revokeClient(ip: string): RemoteState {
-  if (!current) return remoteState()
+  // Senza codice di accesso non c'è niente da revocare: il dispositivo resta libero.
+  if (!current || current.token === null) return remoteState()
   current.token = randomBytes(32).toString('base64url')
   clients.delete(ip)
   onChange()

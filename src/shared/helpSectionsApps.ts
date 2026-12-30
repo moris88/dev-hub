@@ -908,7 +908,7 @@ export const HELP_APPS: HelpSection[] = [
           {
             title: 'Accesso remoto',
             body: [
-              'Mostra un QR code: scansionalo col telefono sulla stessa rete. Dal telefono leggi e modifichi task, note, email e allarmi, e invii testo o file al computer.',
+              'Mostra un QR code: scansionalo col telefono sulla stessa rete. Dal telefono leggi e modifichi task, note, email e allarmi, e invii testo o file al computer. Il codice di accesso (nel QR) si può disattivare con la casella «Richiedi il codice di accesso», ma allora chiunque sulla rete può entrare: usala solo su reti private.',
             ],
           },
         ],

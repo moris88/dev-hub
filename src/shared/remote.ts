@@ -18,17 +18,23 @@ export interface RemoteAddress {
 
 export interface RemoteState {
   running: boolean
+  /** Indirizzo IPv4 su cui il server ascolta (null se non è in esecuzione). */
+  address: string | null
   url: string | null
   /** Indirizzi IPv4 della rete locale disponibili, prima quelli reali e poi quelli virtuali. */
   addresses: RemoteAddress[]
   port: number
   /** Dispositivi che hanno usato il token (indirizzo + ultimo accesso). */
   clients: { ip: string; lastSeen: string }[]
+  /** Se il server richiede il codice di accesso (token nel QR). */
+  requireToken: boolean
 }
 
 export interface RemoteStartInput {
   address: string
   port: number
+  /** Assente = true: il codice di accesso è richiesto. */
+  requireToken?: boolean
 }
 
 export interface RemoteFile {
@@ -62,9 +68,12 @@ export function preferredAddress(list: RemoteAddress[]): RemoteAddress | null {
   return list.find((a) => !isVirtualAdapter(a.name)) ?? list[0] ?? null
 }
 
-/** URL da mettere nel QR: il token sta nel frammento, che il browser non manda mai al server. */
-export const remoteUrl = (address: string, port: number, token: string): string =>
-  `http://${address}:${port}/#t=${token}`
+/**
+ * URL da mettere nel QR: il token sta nel frammento, che il browser non manda mai al server.
+ * Senza token (`null`) l'URL è semplice.
+ */
+export const remoteUrl = (address: string, port: number, token: string | null): string =>
+  token === null ? `http://${address}:${port}/` : `http://${address}:${port}/#t=${token}`
 
 /** Nome file accettato per l'upload/download: niente percorsi, caratteri riservati o nomi speciali. */
 export function safeFileName(raw: unknown): string | null {
