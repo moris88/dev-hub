@@ -1,16 +1,19 @@
 import {
+  isToolNavId,
   moveSection,
   normalizeSidebar,
   SIDEBAR_FIXED_BOTTOM,
   SIDEBAR_FIXED_TOP,
+  setToolPlacement,
   toggleHidden,
 } from '@shared/sidebar'
 import { useAtom } from 'jotai'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Lock } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Lock, Wrench } from 'lucide-react'
 import { SidebarRename } from '../../components/SidebarRename'
 import { btnSecondary, iconBtn, SectionTitle } from '../../components/ui'
 import { useNavItems } from '../../lib/nav'
 import { sidebarPrefsAtom } from '../../store/sidebar'
+import { SidebarToolsList } from './SidebarToolsList'
 
 /** Impostazioni → Generale → Sidebar: ordine delle sezioni, nomi e quali nascondere. */
 export function SidebarSettings() {
@@ -75,11 +78,23 @@ export function SidebarSettings() {
               >
                 {hidden ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
+              {isToolNavId(id) && (
+                <button
+                  type="button"
+                  className={iconBtn}
+                  aria-label={`Sposta in Strumenti: ${label(id)}`}
+                  title="Sposta in Strumenti"
+                  onClick={() => setPrefs(setToolPlacement(prefs, id, 'tools'))}
+                >
+                  <Wrench size={14} />
+                </button>
+              )}
             </li>
           )
         })}
         {fixed(SIDEBAR_FIXED_BOTTOM)}
       </ul>
+      <SidebarToolsList prefs={prefs} byId={nav.byId} allIds={nav.ids} setPrefs={setPrefs} />
       <button
         type="button"
         className={btnSecondary}

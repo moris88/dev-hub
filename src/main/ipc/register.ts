@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { isLocalEngine } from '@shared/ai-engine'
 import { type Alarm, normalizeAlarm } from '@shared/alarms'
 import { METHODS, savedResponseFrom } from '@shared/api'
 import { collectionError, prepareRequest, variablesError } from '@shared/api-collections'
@@ -40,6 +41,7 @@ import {
   type QuickCreateInput,
   type QuickOpenTarget,
 } from '@shared/ipc'
+import { type LlamaProgress, parseLlamaSource } from '@shared/llama-server'
 import type { MailAccountInput, MailReplyInput, MailSendInput, ReportKind } from '@shared/mail'
 import type { MeetingRef } from '@shared/meetings'
 import type { NodeVersionAction } from '@shared/node-versions'
@@ -222,6 +224,16 @@ import {
 } from '../services/ide'
 import { ideAiCancel, ideAiEdit, ideAiReview } from '../services/ide-ai'
 import { ideCopy, ideDelete, ideRename, ideTrash } from '../services/ide-files'
+import {
+  downloadLlamaModel,
+  installLlamaBinary,
+  listLlamaModels,
+  llamaStatus,
+  setLlamaModel,
+  startLlama,
+  stopLlama,
+} from '../services/llama-server'
+import { lmStudioTest } from '../services/lmstudio'
 import {
   mailAccountRemove,
   mailAccountSave,
@@ -454,6 +466,18 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.events.transcribeProgress, progress)
     }),
   )
+  const llamaProgressTo = (sender: Electron.WebContents) => (progress: LlamaProgress) => {
+    if (!sender.isDestroyed()) sender.send(IPC.events.llamaProgress, progress)
+  }
+  ipcMain.handle(IPC.llama.status, () => llamaStatus())
+  ipcMain.handle(IPC.llama.installBinary, (event) => installLlamaBinary(llamaProgressTo(event.sender)))
+  ipcMain.handle(IPC.llama.listModels, () => listLlamaModels())
+  ipcMain.handle(IPC.llama.downloadModel, (event, source: unknown) =>
+    downloadLlamaModel(parseLlamaSource(source), llamaProgressTo(event.sender)),
+  )
+  ipcMain.handle(IPC.llama.setModel, (_event, fileName: unknown) => setLlamaModel(fileName))
+  ipcMain.handle(IPC.llama.start, () => startLlama())
+  ipcMain.handle(IPC.llama.stop, () => stopLlama())
   ipcMain.handle(IPC.meetings.list, () => meetingsList())
   ipcMain.handle(IPC.meetings.saveAliases, (_event, key: string, aliases: unknown) =>
     meetingsSaveAliases(String(key ?? ''), aliases, notifyMeetings),
@@ -1936,7 +1960,7 @@ export function registerIpcHandlers(showMainWindow: () => BrowserWindow): void {
     const s = await getStorage().readSettings()
     return { hasKey: await hasAiKey(), model: s.ai.model }
   })
-  ipcMain.handle(IPC.ai.testKey, () => ai.testKey())
+  ipcMain.handle(IPC.ai.testKey, () => (isLocalEngine(defaultEngine()) ? lmStudioTest() : ai.testKey()))
   ipcMain.handle(IPC.ai.models, () => ai.listModels())
   ipcMain.handle(IPC.ai.usage, () => aiUsage.readUsage())
   ipcMain.handle(IPC.ai.usageReset, () => aiUsage.resetUsage())

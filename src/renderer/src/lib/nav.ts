@@ -1,5 +1,5 @@
 import { siteNavId } from '@shared/browser'
-import { sectionLabel } from '@shared/sidebar'
+import { sectionLabel, toolNavId } from '@shared/sidebar'
 import { useAtomValue } from 'jotai'
 import {
   AlarmClock,
@@ -29,6 +29,7 @@ import type { View } from '../store/atoms'
 import { browserSitesAtom } from '../store/browser'
 import { sidebarPrefsAtom } from '../store/sidebar'
 import { SITE_ICON_COMPONENTS } from './site-icons'
+import { TOOL_CATALOG } from './tool-catalog'
 
 export interface NavEntry {
   id: View
@@ -83,6 +84,14 @@ export function useNavItems(): {
   return useMemo(() => {
     const items: NavItem[] = [
       ...NAV.map((n) => ({ ...n, view: n.id, siteId: null })),
+      // Gli strumenti stanno in Strumenti o, se spostati, nella sidebar: `normalizeSidebar` decide dove.
+      ...TOOL_CATALOG.map((t) => ({
+        id: toolNavId(t.id),
+        label: t.label,
+        icon: t.icon,
+        view: 'tools' as View,
+        siteId: null,
+      })),
       ...sites.map((s) => ({
         id: siteNavId(s.id),
         label: s.name,

@@ -11,6 +11,7 @@ import { startClipboardHistory, stopClipboardHistory } from './services/clipboar
 import { setupContextMenu } from './services/context-menu'
 import { stopAllPackageRuns } from './services/git-packages'
 import { startGcal, stopGcal } from './services/google-calendar'
+import { stopLlama } from './services/llama-server'
 import { registerMusicProtocol, registerMusicScheme } from './services/music'
 import { stopAllGlobalInstalls } from './services/node-packages'
 import { applyNodeBinToPath } from './services/node-path'
@@ -142,6 +143,7 @@ if (!gotLock) {
     stopAllSnippets()
     stopAllGlobalInstalls()
     stopAllTerminals()
+    void stopLlama()
     stopAllPackageRuns()
     closeSqlDatabases()
   })

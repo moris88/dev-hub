@@ -15,7 +15,7 @@ export const HELP_START: HelpSection[] = [
             body: [
               'A sinistra ci sono tutte le sezioni, in ordine. Cliccando una voce cambi sezione; quella attiva è evidenziata.',
               'Dashboard e Bacheca restano sempre in cima. Strumenti, Aiuto e Impostazioni restano sempre in fondo, in quest’ordine.',
-              'Le altre sezioni si riordinano da Impostazioni → Sidebar (frecce su e giù), si nascondono con «Nascondi» e si rinominano, sempre da Impostazioni → Sidebar; le sezioni fisse non si possono spostare né nascondere.',
+              'Le altre sezioni si riordinano da Impostazioni → Sidebar (frecce su e giù), si nascondono con «Nascondi» e si rinominano, sempre da Impostazioni → Sidebar; le sezioni fisse non si possono spostare né nascondere. Gli strumenti stanno nel menu di Strumenti: da lì, con «Ordina e sposta», li riordini e li sposti nella barra laterale (e indietro), come fai da Impostazioni → Sidebar.',
             ],
           },
           {
@@ -77,9 +77,12 @@ export const HELP_START: HelpSection[] = [
           {
             title: 'Scegliere il motore',
             body: [
-              'Impostazioni → Intelligenza artificiale sceglie come parlare con l’AI, per tutta l’app. Ci sono due modi:',
+              'Impostazioni → Intelligenza artificiale sceglie come parlare con l’AI, per tutta l’app. Ci sono quattro modi:',
               'API: usa la tua chiave Anthropic. Inseriscila nel campo e salva; la chiave resta cifrata sul computer.',
               'Claude Code: usa il programma Claude Code già installato sul computer, senza chiave. Le funzioni AI restano attive anche senza chiave API.',
+              'LM Studio: usa un server di LM Studio già avviato sul computer, con il modello caricato. Indica indirizzo, modello e finestra di contesto; Dev Hub non avvia né ferma LM Studio.',
+              'Modello integrato: Dev Hub scarica llama.cpp e un modello GGUF (di default Qwen2.5-Coder 3B), avvia il server quando serve e lo ferma alla chiusura. Il download parte solo quando lo confermi.',
+              'Con LM Studio e il modello integrato nessun dato esce dal computer e non serve la chiave. Per entrambi scegli il tempo massimo per risposta: un modello su CPU può impiegare parecchi minuti con testi lunghi.',
             ],
           },
           {
@@ -94,6 +97,7 @@ export const HELP_START: HelpSection[] = [
             body: [
               'Nei testi liberi (email, documenti, riunioni) nomi, email e numeri di telefono sono sostituiti da segnaposto prima dell’invio, e tornano al loro posto nella risposta.',
               'Le repo Git con «Blocca AI» attivo non vengono inviate. File riservati, segreti e file esclusi dalle regole della repo non escono mai dal computer.',
+              'Con LM Studio e il modello integrato PDF e immagini non si inviano: serve l’API.',
             ],
           },
           {

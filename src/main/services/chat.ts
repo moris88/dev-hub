@@ -385,8 +385,8 @@ export async function sendChat(id: string, rawText: string, notify?: () => void)
         : []),
     ]
     let answer: string
-    if (defaultEngine() === 'claude-code') {
-      // Claude Code non ha cache né cronologia strutturata: sistema e conversazione diventano testo.
+    if (defaultEngine() !== 'api') {
+      // Claude Code e LM Studio non hanno cache né cronologia strutturata: sistema e conversazione diventano testo.
       const { input } = await callToolWith(
         system.map((b) => b.text).join('\n\n'),
         `${history.map((m) => `${m.role === 'user' ? 'UTENTE' : 'ASSISTENTE'}: ${m.content}`).join('\n\n')}\n\nRispondi all'ultimo messaggio dell'utente.`,

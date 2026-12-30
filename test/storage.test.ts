@@ -64,6 +64,12 @@ describe('DataStorage', () => {
       model: 'claude-haiku-5-5',
       systemPrompt: '',
       monthlyTokenBudget: 0,
+      lmStudioUrl: 'http://localhost:1234/v1',
+      lmStudioModel: '',
+      lmStudioContextTokens: 32_000,
+      llamaModelFile: '',
+      llamaContextTokens: 16_384,
+      localTimeoutMinutes: 10,
     })
     expect(JSON.stringify(snapshot)).not.toContain('sk-ant-segreta')
   })

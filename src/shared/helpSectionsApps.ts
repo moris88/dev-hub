@@ -938,7 +938,7 @@ export const HELP_APPS: HelpSection[] = [
           {
             title: 'Sidebar',
             body: [
-              'Le frecce su e giù riordinano le sezioni; «Nascondi» le toglie dalla barra senza cancellarle; con il nome puoi rinominarle. Dashboard, Bacheca, Strumenti, Aiuto e Impostazioni restano fisse.',
+              'Le frecce su e giù riordinano le sezioni; «Nascondi» le toglie dalla barra senza cancellarle; con il nome puoi rinominarle. Dashboard, Bacheca, Strumenti, Aiuto e Impostazioni restano fisse. Ogni strumento si può spostare nella barra laterale (pulsante dedicato) e riportare in Strumenti; l’ordine degli strumenti in Strumenti si cambia con «Ordina e sposta».',
             ],
           },
           {

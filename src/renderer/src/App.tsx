@@ -1,7 +1,14 @@
 import { newId, nowIso } from '@shared/factories'
 import type { AppState } from '@shared/ipc'
 import { DEFAULT_SHORTCUTS, shortcutLabel } from '@shared/shortcuts'
-import { SIDEBAR_FIXED_BOTTOM, SIDEBAR_FIXED_TOP, sidebarOrder } from '@shared/sidebar'
+import {
+  isToolNavId,
+  SIDEBAR_FIXED_BOTTOM,
+  SIDEBAR_FIXED_TOP,
+  sidebarOrder,
+  toolIdOf,
+  toolNavId,
+} from '@shared/sidebar'
 import { formatClock, isRunning } from '@shared/time'
 import { isToolSection } from '@shared/tools-sections'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
@@ -90,6 +97,7 @@ import { DataSync } from './store/DataSync'
 import { DiagramsSync } from './store/diagrams'
 import { mascotActivityAtom } from './store/mascot'
 import { sidebarPrefsAtom } from './store/sidebar'
+import { activeToolAtom } from './store/toolsNav'
 import { useWork } from './store/work'
 
 /** Voci fissate in fondo alla sidebar, sopra il timer: restano sempre a portata anche con molte sezioni. */
@@ -177,8 +185,15 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
   const sidebarPrefs = useAtomValue(sidebarPrefsAtom)
   const nav = useNavItems()
   const [browserSite, setBrowserSite] = useAtom(browserSiteAtom)
-  const isCurrent = (n: { view: View; siteId: string | null }) =>
-    view === n.view && (n.view !== 'browser' || browserSite === n.siteId)
+  const activeTool = useAtomValue(activeToolAtom)
+  // Uno strumento spostato in sidebar ha la sua voce: Strumenti non è selezionato quando è aperto lui.
+  const toolInSidebarOpen =
+    view === 'tools' && (sidebarPrefs.toolsInSidebar ?? []).includes(toolNavId(activeTool))
+  const isCurrent = (n: { id: string; view: View; siteId: string | null }) => {
+    if (isToolNavId(n.id)) return view === 'tools' && n.id === toolNavId(activeTool)
+    if (n.id === 'tools') return view === 'tools' && !toolInSidebarOpen
+    return view === n.view && (n.view !== 'browser' || browserSite === n.siteId)
+  }
   const setSettingsCategory = useSetAtom(settingsCategoryAtom)
   const setPendingTool = useSetAtom(pendingToolAtom)
   const setPendingScripts = useSetAtom(pendingScriptsAtom)
@@ -329,6 +344,7 @@ function Shell({ dataDir, version, buildDate }: { dataDir: string; version: stri
         aria-current={isCurrent(n) ? 'page' : undefined}
         onClick={() => {
           if (n.view === 'browser') setBrowserSite(n.siteId)
+          if (isToolNavId(n.id)) setPendingTool(toolIdOf(n.id))
           setView(n.view)
         }}
         className={`${navItem(isCurrent(n))} relative ${collapsed ? 'justify-center border-r-2 border-r-transparent px-0' : ''}`}

@@ -369,6 +369,16 @@ export interface AppSettings {
     model: string
     systemPrompt: string
     monthlyTokenBudget: number
+    /** Server LM Studio (motore «lmstudio»): indirizzo, modello caricato e finestra di contesto in token. */
+    lmStudioUrl: string
+    lmStudioModel: string
+    lmStudioContextTokens: number
+    /** Modello GGUF del motore «llama» (nome file nella cartella dei modelli; vuoto = predefinito). */
+    llamaModelFile: string
+    /** Finestra di contesto del motore integrato, in token (scelta dall'utente). */
+    llamaContextTokens: number
+    /** Tempo massimo per risposta dei motori locali, in minuti (scelto dall'utente). */
+    localTimeoutMinutes: number
   }
   git: GitSettings
   planner: PlannerSettings
@@ -397,6 +407,15 @@ export interface PublicSettings {
     model: string
     systemPrompt: string
     monthlyTokenBudget: number
+    lmStudioUrl: string
+    lmStudioModel: string
+    lmStudioContextTokens: number
+    /** Modello GGUF del motore «llama» (nome file nella cartella dei modelli; vuoto = predefinito). */
+    llamaModelFile: string
+    /** Finestra di contesto del motore integrato, in token (scelta dall'utente). */
+    llamaContextTokens: number
+    /** Tempo massimo per risposta dei motori locali, in minuti (scelto dall'utente). */
+    localTimeoutMinutes: number
   }
   git: GitSettings
   planner: PlannerSettings
@@ -419,6 +438,12 @@ export interface SettingsPatch {
   aiSystemPrompt?: string
   /** Tetto mensile di token come avviso (0 = nessun tetto). */
   aiMonthlyTokenBudget?: number
+  aiLmStudioUrl?: string
+  aiLmStudioModel?: string
+  aiLmStudioContextTokens?: number
+  aiLlamaModelFile?: string
+  aiLlamaContextTokens?: number
+  aiLocalTimeoutMinutes?: number
   git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings

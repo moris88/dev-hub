@@ -4,6 +4,7 @@ import type { GitRepo } from '@shared/git'
 import { COMMIT_TYPES, validateConventional } from '@shared/git-commit'
 import {
   buildCommitPrompt,
+  COMMIT_MAX_TOKENS,
   COMMIT_SYSTEM,
   type CommitAiPreview,
   type CommitSuggestion,
@@ -11,10 +12,14 @@ import {
   inferCommitStyle,
   parseSplit,
 } from '@shared/git-commit-prompt'
-import { commitAiExclude, type PreparedDiff, prepareDiff, toSummary } from '@shared/git-diff'
+import { commitAiExclude, estimateTokens, type PreparedDiff, prepareDiff, toSummary } from '@shared/git-diff'
+import { localDiffBudget } from '@shared/lmstudio'
 import { callToolWith } from './ai-engine-call'
+import { defaultEngine } from './ai-engine-default'
+import { aiLog } from './ai-log'
 import { getStorage } from './app-config'
 import { runGit, runGitOk } from './git-run'
+import { localContextTokens } from './lmstudio'
 
 const str = (description: string) => ({ type: 'string', description })
 
@@ -130,6 +135,15 @@ export async function recentMessages(cwd: string): Promise<string[]> {
     .filter(Boolean)
 }
 
+/** Margine per il secondo tentativo (con l'elenco dei problemi) e per gli scarti del conteggio. */
+const FIT_MARGIN_TOKENS = 400
+/** Sotto questa dimensione il diff non ha più senso: meglio chiedere di aumentare il contesto. */
+const MIN_DIFF_TOKENS = 500
+
+/**
+ * Prepara il diff per il commit. Con un motore locale misura il prompt reale (istruzioni, regole, stile e
+ * diff) più la risposta, e riduce il diff finché tutto sta nel contesto: anteprima e invio usano lo stesso numero.
+ */
 async function prepare(repo: GitRepo, excludePaths: string[]): Promise<PreparedDiff> {
   if (repo.aiBlocked)
     throw new Error('Questa repo è segnata come «Non inviare all’AI»: puoi cambiarlo in Impostazioni → Git.')
@@ -139,24 +153,73 @@ async function prepare(repo: GitRepo, excludePaths: string[]): Promise<PreparedD
     { timeoutMs: 30_000, maxOutput: MAX_PATCH_BYTES },
   )
   if (!result.stdout.trim()) throw new Error('Nessun file in stage: scegli cosa includere nel commit.')
-  const prepared = prepareDiff(result.stdout, {
-    aiExclude: repo.aiExclude,
-    secretAllow: repo.secretAllow,
-    excludePaths,
-    extraExclude: commitAiExclude,
-  })
-  if (prepared.included.length === 0)
-    throw new Error(
-      'Nessun file di codice in stage da inviare all’AI: il messaggio si genera dai file di codice (es. js, ts, html, py, java); gli altri file non vengono mai inviati.',
+  const context = await localContextTokens()
+  let budget = context ? localDiffBudget(context) : undefined
+  for (let attempt = 0; ; attempt++) {
+    const prepared = prepareDiff(result.stdout, {
+      aiExclude: repo.aiExclude,
+      secretAllow: repo.secretAllow,
+      excludePaths,
+      extraExclude: commitAiExclude,
+      maxTokens: budget,
+    })
+    if (prepared.included.length === 0)
+      throw new Error(
+        'Nessun file di codice in stage da inviare all’AI: il messaggio si genera dai file di codice (es. js, ts, html, py, java); gli altri file non vengono mai inviati.',
+      )
+    if (!context || budget === undefined) return prepared
+    const { input } = await promptInput(repo, prepared)
+    const total =
+      estimateTokens(COMMIT_SYSTEM) +
+      estimateTokens(buildCommitPrompt(input)) +
+      COMMIT_MAX_TOKENS +
+      FIT_MARGIN_TOKENS
+    aiLog(
+      'commit',
+      `contesto ${context} token, prompt circa ${total - COMMIT_MAX_TOKENS - FIT_MARGIN_TOKENS} token con ${prepared.included.length} file (tentativo ${attempt + 1})`,
     )
-  return prepared
+    if (total <= context) return prepared
+    const next = budget - (total - context) - 50
+    if (attempt >= 5 || next < MIN_DIFF_TOKENS)
+      throw new Error(
+        `Il contesto del modello locale (${context} token) non basta per questo commit: aumentalo in Impostazioni → Intelligenza artificiale o escludi dei file.`,
+      )
+    budget = next
+  }
 }
 
 /** Riepilogo di ciò che verrebbe inviato all'AI, senza inviare nulla. */
+/** Ingresso per il prompt: lingua, stile, regole e file inviati (stessi dati per anteprima e invio). */
+async function promptInput(repo: GitRepo, prepared: PreparedDiff) {
+  const settings = await getStorage().readSettings()
+  const style = inferCommitStyle(await recentMessages(repo.path))
+  const { rules, from } = await collectRules(repo)
+  return {
+    input: {
+      language: settings.git.commitLanguage,
+      conventional: true,
+      style,
+      rules,
+      files: prepared.included,
+      omitted: prepared.excluded.map((e) => e.path),
+      diff: prepared.text,
+    },
+    rulesFrom: from,
+  }
+}
+
+/** Anteprima di ciò che parte: file, token stimati in ingresso e in risposta, contesto del motore locale. */
 export async function previewCommitAi(repo: GitRepo, excludePaths: string[]): Promise<CommitAiPreview> {
   const prepared = await prepare(repo, excludePaths)
-  const { from } = await collectRules(repo)
-  return { ...toSummary(prepared), rulesFrom: from }
+  const { input, rulesFrom } = await promptInput(repo, prepared)
+  return {
+    ...toSummary(prepared),
+    rulesFrom,
+    promptTokens: estimateTokens(COMMIT_SYSTEM) + estimateTokens(buildCommitPrompt(input)),
+    outputTokens: COMMIT_MAX_TOKENS,
+    engine: defaultEngine(),
+    contextTokens: await localContextTokens(),
+  }
 }
 
 /** Chiede all'AI un messaggio per le modifiche in stage; se non è conforme riprova una volta. */
@@ -166,29 +229,25 @@ export async function suggestCommitMessage(repo: GitRepo, excludePaths: string[]
     throw new Error(
       `Possibili segreti in: ${[...new Set(prepared.secrets.map((s) => s.path))].join(', ')}. Escludili dall’invio per continuare.`,
     )
-  const settings = await getStorage().readSettings()
-  const style = inferCommitStyle(await recentMessages(repo.path))
-  const { rules } = await collectRules(repo)
-  const input = {
-    language: settings.git.commitLanguage,
-    conventional: true,
-    style,
-    rules,
-    files: prepared.included,
-    omitted: prepared.excluded.map((e) => e.path),
-    diff: prepared.text,
-  }
+  const { input } = await promptInput(repo, prepared)
   const ask = async (problems?: string[]) => {
     const { input: raw } = await callToolWith(
       COMMIT_SYSTEM,
       buildCommitPrompt({ ...input, problems }),
       COMMIT_TOOL,
-      3_000,
+      COMMIT_MAX_TOKENS,
     )
     return { raw, message: composeMessage(raw, true) }
   }
+  aiLog('commit', `richiesta inviata al motore ${defaultEngine()}`)
   let { raw, message } = await ask()
   let check = validateConventional(message)
+  aiLog(
+    'commit',
+    check.ok
+      ? 'messaggio conforme'
+      : `messaggio non conforme: ${check.problems.length} problemi, nuovo tentativo`,
+  )
   if (!check.ok) {
     const retry = await ask(check.problems)
     raw = retry.raw

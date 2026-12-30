@@ -1,4 +1,6 @@
 /** Stile dei commit della repo, prompt per l'AI e normalizzazione della risposta. Codice puro. */
+
+import type { AiEngine } from './ai-engine'
 import { COMMIT_TYPES, MAX_SUBJECT_LENGTH } from './git-commit'
 import type { AiDiffSummary } from './git-diff'
 
@@ -111,9 +113,20 @@ export interface CommitSplit {
 }
 
 /** Cosa verrebbe inviato all'AI per il messaggio di commit, da mostrare prima dell'invio. */
+/** Risposta massima chiesta all'AI per un messaggio di commit (token). */
+export const COMMIT_MAX_TOKENS = 3_000
+
 export interface CommitAiPreview extends AiDiffSummary {
   /** File della repo da cui sono state lette le regole sui commit. */
   rulesFrom: string[]
+  /** Token stimati in ingresso: istruzioni, stile, regole e diff. */
+  promptTokens: number
+  /** Massimo di token della risposta. */
+  outputTokens: number
+  /** Motore che riceverà la richiesta. */
+  engine: AiEngine
+  /** Finestra di contesto del motore locale; null per API e Claude Code. */
+  contextTokens: number | null
 }
 
 export interface CommitSuggestion {

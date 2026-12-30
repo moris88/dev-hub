@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.7] - 2026-12-30
+
+- Intelligenza artificiale: due nuovi motori locali, senza chiave API e senza dati che escono dal computer. «LM Studio» usa un server già avviato con il modello caricato. «Modello integrato» scarica e avvia da solo llama.cpp con un modello GGUF (predefinito Qwen2.5-Coder 3B; si può usare anche un altro modello GGUF da un indirizzo https).
+- Intelligenza artificiale: per i motori locali si scelgono la finestra di contesto in token e il tempo massimo per risposta in minuti.
+- Intelligenza artificiale: con i motori locali PDF e immagini non si inviano; l'app lo dice e suggerisce l'API.
+- Git: prima di ogni suggerimento del messaggio di commit compare il riepilogo con motore, token stimati in ingresso e in risposta, file inviati ed esclusi. Con un motore locale il diff si riduce da solo per rientrare nel contesto, e se non basta l'app lo segnala.
+- Strumenti: ogni strumento si può spostare dal menu di Strumenti alla barra laterale e viceversa. Si ordinano sia nel menu di Strumenti («Ordina e sposta») sia in Impostazioni → Sidebar.
+
 ## [0.9.6] - 2026-12-30
 
 - Accesso remoto: nuova casella «Richiedi il codice di accesso». Se la tolgi, il telefono si collega con il solo indirizzo, senza codice nel QR; il banner avvisa che chiunque sulla rete può entrare. Con il codice spento «Scollega» non è disponibile.

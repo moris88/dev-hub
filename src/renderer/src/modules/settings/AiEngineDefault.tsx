@@ -3,9 +3,18 @@ import type { ClaudeCodeState } from '@shared/claude-code'
 import { useSetAtom } from 'jotai'
 import { ExternalLink, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { AiEngineSwitch } from '../../components/AiEngineSwitch'
-import { btnSecondary, iconBtn, SectionTitle } from '../../components/ui'
+import { btnSecondary, chip, iconBtn, SectionTitle } from '../../components/ui'
 import { viewAtom } from '../../store/atoms'
+import { LlamaPanel } from './LlamaPanel'
+import { LmStudioPanel } from './LmStudioPanel'
+import { LocalTimeoutField } from './LocalTimeoutField'
+
+const ENGINE_OPTIONS: { id: AiEngine; label: string }[] = [
+  { id: 'api', label: 'API Anthropic' },
+  { id: 'claude-code', label: 'Claude Code' },
+  { id: 'lmstudio', label: 'LM Studio' },
+  { id: 'llama', label: 'Modello integrato' },
+]
 
 const DOWNLOAD_URL = 'https://docs.anthropic.com/en/docs/claude-code/setup'
 
@@ -40,7 +49,23 @@ export function AiEngineDefault({ engine, onChange }: { engine: AiEngine; onChan
         Vale per tutte le funzioni AI dell'app, anche per l'esecuzione dei task del Planning e per /compact
         dell'Assistente AI. Vale per questo computer.
       </p>
-      <AiEngineSwitch engine={engine} onChange={onChange} />
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Motore AI">
+        {ENGINE_OPTIONS.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={engine === o.id}
+            className={chip(engine === o.id)}
+            onClick={() => onChange(o.id)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {engine === 'lmstudio' && <LmStudioPanel />}
+      {engine === 'llama' && <LlamaPanel />}
+      {(engine === 'lmstudio' || engine === 'llama') && <LocalTimeoutField />}
       {engine === 'claude-code' && (
         <div className="space-y-2 border border-slate-800 bg-panel p-3 text-sm">
           <div className="flex items-center gap-2">

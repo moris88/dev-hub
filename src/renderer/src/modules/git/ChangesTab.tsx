@@ -317,7 +317,6 @@ function CommitBox({ repo, settings, stagedCount, stagedPaths, message, onMessag
   const [fixed, setFixed] = useState<{ groups: CommitSplit[]; left: string[] } | null>(null)
   // Gruppo proposto dall'AI messo in stage con «Prepara il commit»: dopo il commit si toglie solo lui.
   const [prepared, setPrepared] = useState<CommitSplit | null>(null)
-  const seenKey = `devhub.git.ai-ok.${repo.id}`
 
   const requestSuggestion = async (excludePaths: string[]) => {
     setAiBusy(true)
@@ -335,11 +334,6 @@ function CommitBox({ repo, settings, stagedCount, stagedPaths, message, onMessag
       setFixed(null)
       setPrepared(null)
       setFailure(null)
-      try {
-        localStorage.setItem(seenKey, '1')
-      } catch {
-        /* storage non disponibile: il riepilogo verrà mostrato di nuovo */
-      }
     } catch (e) {
       toast('error', cleanError(e))
     } finally {
@@ -351,18 +345,8 @@ function CommitBox({ repo, settings, stagedCount, stagedPaths, message, onMessag
   const startSuggestion = async () => {
     setAiBusy(true)
     try {
-      const preview = await window.desktop.git.commitAi.preview(repo.id, [])
-      let seen = false
-      try {
-        seen = localStorage.getItem(seenKey) === '1'
-      } catch {
-        seen = false
-      }
-      if (!seen || preview.secrets.length > 0) setPending(preview)
-      else {
-        setAiBusy(false)
-        await requestSuggestion([])
-      }
+      // Ogni richiesta mostra prima il riepilogo con i token: l'invio parte solo con la conferma.
+      setPending(await window.desktop.git.commitAi.preview(repo.id, []))
     } catch (e) {
       toast('error', cleanError(e))
     } finally {

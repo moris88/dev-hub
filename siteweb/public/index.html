@@ -219,8 +219,28 @@
         >
           <li class="current">
             <div class="release-head">
-              <h3>Versione 0.9.6</h3>
+              <h3>Versione 0.9.7</h3>
               <span class="badge">Corrente</span>
+            </div>
+            <ul class="changes">
+              <li>
+                Intelligenza artificiale: due nuovi motori locali, senza chiave API e senza dati che escono dal computer. «LM Studio» usa un server già avviato con il modello caricato. «Modello integrato» scarica e avvia da solo llama.cpp con un modello GGUF: di default Qwen2.5-Coder 3B, oppure un altro modello GGUF da un indirizzo https.
+              </li>
+              <li>
+                Intelligenza artificiale: per i motori locali scegli la finestra di contesto in token e il tempo massimo per risposta in minuti. Con questi motori PDF e immagini non si inviano: l’app lo dice e suggerisce l’API.
+              </li>
+              <li>
+                Git: prima di ogni suggerimento del messaggio di commit compare il riepilogo, con il motore usato, i token stimati e i file inviati ed esclusi. Con un motore locale il diff si riduce da solo per rientrare nel contesto, e se non basta l’app lo segnala.
+              </li>
+              <li>
+                Strumenti: ogni strumento si può spostare dal menu di Strumenti alla barra laterale e viceversa, e riordinarlo con «Ordina e sposta».
+              </li>
+            </ul>
+          </li>
+          <li>
+            <div class="release-head">
+              <h3>Versione 0.9.6</h3>
+              <span class="mist">30 dicembre 2026</span>
             </div>
             <ul class="changes">
               <li>

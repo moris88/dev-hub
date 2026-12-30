@@ -173,9 +173,9 @@ async function streamDoc(
   signal: AbortSignal,
   onText: (delta: string) => void,
 ): Promise<{ text: string; truncated: boolean }> {
-  if (defaultEngine() === 'claude-code') {
-    // Claude Code non trasmette il testo a pezzi: arriva tutto alla fine.
-    const out = await unlessAborted(textWith('planning', system, prompt, DOC_TOKENS), signal)
+  if (defaultEngine() !== 'api') {
+    // Claude Code e LM Studio qui non trasmettono il testo a pezzi: arriva tutto alla fine.
+    const out = await unlessAborted(textWith('planning', system, prompt, DOC_TOKENS, signal), signal)
     if (!out.text.trim()) throw new Error('Il modello non ha restituito alcuna risposta: riprova.')
     onText(out.text)
     return { text: cleanDoc(out.text), truncated: false }
