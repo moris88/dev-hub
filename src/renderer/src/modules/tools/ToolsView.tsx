@@ -20,6 +20,7 @@ import {
   urlDecode,
 } from '@shared/devtools'
 import { countWords, generateText, LOREM_LIMITS, type LoremLanguage, type LoremUnit } from '@shared/lorem'
+import { moveTool, normalizeSidebar, setToolPlacement, toolsInTools } from '@shared/sidebar'
 import { AWS_FIELD_HELP, AWS_GUIDE, REGEX_FLAGS, REGEX_GUIDE } from '@shared/tools-ai'
 import {
   type Issue,
@@ -32,52 +33,16 @@ import {
   validateYaml,
 } from '@shared/validators'
 import { useAtom } from 'jotai'
-import {
-  ArrowLeftRight,
-  Binary,
-  Braces,
-  CalendarClock,
-  ClipboardList,
-  Clock,
-  Container,
-  Copy,
-  Database,
-  Diff,
-  Download,
-  Fingerprint,
-  Globe,
-  Hash,
-  Hexagon,
-  KeyRound,
-  Link2,
-  Music,
-  Network,
-  Palette,
-  Pilcrow,
-  Pipette,
-  Presentation,
-  QrCode,
-  Regex,
-  ShieldCheck,
-  Smartphone,
-  Sparkles,
-  SquareTerminal,
-  Type,
-} from 'lucide-react'
+import { Clock, Copy, Download, KeyRound, Pipette } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Checkbox } from '../../components/Checkbox'
 import { JsonTree } from '../../components/JsonTree'
-import {
-  btnSecondary,
-  chip,
-  diffTone,
-  field,
-  navItem,
-  PageHeader,
-  SectionTitle,
-  useToast,
-} from '../../components/ui'
+import { btnSecondary, chip, diffTone, field, PageHeader, SectionTitle, useToast } from '../../components/ui'
+import { type NavItem, useNavItems } from '../../lib/nav'
+import { toolMetaOf } from '../../lib/tool-catalog'
 import { pendingToolAtom } from '../../store/atoms'
+import { sidebarPrefsAtom } from '../../store/sidebar'
+import { activeToolAtom } from '../../store/toolsNav'
 import { ApiView } from '../api/ApiView'
 import { CodeView } from '../code/CodeView'
 import { PresentationsView } from '../presentations/PresentationsView'
@@ -95,6 +60,7 @@ import { PortsTool } from './PortsTool'
 import { QrTool } from './QrTool'
 import { RemoteTool } from './RemoteTool'
 import { AiAssist, GuideBox } from './ToolHelp'
+import { ToolsNav } from './ToolsNav'
 
 const mono = `${field} font-mono`
 
@@ -1105,9 +1071,8 @@ function LoremTool() {
 }
 
 interface ToolItem {
+  /** Id dello strumento: nome e icona stanno in `lib/tool-catalog.ts`. */
   id: string
-  label: string
-  icon: typeof Braces
   text: string
   /** Occupa tutto lo spazio disponibile e non promette l'elaborazione locale. */
   fill?: boolean
@@ -1119,164 +1084,118 @@ interface ToolItem {
 const TOOLS: ToolItem[] = [
   {
     id: 'json',
-    label: 'JSON',
-    icon: Braces,
     text: 'Formatta, minifica, ordina le chiavi, valida, cerca un testo e interroga con SQL (risultato in CSV).',
     render: () => <JsonTool />,
   },
   {
     id: 'format-convert',
-    label: 'Conversione formati',
-    icon: ArrowLeftRight,
     text: 'Converte tra JSON, CSV, YAML e XML, in tutte le combinazioni.',
     render: () => <FormatConvertTool />,
   },
   {
     id: 'base64',
-    label: 'Base64',
-    icon: Binary,
     text: 'Codifica e decodifica testo UTF-8 e file (immagini, PDF…), in entrambi i sensi.',
     render: () => <Base64Tool />,
   },
   {
     id: 'url',
-    label: 'URL',
-    icon: Link2,
     text: 'Codifica, decodifica ed elenca i parametri di una query.',
     render: () => <UrlTool />,
   },
   {
     id: 'jwt',
-    label: 'JWT',
-    icon: Fingerprint,
     text: 'Legge header, payload e scadenza di un token.',
     render: () => <JwtTool />,
   },
   {
     id: 'time',
-    label: 'Timestamp',
-    icon: Clock,
     text: 'Converte tra timestamp Unix e date.',
     render: () => <TimestampTool />,
   },
   {
     id: 'uuid',
-    label: 'UUID e password',
-    icon: KeyRound,
     text: 'Genera UUID v4 e password casuali.',
     render: () => <UuidTool />,
   },
   {
     id: 'hash',
-    label: 'Hash',
-    icon: Hash,
     text: 'SHA-1, SHA-256, SHA-384 e SHA-512 di un testo.',
     render: () => <HashTool />,
   },
   {
     id: 'aws',
-    label: 'Schedulazione AWS',
-    icon: CalendarClock,
     text: 'Prova le espressioni cron, rate e at di EventBridge: spiegazione e prossime esecuzioni.',
     render: () => <AwsScheduleTool />,
   },
   {
     id: 'regex',
-    label: 'Regex',
-    icon: Regex,
     text: 'Prova un’espressione regolare con gruppi e posizioni.',
     render: () => <RegexTool />,
   },
   {
     id: 'color',
-    label: 'Colori',
-    icon: Palette,
     text: 'Converte tra HEX, RGB e HSL.',
     render: () => <ColorTool />,
   },
   {
     id: 'case',
-    label: 'Maiuscole/stili',
-    icon: Type,
     text: 'camelCase, snake_case, kebab-case e altri.',
     render: () => <CaseTool />,
   },
   {
     id: 'diff',
-    label: 'Confronto testi',
-    icon: Diff,
     text: 'Differenze riga per riga tra due testi.',
     render: () => <DiffTool />,
   },
   {
     id: 'validate',
-    label: 'Validatori',
-    icon: ShieldCheck,
     text: 'Controlla la sintassi di YAML, XML, HTML e SQL (MySQL, MariaDB, PostgreSQL, SQLite, SQL Server) con riga e colonna degli errori.',
     render: () => <ValidatorTool />,
   },
   {
     id: 'lorem',
-    label: 'Generatore di testo',
-    icon: Pilcrow,
     text: 'Testo segnaposto: scegli quante parole, frasi o paragrafi.',
     render: () => <LoremTool />,
   },
   {
     id: 'clipboard',
-    label: 'Cronologia appunti',
-    icon: ClipboardList,
     text: 'Gli appunti copiati su questo computer, cercabili, fissabili e rimettibili con un clic. Resta in locale, senza backup né sincronizzazione.',
     fill: true,
     render: () => <ClipboardHistoryTool />,
   },
   {
     id: 'qr',
-    label: 'QR code',
-    icon: QrCode,
     text: 'Genera un QR code da un testo, da copiare o scaricare.',
     render: () => <QrTool />,
   },
   {
     id: 'music',
-    label: 'Musica',
-    icon: Music,
     text: 'Ascolta gli MP3 di una cartella mentre lavori: un brano in loop o l’intera playlist, anche con la finestra chiusa in secondo piano.',
     render: () => <MusicTool />,
   },
   {
     id: 'remote',
-    label: 'Accesso remoto',
-    icon: Smartphone,
     text: 'Server sulla rete locale per usare Dev Hub e scambiare file dal telefono o da un altro dispositivo.',
     fill: true,
     render: () => <RemoteTool />,
   },
   {
     id: 'node',
-    label: 'Node.js',
-    icon: Hexagon,
     text: 'Versioni di Node con nvm o fnm (installa, rimuovi, cambia) e installazione di pacchetti npm globali.',
     render: () => <NodeTool />,
   },
   {
     id: 'ports',
-    label: 'Porte locali',
-    icon: Network,
     text: 'Processi in ascolto su localhost: termina un dev server rimasto appeso.',
     render: () => <PortsTool />,
   },
   {
     id: 'docker',
-    label: 'Docker',
-    icon: Container,
     text: 'Container, volumi, reti e compose con il solo comando docker.',
     render: () => <DockerTool />,
   },
   {
     id: 'code',
-    label: 'Snippets',
-    icon: SquareTerminal,
     text: 'Snippet JavaScript eseguibili, con output in diretta e limite di tempo.',
     fill: true,
     ownHeader: true,
@@ -1284,8 +1203,6 @@ const TOOLS: ToolItem[] = [
   },
   {
     id: 'prompts',
-    label: 'Prompt',
-    icon: Sparkles,
     text: 'Libreria di prompt con variabili, controllo e miglioramento AI.',
     fill: true,
     ownHeader: true,
@@ -1293,8 +1210,6 @@ const TOOLS: ToolItem[] = [
   },
   {
     id: 'api',
-    label: 'API',
-    icon: Globe,
     text: 'Richieste HTTP salvate, collezioni, environment, documentazione e mock server.',
     fill: true,
     ownHeader: true,
@@ -1302,8 +1217,6 @@ const TOOLS: ToolItem[] = [
   },
   {
     id: 'sql',
-    label: 'SQL',
-    icon: Database,
     text: 'Query su SQLite, CSV, PostgreSQL, MySQL e SQL Server.',
     fill: true,
     ownHeader: true,
@@ -1311,8 +1224,6 @@ const TOOLS: ToolItem[] = [
   },
   {
     id: 'presentations',
-    label: 'Presentazioni',
-    icon: Presentation,
     text: 'Presentazioni dai file Markdown della cartella di lavoro: slide, note del relatore, presentatore e commenti del team.',
     fill: true,
     ownHeader: true,
@@ -1323,30 +1234,32 @@ const TOOLS: ToolItem[] = [
 /** Strumenti per sviluppatori: tutto avviene in locale, nessun dato lascia il computer. */
 export function ToolsView() {
   const [wanted, setWanted] = useAtom(pendingToolAtom)
-  const [active, setActive] = useState(wanted ?? TOOLS[0]?.id ?? 'json')
+  const [active, setActive] = useAtom(activeToolAtom)
+  const [savedPrefs, setPrefs] = useAtom(sidebarPrefsAtom)
+  const nav = useNavItems()
+  const prefs = normalizeSidebar(savedPrefs, nav.ids)
+  // Strumenti nella sidebar: la loro voce compare lì, non qui; l'ordine di Strumenti è quello scelto.
+  const itemsOf = (ids: string[]) =>
+    ids.map((id) => nav.byId[id]).filter((n): n is NavItem => n !== undefined)
   useEffect(() => {
     if (wanted === null) return
     setActive(wanted)
     setWanted(null)
-  }, [wanted, setWanted])
+  }, [wanted, setWanted, setActive])
   const tool = TOOLS.find((t) => t.id === active) ?? TOOLS[0]
+  const label = toolMetaOf(tool?.id ?? '')?.label ?? tool?.id ?? ''
   return (
     <div className="flex h-full min-h-0 flex-col px-6 py-5">
       <PageHeader title="Strumenti" />
       <div className="grid min-h-0 flex-1 gap-6 pt-4 md:grid-cols-[13rem_1fr]">
-        <nav aria-label="Strumenti" className="space-y-1 md:overflow-y-auto overflow-x-hidden">
-          {TOOLS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-current={active === id ? 'page' : undefined}
-              onClick={() => setActive(id)}
-              className={navItem(active === id)}
-            >
-              <Icon size={15} /> {label}
-            </button>
-          ))}
-        </nav>
+        <ToolsNav
+          active={active}
+          tools={itemsOf(toolsInTools(prefs, nav.ids))}
+          sidebarTools={itemsOf(prefs.toolsInSidebar ?? [])}
+          onSelect={setActive}
+          onMove={(navId, by) => setPrefs(moveTool(prefs, navId, by, nav.ids))}
+          onPlace={(navId, where) => setPrefs(setToolPlacement(prefs, navId, where))}
+        />
         {tool && (
           <div
             className={`min-h-0 min-w-0 ${tool.fill ? 'flex flex-col gap-4' : 'space-y-5 overflow-y-auto pr-2'}`}
@@ -1354,7 +1267,7 @@ export function ToolsView() {
           >
             {!tool.ownHeader && (
               <div>
-                <SectionTitle>{tool.label}</SectionTitle>
+                <SectionTitle>{label}</SectionTitle>
                 <p className="mt-1 text-slate-400 text-sm">
                   {tool.fill ? tool.text : `${tool.text} Elaborazione locale: nessun dato viene inviato.`}
                 </p>

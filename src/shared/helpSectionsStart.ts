@@ -15,7 +15,7 @@ export const HELP_START: HelpSection[] = [
             body: [
               'A sinistra ci sono tutte le sezioni, in ordine. Cliccando una voce cambi sezione; quella attiva è evidenziata.',
               'Dashboard e Bacheca restano sempre in cima. Strumenti, Aiuto e Impostazioni restano sempre in fondo, in quest’ordine.',
-              'Le altre sezioni si riordinano da Impostazioni → Sidebar (frecce su e giù), si nascondono con «Nascondi» e si rinominano, sempre da Impostazioni → Sidebar; le sezioni fisse non si possono spostare né nascondere.',
+              'Le altre sezioni si riordinano da Impostazioni → Sidebar (frecce su e giù), si nascondono con «Nascondi» e si rinominano, sempre da Impostazioni → Sidebar; le sezioni fisse non si possono spostare né nascondere. Gli strumenti stanno nel menu di Strumenti: da lì, con «Ordina e sposta», li riordini e li sposti nella barra laterale (e indietro), come fai da Impostazioni → Sidebar.',
             ],
           },
           {
