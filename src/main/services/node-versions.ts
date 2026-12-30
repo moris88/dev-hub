@@ -11,7 +11,6 @@ import {
   isSemver,
   latestVersion,
   managerArgs,
-  mergePath,
   NODE_MANAGER_LABEL,
   NODE_UPDATABLE,
   type NodeManagerId,
@@ -25,7 +24,7 @@ import {
   parseInstalled,
   parseNodeVersion,
 } from '@shared/node-versions'
-import { applyNodeBinToPath } from './node-path'
+import { refreshWindowsPath } from './windows-path'
 
 const WINDOWS = process.platform === 'win32'
 const SHORT = 15_000
@@ -200,32 +199,13 @@ export async function nodeVersionsInstallTools(
   return r.out.trim().split('\n').slice(-1)[0] ?? ''
 }
 
-/** PATH di un ambito (Machine o User) così come è scritto nel registro di Windows. */
-async function registryPath(scope: 'Machine' | 'User'): Promise<string> {
-  const r = await run(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      `[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Out.Write([Environment]::GetEnvironmentVariable('Path', '${scope}'))`,
-    ],
-    SHORT,
-  )
-  if (!r.ok) throw new Error('Impossibile leggere il PATH dal registro di Windows.')
-  return r.out.trim()
-}
-
 /**
  * Ricarica il PATH dal registro (sistema + utente) senza riavviare nulla: Dev Hub e i processi che avvia
  * da ora usano il PATH aggiornato, così pnpm e Node installati dopo l'avvio si trovano.
  */
 export async function nodeVersionsRefreshPath(): Promise<NodeVersionsState> {
   if (!WINDOWS) throw new Error('L’aggiornamento del PATH dal registro è solo per Windows.')
-  const machine = await registryPath('Machine')
-  const user = await registryPath('User')
-  process.env.PATH = mergePath(process.env.PATH ?? '', machine, user, process.env)
-  applyNodeBinToPath() // il registro non contiene la cartella di nvm: la si riaggiunge
+  await refreshWindowsPath()
   return nodeVersionsState()
 }
 
