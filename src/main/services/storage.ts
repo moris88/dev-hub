@@ -29,9 +29,11 @@ import { LLAMA_CONTEXT_TOKENS, normalizeLlamaContext } from '@shared/llama-serve
 import {
   LM_STUDIO_DEFAULT_CONTEXT,
   LM_STUDIO_DEFAULT_URL,
+  LOCAL_TIMEOUT_DEFAULT_MINUTES,
   normalizeLmStudioContext,
   normalizeLmStudioModel,
   normalizeLmStudioUrl,
+  normalizeLocalTimeout,
 } from '@shared/lmstudio'
 import { normalizeMailAccount, normalizeMailMessage } from '@shared/mail'
 import { DEFAULT_MASCOT, normalizeMascot } from '@shared/mascot'
@@ -120,6 +122,7 @@ export const defaultSettings = (): AppSettings => ({
     lmStudioContextTokens: LM_STUDIO_DEFAULT_CONTEXT,
     llamaModelFile: '',
     llamaContextTokens: LLAMA_CONTEXT_TOKENS,
+    localTimeoutMinutes: LOCAL_TIMEOUT_DEFAULT_MINUTES,
   },
   git: { ...DEFAULT_GIT_SETTINGS },
   planner: structuredClone(DEFAULT_SETTINGS),
@@ -155,6 +158,7 @@ export const toPublicSettings = (s: AppSettings): PublicSettings => ({
     lmStudioContextTokens: s.ai.lmStudioContextTokens,
     llamaModelFile: s.ai.llamaModelFile,
     llamaContextTokens: s.ai.llamaContextTokens,
+    localTimeoutMinutes: s.ai.localTimeoutMinutes,
   },
   git: s.git,
   planner: s.planner,
@@ -371,6 +375,7 @@ export class DataStorage {
         lmStudioContextTokens: normalizeLmStudioContext(stored?.ai?.lmStudioContextTokens),
         llamaModelFile: normalizeModelFile(stored?.ai?.llamaModelFile),
         llamaContextTokens: normalizeLlamaContext(stored?.ai?.llamaContextTokens),
+        localTimeoutMinutes: normalizeLocalTimeout(stored?.ai?.localTimeoutMinutes),
       },
       git: normalizeGitSettings(stored?.git),
       planner: { ...base.planner, ...stored?.planner },
@@ -425,6 +430,10 @@ export class DataStorage {
           patch.aiLlamaContextTokens !== undefined
             ? normalizeLlamaContext(patch.aiLlamaContextTokens)
             : current.ai.llamaContextTokens,
+        localTimeoutMinutes:
+          patch.aiLocalTimeoutMinutes !== undefined
+            ? normalizeLocalTimeout(patch.aiLocalTimeoutMinutes)
+            : current.ai.localTimeoutMinutes,
       },
       git: patch.git ? normalizeGitSettings(patch.git) : current.git,
       planner: patch.planner ?? current.planner,

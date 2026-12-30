@@ -16,6 +16,7 @@ import { commitAiExclude, estimateTokens, type PreparedDiff, prepareDiff, toSumm
 import { localDiffBudget } from '@shared/lmstudio'
 import { callToolWith } from './ai-engine-call'
 import { defaultEngine } from './ai-engine-default'
+import { aiLog } from './ai-log'
 import { getStorage } from './app-config'
 import { runGit, runGitOk } from './git-run'
 import { localContextTokens } from './lmstudio'
@@ -173,6 +174,10 @@ async function prepare(repo: GitRepo, excludePaths: string[]): Promise<PreparedD
       estimateTokens(buildCommitPrompt(input)) +
       COMMIT_MAX_TOKENS +
       FIT_MARGIN_TOKENS
+    aiLog(
+      'commit',
+      `contesto ${context} token, prompt circa ${total - COMMIT_MAX_TOKENS - FIT_MARGIN_TOKENS} token con ${prepared.included.length} file (tentativo ${attempt + 1})`,
+    )
     if (total <= context) return prepared
     const next = budget - (total - context) - 50
     if (attempt >= 5 || next < MIN_DIFF_TOKENS)
@@ -234,8 +239,15 @@ export async function suggestCommitMessage(repo: GitRepo, excludePaths: string[]
     )
     return { raw, message: composeMessage(raw, true) }
   }
+  aiLog('commit', `richiesta inviata al motore ${defaultEngine()}`)
   let { raw, message } = await ask()
   let check = validateConventional(message)
+  aiLog(
+    'commit',
+    check.ok
+      ? 'messaggio conforme'
+      : `messaggio non conforme: ${check.problems.length} problemi, nuovo tentativo`,
+  )
   if (!check.ok) {
     const retry = await ask(check.problems)
     raw = retry.raw

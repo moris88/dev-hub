@@ -7,6 +7,7 @@ import { btnSecondary, chip, iconBtn, SectionTitle } from '../../components/ui'
 import { viewAtom } from '../../store/atoms'
 import { LlamaPanel } from './LlamaPanel'
 import { LmStudioPanel } from './LmStudioPanel'
+import { LocalTimeoutField } from './LocalTimeoutField'
 
 const ENGINE_OPTIONS: { id: AiEngine; label: string }[] = [
   { id: 'api', label: 'API Anthropic' },
@@ -64,6 +65,7 @@ export function AiEngineDefault({ engine, onChange }: { engine: AiEngine; onChan
       </div>
       {engine === 'lmstudio' && <LmStudioPanel />}
       {engine === 'llama' && <LlamaPanel />}
+      {(engine === 'lmstudio' || engine === 'llama') && <LocalTimeoutField />}
       {engine === 'claude-code' && (
         <div className="space-y-2 border border-slate-800 bg-panel p-3 text-sm">
           <div className="flex items-center gap-2">

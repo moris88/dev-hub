@@ -59,6 +59,7 @@ export const settingsAtom = atom<PublicSettings>({
     lmStudioContextTokens: 0,
     llamaModelFile: '',
     llamaContextTokens: 0,
+    localTimeoutMinutes: 0,
   },
   git: DEFAULT_GIT_SETTINGS,
   bar: DEFAULT_BAR,

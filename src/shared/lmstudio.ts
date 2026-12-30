@@ -8,7 +8,16 @@ export const LM_STUDIO_DEFAULT_CONTEXT = 32_000
 export const LM_STUDIO_MIN_CONTEXT = 4_096
 export const LM_STUDIO_MAX_CONTEXT = 1_000_000
 /** Un modello locale può impiegare parecchio: il tempo massimo per risposta è più largo di quello dell'API. */
-export const LM_STUDIO_TIMEOUT_MS = 10 * 60_000
+export const LOCAL_TIMEOUT_DEFAULT_MINUTES = 10
+export const LOCAL_TIMEOUT_MIN_MINUTES = 1
+export const LOCAL_TIMEOUT_MAX_MINUTES = 180
+
+/** Tempo massimo per risposta dei motori locali, in minuti (scelto dall'utente). */
+export function normalizeLocalTimeout(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return LOCAL_TIMEOUT_DEFAULT_MINUTES
+  return Math.min(LOCAL_TIMEOUT_MAX_MINUTES, Math.max(LOCAL_TIMEOUT_MIN_MINUTES, Math.round(n)))
+}
 const MAX_MODEL_LENGTH = 200
 
 /** Indirizzo del server: solo http/https, senza credenziali né query. Altrimenti torna quello predefinito. */

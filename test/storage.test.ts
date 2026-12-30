@@ -69,6 +69,7 @@ describe('DataStorage', () => {
       lmStudioContextTokens: 32_000,
       llamaModelFile: '',
       llamaContextTokens: 16_384,
+      localTimeoutMinutes: 10,
     })
     expect(JSON.stringify(snapshot)).not.toContain('sk-ant-segreta')
   })

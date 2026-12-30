@@ -23,6 +23,7 @@ import {
   normalizeLlamaContext,
 } from '@shared/llama-server'
 import { app } from 'electron'
+import { aiLog } from './ai-log'
 import { getStorage } from './app-config'
 import { extractZip } from './zip-file'
 
@@ -269,19 +270,25 @@ export function startLlama(): Promise<number> {
     proc.stderr?.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(-STDERR_KEEP)
     })
-    proc.on('exit', () => {
+    proc.on('exit', (code, signal) => {
+      // Uno stop voluto azzera «child» prima di uscire: qui resta solo il caso in cui il motore si chiude da solo.
       if (child === proc) {
         child = null
         port = null
+        aiLog('llama', `il motore si è fermato da solo (${signal ?? `codice ${code}`})`)
+        lastError = `Il motore si è fermato da solo (${signal ?? `codice ${code}`}): ${stderrTail.trim().slice(-400) || 'nessun messaggio dal motore.'}`
       }
     })
     child = proc
     port = p
+    aiLog('llama', `avvio llama-server sulla porta ${p}, contesto ${contextTokens} token`)
     try {
       await waitReady(p, proc)
+      aiLog('llama', 'llama-server pronto')
       return p
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error)
+      aiLog('llama', `avvio non riuscito: ${lastError}`)
       await stopLlama()
       throw new Error(lastError)
     }
@@ -311,6 +318,11 @@ export async function stopLlama(): Promise<void> {
 }
 
 /** Indirizzo dell'endpoint OpenAI-compatibile; avvia il server se non è già in funzione. */
+/** Ultimo errore noto del motore (anche se si è fermato da solo), per spiegare un collegamento caduto. */
+export function llamaFailureDetail(): string {
+  return lastError
+}
+
 export async function llamaBaseUrl(): Promise<string> {
   return `http://127.0.0.1:${await startLlama()}/v1`
 }

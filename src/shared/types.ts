@@ -377,6 +377,8 @@ export interface AppSettings {
     llamaModelFile: string
     /** Finestra di contesto del motore integrato, in token (scelta dall'utente). */
     llamaContextTokens: number
+    /** Tempo massimo per risposta dei motori locali, in minuti (scelto dall'utente). */
+    localTimeoutMinutes: number
   }
   git: GitSettings
   planner: PlannerSettings
@@ -412,6 +414,8 @@ export interface PublicSettings {
     llamaModelFile: string
     /** Finestra di contesto del motore integrato, in token (scelta dall'utente). */
     llamaContextTokens: number
+    /** Tempo massimo per risposta dei motori locali, in minuti (scelto dall'utente). */
+    localTimeoutMinutes: number
   }
   git: GitSettings
   planner: PlannerSettings
@@ -439,6 +443,7 @@ export interface SettingsPatch {
   aiLmStudioContextTokens?: number
   aiLlamaModelFile?: string
   aiLlamaContextTokens?: number
+  aiLocalTimeoutMinutes?: number
   git?: GitSettings
   planner?: PlannerSettings
   reminders?: ReminderSettings
